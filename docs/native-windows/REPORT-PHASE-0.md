@@ -216,7 +216,7 @@ Nothing was deleted and neither side was silently preferred. These are the diffe
 
 | Item | `core` (backend) | `ui` (frontend) | Reading |
 |---|---|---|---|
-| Screens and states | 154 rows, one per screen state, IDs U-001 to U-154 | 193 rows, one per element, IDs UI-<surface>-nn across 15 surfaces | Different granularity, not different findings. The state list proves coverage; the element list proves buildability |
+| Screens and states | 154 rows, one per screen state, row keys CORE-UI-001 to CORE-UI-154, with a `frontend_id` column where the two halves meet | 193 rows, one per element, IDs UI-<surface>-nn across 15 surfaces | Different granularity, not different findings. The state list proves coverage; the element list proves buildability. Every reference in prose uses the frontend scheme; the backend file keeps its own row keys so the two cannot be confused |
 | Components | 214 rows, one per `struct ... : View` plus 41 supporting pieces | 54 rows, one per component family, with SwiftUI primitives and WinUI replacements | The core list is exhaustive by construction; the frontend list is a build plan. Both are needed |
 | Lines in `Sources/CadenceUI` | 24,456 across 123 Swift files, counted by `wc -l` over every file | 21,706 for the same folder | Unexplained 2,750-line difference. The core figure reproduces; the frontend figure does not, so the core figure is the one to quote and the frontend's may have excluded files |
 | Phase 0 status | Reports 98 features, 154 UI rows, 214 components, 29 gaps, test matrix | Reports 193 UI rows, 54 components, tokens, motion, marks, icons, risks | Each describes its own half. Neither covers the other, and neither claims the whole |

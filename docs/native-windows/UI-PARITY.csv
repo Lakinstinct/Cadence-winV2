@@ -1,155 +1,155 @@
-id,surface,screen,state,when_it_shows,mac_source,spec,windows_control,status,verification
-U-001,mark,Menu-bar mark,First run,No events yet or setup unfinished,CadenceUI/Mark/MarkSpecimen.swift; Mark/MarkForm.swift,4.1,Tray icon asset M01 (faint ring lilac dot),NOT_STARTED,24-state icon sheet compared to the macOS snapshot
-U-002,mark,Menu-bar mark,First sync running,A backfill import is running,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M02 (dotted ring water history),NOT_STARTED,Icon sheet comparison
-U-003,mark,Menu-bar mark,Still learning,Under 10 counted workdays,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M03,NOT_STARTED,Icon sheet comparison
-U-004,mark,Menu-bar mark,Morning not planned,Workday nothing planned nothing logged,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M04 (amber dot breathes),NOT_STARTED,Icon sheet comparison plus breathe timing
-U-005,mark,Menu-bar mark,Planned not started,Plan set nothing logged,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M05,NOT_STARTED,Icon sheet comparison
-U-006,mark,Menu-bar mark,In rhythm,Inside usual by now,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M06,NOT_STARTED,Icon sheet comparison
-U-007,mark,Menu-bar mark,More than usual,Above usual by now,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M07,NOT_STARTED,Icon sheet comparison
-U-008,mark,Menu-bar mark,Fewer than usual,Below usual by now,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M08,NOT_STARTED,Icon sheet comparison
-U-009,mark,Menu-bar mark,Plan settled,Every planned task resolved not sealed,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M09,NOT_STARTED,Icon sheet comparison
-U-010,mark,Menu-bar mark,Wrap-up due,Wrap-up reminder passed not sealed,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M10 (notch breathes),NOT_STARTED,Icon sheet comparison
-U-011,mark,Menu-bar mark,Sealed,Sealed with nothing after the seal,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M11 (solid disc),NOT_STARTED,Icon sheet comparison
-U-012,mark,Menu-bar mark,Edited after wrap-up,Sealed and an entry arrived after,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M12,NOT_STARTED,Icon sheet comparison
-U-013,mark,Menu-bar mark,Yesterday still open,Last workday unsealed inside grace,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M13,NOT_STARTED,Icon sheet comparison
-U-014,mark,Menu-bar mark,A day closed unsealed,Grace closed without a seal,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M14,NOT_STARTED,Icon sheet comparison
-U-015,mark,Menu-bar mark,On call,Inside an on-call range,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M15 (ears),NOT_STARTED,Icon sheet comparison
-U-016,mark,Menu-bar mark,On leave,Declared planned leave,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M16,NOT_STARTED,Icon sheet comparison
-U-017,mark,Menu-bar mark,Off sick,Declared unplanned leave,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M17,NOT_STARTED,Icon sheet comparison
-U-018,mark,Menu-bar mark,Holiday,A declared holiday,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M18,NOT_STARTED,Icon sheet comparison
-U-019,mark,Menu-bar mark,Weekend,Not a workday,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M19,NOT_STARTED,Icon sheet comparison
-U-020,mark,Menu-bar mark,Capture paused,User paused capture,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M20 (open top),NOT_STARTED,Icon sheet comparison
-U-021,mark,Menu-bar mark,A source is behind,A collector failed three runs,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M21 (broken ring),NOT_STARTED,Icon sheet comparison
-U-022,mark,Menu-bar mark,Nothing logged by wrap-up,Wrap-up passed with nothing planned or logged,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M22,NOT_STARTED,Icon sheet comparison
-U-023,mark,Menu-bar mark,Store problem,The store cannot be read or written,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M23 (red bang),NOT_STARTED,Icon sheet comparison with a corrupt store
-U-024,mark,Menu-bar mark,Discreet mode,Discreet mode on,CadenceUI/Mark/MarkForm.swift (discreet),4.1,Tray icon asset M24 (ring only),NOT_STARTED,Icon sheet comparison
-U-025,mark,Menu-bar mark,Hover,Pending pointer over the icon,CadenceApp/StatusItemController.swift,4.1,Shell_NotifyIcon hover plus tooltip,NOT_STARTED,Pointer automation reads the tooltip text
-U-026,mark,Menu-bar mark,Right-click menu,Pending right click,CadenceApp/StatusItemController.swift,4.1,Native context menu with the same nine items,NOT_STARTED,UI automation opens and invokes each item
-U-027,mark,Menu-bar mark,Attention breathe,Amber part breathes 3 times 1.6 s each,CadenceUI/Mark/MarkRenderer.swift,4.1,Frame animation on the tray icon,NOT_STARTED,Frame capture over 5 s shows three breaths and then a hold
-U-028,mark,Menu-bar mark,Increase contrast,Windows high contrast on,CadenceUI/Mark/MarkRenderer.swift,4.1,Alternate icon set with full ink ring,NOT_STARTED,High contrast run captures all 24 marks
-U-029,panel,Panel,First run,No plan yet,CadenceUI/Panel/PanelContent.swift,4.2,Panel with Finish setting up,NOT_STARTED,Panel state capture plus data assertion
-U-030,panel,Panel,Morning with no plan,Carried tasks exist,CadenceUI/Panel/PanelContent.swift,4.2,Plan area shows carried tasks; action Plan your day,NOT_STARTED,Panel state capture
-U-031,panel,Panel,Yesterday still open,Last workday unsealed,CadenceUI/Panel/PanelContent.swift,4.2,Note plus action Plan today,NOT_STARTED,Panel state capture
-U-032,panel,Panel,In rhythm,Plan and entries present,CadenceUI/Panel/PanelContent.swift,4.2,Live plan; no action,NOT_STARTED,Panel state capture
-U-033,panel,Panel,Wrap-up due,Reminder passed with open tasks,CadenceUI/Panel/PanelContent.swift,4.2,Action Wrap up with the open count,NOT_STARTED,Panel state capture
-U-034,panel,Panel,Nothing logged by wrap-up,Reminder passed with nothing logged,CadenceUI/Panel/PanelContent.swift,4.2,Action Seal as empty,NOT_STARTED,Panel state capture
-U-035,panel,Panel,Sealed,Day sealed,CadenceUI/Panel/PanelContent.swift,4.2,Plan sealed read only; action See last week's recap,NOT_STARTED,Panel state capture
-U-036,panel,Panel,Day off,Leave sick holiday or weekend,CadenceUI/Panel/PanelContent.swift,4.2,Enjoy the day with Working after all,NOT_STARTED,Panel state capture
-U-037,panel,Panel,Capture paused,Paused,CadenceUI/Panel/PanelContent.swift,4.2,Resume row above the plan,NOT_STARTED,Panel state capture
-U-038,panel,Panel,A source is behind,Collector behind,CadenceUI/Panel/PanelContent.swift,4.2,Last sync row above the plan,NOT_STARTED,Panel state capture
-U-039,panel,Panel,Store problem,Store unreadable,CadenceUI/Panel/PanelContent.swift,4.2,Log field off with the reason and Open Cadence,NOT_STARTED,Panel state capture with a corrupt store
-U-040,panel,Panel,Tick a task,Task ticked in the panel,CadenceUI/Panel/PanelView.swift,4.2,Logged n of m with 4 s undo in the count,NOT_STARTED,UI automation ticks and undoes
-U-041,panel,Panel,Keyboard operation,Panel focused,CadenceUI/Panel/PanelView.swift,4.2,Up Down Space Ctrl+Enter Ctrl+O Esc,NOT_STARTED,Keyboard automation per key
-U-042,capture,Capture bar,Empty line,Return with no text,CadenceUI/Capture/CaptureBarView.swift,4.3,Inline warning Write a few words first,NOT_STARTED,UI automation
-U-043,capture,Capture bar,Chips while typing,Ticket kind time duration tag recognised,CadenceUI/Capture/CaptureBarView.swift,4.3,Chip strip driven by the core parser,NOT_STARTED,Parsed chips compared to the core result for 30 lines
-U-044,capture,Capture bar,Save,Return on a valid line,CadenceUI/Capture/CaptureBarView.swift,4.3,Saves origin self and closes,NOT_STARTED,Store assertion after save
-U-045,capture,Capture bar,Save and keep open,Ctrl+Enter,CadenceUI/Capture/CaptureBarView.swift,4.3,Second save in the same bar,NOT_STARTED,Two entries written
-U-046,capture,Capture bar,Recall last entry,Up on an empty field,CadenceUI/Capture/CaptureBarView.swift,4.3,Previous entry loaded for edit,NOT_STARTED,UI automation
-U-047,capture,Capture bar,Duplicate offer,Line matches a collected entry,CadenceUI/Capture/CaptureBarView.swift,4.3,Link them or Log separately,NOT_STARTED,Seeded duplicate shows both actions; each path asserted
-U-048,capture,Quick note,Kind preset to note,Ctrl+Alt+N,CadenceUI/Capture/CaptureBarModel.swift,4.8,Hotkey opens the bar with note selected,NOT_STARTED,Hotkey automation
-U-049,sheet,Plan sheet,Carried suggested and added groups,Plan sheet open,CadenceUI/Sheets/PlanSheet.swift,4.4,ContentDialog with three tickable groups,NOT_STARTED,UI automation plus plan.added count
-U-050,sheet,Plan sheet,Usual plan size note,Enough history exists,CadenceUI/Sheets/PlanSheet.swift,4.4,Note line from the core,NOT_STARTED,Text compared to core output
-U-051,sheet,Plan sheet,Not working today,Leave sick or holiday chosen,CadenceUI/Sheets/PlanSheet.swift,4.4,Same three options,NOT_STARTED,Day kind asserted
-U-052,sheet,Wrap-up,Step 1 each open task,Sheet open,CadenceUI/Sheets/WrapUpSheet.swift,4.5,Done Move Drop with reason chips,NOT_STARTED,Each choice asserted with its event
-U-053,sheet,Wrap-up,Step 2 signals,After step 1,CadenceUI/Sheets/WrapUpSheet.swift,4.5,Four signal tiles with counts,NOT_STARTED,Tile counts written to the ledger
-U-054,sheet,Wrap-up,Step 3 seal and stand-up,After step 2,CadenceUI/Sheets/WrapUpSheet.swift,4.5,Preview Copy stand-up and seal or Seal only,NOT_STARTED,Seal event plus clipboard text with witness
-U-055,sheet,Wrap-up,Yesterday inside grace,Grace window open,CadenceUI/Sheets/WrapUpSheet.swift,4.5,Same sheet with the next-morning note,NOT_STARTED,Seal lands on the earlier day
-U-056,sheet,Wrap-up,Sealing animation,Seal pressed,CadenceUI/Sheets/SealingView.swift,4.5,Sweep 1.4 s with a reduce-motion end state,NOT_STARTED,Frame capture
-U-057,today,Today hero,First run,No events,CadenceUI/Window/Today/TodayHero.swift,5.2,Hero in the lilac world with the hello pose,NOT_STARTED,Screenshot plus state assertion
-U-058,today,Today hero,First sync running,Backfill in progress,CadenceUI/Window/Today/TodayHero.swift,5.2,Progress dots toward 20 workdays,NOT_STARTED,Screenshot plus progress value
-U-059,today,Today hero,Still learning,Under 10 counted workdays,CadenceUI/Window/Today/TodayHero.swift,5.2,Progress dots toward 10,NOT_STARTED,Screenshot
-U-060,today,Today hero,Morning,Workday not planned,CadenceUI/Window/Today/TodayHero.swift,5.2,Butter world stretch then ponder pose,NOT_STARTED,Screenshot
-U-061,today,Today hero,Planned,Plan set nothing logged,CadenceUI/Window/Today/TodayHero.swift,5.2,Butter world clipboard pose,NOT_STARTED,Screenshot
-U-062,today,Today hero,In rhythm,Inside usual,CadenceUI/Window/Today/TodayHero.swift,5.2,Coral world walk pose,NOT_STARTED,Screenshot
-U-063,today,Today hero,More than usual,Above usual,CadenceUI/Window/Today/TodayHero.swift,5.2,Brisk pose and bubbles,NOT_STARTED,Screenshot
-U-064,today,Today hero,Fewer than usual,Below usual,CadenceUI/Window/Today/TodayHero.swift,5.2,Sage world mug then lantern,NOT_STARTED,Screenshot
-U-065,today,Today hero,Plan settled,All planned resolved,CadenceUI/Window/Today/TodayHero.swift,5.2,Mint world tada pose,NOT_STARTED,Screenshot
-U-066,today,Today hero,Wrap-up due,Reminder passed,CadenceUI/Window/Today/TodayHero.swift,5.2,Rose world bell pose,NOT_STARTED,Screenshot
-U-067,today,Today hero,Sealed,Day sealed,CadenceUI/Window/Today/TodayHero.swift,5.2,Forest world sleep pose,NOT_STARTED,Screenshot
-U-068,today,Today hero,Edited after wrap-up,Late entry after seal,CadenceUI/Window/Today/TodayHero.swift,5.2,Forest world peek pose,NOT_STARTED,Screenshot
-U-069,today,Today hero,Yesterday still open,Grace open,CadenceUI/Window/Today/TodayHero.swift,5.2,Plum world lookback pose,NOT_STARTED,Screenshot
-U-070,today,Today hero,Closed unsealed,Grace closed,CadenceUI/Window/Today/TodayHero.swift,5.2,Plum world scratch pose,NOT_STARTED,Screenshot
-U-071,today,Today hero,On call,On-call range,CadenceUI/Window/Today/TodayHero.swift,5.2,Teal world headset pose,NOT_STARTED,Screenshot
-U-072,today,Today hero,On leave,Planned leave,CadenceUI/Window/Today/TodayHero.swift,5.2,Sky world lounge pose,NOT_STARTED,Screenshot
-U-073,today,Today hero,Off sick,Unplanned leave,CadenceUI/Window/Today/TodayHero.swift,5.2,Sky world sick pose,NOT_STARTED,Screenshot
-U-074,today,Today hero,Holiday,Holiday,CadenceUI/Window/Today/TodayHero.swift,5.2,Sky world party pose,NOT_STARTED,Screenshot
-U-075,today,Today hero,Weekend,Not a workday,CadenceUI/Window/Today/TodayHero.swift,5.2,Sage world read pose,NOT_STARTED,Screenshot
-U-076,today,Today hero,Capture paused,Paused,CadenceUI/Window/Today/TodayHero.swift,5.2,Stone world meditate pose,NOT_STARTED,Screenshot
-U-077,today,Today hero,A source is behind,Collector behind,CadenceUI/Window/Today/TodayHero.swift,5.2,Stone world lookout pose,NOT_STARTED,Screenshot
-U-078,today,Today hero,Nothing logged,Reminder passed with nothing logged,CadenceUI/Window/Today/TodayHero.swift,5.2,Stone world shrug pose,NOT_STARTED,Screenshot
-U-079,today,Today hero,Store problem,Store unreadable,CadenceUI/Window/Today/TodayHero.swift,5.2,Ink world worried pose,NOT_STARTED,Screenshot with a corrupt store
-U-080,today,Today cards,Plan card with tickable rows,Plan exists,CadenceUI/Window/Today/TodayCards.swift,4.6,Plan card with 40 px rows,NOT_STARTED,UI automation ticks a row
-U-081,today,Today cards,Delivery reviews day length cards,Entries exist,CadenceUI/Window/Today/TodayCards.swift,4.6,Metric cards in the fixed slot order,NOT_STARTED,Screenshot plus numbers from the core
-U-082,today,Today cards,Beyond the plan card,Unplanned work logged,CadenceUI/Window/Today/TodayCards.swift,4.6,Same card layout,NOT_STARTED,Screenshot
-U-083,today,Today cards,Found today card,Collected proposals exist,CadenceUI/Window/Today/TodayCards.swift,4.6,Accept adjust dismiss inline,NOT_STARTED,Accept changes the entry status
-U-084,today,Today cards,Log something field,Always on a workday,CadenceUI/Window/Today/TodayInput.swift,4.6,Field with the same parser,NOT_STARTED,Save assertion
-U-085,today,Today band,Rhythm band with usual range,Enough history,CadenceUI/Window/Today/TodayBandView.swift,5.1,Band chart with a table twin,NOT_STARTED,Screenshot plus table values
-U-086,today,Today layout,Compact below 480,Window narrow,CadenceUI/Window/Today/TodayGeometry.swift,6.4,Text wraps and Tempo steps aside,NOT_STARTED,Layout test at 480 and 479
-U-087,today,Today layout,Three designed widths,Window resized,CadenceUI/Window/WindowRoot.swift,4.6,Full 900 and 680 layouts,NOT_STARTED,Screenshot at each width
-U-088,log,Log,Day groups newest first,Entries exist,CadenceUI/Log/LogView.swift,4.6,Grouped list,NOT_STARTED,Screenshot plus ordering assertion
-U-089,log,Log,Search over titles tickets notes,Query typed,CadenceUI/Log/LogModel.swift,4.6,Search field with the same matching,NOT_STARTED,Query automation
-U-090,log,Log,Filter chips by kind and origin,Filter chosen,CadenceUI/Log/LogFilter.swift,4.6,Chips,NOT_STARTED,Filter result counts
-U-091,log,Log,Nothing matches,Filter excludes all,CadenceUI/Log/LogView.swift,4.6,Empty state with Clear filters,NOT_STARTED,UI automation
-U-092,log,Log,Entry detail with version history,Entry opened,CadenceUI/Log/LogDetailCard.swift,4.6,Detail with every version and its actor,NOT_STARTED,History compared to the event list
-U-093,log,Log,After wrap-up mark,Late entry,CadenceUI/Log/AfterWrapUpMark.swift,4.6,Late badge,NOT_STARTED,Screenshot
-U-094,log,Log,Discreet naming,Discreet mode on,CadenceUI/Log/LogParts.swift,6.7,Task 1 and Item 1 labels,NOT_STARTED,UI automation
-U-095,inbox,Inbox,Empty,Nothing proposed,CadenceUI/Inbox/InboxView.swift,4.6,Nothing to review,NOT_STARTED,Screenshot
-U-096,inbox,Inbox,Proposals with reasons,Proposals exist,CadenceUI/Inbox/InboxView.swift,4.6,Accept Edit Dismiss and Accept all,NOT_STARTED,Status assertion after each
-U-097,inbox,Inbox,Edit keeps origin,Edit then accept,CadenceUI/Inbox/InboxModel.swift,4.6,Origin unchanged,NOT_STARTED,Store assertion
-U-098,insights,Insights,Forming state,Under 15 workdays,CadenceUI/Insights/InsightsView.swift,5.4,Your patterns are still forming,NOT_STARTED,Screenshot
-U-099,insights,Insights,Plan chapter,Range with plan data,CadenceUI/Insights/InsightsModel.swift,5.4,Chapter with plan weeks chart and table,NOT_STARTED,Values from the core
-U-100,insights,Insights,Streak chapter,Streak data,CadenceUI/Insights/InsightsModel.swift,5.4,Streak road chart,NOT_STARTED,Values from the core
-U-101,insights,Insights,Consistency chapter,Range data,CadenceUI/Insights/InsightsModel.swift,5.4,Calendar of closed days,NOT_STARTED,Screenshot
-U-102,insights,Insights,Delivery chapter,Merged PRs exist,CadenceUI/Insights/InsightsModel.swift,5.4,Split bar assigned self started,NOT_STARTED,Screenshot
-U-103,insights,Insights,Reviews chapter,Reviews exist,CadenceUI/Insights/InsightsModel.swift,5.4,Week bars on one baseline,NOT_STARTED,Screenshot
-U-104,insights,Insights,Beyond the plan chapter,Unplanned work exists,CadenceUI/Insights/InsightsModel.swift,5.4,Strata chart,NOT_STARTED,Screenshot
-U-105,insights,Insights,Slipped chapter,Slips exist,CadenceUI/Insights/InsightsModel.swift,5.4,Reason bars,NOT_STARTED,Screenshot
-U-106,insights,Insights,Day shape chapter,Presence data,CadenceUI/Insights/DayShapeChart.swift,5.4,First and last activity by weekday,NOT_STARTED,Screenshot
-U-107,insights,Insights,AI chapter,AI sources exist,CadenceUI/Insights/InsightsModel.swift,5.4,Count tiles with source labels,NOT_STARTED,Screenshot
-U-108,insights,Insights,Range switch week month cycle,User picks a range,CadenceUI/Insights/InsightsView.swift,5.4,Segment control,NOT_STARTED,Values change with the range
-U-109,insights,Insights,Table twin,Show table pressed,CadenceUI/Insights/InsightsView.swift,6.7,Table under each chart,NOT_STARTED,UI automation
-U-110,recap,Recap,Frame 1 week headline,Recap opened,CadenceUI/Recap/Recap.swift,5.5,Story frame with pose,NOT_STARTED,Text compared to the core findings
-U-111,recap,Recap,Frame 2 plan share,Next,CadenceUI/Recap/Recap.swift,5.5,Story frame,NOT_STARTED,Text comparison
-U-112,recap,Recap,Frame 3 shipped things,Next,CadenceUI/Recap/Recap.swift,5.5,Story frame,NOT_STARTED,Text comparison
-U-113,recap,Recap,Frame 4 people,Next,CadenceUI/Recap/Recap.swift,5.5,Story frame,NOT_STARTED,Text comparison
-U-114,recap,Recap,Frame 5 AI,Next,CadenceUI/Recap/Recap.swift,5.5,Story frame,NOT_STARTED,Text comparison
-U-115,recap,Recap,Month cycle and since 1:1,Range chosen,CadenceUI/Recap/RecapModel.swift,5.5,Same frames for the range,NOT_STARTED,Text comparison
-U-116,recap,Recap,Earlier recaps,History exists,CadenceUI/Recap/RecapView.swift,5.5,List of earlier recaps,NOT_STARTED,Screenshot
-U-117,proof,Proof,Range presets,Proof opened,CadenceUI/Proof/ProofView.swift,4.6,Preset bar with custom range,NOT_STARTED,Export range assertion
-U-118,proof,Proof,Coverage and inclusion,Range chosen,CadenceUI/Proof/ProofView.swift,12.1,What is included under each export policy,NOT_STARTED,Counts compared to the exported file
-U-119,proof,Proof,Manager preview,Range chosen,CadenceUI/Proof/ProofModel.swift,12.1,What your manager sees,NOT_STARTED,Screenshot
-U-120,proof,Proof,Export and check,Export pressed,CadenceUI/Proof/ProofView.swift,12.1,Writes the file and verifies it,NOT_STARTED,Python verifier on the written file
-U-121,proof,Proof,Witness codes,Stand-up copied,CadenceUI/Proof/ProofView.swift,12.1,List of witness codes with dates,NOT_STARTED,Compared to witness.checkpoint events
-U-122,proof,Proof,Check a file,File chosen,CadenceUI/Proof/ProofReader.swift,12.1,Verification result with the failing check named,NOT_STARTED,Feed the 23 tampered fixtures
-U-123,settings,Settings,General pane,Settings opened,CadenceUI/Settings/SettingsView.swift,4.6,Pane with the same rows,NOT_STARTED,Each row changes config
-U-124,settings,Settings,Reminders pane,Reminders,CadenceUI/Settings/SettingsRows.swift,4.7,Time chips and Add time,NOT_STARTED,Schedule assertion
-U-125,settings,Settings,Capture pane,Capture,CadenceUI/Settings/SettingsRows.swift,4.6,Sound level and hotkey recorder,NOT_STARTED,Config assertion
-U-126,settings,Settings,Sources pane,Sources,CadenceUI/Settings/SourceRowView.swift,4.6,Collector list with command last run approve run now,NOT_STARTED,Approve and run a real collector
-U-127,settings,Settings,Source sheet,Details pressed,CadenceUI/Settings/SettingsSheets.swift,4.6,Exact argv and env keys,NOT_STARTED,Compared to config
-U-128,settings,Settings,Tickets pane,Tickets,CadenceUI/Settings/SettingsRows.swift,4.6,Pattern window self-initiated and link template,NOT_STARTED,Classifier test after edit
-U-129,settings,Settings,Privacy pane,Privacy,CadenceUI/Settings/SettingsRows.swift,13,Notification titles export spans aliases,NOT_STARTED,Config assertion
-U-130,settings,Settings,Data pane,Data,CadenceUI/Settings/SettingsRows.swift,7.4,Store path backup list restore export delete,NOT_STARTED,Restore from a backup file
-U-131,settings,Settings,Restore sheet,Restore pressed,CadenceUI/Settings/SettingsSheets.swift,7.4,Backup picker with confirmation,NOT_STARTED,Restore and verify
-U-132,settings,Settings,About pane,About,CadenceUI/Settings/EntitlementReader.swift,4.6,Version plus Network calls by this app None,NOT_STARTED,Text matches the real isolation method
-U-133,settings,Settings,Hotkey recorder,Shortcut field focused,CadenceUI/Settings/HotkeyRecorder.swift,4.8,Records a chord and warns on a clash,NOT_STARTED,Clash with a taken chord is refused
-U-134,firstrun,First run,Welcome,First launch,CadenceUI/FirstRun/FirstRunView.swift,4.6,Step 1 with the lilac world,NOT_STARTED,Screenshot
-U-135,firstrun,First run,Your data,Next,CadenceUI/FirstRun/FirstRunView.swift,4.6,Store location and disk encryption state,NOT_STARTED,Shows BitLocker state
-U-136,firstrun,First run,GitHub,Next,CadenceUI/FirstRun/FirstRunView.swift,4.6,Exact command with approve or skip,NOT_STARTED,Approval writes the digest
-U-137,firstrun,First run,Claude Code,Next,CadenceUI/FirstRun/FirstRunView.swift,4.6,setup claude-code with apply or skip,NOT_STARTED,Merge with backup verified
-U-138,firstrun,First run,History,Next,CadenceUI/FirstRun/FirstRunView.swift,4.6,Import with backfilled label or skip,NOT_STARTED,Import writes backfilled entries
-U-139,firstrun,First run,Permissions,Next,CadenceUI/FirstRun/FirstRunView.swift,4.6,Start at login and reminders,NOT_STARTED,Task registered
-U-140,notify,Notifications,Plan reminder,Day start plus 2 minutes,CadenceUI/Store/NotificationPlan.swift,4.7,Toast with Plan now In 30 min Skip today,NOT_STARTED,Action automation
-U-141,notify,Notifications,Wrap-up reminder,17:30 default,CadenceUI/Store/NotificationPlan.swift,4.7,Toast with Wrap up In 30 min,NOT_STARTED,Action automation
-U-142,notify,Notifications,Source behind,Three failures in a row,CadenceUI/Store/NotificationPlan.swift,4.7,Toast with Open Sources,NOT_STARTED,Simulated failures produce one toast
-U-143,notify,Notifications,Inbox arrival,Proposal exists,CadenceUI/Store/NotificationPlan.swift,4.7,Toast with the count only,NOT_STARTED,Payload has no titles
-U-144,failure,Failure surfaces,Store busy past 3 s,Write blocked,CadenceUI/Window/IssueBanner.swift; Store/DayState.swift,4.6,Card with Try again and Copy my text,NOT_STARTED,Fault injection
-U-145,failure,Failure surfaces,Store denied or unreadable,Permission failure,CadenceUI/Window/IssueBanner.swift,4.6,Card with Show the folder and Run doctor,NOT_STARTED,Fault injection
-U-146,failure,Failure surfaces,Schema newer than the app,Newer store,CadenceUI/Window/IssueBanner.swift,4.6,Card that refuses to write,NOT_STARTED,Open a v2 store
-U-147,failure,Failure surfaces,Disk full,Write fails with no space,CadenceUI/Window/IssueBanner.swift,4.6,Card with Try again and Copy my text,NOT_STARTED,Fault injection
-U-148,failure,Failure surfaces,Corrupt store or broken chain,Integrity check fails,CadenceUI/Window/IssueBanner.swift,4.6,Card with Restore from backup,NOT_STARTED,Corrupt a copy and open it
-U-149,failure,Failure surfaces,Collector failing,Three failures,CadenceUI/Window/IssueBanner.swift,4.6,Banner naming the source,NOT_STARTED,Simulated failures
-U-150,failure,Failure surfaces,Notifications denied,User denied toasts,CadenceUI/Window/IssueBanner.swift,4.6,Banner that the mark still shows wrap-up,NOT_STARTED,Deny then assert
-U-151,state,Loading states,Reads under 100 ms,Any fast read,CadenceUI/Insights/Skeleton.swift; Window/SectionPlaceholder.swift,6.5,No spinner; content appears,NOT_STARTED,Timing assertion
-U-152,state,Loading states,Reads over 100 ms,Slow read,CadenceUI/Insights/Skeleton.swift,6.5,Skeleton lines,NOT_STARTED,Fault injection with a slow store
-U-153,state,Empty states,Empty log and empty inbox,No data,CadenceUI/Log/LogView.swift; Inbox/InboxView.swift,6.6,Same copy as macOS,NOT_STARTED,Screenshot
-U-154,state,Discreet mode,Whole app,Discreet on,CadenceUI/Store/AppState.swift,6.7,Titles Task 1 keys hidden Tempo hidden mark ring only,NOT_STARTED,UI automation across screens
+id,surface,screen,state,when_it_shows,mac_source,spec,windows_control,status,verification,frontend_id
+CORE-UI-001,mark,Menu-bar mark,First run,No events yet or setup unfinished,CadenceUI/Mark/MarkSpecimen.swift; Mark/MarkForm.swift,4.1,Tray icon asset M01 (faint ring lilac dot),NOT_STARTED,24-state icon sheet compared to the macOS snapshot,MARK-01
+CORE-UI-002,mark,Menu-bar mark,First sync running,A backfill import is running,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M02 (dotted ring water history),NOT_STARTED,Icon sheet comparison,MARK-02
+CORE-UI-003,mark,Menu-bar mark,Still learning,Under 10 counted workdays,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M03,NOT_STARTED,Icon sheet comparison,MARK-03
+CORE-UI-004,mark,Menu-bar mark,Morning not planned,Workday nothing planned nothing logged,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M04 (amber dot breathes),NOT_STARTED,Icon sheet comparison plus breathe timing,MARK-04
+CORE-UI-005,mark,Menu-bar mark,Planned not started,Plan set nothing logged,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M05,NOT_STARTED,Icon sheet comparison,MARK-05
+CORE-UI-006,mark,Menu-bar mark,In rhythm,Inside usual by now,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M06,NOT_STARTED,Icon sheet comparison,MARK-06
+CORE-UI-007,mark,Menu-bar mark,More than usual,Above usual by now,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M07,NOT_STARTED,Icon sheet comparison,MARK-07
+CORE-UI-008,mark,Menu-bar mark,Fewer than usual,Below usual by now,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M08,NOT_STARTED,Icon sheet comparison,MARK-08
+CORE-UI-009,mark,Menu-bar mark,Plan settled,Every planned task resolved not sealed,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M09,NOT_STARTED,Icon sheet comparison,MARK-09
+CORE-UI-010,mark,Menu-bar mark,Wrap-up due,Wrap-up reminder passed not sealed,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M10 (notch breathes),NOT_STARTED,Icon sheet comparison,MARK-10
+CORE-UI-011,mark,Menu-bar mark,Sealed,Sealed with nothing after the seal,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M11 (solid disc),NOT_STARTED,Icon sheet comparison,MARK-11
+CORE-UI-012,mark,Menu-bar mark,Edited after wrap-up,Sealed and an entry arrived after,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M12,NOT_STARTED,Icon sheet comparison,MARK-12
+CORE-UI-013,mark,Menu-bar mark,Yesterday still open,Last workday unsealed inside grace,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M13,NOT_STARTED,Icon sheet comparison,MARK-13
+CORE-UI-014,mark,Menu-bar mark,A day closed unsealed,Grace closed without a seal,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M14,NOT_STARTED,Icon sheet comparison,MARK-14
+CORE-UI-015,mark,Menu-bar mark,On call,Inside an on-call range,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M15 (ears),NOT_STARTED,Icon sheet comparison,MARK-15
+CORE-UI-016,mark,Menu-bar mark,On leave,Declared planned leave,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M16,NOT_STARTED,Icon sheet comparison,MARK-16
+CORE-UI-017,mark,Menu-bar mark,Off sick,Declared unplanned leave,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M17,NOT_STARTED,Icon sheet comparison,MARK-17
+CORE-UI-018,mark,Menu-bar mark,Holiday,A declared holiday,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M18,NOT_STARTED,Icon sheet comparison,MARK-18
+CORE-UI-019,mark,Menu-bar mark,Weekend,Not a workday,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M19,NOT_STARTED,Icon sheet comparison,MARK-19
+CORE-UI-020,mark,Menu-bar mark,Capture paused,User paused capture,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M20 (open top),NOT_STARTED,Icon sheet comparison,MARK-20
+CORE-UI-021,mark,Menu-bar mark,A source is behind,A collector failed three runs,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M21 (broken ring),NOT_STARTED,Icon sheet comparison,MARK-21
+CORE-UI-022,mark,Menu-bar mark,Nothing logged by wrap-up,Wrap-up passed with nothing planned or logged,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M22,NOT_STARTED,Icon sheet comparison,MARK-22
+CORE-UI-023,mark,Menu-bar mark,Store problem,The store cannot be read or written,CadenceUI/Mark/MarkSpecimen.swift,4.1,Tray icon asset M23 (red bang),NOT_STARTED,Icon sheet comparison with a corrupt store,MARK-23
+CORE-UI-024,mark,Menu-bar mark,Discreet mode,Discreet mode on,CadenceUI/Mark/MarkForm.swift (discreet),4.1,Tray icon asset M24 (ring only),NOT_STARTED,Icon sheet comparison,MARK-24
+CORE-UI-025,mark,Menu-bar mark,Hover,Pending pointer over the icon,CadenceApp/StatusItemController.swift,4.1,Shell_NotifyIcon hover plus tooltip,NOT_STARTED,Pointer automation reads the tooltip text,
+CORE-UI-026,mark,Menu-bar mark,Right-click menu,Pending right click,CadenceApp/StatusItemController.swift,4.1,Native context menu with the same nine items,NOT_STARTED,UI automation opens and invokes each item,
+CORE-UI-027,mark,Menu-bar mark,Attention breathe,Amber part breathes 3 times 1.6 s each,CadenceUI/Mark/MarkRenderer.swift,4.1,Frame animation on the tray icon,NOT_STARTED,Frame capture over 5 s shows three breaths and then a hold,
+CORE-UI-028,mark,Menu-bar mark,Increase contrast,Windows high contrast on,CadenceUI/Mark/MarkRenderer.swift,4.1,Alternate icon set with full ink ring,NOT_STARTED,High contrast run captures all 24 marks,
+CORE-UI-029,panel,Panel,First run,No plan yet,CadenceUI/Panel/PanelContent.swift,4.2,Panel with Finish setting up,NOT_STARTED,Panel state capture plus data assertion,
+CORE-UI-030,panel,Panel,Morning with no plan,Carried tasks exist,CadenceUI/Panel/PanelContent.swift,4.2,Plan area shows carried tasks; action Plan your day,NOT_STARTED,Panel state capture,
+CORE-UI-031,panel,Panel,Yesterday still open,Last workday unsealed,CadenceUI/Panel/PanelContent.swift,4.2,Note plus action Plan today,NOT_STARTED,Panel state capture,
+CORE-UI-032,panel,Panel,In rhythm,Plan and entries present,CadenceUI/Panel/PanelContent.swift,4.2,Live plan; no action,NOT_STARTED,Panel state capture,
+CORE-UI-033,panel,Panel,Wrap-up due,Reminder passed with open tasks,CadenceUI/Panel/PanelContent.swift,4.2,Action Wrap up with the open count,NOT_STARTED,Panel state capture,
+CORE-UI-034,panel,Panel,Nothing logged by wrap-up,Reminder passed with nothing logged,CadenceUI/Panel/PanelContent.swift,4.2,Action Seal as empty,NOT_STARTED,Panel state capture,
+CORE-UI-035,panel,Panel,Sealed,Day sealed,CadenceUI/Panel/PanelContent.swift,4.2,Plan sealed read only; action See last week's recap,NOT_STARTED,Panel state capture,
+CORE-UI-036,panel,Panel,Day off,Leave sick holiday or weekend,CadenceUI/Panel/PanelContent.swift,4.2,Enjoy the day with Working after all,NOT_STARTED,Panel state capture,
+CORE-UI-037,panel,Panel,Capture paused,Paused,CadenceUI/Panel/PanelContent.swift,4.2,Resume row above the plan,NOT_STARTED,Panel state capture,
+CORE-UI-038,panel,Panel,A source is behind,Collector behind,CadenceUI/Panel/PanelContent.swift,4.2,Last sync row above the plan,NOT_STARTED,Panel state capture,
+CORE-UI-039,panel,Panel,Store problem,Store unreadable,CadenceUI/Panel/PanelContent.swift,4.2,Log field off with the reason and Open Cadence,NOT_STARTED,Panel state capture with a corrupt store,
+CORE-UI-040,panel,Panel,Tick a task,Task ticked in the panel,CadenceUI/Panel/PanelView.swift,4.2,Logged n of m with 4 s undo in the count,NOT_STARTED,UI automation ticks and undoes,
+CORE-UI-041,panel,Panel,Keyboard operation,Panel focused,CadenceUI/Panel/PanelView.swift,4.2,Up Down Space Ctrl+Enter Ctrl+O Esc,NOT_STARTED,Keyboard automation per key,
+CORE-UI-042,capture,Capture bar,Empty line,Return with no text,CadenceUI/Capture/CaptureBarView.swift,4.3,Inline warning Write a few words first,NOT_STARTED,UI automation,
+CORE-UI-043,capture,Capture bar,Chips while typing,Ticket kind time duration tag recognised,CadenceUI/Capture/CaptureBarView.swift,4.3,Chip strip driven by the core parser,NOT_STARTED,Parsed chips compared to the core result for 30 lines,
+CORE-UI-044,capture,Capture bar,Save,Return on a valid line,CadenceUI/Capture/CaptureBarView.swift,4.3,Saves origin self and closes,NOT_STARTED,Store assertion after save,
+CORE-UI-045,capture,Capture bar,Save and keep open,Ctrl+Enter,CadenceUI/Capture/CaptureBarView.swift,4.3,Second save in the same bar,NOT_STARTED,Two entries written,
+CORE-UI-046,capture,Capture bar,Recall last entry,Up on an empty field,CadenceUI/Capture/CaptureBarView.swift,4.3,Previous entry loaded for edit,NOT_STARTED,UI automation,
+CORE-UI-047,capture,Capture bar,Duplicate offer,Line matches a collected entry,CadenceUI/Capture/CaptureBarView.swift,4.3,Link them or Log separately,NOT_STARTED,Seeded duplicate shows both actions; each path asserted,UI-CAP-10
+CORE-UI-048,capture,Quick note,Kind preset to note,Ctrl+Alt+N,CadenceUI/Capture/CaptureBarModel.swift,4.8,Hotkey opens the bar with note selected,NOT_STARTED,Hotkey automation,
+CORE-UI-049,sheet,Plan sheet,Carried suggested and added groups,Plan sheet open,CadenceUI/Sheets/PlanSheet.swift,4.4,ContentDialog with three tickable groups,NOT_STARTED,UI automation plus plan.added count,
+CORE-UI-050,sheet,Plan sheet,Usual plan size note,Enough history exists,CadenceUI/Sheets/PlanSheet.swift,4.4,Note line from the core,NOT_STARTED,Text compared to core output,
+CORE-UI-051,sheet,Plan sheet,Not working today,Leave sick or holiday chosen,CadenceUI/Sheets/PlanSheet.swift,4.4,Same three options,NOT_STARTED,Day kind asserted,
+CORE-UI-052,sheet,Wrap-up,Step 1 each open task,Sheet open,CadenceUI/Sheets/WrapUpSheet.swift,4.5,Done Move Drop with reason chips,NOT_STARTED,Each choice asserted with its event,
+CORE-UI-053,sheet,Wrap-up,Step 2 signals,After step 1,CadenceUI/Sheets/WrapUpSheet.swift,4.5,Four signal tiles with counts,NOT_STARTED,Tile counts written to the ledger,
+CORE-UI-054,sheet,Wrap-up,Step 3 seal and stand-up,After step 2,CadenceUI/Sheets/WrapUpSheet.swift,4.5,Preview Copy stand-up and seal or Seal only,NOT_STARTED,Seal event plus clipboard text with witness,
+CORE-UI-055,sheet,Wrap-up,Yesterday inside grace,Grace window open,CadenceUI/Sheets/WrapUpSheet.swift,4.5,Same sheet with the next-morning note,NOT_STARTED,Seal lands on the earlier day,
+CORE-UI-056,sheet,Wrap-up,Sealing animation,Seal pressed,CadenceUI/Sheets/SealingView.swift,4.5,Sweep 1.4 s with a reduce-motion end state,NOT_STARTED,Frame capture,
+CORE-UI-057,today,Today hero,First run,No events,CadenceUI/Window/Today/TodayHero.swift,5.2,Hero in the lilac world with the hello pose,NOT_STARTED,Screenshot plus state assertion,
+CORE-UI-058,today,Today hero,First sync running,Backfill in progress,CadenceUI/Window/Today/TodayHero.swift,5.2,Progress dots toward 20 workdays,NOT_STARTED,Screenshot plus progress value,
+CORE-UI-059,today,Today hero,Still learning,Under 10 counted workdays,CadenceUI/Window/Today/TodayHero.swift,5.2,Progress dots toward 10,NOT_STARTED,Screenshot,
+CORE-UI-060,today,Today hero,Morning,Workday not planned,CadenceUI/Window/Today/TodayHero.swift,5.2,Butter world stretch then ponder pose,NOT_STARTED,Screenshot,
+CORE-UI-061,today,Today hero,Planned,Plan set nothing logged,CadenceUI/Window/Today/TodayHero.swift,5.2,Butter world clipboard pose,NOT_STARTED,Screenshot,
+CORE-UI-062,today,Today hero,In rhythm,Inside usual,CadenceUI/Window/Today/TodayHero.swift,5.2,Coral world walk pose,NOT_STARTED,Screenshot,
+CORE-UI-063,today,Today hero,More than usual,Above usual,CadenceUI/Window/Today/TodayHero.swift,5.2,Brisk pose and bubbles,NOT_STARTED,Screenshot,
+CORE-UI-064,today,Today hero,Fewer than usual,Below usual,CadenceUI/Window/Today/TodayHero.swift,5.2,Sage world mug then lantern,NOT_STARTED,Screenshot,
+CORE-UI-065,today,Today hero,Plan settled,All planned resolved,CadenceUI/Window/Today/TodayHero.swift,5.2,Mint world tada pose,NOT_STARTED,Screenshot,
+CORE-UI-066,today,Today hero,Wrap-up due,Reminder passed,CadenceUI/Window/Today/TodayHero.swift,5.2,Rose world bell pose,NOT_STARTED,Screenshot,
+CORE-UI-067,today,Today hero,Sealed,Day sealed,CadenceUI/Window/Today/TodayHero.swift,5.2,Forest world sleep pose,NOT_STARTED,Screenshot,
+CORE-UI-068,today,Today hero,Edited after wrap-up,Late entry after seal,CadenceUI/Window/Today/TodayHero.swift,5.2,Forest world peek pose,NOT_STARTED,Screenshot,
+CORE-UI-069,today,Today hero,Yesterday still open,Grace open,CadenceUI/Window/Today/TodayHero.swift,5.2,Plum world lookback pose,NOT_STARTED,Screenshot,
+CORE-UI-070,today,Today hero,Closed unsealed,Grace closed,CadenceUI/Window/Today/TodayHero.swift,5.2,Plum world scratch pose,NOT_STARTED,Screenshot,
+CORE-UI-071,today,Today hero,On call,On-call range,CadenceUI/Window/Today/TodayHero.swift,5.2,Teal world headset pose,NOT_STARTED,Screenshot,
+CORE-UI-072,today,Today hero,On leave,Planned leave,CadenceUI/Window/Today/TodayHero.swift,5.2,Sky world lounge pose,NOT_STARTED,Screenshot,
+CORE-UI-073,today,Today hero,Off sick,Unplanned leave,CadenceUI/Window/Today/TodayHero.swift,5.2,Sky world sick pose,NOT_STARTED,Screenshot,
+CORE-UI-074,today,Today hero,Holiday,Holiday,CadenceUI/Window/Today/TodayHero.swift,5.2,Sky world party pose,NOT_STARTED,Screenshot,
+CORE-UI-075,today,Today hero,Weekend,Not a workday,CadenceUI/Window/Today/TodayHero.swift,5.2,Sage world read pose,NOT_STARTED,Screenshot,
+CORE-UI-076,today,Today hero,Capture paused,Paused,CadenceUI/Window/Today/TodayHero.swift,5.2,Stone world meditate pose,NOT_STARTED,Screenshot,
+CORE-UI-077,today,Today hero,A source is behind,Collector behind,CadenceUI/Window/Today/TodayHero.swift,5.2,Stone world lookout pose,NOT_STARTED,Screenshot,
+CORE-UI-078,today,Today hero,Nothing logged,Reminder passed with nothing logged,CadenceUI/Window/Today/TodayHero.swift,5.2,Stone world shrug pose,NOT_STARTED,Screenshot,
+CORE-UI-079,today,Today hero,Store problem,Store unreadable,CadenceUI/Window/Today/TodayHero.swift,5.2,Ink world worried pose,NOT_STARTED,Screenshot with a corrupt store,
+CORE-UI-080,today,Today cards,Plan card with tickable rows,Plan exists,CadenceUI/Window/Today/TodayCards.swift,4.6,Plan card with 40 px rows,NOT_STARTED,UI automation ticks a row,
+CORE-UI-081,today,Today cards,Delivery reviews day length cards,Entries exist,CadenceUI/Window/Today/TodayCards.swift,4.6,Metric cards in the fixed slot order,NOT_STARTED,Screenshot plus numbers from the core,
+CORE-UI-082,today,Today cards,Beyond the plan card,Unplanned work logged,CadenceUI/Window/Today/TodayCards.swift,4.6,Same card layout,NOT_STARTED,Screenshot,
+CORE-UI-083,today,Today cards,Found today card,Collected proposals exist,CadenceUI/Window/Today/TodayCards.swift,4.6,Accept adjust dismiss inline,NOT_STARTED,Accept changes the entry status,
+CORE-UI-084,today,Today cards,Log something field,Always on a workday,CadenceUI/Window/Today/TodayInput.swift,4.6,Field with the same parser,NOT_STARTED,Save assertion,
+CORE-UI-085,today,Today band,Rhythm band with usual range,Enough history,CadenceUI/Window/Today/TodayBandView.swift,5.1,Band chart with a table twin,NOT_STARTED,Screenshot plus table values,
+CORE-UI-086,today,Today layout,Compact below 480,Window narrow,CadenceUI/Window/Today/TodayGeometry.swift,6.4,Text wraps and Tempo steps aside,NOT_STARTED,Layout test at 480 and 479,
+CORE-UI-087,today,Today layout,Three designed widths,Window resized,CadenceUI/Window/WindowRoot.swift,4.6,Full 900 and 680 layouts,NOT_STARTED,Screenshot at each width,
+CORE-UI-088,log,Log,Day groups newest first,Entries exist,CadenceUI/Log/LogView.swift,4.6,Grouped list,NOT_STARTED,Screenshot plus ordering assertion,
+CORE-UI-089,log,Log,Search over titles tickets notes,Query typed,CadenceUI/Log/LogModel.swift,4.6,Search field with the same matching,NOT_STARTED,Query automation,
+CORE-UI-090,log,Log,Filter chips by kind and origin,Filter chosen,CadenceUI/Log/LogFilter.swift,4.6,Chips,NOT_STARTED,Filter result counts,
+CORE-UI-091,log,Log,Nothing matches,Filter excludes all,CadenceUI/Log/LogView.swift,4.6,Empty state with Clear filters,NOT_STARTED,UI automation,
+CORE-UI-092,log,Log,Entry detail with version history,Entry opened,CadenceUI/Log/LogDetailCard.swift,4.6,Detail with every version and its actor,NOT_STARTED,History compared to the event list,
+CORE-UI-093,log,Log,After wrap-up mark,Late entry,CadenceUI/Log/AfterWrapUpMark.swift,4.6,Late badge,NOT_STARTED,Screenshot,
+CORE-UI-094,log,Log,Discreet naming,Discreet mode on,CadenceUI/Log/LogParts.swift,6.7,Task 1 and Item 1 labels,NOT_STARTED,UI automation,
+CORE-UI-095,inbox,Inbox,Empty,Nothing proposed,CadenceUI/Inbox/InboxView.swift,4.6,Nothing to review,NOT_STARTED,Screenshot,
+CORE-UI-096,inbox,Inbox,Proposals with reasons,Proposals exist,CadenceUI/Inbox/InboxView.swift,4.6,Accept Edit Dismiss and Accept all,NOT_STARTED,Status assertion after each,
+CORE-UI-097,inbox,Inbox,Edit keeps origin,Edit then accept,CadenceUI/Inbox/InboxModel.swift,4.6,Origin unchanged,NOT_STARTED,Store assertion,
+CORE-UI-098,insights,Insights,Forming state,Under 15 workdays,CadenceUI/Insights/InsightsView.swift,5.4,Your patterns are still forming,NOT_STARTED,Screenshot,UI-INSIGHT-14
+CORE-UI-099,insights,Insights,Plan chapter,Range with plan data,CadenceUI/Insights/InsightsModel.swift,5.4,Chapter with plan weeks chart and table,NOT_STARTED,Values from the core,
+CORE-UI-100,insights,Insights,Streak chapter,Streak data,CadenceUI/Insights/InsightsModel.swift,5.4,Streak road chart,NOT_STARTED,Values from the core,
+CORE-UI-101,insights,Insights,Consistency chapter,Range data,CadenceUI/Insights/InsightsModel.swift,5.4,Calendar of closed days,NOT_STARTED,Screenshot,
+CORE-UI-102,insights,Insights,Delivery chapter,Merged PRs exist,CadenceUI/Insights/InsightsModel.swift,5.4,Split bar assigned self started,NOT_STARTED,Screenshot,
+CORE-UI-103,insights,Insights,Reviews chapter,Reviews exist,CadenceUI/Insights/InsightsModel.swift,5.4,Week bars on one baseline,NOT_STARTED,Screenshot,
+CORE-UI-104,insights,Insights,Beyond the plan chapter,Unplanned work exists,CadenceUI/Insights/InsightsModel.swift,5.4,Strata chart,NOT_STARTED,Screenshot,
+CORE-UI-105,insights,Insights,Slipped chapter,Slips exist,CadenceUI/Insights/InsightsModel.swift,5.4,Reason bars,NOT_STARTED,Screenshot,
+CORE-UI-106,insights,Insights,Day shape chapter,Presence data,CadenceUI/Insights/DayShapeChart.swift,5.4,First and last activity by weekday,NOT_STARTED,Screenshot,
+CORE-UI-107,insights,Insights,AI chapter,AI sources exist,CadenceUI/Insights/InsightsModel.swift,5.4,Count tiles with source labels,NOT_STARTED,Screenshot,
+CORE-UI-108,insights,Insights,Range switch week month cycle,User picks a range,CadenceUI/Insights/InsightsView.swift,5.4,Segment control,NOT_STARTED,Values change with the range,
+CORE-UI-109,insights,Insights,Table twin,Show table pressed,CadenceUI/Insights/InsightsView.swift,6.7,Table under each chart,NOT_STARTED,UI automation,
+CORE-UI-110,recap,Recap,Frame 1 week headline,Recap opened,CadenceUI/Recap/Recap.swift,5.5,Story frame with pose,NOT_STARTED,Text compared to the core findings,
+CORE-UI-111,recap,Recap,Frame 2 plan share,Next,CadenceUI/Recap/Recap.swift,5.5,Story frame,NOT_STARTED,Text comparison,
+CORE-UI-112,recap,Recap,Frame 3 shipped things,Next,CadenceUI/Recap/Recap.swift,5.5,Story frame,NOT_STARTED,Text comparison,
+CORE-UI-113,recap,Recap,Frame 4 people,Next,CadenceUI/Recap/Recap.swift,5.5,Story frame,NOT_STARTED,Text comparison,
+CORE-UI-114,recap,Recap,Frame 5 AI,Next,CadenceUI/Recap/Recap.swift,5.5,Story frame,NOT_STARTED,Text comparison,
+CORE-UI-115,recap,Recap,Month cycle and since 1:1,Range chosen,CadenceUI/Recap/RecapModel.swift,5.5,Same frames for the range,NOT_STARTED,Text comparison,
+CORE-UI-116,recap,Recap,Earlier recaps,History exists,CadenceUI/Recap/RecapView.swift,5.5,List of earlier recaps,NOT_STARTED,Screenshot,
+CORE-UI-117,proof,Proof,Range presets,Proof opened,CadenceUI/Proof/ProofView.swift,4.6,Preset bar with custom range,NOT_STARTED,Export range assertion,
+CORE-UI-118,proof,Proof,Coverage and inclusion,Range chosen,CadenceUI/Proof/ProofView.swift,12.1,What is included under each export policy,NOT_STARTED,Counts compared to the exported file,
+CORE-UI-119,proof,Proof,Manager preview,Range chosen,CadenceUI/Proof/ProofModel.swift,12.1,What your manager sees,NOT_STARTED,Screenshot,
+CORE-UI-120,proof,Proof,Export and check,Export pressed,CadenceUI/Proof/ProofView.swift,12.1,Writes the file and verifies it,NOT_STARTED,Python verifier on the written file,
+CORE-UI-121,proof,Proof,Witness codes,Stand-up copied,CadenceUI/Proof/ProofView.swift,12.1,List of witness codes with dates,NOT_STARTED,Compared to witness.checkpoint events,
+CORE-UI-122,proof,Proof,Check a file,File chosen,CadenceUI/Proof/ProofReader.swift,12.1,Verification result with the failing check named,NOT_STARTED,Feed the 23 tampered fixtures,
+CORE-UI-123,settings,Settings,General pane,Settings opened,CadenceUI/Settings/SettingsView.swift,4.6,Pane with the same rows,NOT_STARTED,Each row changes config,
+CORE-UI-124,settings,Settings,Reminders pane,Reminders,CadenceUI/Settings/SettingsRows.swift,4.7,Time chips and Add time,NOT_STARTED,Schedule assertion,
+CORE-UI-125,settings,Settings,Capture pane,Capture,CadenceUI/Settings/SettingsRows.swift,4.6,Sound level and hotkey recorder,NOT_STARTED,Config assertion,
+CORE-UI-126,settings,Settings,Sources pane,Sources,CadenceUI/Settings/SourceRowView.swift,4.6,Collector list with command last run approve run now,NOT_STARTED,Approve and run a real collector,UI-SET-07
+CORE-UI-127,settings,Settings,Source sheet,Details pressed,CadenceUI/Settings/SettingsSheets.swift,4.6,Exact argv and env keys,NOT_STARTED,Compared to config,UI-SET-07
+CORE-UI-128,settings,Settings,Tickets pane,Tickets,CadenceUI/Settings/SettingsRows.swift,4.6,Pattern window self-initiated and link template,NOT_STARTED,Classifier test after edit,
+CORE-UI-129,settings,Settings,Privacy pane,Privacy,CadenceUI/Settings/SettingsRows.swift,13,Notification titles export spans aliases,NOT_STARTED,Config assertion,
+CORE-UI-130,settings,Settings,Data pane,Data,CadenceUI/Settings/SettingsRows.swift,7.4,Store path backup list restore export delete,NOT_STARTED,Restore from a backup file,
+CORE-UI-131,settings,Settings,Restore sheet,Restore pressed,CadenceUI/Settings/SettingsSheets.swift,7.4,Backup picker with confirmation,NOT_STARTED,Restore and verify,
+CORE-UI-132,settings,Settings,About pane,About,CadenceUI/Settings/EntitlementReader.swift,4.6,Version plus Network calls by this app None,NOT_STARTED,Text matches the real isolation method,
+CORE-UI-133,settings,Settings,Hotkey recorder,Shortcut field focused,CadenceUI/Settings/HotkeyRecorder.swift,4.8,Records a chord and warns on a clash,NOT_STARTED,Clash with a taken chord is refused,
+CORE-UI-134,firstrun,First run,Welcome,First launch,CadenceUI/FirstRun/FirstRunView.swift,4.6,Step 1 with the lilac world,NOT_STARTED,Screenshot,
+CORE-UI-135,firstrun,First run,Your data,Next,CadenceUI/FirstRun/FirstRunView.swift,4.6,Store location and disk encryption state,NOT_STARTED,Shows BitLocker state,
+CORE-UI-136,firstrun,First run,GitHub,Next,CadenceUI/FirstRun/FirstRunView.swift,4.6,Exact command with approve or skip,NOT_STARTED,Approval writes the digest,
+CORE-UI-137,firstrun,First run,Claude Code,Next,CadenceUI/FirstRun/FirstRunView.swift,4.6,setup claude-code with apply or skip,NOT_STARTED,Merge with backup verified,
+CORE-UI-138,firstrun,First run,History,Next,CadenceUI/FirstRun/FirstRunView.swift,4.6,Import with backfilled label or skip,NOT_STARTED,Import writes backfilled entries,
+CORE-UI-139,firstrun,First run,Permissions,Next,CadenceUI/FirstRun/FirstRunView.swift,4.6,Start at login and reminders,NOT_STARTED,Task registered,
+CORE-UI-140,notify,Notifications,Plan reminder,Day start plus 2 minutes,CadenceUI/Store/NotificationPlan.swift,4.7,Toast with Plan now In 30 min Skip today,NOT_STARTED,Action automation,
+CORE-UI-141,notify,Notifications,Wrap-up reminder,17:30 default,CadenceUI/Store/NotificationPlan.swift,4.7,Toast with Wrap up In 30 min,NOT_STARTED,Action automation,
+CORE-UI-142,notify,Notifications,Source behind,Three failures in a row,CadenceUI/Store/NotificationPlan.swift,4.7,Toast with Open Sources,NOT_STARTED,Simulated failures produce one toast,
+CORE-UI-143,notify,Notifications,Inbox arrival,Proposal exists,CadenceUI/Store/NotificationPlan.swift,4.7,Toast with the count only,NOT_STARTED,Payload has no titles,
+CORE-UI-144,failure,Failure surfaces,Store busy past 3 s,Write blocked,CadenceUI/Window/IssueBanner.swift; Store/DayState.swift,4.6,Card with Try again and Copy my text,NOT_STARTED,Fault injection,UI-TODAY-22
+CORE-UI-145,failure,Failure surfaces,Store denied or unreadable,Permission failure,CadenceUI/Window/IssueBanner.swift,4.6,Card with Show the folder and Run doctor,NOT_STARTED,Fault injection,UI-TODAY-22
+CORE-UI-146,failure,Failure surfaces,Schema newer than the app,Newer store,CadenceUI/Window/IssueBanner.swift,4.6,Card that refuses to write,NOT_STARTED,Open a v2 store,UI-TODAY-22
+CORE-UI-147,failure,Failure surfaces,Disk full,Write fails with no space,CadenceUI/Window/IssueBanner.swift,4.6,Card with Try again and Copy my text,NOT_STARTED,Fault injection,UI-TODAY-22
+CORE-UI-148,failure,Failure surfaces,Corrupt store or broken chain,Integrity check fails,CadenceUI/Window/IssueBanner.swift,4.6,Card with Restore from backup,NOT_STARTED,Corrupt a copy and open it,UI-TODAY-22
+CORE-UI-149,failure,Failure surfaces,Collector failing,Three failures,CadenceUI/Window/IssueBanner.swift,4.6,Banner naming the source,NOT_STARTED,Simulated failures,UI-TODAY-22
+CORE-UI-150,failure,Failure surfaces,Notifications denied,User denied toasts,CadenceUI/Window/IssueBanner.swift,4.6,Banner that the mark still shows wrap-up,NOT_STARTED,Deny then assert,UI-TODAY-22
+CORE-UI-151,state,Loading states,Reads under 100 ms,Any fast read,CadenceUI/Insights/Skeleton.swift; Window/SectionPlaceholder.swift,6.5,No spinner; content appears,NOT_STARTED,Timing assertion,
+CORE-UI-152,state,Loading states,Reads over 100 ms,Slow read,CadenceUI/Insights/Skeleton.swift,6.5,Skeleton lines,NOT_STARTED,Fault injection with a slow store,
+CORE-UI-153,state,Empty states,Empty log and empty inbox,No data,CadenceUI/Log/LogView.swift; Inbox/InboxView.swift,6.6,Same copy as macOS,NOT_STARTED,Screenshot,
+CORE-UI-154,state,Discreet mode,Whole app,Discreet on,CadenceUI/Store/AppState.swift,6.7,Titles Task 1 keys hidden Tempo hidden mark ring only,NOT_STARTED,UI automation across screens,
