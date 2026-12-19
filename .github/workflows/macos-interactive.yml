@@ -5,9 +5,11 @@
 # the secret and handed to the screen-sharing agent; it is never written to the repository, never echoed, and never
 # given a default here.
 #
-# Required repository secrets:
-#   VNC_PASSWORD   a password for the VNC login, at least 8 characters
-#   TUNNEL_TOKEN   an ngrok authtoken, so the tunnel has a stable identity
+# Required repository secret:
+#   VNC_PASSWORD   a password for the VNC login, at least 8 characters. He chooses it; nothing else is needed.
+#
+# The tunnel needs no account and no token: it is an SSH reverse tunnel from a free public relay (pinggy first, then
+# localhost.run), which the script tries in order and reports on honestly if neither can carry it.
 name: macos-interactive
 
 on:
@@ -27,23 +29,19 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
-      - name: Refuse to start without both secrets
+      - name: Refuse to start without the password
         env:
           VNC_PASSWORD: ${{ secrets.VNC_PASSWORD }}
-          TUNNEL_TOKEN: ${{ secrets.TUNNEL_TOKEN }}
         run: |
-          missing=""
-          [ -z "${VNC_PASSWORD:-}" ] && missing="$missing VNC_PASSWORD"
-          [ -z "${TUNNEL_TOKEN:-}" ] && missing="$missing TUNNEL_TOKEN"
-          if [ -n "$missing" ]; then
-            echo "::error::Cannot open a session, these repository secrets are not set:$missing"
+          if [ -z "${VNC_PASSWORD:-}" ]; then
+            echo "::error::Cannot open a session: the VNC_PASSWORD repository secret is not set."
             exit 1
           fi
           if [ "${#VNC_PASSWORD}" -lt 8 ]; then
-            echo "::error::VNC_PASSWORD is shorter than 8 characters, which the screen-sharing agent will refuse"
+            echo "::error::VNC_PASSWORD is shorter than 8 characters, which the screen-sharing agent will refuse."
             exit 1
           fi
-          echo "Both secrets are present."
+          echo "The password is present."
 
       - uses: actions/checkout@v4
 
@@ -73,57 +71,12 @@ jobs:
             -configure -clientopts -setvncpw -vncpw "$VNC_PASSWORD" -restart -agent >/dev/null
           lsof -nP -iTCP:5900 -sTCP:LISTEN || echo "nothing is listening on 5900 yet"
 
-      - name: Open the tunnel
-        env:
-          TUNNEL_TOKEN: ${{ secrets.TUNNEL_TOKEN }}
-        run: |
-          brew install --quiet ngrok >/dev/null 2>&1 || brew install ngrok
-          ngrok config add-authtoken "$TUNNEL_TOKEN" >/dev/null
-          ngrok tcp 5900 --log=stdout > "$RUNNER_TEMP/ngrok.log" 2>&1 &
-          for i in $(seq 1 30); do
-            sleep 2
-            ADDR=$(curl -s http://127.0.0.1:4040/api/tunnels | python3 -c "import json,sys;d=json.load(sys.stdin);print(d['tunnels'][0]['public_url'] if d.get('tunnels') else '')" 2>/dev/null || true)
-            if [ -n "$ADDR" ]; then break; fi
-          done
-          if [ -z "${ADDR:-}" ]; then
-            echo "::error::The tunnel did not come up. ngrok log follows."
-            tail -40 "$RUNNER_TEMP/ngrok.log" || true
-            exit 1
-          fi
-          HOSTPORT=${ADDR#tcp://}
-          {
-            echo "## Interactive macOS session"
-            echo ""
-            echo "Connect with any VNC client, for example Screenshots: Finder, Go, Connect to Server."
-            echo ""
-            echo "- Address: \`vnc://${HOSTPORT}\`"
-            echo "- Host and port: \`${HOSTPORT}\`"
-            echo "- Username: \`runner\`"
-            echo "- Password: the VNC_PASSWORD repository secret. It is not printed here."
-            echo ""
-            echo "The app is built at \`vendor/cadence-mac/build/Cadence.app\`. To open it:"
-            echo "\`\`\`"
-            echo "open vendor/cadence-mac/build/Cadence.app"
-            echo "\`\`\`"
-            echo ""
-            echo "Cadence is a menu-bar app, so it opens with no window: look for its mark in the menu bar at the top right."
-            echo "This session closes on its own when the job ends."
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "vnc://${HOSTPORT}"
-
-      - name: Keep the session open
+      - name: Open a no-account tunnel and hold the session
+        # One step, because the tunnel and the keep-alive are the same process: the script prints the address into the run
+        # summary, watches the tunnel, and fails if it dies or never comes up. No account, no token, no signup.
         env:
           MINUTES: ${{ inputs.minutes }}
         run: |
           limit=$(( ${MINUTES:-45} ))
           if [ "$limit" -gt 50 ]; then limit=50; fi
-          echo "Session open for up to ${limit} minutes, from $(date -u)."
-          for i in $(seq 1 "$limit"); do
-            sleep 60
-            if ! pgrep -f "ngrok tcp 5900" >/dev/null; then
-              echo "::error::The tunnel stopped after ${i} minutes; the session is over."
-              exit 1
-            fi
-            echo "minute ${i} of ${limit}, tunnel up"
-          done
-          echo "The ${limit} minutes are up; the session closes now."
+          bash tools/mac-capture/tunnel.sh 5900 "$limit" "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/tunnel.log"
