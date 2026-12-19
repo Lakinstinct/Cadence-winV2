@@ -169,3 +169,21 @@ and compact - are drawn at 1x only, which is where the 138 extra 1x files come f
 the layout at each width, and a 2x render of a narrow layout is the same layout at twice the pixels, which the full-width
 2x renders already prove. Nothing is missing from the evidence; the split is uneven because the question each group
 answers is different.
+
+## A compile check that runs here
+Three rounds of WinUI errors reached the runner before this existed: a namespace that did not hold the type, a member that
+did not exist, a name that meant two things. Each cost a full CI run to discover, which is the wrong way round.
+
+`tools/winui-check/compile.sh` closes that loop. The Windows App SDK's own build step cannot run on a non-Windows host
+(its resource-index task is a Windows binary), but its reference assemblies are ordinary .NET assemblies, so the script
+calls the C# compiler directly and type-checks `Cadence.UI` and the capture harness against the real SDK surface. It
+restores the packages, builds the three projects that build anywhere, and then compiles both WinUI projects, printing
+each error with its file and line.
+
+It was checked against the errors it is meant to catch: with the two faults the runner found put back in, it reports
+`CS1061 'UISettings' does not contain a definition for 'HighContrast'` and `CS0103 The name 'FontWeights' does not exist`,
+exactly as the runner did. With them fixed it passes both projects. It also found one error of its own before the runner
+saw it: `Program.cs` named its lambda parameter `_`, so `_ = new HarnessApp();` was an assignment to the parameter rather
+than a discard, and the callback's return type no longer matched.
+
+Run it before every package: `tools/winui-check/compile.sh`.

@@ -41,15 +41,17 @@ public sealed class CadenceTypeface
         _ => _text,
     };
 
-    public FontWeight WeightFor(int weight) => weight switch
+    /// <summary>
+    /// The weight a role is set in. Windows weighs text on the same 100-to-900 scale the tokens use, so the number passes
+    /// straight through, built directly as a <see cref="FontWeight"/>. It is not taken from a constants class: in WinUI
+    /// those constants live in a different namespace from the struct, which is a build round to discover.
+    /// </summary>
+    public FontWeight WeightFor(int weight)
     {
-        >= 900 => FontWeights.Black,
-        >= 800 => FontWeights.ExtraBold,
-        >= 700 => FontWeights.Bold,
-        >= 600 => FontWeights.SemiBold,
-        >= 500 => FontWeights.Medium,
-        _ => FontWeights.Normal,
-    };
+        var clamped = Math.Clamp(weight, 100, 900);
+        var rounded = (ushort)(Math.Round(clamped / 100.0, MidpointRounding.AwayFromZero) * 100);
+        return new FontWeight { Weight = rounded };
+    }
 
     /// <summary>A TextBlock set in a role. The line height is held exactly, which is what keeps neighbouring cards on one grid.</summary>
     public TextBlock Block(TypeToken token, string text = "")

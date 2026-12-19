@@ -19,10 +19,13 @@ public static class Program
         }
 
         var exitCode = 1;
-        Application.Start(_ =>
+        Application.Start(startup =>
         {
             SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
-            _ = new HarnessApp();
+            // The application object must exist before any XAML type is used. It is never launched: the harness drives
+            // its own window. (The parameter is named `startup` rather than `_` because a lambda parameter called `_`
+            // turns every `_ = ...` in the body into an assignment to it, which is how this line failed to compile once.)
+            new HarnessApp();
             DispatcherQueue.GetForCurrentThread().TryEnqueue(async () =>
             {
                 try

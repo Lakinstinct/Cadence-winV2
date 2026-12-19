@@ -19,12 +19,15 @@ namespace Cadence.UI.DesignSystem;
 public sealed class CadenceTheme
 {
     private readonly UISettings _settings = new();
+    // High contrast is not on UISettings in the Windows App SDK; it is its own class, with its own change event.
+    private readonly AccessibilitySettings _accessibility = new();
     private readonly Dictionary<string, SolidColorBrush> _brushes = new(StringComparer.Ordinal);
 
     public CadenceTheme()
     {
         _settings.ColorValuesChanged += (_, _) => OnChanged();
         _settings.AdvancedEffectsEnabledChanged += (_, _) => OnChanged();
+        _accessibility.HighContrastChanged += (_, _) => OnChanged();
     }
 
     /// <summary>Raised when the system's theme, contrast or transparency setting changes.</summary>
@@ -45,7 +48,7 @@ public sealed class CadenceTheme
         // A dark theme's foreground is light. This is the one place the system's own colour decides anything, and only
         // which way round the palette goes.
         IsDark = foreground.R + foreground.G + foreground.B > 3 * 128;
-        IncreaseContrast = _settings.HighContrast;
+        IncreaseContrast = _accessibility.HighContrast;
         _brushes.Clear();
         Changed?.Invoke(this, EventArgs.Empty);
     }
