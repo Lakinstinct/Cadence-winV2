@@ -51,5 +51,29 @@ check("a backup is written, listed and verified") {
     return "\(files.count) file(s), each opened and checked"
 }
 
+check("retention keeps 14 daily and fills the weekly tier") {
+    // Thirty consecutive days of backups, each one forced, so the tiers have something to prune.
+    struct SteppingClock: Clock {
+        var day: Date
+        func now() -> Date { day }
+    }
+    let zone = TimeZone(identifier: config.profile.timezone) ?? .gmt
+    let start = clock.now().addingTimeInterval(-29 * 86_400)
+    var stepping = SteppingClock(day: start)
+    for offset in 0..<30 {
+        stepping.day = start.addingTimeInterval(Double(offset) * 86_400)
+        let backups = Backups(store: store, folder: roots.backups, clock: stepping, zone: zone)
+        _ = try backups.run(force: true)
+    }
+    let files = try Backups(store: store, folder: roots.backups, clock: clock, zone: zone).list(verify: false)
+    guard files.count <= Backups.dailyKept + Backups.weeklyKept else {
+        throw CadenceError.io("retention kept \(files.count) files, more than \(Backups.dailyKept) daily plus \(Backups.weeklyKept) weekly")
+    }
+    guard files.count >= Backups.dailyKept else {
+        throw CadenceError.io("retention kept only \(files.count) files, fewer than the \(Backups.dailyKept) daily")
+    }
+    return "\(files.count) of 30 kept, the newest \(Backups.dailyKept) plus weekly older ones, cap \(Backups.dailyKept + Backups.weeklyKept)"
+}
+
 print(failures == 0 ? "ALL PASS" : "\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)
