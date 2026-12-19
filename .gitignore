@@ -1,0 +1,43 @@
+# Build output
+bin/
+obj/
+artifacts/
+publish/
+AppPackages/
+BundleArtifacts/
+*.exe
+*.msix
+*.msixbundle
+*.appx
+*.appxbundle
+*.appinstaller
+*.pri
+*.cer
+*.pfx
+*.snk
+
+# WinUI and XAML tooling
+Generated Files/
+*.g.cs
+*.g.i.cs
+*.xbf
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# .NET
+*.dll
+*.pdb
+*.cache
+project.lock.json
+project.fragment.lock.json
+
+# Editors and OS noise
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
