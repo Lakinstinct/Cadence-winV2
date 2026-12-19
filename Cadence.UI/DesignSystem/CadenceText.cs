@@ -66,23 +66,24 @@ public sealed class CadenceTypeface
             TextWrapping = TextWrapping.NoWrap,
             IsTextScaleFactorEnabled = false,
         };
-        // Figures are tabular in every face (docs/SPEC.md 6.3), which keeps a column of counts from shifting.
-        if (token.Face != Face.Mono)
-        {
-            block.FontFamily = new FontFamily(FamilyFor(token.Face));
-        }
         return block;
     }
 
     /// <summary>The families DirectWrite knows about. Used once at startup, so a missing Mac face costs one lookup.</summary>
     private static HashSet<string> InstalledFamilies()
     {
-        // The WinUI font list is not exposed directly; CanvasTextFormat via Win2D would need another dependency, so the
-        // registry's installed-font list is read instead: it is what DirectWrite is built from on Windows.
+        // WinUI does not expose the font list, so the registry's installed-font list is read instead: it is what
+        // DirectWrite is built from. Both hives matter: a font installed for one user only lives under HKCU, and that
+        // is how a person installs a Mac face they already own without an administrator.
         var families = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var key in new[] { @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts" })
+        var keys = new[]
         {
-            using var root = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(key);
+            (Microsoft.Win32.Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts"),
+            (Microsoft.Win32.Registry.CurrentUser, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts"),
+        };
+        foreach (var (hive, key) in keys)
+        {
+            using var root = hive.OpenSubKey(key);
             if (root is null) continue;
             foreach (var name in root.GetValueNames())
             {
