@@ -23,9 +23,15 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Toolchain
+        # global.json pins the SDK. This says so plainly if it did not take effect, because the failure it prevents -
+        # Windows App SDK's resource-index task looking for a path that only exists in the 10.x layout - appears much
+        # later and looks like a broken package rather than a wrong SDK.
+        shell: pwsh
         run: |
           dotnet --version
           dotnet --list-sdks
+          $version = (dotnet --version).Trim()
+          if (-not $version.StartsWith("10.0.4")) { throw "global.json did not take effect: the build resolved SDK $version" }
 
       - name: Check the generated sources are current
         # The icon set is generated from the SVGs that were reviewed, and the tokens are hand-written. A stale generated

@@ -20,6 +20,9 @@ command -v "$dotnet" >/dev/null || { echo "no dotnet on PATH; set DOTNET to the 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+echo "== checking the project-level invariants"
+python3 "$root/tools/winui-check/project-checks.py" "$root" || { echo "project checks failed"; exit 1; }
+
 echo "== pulling the reference assemblies"
 "$dotnet" restore tools/winui-check/winui-check.csproj >"$work/restore.log" 2>&1 || {
     cat "$work/restore.log"; echo "restore failed"; exit 1;

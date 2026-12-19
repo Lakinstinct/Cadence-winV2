@@ -187,3 +187,21 @@ saw it: `Program.cs` named its lambda parameter `_`, so `_ = new HarnessApp();` 
 than a discard, and the callback's return type no longer matched.
 
 Run it before every package: `tools/winui-check/compile.sh`.
+
+## The SDK is pinned, and the gate checks more than the compiler
+The first Windows build that got past the C# failed in MSBuild instead: the runner picked SDK 11.0.101 out of the twelve on
+the image, and Windows App SDK 1.7's resource-index task looks for its tasks in a path that only exists in the 10.x layout.
+`global.json` now pins 10.0.405 with `rollForward: latestPatch`, so a newer patch of the same band is allowed and a newer
+band is not, and the workflow fails immediately with a plain message if the pin did not take effect rather than failing
+later inside a package.
+
+`tools/winui-check/project-checks.py` widens the gate past type-checking, to the three project-level things a compiler
+cannot see:
+- the SDK pin exists, is `latestPatch`, and is the version actually resolved here;
+- every project evaluates, with the properties it is supposed to have (`UseWinUI`, `WindowsPackageType`, `OutputType`,
+  `WindowsAppSDKSelfContained`, the framework), checked with `dotnet msbuild -getProperty`, which works on any host;
+- the gate's own restore project asks for the same Windows App SDK version the real projects ask for, so the gate cannot
+  drift into passing things the real build would reject.
+
+Each check was tested against the failure it exists for: a wrong pin, a framework that drifted, and a package version
+bumped in one project but not the others are all reported and fail the gate.
