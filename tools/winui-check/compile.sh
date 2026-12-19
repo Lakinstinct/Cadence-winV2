@@ -53,7 +53,7 @@ for f in "$winui" "$interactive" "$sdknet" "$winrt"; do
 done
 
 echo "== building the projects that build anywhere"
-for project in Cadence.Contracts Cadence.DesignSystem Cadence.Capture; do
+for project in Cadence.Contracts Cadence.DesignSystem Cadence.Capture Cadence.Preview Cadence.Contracts.Tests Cadence.DesignSystem.Tests; do
     "$dotnet" build "$project/$project.csproj" -c Release -v q --nologo >"$work/$project.log" 2>&1 || {
         echo "build failed: $project"; grep -E 'error' "$work/$project.log" | head -20; exit 1;
     }

@@ -106,6 +106,37 @@ def check_projects(root, dotnet):
     return ok
 
 
+def check_every_project_builds(root):
+    """The Windows workflow builds every csproj it finds, so a project with nothing to compile fails there.
+
+    That happened: the restore-only project in tools/winui-check had no source files, and the build stopped with "no
+    inputs" on the runner. This check catches the whole class, for any project added later.
+    """
+    ok = True
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in ("bin", "obj", ".git", "vendor")]
+        for name in filenames:
+            if not name.endswith(".csproj"):
+                continue
+            project = os.path.join(dirpath, name)
+            folder = os.path.dirname(project)
+            sources = [
+                f for f in os.listdir(folder)
+                if f.endswith(".cs")
+            ]
+            nested = any(
+                f.endswith(".cs")
+                for _, _, files in os.walk(folder)
+                for f in files
+                if "/obj/" not in os.path.join(folder, f)
+            )
+            if not sources and not nested:
+                ok = fail(f"{os.path.relpath(project, root)} has no C# files; the workflow builds every project and would fail on it")
+            else:
+                print(f"ok: {os.path.relpath(project, root)} has something to compile")
+    return ok
+
+
 def check_versions(root):
     ok = True
     for package in VERSIONED_PACKAGES:
@@ -130,7 +161,12 @@ def check_versions(root):
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else "."
     dotnet = os.environ.get("DOTNET", "dotnet")
-    results = [check_sdk(root, dotnet), check_projects(root, dotnet), check_versions(root)]
+    results = [
+        check_sdk(root, dotnet),
+        check_projects(root, dotnet),
+        check_versions(root),
+        check_every_project_builds(root),
+    ]
     return 0 if all(results) else 1
 
 
