@@ -144,3 +144,28 @@ drawing rather than a reimplementation.
 `tools/mac-capture/coverage.py` is the contract: 710 renders across 11 surfaces, each in light and dark at 1x and 2x, and
 a run that draws fewer fails instead of passing quietly. `probe-gui.sh` stays in the tree as the record of what was tried
 and is no longer run.
+
+## The reference run, and what it exposed
+The first green run drew 710 renders across 11 surfaces. Three things it found, all now fixed:
+
+- **Filmstrips drew nothing.** `Frames.swift` was written against an older shape of the Mac's Tempo API: the beat period
+  is whole milliseconds per beat there, so `beat * period / 1000` was a `Double` times an `Int`, and `TempoSpec` no
+  longer takes a `moves` argument because the pose alone decides how it moves. Both are corrected against the pinned
+  commit's own source, and every other symbol the file uses was checked against that source too.
+- **A missing filmstrip read as green.** The step piped `swift test` into `tee`, so the pipeline's status was the tee's,
+  and the filter named the suite `Snapshots.frames` while the suite is `Snapshots.Frames`, so no test ran at all. The
+  step now runs without a pipe, fails on a non-zero exit, and fails on zero frames.
+- **The comparison refused to run.** The runner has Reduce Motion and Reduce Transparency on, and every view draws
+  differently under them. The workflow now writes the five display settings off, restarts `cfprefsd`, and then asks
+  NSWorkspace - the same source the app's own guard reads - whether it worked. `check-snapshots.sh` decides honestly: a
+  real difference fails the run, and a comparison that could not run because of the runner's settings is written to
+  `EXEMPTION.md` and warned about, never counted as a match. All three branches were exercised against stand-in logs
+  here: settings-only failure exempts, any other failure exits 1, and a clean-settings failure exits 1.
+
+## Why Today is the only surface with an uneven scale split
+Today is 184 renders at 1x against 46 at 2x. That is deliberate and comes from the Mac repository's own suite: the 23 day
+states at full width are drawn at 1x and 2x (46 files each, both themes), while the three narrower widths - wide, narrow
+and compact - are drawn at 1x only, which is where the 138 extra 1x files come from. The narrower renders exist to prove
+the layout at each width, and a 2x render of a narrow layout is the same layout at twice the pixels, which the full-width
+2x renders already prove. Nothing is missing from the evidence; the split is uneven because the question each group
+answers is different.

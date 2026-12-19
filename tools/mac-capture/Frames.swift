@@ -82,8 +82,10 @@ extension Snapshots {
             guard let directory = Self.directory else { return }
             for pose in TempoPose.all {
                 for beat in stride(from: 0.0, through: 8.0, by: 0.25) {
-                    let elapsed = beat * CadenceTempoTokens.Motion.defaultPeriod / 1000
-                    let spec = TempoSpec(pose: pose.name, moves: true)
+                    // The pinned commit's period is whole milliseconds per beat, and TempoSpec takes no `moves` flag:
+                    // the pose alone decides how it moves.
+                    let spec = TempoSpec(pose: pose.name)
+                    let elapsed = beat * (Double(spec.period) / 1000)
                     let view = TempoCanvas(spec: spec, elapsed: elapsed)
                         .frame(width: 96, height: TempoView.height(forWidth: 96))
                     for theme in SnapshotTheme.allCases {

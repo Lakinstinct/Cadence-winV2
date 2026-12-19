@@ -88,25 +88,63 @@ jobs:
           python3 tools/mac-capture/coverage.py "$GITHUB_WORKSPACE/$OUT/stills" \
             | tee "$GITHUB_WORKSPACE/$OUT/coverage.md"
 
+      - name: Turn off the display settings the references were drawn with
+        # Every view draws differently under Reduce Motion, Reduce Transparency, Increase Contrast, Differentiate Without
+        # Colour and Invert Colours, and the references were recorded with all five off, so the comparison refuses to run
+        # otherwise. The runner image has some of them on. This writes them off and then asks NSWorkspace - the same
+        # source the app's own guard reads - whether it worked. It fails if any is still on, which is what the comparison
+        # step needs to know.
+        id: display
+        continue-on-error: true
+        run: |
+          for key in reduceMotion reduceTransparency increaseContrast differentiateWithoutColor whiteOnBlack; do
+            defaults write com.apple.universalaccess "$key" -bool false 2>/dev/null \
+              || sudo defaults write com.apple.universalaccess "$key" -bool false 2>/dev/null || true
+          done
+          sudo killall cfprefsd 2>/dev/null || killall cfprefsd 2>/dev/null || true
+          sleep 3
+          swift tools/mac-capture/display-settings.swift | tee "$GITHUB_WORKSPACE/$OUT/display-settings.txt"
+
       - name: Compare the drawn screens against the committed references
-        # Proves the views on this runner draw what the repository says they draw, rather than only that they compile.
+        # Proves the views on this runner draw what the repository says they draw, rather than only that they compile. The
+        # script decides honestly: a real difference fails the run, and a comparison that could not run because of the
+        # runner's display settings is written into EXEMPTION.md and warned about, never passed off as a match.
+        env:
+          SETTINGS_CLEAN: ${{ steps.display.outcome == 'success' && 'yes' || 'no' }}
         run: |
           cd vendor/cadence-mac
-          set +e
-          make snapshots-check 2>&1 | tee "$GITHUB_WORKSPACE/$OUT/snapshots-check.log"
-          echo "exit=$?" >> "$GITHUB_WORKSPACE/$OUT/snapshots-check.log"
+          bash "$GITHUB_WORKSPACE/tools/mac-capture/check-snapshots.sh" \
+            "$GITHUB_WORKSPACE/$OUT/snapshots-check.log" \
+            "$GITHUB_WORKSPACE/$OUT/EXEMPTION.md" \
+            "$SETTINGS_CLEAN"
           find "$TMPDIR" -path '*cadence-snapshot-failures*' -name '*.png' -exec cp {} "$GITHUB_WORKSPACE/$OUT/" \; 2>/dev/null || true
-          set -e
 
       - name: Render frame-by-frame filmstrips for the animations
         # The mark and Tempo take a time parameter, so their motion can be drawn frame by frame without a screen recorder.
         # The file is dropped into the app's own snapshot target, which globs its folder, so no manifest changes.
+        #
+        # This step fails the run on a non-zero exit and on zero frames. Both happened once: the filter named the suite in
+        # the wrong case, so no test ran, the command exited zero, and a missing filmstrip read as green.
+        shell: bash
         run: |
+          set -uo pipefail
           cp tools/mac-capture/Frames.swift vendor/cadence-mac/Tests/CadenceUITests/Snapshots/Frames.swift
           cd vendor/cadence-mac
           mkdir -p "$GITHUB_WORKSPACE/$OUT/frames"
-          CADENCE_FRAMES_DIR="$GITHUB_WORKSPACE/$OUT/frames" swift test --filter "Snapshots.frames" 2>&1 | tee "$GITHUB_WORKSPACE/$OUT/frames.log"
-          echo "frame files: $(find "$GITHUB_WORKSPACE/$OUT/frames" -name '*.png' | wc -l | tr -d ' ')"
+          CADENCE_FRAMES_DIR="$GITHUB_WORKSPACE/$OUT/frames" \
+            swift test --filter "Snapshots.Frames" > "$GITHUB_WORKSPACE/$OUT/frames.log" 2>&1
+          status=$?
+          tail -n 80 "$GITHUB_WORKSPACE/$OUT/frames.log"
+          frames=$(find "$GITHUB_WORKSPACE/$OUT/frames" -name '*.png' | wc -l | tr -d ' ')
+          echo "frame files: $frames"
+          if [ "$status" -ne 0 ]; then
+            echo "::error::The filmstrip suite failed (exit $status). See frames.log."
+            exit 1
+          fi
+          if [ "$frames" -eq 0 ]; then
+            echo "::error::The filmstrip suite reported success but drew nothing. A missing filmstrip is a failure."
+            exit 1
+          fi
 
       - name: Write the manifest
         run: python3 tools/mac-capture/manifest.py "$GITHUB_WORKSPACE/$OUT" > "$GITHUB_WORKSPACE/$OUT/MANIFEST.md"
