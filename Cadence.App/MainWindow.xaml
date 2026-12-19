@@ -5,7 +5,9 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="Cadence">
 
-    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Padding="24" RowSpacing="16">
+    <!-- Every brush here is one the app defines in App.xaml, never a framework key by name: a missing key throws at load
+         and takes the window with it. XamlResourceTests enforces that. -->
+    <Grid Background="{ThemeResource ShellBackground}" Padding="24" RowSpacing="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -26,12 +28,13 @@
 
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
             <Border BorderThickness="1" CornerRadius="8" Padding="16"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                    BorderBrush="{ThemeResource ShellCardStroke}"
+                    Background="{ThemeResource ShellCardBackground}">
                 <TextBlock x:Name="StatusText" FontFamily="Consolas" FontSize="13" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
             </Border>
         </ScrollViewer>
 
-        <TextBlock Grid.Row="3" x:Name="FooterText" Opacity="0.6" FontSize="12" TextWrapping="Wrap" />
+        <TextBlock Grid.Row="3" x:Name="FooterText" Opacity="0.6" FontSize="12" TextWrapping="Wrap"
+                   Foreground="{ThemeResource ShellSecondaryText}" />
     </Grid>
 </Window>

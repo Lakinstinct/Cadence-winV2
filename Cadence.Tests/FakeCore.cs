@@ -34,6 +34,21 @@ public sealed class FakeCore : IAsyncDisposable
     /// </summary>
     public string[] Methods { get { lock (_methods) return _methods.ToArray(); } }
 
+    /// <summary>
+    /// Waits until the core has seen a method, so a test never races the pipe server thread for a notification the
+    /// bridge sends without waiting for an answer.
+    /// </summary>
+    public async Task<bool> WaitForMethodAsync(string method, TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            if (Array.IndexOf(Methods, method) >= 0) return true;
+            await Task.Delay(20).ConfigureAwait(false);
+        }
+        return Array.IndexOf(Methods, method) >= 0;
+    }
+
     /// <summary>Sends a notification to whoever is connected, the way the core pushes a store change.</summary>
     public async Task NotifyAsync(JsonObject notification)
     {

@@ -133,7 +133,7 @@ public class BridgeTests
 
         Assert.False(result.IsOk);
         Assert.Equal("Cancelled.", result.Error!.Message);
-        Assert.Contains("$/cancel", core.Methods);
+        Assert.True(await core.WaitForMethodAsync("$/cancel", TimeSpan.FromSeconds(5)), "the core was never told to cancel");
     }
 
     [Fact]

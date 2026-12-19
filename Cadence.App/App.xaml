@@ -6,8 +6,46 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <!-- The design system joins here in Phase 3. Nothing is defined yet, on purpose. -->
+                <!-- The WinUI control set's own theme resources. Without this merge the Fluent brushes the controls ask for
+                     are not in the lookup at all, and a window that references one throws XamlParseException at load. -->
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+                <!-- The design system joins here in Phase 3. -->
             </ResourceDictionary.MergedDictionaries>
+
+        <!--
+            Every brush the shell uses is defined here, under the key the window asks for, in a dictionary per theme with a
+            Default fallback. That is deliberate: a window that references a framework brush by name crashes the whole app
+            when the name is not in the lookup, and the shell must not be able to fail that way. Phase 3 replaces these
+            with the design system's tokens.
+        -->
+        <ResourceDictionary.ThemeDictionaries>
+            <ResourceDictionary x:Key="Default">
+                <SolidColorBrush x:Key="ShellBackground" Color="#F3F3F3" />
+                <SolidColorBrush x:Key="ShellCardBackground" Color="#FFFFFF" />
+                <SolidColorBrush x:Key="ShellCardStroke" Color="#E1E1E1" />
+                <SolidColorBrush x:Key="ShellSecondaryText" Color="#5F5F5F" />
+            </ResourceDictionary>
+            <ResourceDictionary x:Key="Light">
+                <SolidColorBrush x:Key="ShellBackground" Color="#F3F3F3" />
+                <SolidColorBrush x:Key="ShellCardBackground" Color="#FFFFFF" />
+                <SolidColorBrush x:Key="ShellCardStroke" Color="#E1E1E1" />
+                <SolidColorBrush x:Key="ShellSecondaryText" Color="#5F5F5F" />
+            </ResourceDictionary>
+            <ResourceDictionary x:Key="Dark">
+                <SolidColorBrush x:Key="ShellBackground" Color="#202020" />
+                <SolidColorBrush x:Key="ShellCardBackground" Color="#2B2B2B" />
+                <SolidColorBrush x:Key="ShellCardStroke" Color="#3A3A3A" />
+                <SolidColorBrush x:Key="ShellSecondaryText" Color="#B4B4B4" />
+            </ResourceDictionary>
+            <ResourceDictionary x:Key="HighContrast">
+                <!-- A literal pair rather than a system colour key: the point of this file is that no brush lookup can fail.
+                     Phase 3 replaces this with the design system's own high-contrast tokens. -->
+                <SolidColorBrush x:Key="ShellBackground" Color="#000000" />
+                <SolidColorBrush x:Key="ShellCardBackground" Color="#000000" />
+                <SolidColorBrush x:Key="ShellCardStroke" Color="#FFFFFF" />
+                <SolidColorBrush x:Key="ShellSecondaryText" Color="#FFFFFF" />
+            </ResourceDictionary>
+        </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
     </Application.Resources>
 </Application>
