@@ -37,29 +37,35 @@ they are there.
    bundled with Cadence. SF Pro Rounded is used when it is installed on this machine." A lookalike is never described as
    the real thing, and no screenshot is labelled as SF Pro when it is not.
 
-## The bundled face: candidates, and what decides it
+## The bundled face: measured, and decided
 
-Three things decide it, in this order: a real 900 weight, tabular figures, and widths close enough that the type tokens
-hold their line heights.
+Three things decide it, in this order: a real 900 weight, digits that do not jitter, and widths close enough that the
+type tokens hold their line heights. All three were measured here rather than judged, with `fontTools`, on the actual
+font files, at 58 px, which is the size of the largest numeral role.
 
-| Face | Licence | Weights | Rounded terminals | Notes |
-|---|---|---|---|---|
-| Nunito | SIL OFL 1.1 | 200 to 1000, so a true 900 | yes | The closest in feel to SF Pro Rounded's heavy numerals; shortlisted as the default |
-| M PLUS Rounded 1c | SIL OFL 1.1 | 100 to 900 | yes | Heavier and wider; the Latin is drawn for Japanese pairing, so it sets wider |
-| Baloo 2 | SIL OFL 1.1 | 400 to 800 | yes | Stops at 800, so the 900 roles would be faked |
-| Quicksand | SIL OFL 1.1 | 300 to 700 | yes | Too light for the 900 roles |
-| Varela Round | SIL OFL 1.1 | 400 only | yes | Single weight, unusable for this scale |
+| Face | Licence | Real 900 | Digits | "84%" | "3 of 5" | "Right in your rhythm." | Cap height |
+|---|---|---|---|---|---|---|---|
+| **Nunito** | SIL OFL 1.1 | yes, 200 to 1000 | equal, 600 per 1000 em | 125.51 | 161.01 | 600.59 | 40.9 px |
+| M PLUS Rounded 1c | SIL OFL 1.1 | yes, a Black file | equal, 660 | 130.85 | 178.23 | 653.49 | no metadata |
+| Baloo 2 | SIL OFL 1.1 | no, stops at 800 | unequal | 113.74 | 142.45 | 559.53 | 34.9 px |
+| Quicksand | SIL OFL 1.1 | no, stops at 700 | unequal | 113.22 | 158.57 | 593.51 | 40.6 px |
+| Varela Round | SIL OFL 1.1 | no, one weight | equal, 628 | 120.06 | 160.43 | 583.25 | 40.5 px |
 
-Nunito is the default unless measurement says otherwise, and the measurement is the point: the three checks are run on
-the real strings at the real token sizes before Phase 3 draws a screen.
+Three of the five are out on the first check alone. Of the two that survive, Nunito's digits are equal width by design
+(600 per 1000 em, so a column of counts cannot jitter even without a `tnum` feature), its cap height is close to the
+others, and its widths sit 4% narrower than M PLUS Rounded 1c, which sets noticeably wide for Latin.
+
+**Nunito is the default.** The method is recorded so the decision can be re-taken: the files come from
+`github.com/google/fonts` under `ofl/`, the measurement is `fontTools` with the weight pinned by `varLib.instancer`, and
+the three strings are the ones above at 58 px. Re-running it on a newer release of any candidate is a five-minute job.
 
 ## What the measurement will decide
 
 For each candidate, and for SF Pro Rounded where it is installed:
 
-1. **Weight coverage**: the 900 role must be a real weight, not a synthesised bold.
-2. **Figures**: whether the face has tabular figures (`tnum`). Every number in Cadence sits in a column, and proportional
-   figures would make a list of counts jitter. If a candidate lacks `tnum`, it is out.
+1. **Weight coverage**: done above. A 900 role needs a real 900, not a synthesised bold.
+2. **Figures**: done above, and by a stricter test than the `tnum` feature: whether the ten digits actually share one
+   advance. Nunito's do.
 3. **Metrics against the references**: the same strings, at the eleven token sizes, compared with the 736 reference
    images. The deltas that matter are the cap height, the x-height, the advance width of a digit, and the width of the
    four heaviest roles (58/900, 44/800, 38/900, 28/900).

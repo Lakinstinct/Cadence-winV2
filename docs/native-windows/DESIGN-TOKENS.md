@@ -112,7 +112,7 @@ Base tokens (`Tokens/CadenceType.swift:84-96`). Line heights are held exactly; t
 Geist Mono is bundled (`GeistMono-Medium.ttf`, SIL OFL 1.1) and used only for tickets, times and hashes. The only sizes
 the app may use are 11, 12, 13, 14, 15, 18, 22, 28, 34, 38, 44, 58 and 68 (`docs/SPEC.md` 6.3).
 
-Screen roles, all on that scale. These are the extra tokens a Windows build needs beyond the eleven above.
+Screen roles, all on that scale: 40 of them, which with the eleven base tokens make the 51 roles the interface uses.
 
 | Role | Face | Size | Line | Weight | Tracking | Source |
 |---|---|---:|---:|---:|---:|---|

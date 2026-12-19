@@ -16,7 +16,7 @@ a to z nook and corner."
   read for components, states, geometry and motion.
 - 193 parity rows across 15 surfaces, each with its macOS source and Windows equivalent.
 - 54 components mapped to native WinUI replacements.
-- Every token transcribed with exact values, including 49 screen type roles that are not in the shared token file.
+- Every token transcribed with exact values, including the 40 screen type roles that are not in the shared token file.
 - The menu-bar palette computed from the source's own OKLCH algorithm, because Windows has no OKLCH, with the contrast
   ratio of each of the 36 values stated.
 - The dark-mode colour worlds computed from the source's 16% mix rule.

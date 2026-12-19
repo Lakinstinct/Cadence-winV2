@@ -1,0 +1,99 @@
+# Builds and tests the Windows side on every push.
+#
+# Nothing counts as built until this runner is green: the machine the work is written on has no Windows toolchain, and
+# WinUI's XAML compiler refuses to run there. This workflow is therefore the only compile evidence, and the only place
+# the screenshot harness can run.
+name: windows
+
+on:
+  push:
+    branches: [ui, main, core]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          dotnet --version
+          dotnet --list-sdks
+
+      - name: Restore and build everything that exists
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $solutions = Get-ChildItem -Recurse -Filter *.sln -File | Where-Object { $_.FullName -notmatch '\\bin\\|\\obj\\' }
+          $projects = Get-ChildItem -Recurse -Filter *.csproj -File | Where-Object { $_.FullName -notmatch '\\bin\\|\\obj\\' }
+          if (-not $solutions -and -not $projects) { throw "Nothing to build: no solution and no project found." }
+          $built = 0
+          foreach ($sln in $solutions) {
+            Write-Host "::group::solution $($sln.FullName)"
+            dotnet restore $sln.FullName
+            if ($LASTEXITCODE -ne 0) { throw "restore failed: $($sln.Name)" }
+            dotnet build $sln.FullName -c Release --no-restore
+            if ($LASTEXITCODE -ne 0) { throw "build failed: $($sln.Name)" }
+            $built++
+            Write-Host "::endgroup::"
+          }
+          if ($solutions.Count -eq 0) {
+            foreach ($project in $projects) {
+              Write-Host "::group::project $($project.FullName)"
+              dotnet build $project.FullName -c Release
+              if ($LASTEXITCODE -ne 0) { throw "build failed: $($project.Name)" }
+              $built++
+              Write-Host "::endgroup::"
+            }
+          }
+          Write-Host "built $built target(s)"
+
+      - name: Test everything that has tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $testProjects = Get-ChildItem -Recurse -Filter *.csproj -File |
+            Where-Object { $_.FullName -notmatch '\\bin\\|\\obj\\' -and (Select-String -Path $_.FullName -Pattern 'Microsoft.NET.Test.Sdk' -Quiet) }
+          if (-not $testProjects) { throw "No test project found: a phase cannot be called done without tests." }
+          $failed = 0
+          foreach ($project in $testProjects) {
+            Write-Host "::group::test $($project.Name)"
+            dotnet test $project.FullName -c Release --no-build --logger "trx;LogFileName=$($project.BaseName).trx" --results-directory TestResults
+            if ($LASTEXITCODE -ne 0) { $failed++ }
+            Write-Host "::endgroup::"
+          }
+          if ($failed -gt 0) { throw "$failed test project(s) failed" }
+
+      - name: Capture the component renders
+        # The harness draws every component and screen to PNG so a phase can show what it drew rather than describe it.
+        # It writes to captures/ and exits non-zero if a render fails, so a blank render can never pass quietly.
+        shell: pwsh
+        run: |
+          $harness = Get-ChildItem -Recurse -Filter *.csproj -File |
+            Where-Object { $_.FullName -notmatch '\\bin\\|\\obj\\' -and (Select-String -Path $_.FullName -Pattern 'CaptureHarness' -Quiet) }
+          if (-not $harness) { Write-Host "No capture harness in this commit yet."; exit 0 }
+          foreach ($project in $harness) {
+            $exe = Get-ChildItem -Recurse -Filter *.exe -File -Path (Join-Path $project.DirectoryName "bin") -ErrorAction SilentlyContinue |
+              Where-Object { $_.Name -like "*CaptureHarness*" } | Select-Object -First 1
+            if (-not $exe) { throw "The harness project is present but no executable was produced: $($project.Name)" }
+            & $exe.FullName --capture captures
+            if ($LASTEXITCODE -ne 0) { throw "the harness failed to render: exit $LASTEXITCODE" }
+          }
+
+      - name: Publish results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-build
+          path: |
+            TestResults/
+            captures/
+          retention-days: 14
+          if-no-files-found: warn

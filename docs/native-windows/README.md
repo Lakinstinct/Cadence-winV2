@@ -47,6 +47,6 @@ Two folders outside this one hold the recording harness that produces the refere
 | Tempo poses | 49 | `Sources/CadenceUI/Tempo/TempoPose.swift:8-18` |
 | Motion tokens | 11 | `Sources/CadenceUI/Tokens/CadenceMotion.swift` |
 | Colour tokens | 19 neutrals and roles, 12 worlds, 9 bar hues, 6 work colours | `Sources/CadenceUI/Tokens/CadenceColor.swift` |
-| Type tokens | 11 base, 49 screen roles | `Sources/CadenceUI/Tokens/CadenceType.swift` and the per-screen style files |
+| Type tokens | 11 base, 40 screen roles | `Sources/CadenceUI/Tokens/CadenceType.swift` and the per-screen style files |
 | Distinct SF Symbols | 27 | see `ICON-MAPPING.csv` |
 | Distinct localised strings | 854 | counted over `Sources/CadenceUI` |
