@@ -78,10 +78,14 @@ jobs:
     # toolchain is the one that is known to work: Swift 6.2 for Ubuntu 22.04, so the runner is pinned to 22.04 rather
     # than taking whatever ubuntu-latest becomes.
     runs-on: ubuntu-22.04
-    env:
-      CADENCE_HOME: ${{ runner.temp }}/cadence-home
-      MACOS_REFERENCE: ${{ runner.temp }}/macos-cadence
+    # The two working directories are exported to GITHUB_ENV in the first step rather than set here: the runner
+    # context is not available in a job-level env block, and using it there makes GitHub reject the whole workflow
+    # file before any job is scheduled.
     steps:
+      - name: Set the working directories
+        run: |
+          echo "CADENCE_HOME=$RUNNER_TEMP/cadence-home" >> "$GITHUB_ENV"
+          echo "MACOS_REFERENCE=$RUNNER_TEMP/macos-cadence" >> "$GITHUB_ENV"
       - name: Check out this branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install the Swift toolchain
