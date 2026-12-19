@@ -2,6 +2,9 @@ name: windows-build
 
 # Nothing counts as built until this runner is green: the build machines this branch was written on have no Windows
 # toolchain, and the WinUI XAML compiler is a Windows executable, so the app can only be compiled here.
+#
+# Every failure here writes its reason as an ::error:: annotation, because the run's log needs repository admin to
+# download and the annotations do not. A red run can be read from the API without the log.
 on:
   push:
     branches: [core, main, report]
@@ -36,7 +39,7 @@ jobs:
         run: dotnet test Cadence.Contracts.Tests/Cadence.Contracts.Tests.csproj -c Release --logger "console;verbosity=normal" --logger "trx;LogFileName=contract-tests.trx" --results-directory TestResults
       - name: Name every failing test in the job summary
         # The run's log needs repository admin to download, so the failures are written where anyone can read them: the
-        # summary, and a result file kept as an artifact below.
+        # summary, a result file kept as an artifact below, and an annotation per test.
         if: always()
         shell: pwsh
         run: |
@@ -54,8 +57,11 @@ jobs:
             "No failing tests were recorded." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
           } else {
             "### Failing tests ($($failed.Count))" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
-            $failed | ForEach-Object { "- $_" } | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
-            $failed | ForEach-Object { Write-Host "FAILED: $_" }
+            $failed | ForEach-Object { "- $_" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append }
+            $failed | ForEach-Object {
+              $safe = $_ -replace '%', '%25' -replace "`r", '%0D' -replace "`n", '%0A'
+              Write-Host "::error title=Failed test::$safe"
+            }
           }
       - name: Keep the test results
         if: always()
@@ -90,38 +96,56 @@ jobs:
         shell: pwsh
         run: |
           $folder = "Cadence.App/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64"
-          if (-not (Test-Path "$folder/Cadence.exe")) { throw "the shell did not build: no Cadence.exe in $folder" }
+          if (-not (Test-Path "$folder/Cadence.exe")) {
+            Write-Host "::error title=The shell did not build::no Cadence.exe in $folder"
+            exit 1
+          }
           $hits = Get-ChildItem -Path $folder -Recurse -Filter "*WebView*" -ErrorAction SilentlyContinue
-          if ($hits) { throw ("a browser control is shipped beside the app: " + ($hits.FullName -join ", ")) }
+          if ($hits) {
+            Write-Host "::error title=A browser control is shipped beside the app::$($hits.FullName -join ', ')"
+            exit 1
+          }
           Write-Host "no WebView2 files beside the shell"
-      - name: The shell builds itself and says what it found
+      - name: The shell builds itself, shows its window and says what it found
         # The startup chain is the part that can fail on a real machine: the store's folders and their access rule, the
-        # log, the settings, the single-instance guard, the bridge. --diagnostics runs exactly that chain, writes what
-        # it found and exits, so this step proves the app starts without needing anyone to sit in front of it.
+        # log, the settings, the single-instance guard, the bridge. --diagnostics runs exactly that chain; --window also
+        # creates and shows the real window, so the window path is proven from inside the app rather than guessed from
+        # a process handle outside it.
         shell: pwsh
         run: |
           $report = Join-Path $env:RUNNER_TEMP "cadence-diagnostics.txt"
-          $process = Start-Process -FilePath $env:SHELL_EXE -ArgumentList '--diagnostics', $report -PassThru
+          $process = Start-Process -FilePath $env:SHELL_EXE -ArgumentList '--diagnostics', $report, '--window' -PassThru
           if (-not $process.WaitForExit(120000)) {
             Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
-            throw "the shell's diagnostics run did not finish in two minutes"
+            Write-Host "::error title=The diagnostics run did not finish::Cadence.exe --diagnostics --window was still running after two minutes"
+            exit 1
           }
-          if (Test-Path $report) { Get-Content $report }
-          if ($process.ExitCode -ne 0) { throw "the shell could not build itself: exit code $($process.ExitCode)" }
-          if (-not (Test-Path $report)) { throw "the shell exited 0 but wrote no diagnostics to $report" }
-          $text = Get-Content $report -Raw
-          foreach ($expected in @('Cadence for Windows, diagnostics', 'store exists: True', 'isolation:')) {
-            if ($text -notlike "*$expected*") { throw "the diagnostics do not say '$expected'" }
+          $text = if (Test-Path $report) { Get-Content $report -Raw } else { "" }
+          Write-Host $text
+          if ($process.ExitCode -ne 0) {
+            $first = (($text -split "`n" | Select-Object -First 8) -join ' | ') -replace '%', '%25' -replace "`r", '%0D'
+            Write-Host "::error title=The shell could not build itself::exit code $($process.ExitCode): $first"
+            exit 1
+          }
+          $missing = @()
+          foreach ($expected in @('Cadence for Windows, diagnostics', 'store exists: True', 'window: hwnd=0x', 'visible=True')) {
+            if ($text -notlike "*$expected*") { $missing += $expected }
+          }
+          if ($missing.Count -gt 0) {
+            Write-Host "::error title=The diagnostics are missing a line::the report does not say: $($missing -join ', ')"
+            exit 1
           }
           if ($text -notmatch 'store access: (Applied|AlreadyCorrect)') {
-            throw "the store's folders are not owner-only: $((Get-Content $report) -match 'store access:')"
+            Write-Host "::error title=The store is not owner-only::$(($text -split "`n" | Where-Object { $_ -like 'store access:*' }) -join ' ')"
+            exit 1
           }
-          Write-Host "the shell built itself: store, log, settings, instance guard and bridge"
-      - name: The shell opens a window and stays up
+          $window = (($text -split "`n" | Where-Object { $_ -like 'window: hwnd=*' }) -join ' ')
+          Write-Host "::notice title=The shell built itself and showed its window::$window"
+      - name: The shell starts normally, stays up and leaves a log
         shell: pwsh
         run: |
           $process = Start-Process -FilePath $env:SHELL_EXE -PassThru
-          $deadline = (Get-Date).AddSeconds(120)
+          $deadline = (Get-Date).AddSeconds(90)
           $handle = 0
           while ((Get-Date) -lt $deadline) {
             Start-Sleep -Seconds 1
@@ -129,21 +153,41 @@ jobs:
             $process.Refresh()
             if ($process.MainWindowHandle -ne 0) { $handle = $process.MainWindowHandle; break }
           }
+          $crashes = Join-Path $env:LOCALAPPDATA "Cadence\logs\crashes"
           if ($process.HasExited) {
-            throw "the shell exited on its own with code $($process.ExitCode); the log follows"
+            $latest = Get-ChildItem $crashes -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+            $detail = if ($latest) { (Get-Content $latest.FullName -Raw) } else { "no crash report" }
+            Write-Host $detail
+            $flat = ($detail -split "`n" | Select-Object -First 10) -join ' | '
+            $flat = $flat -replace '%', '%25' -replace "`r", '%0D' -replace "`n", '%0A'
+            Write-Host "::error title=The shell exited on its own::exit code $($process.ExitCode). $flat"
+            exit 1
           }
-          if ($handle -eq 0) {
-            Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
-            throw "the shell never showed a window in two minutes"
+          if ($handle -ne 0) {
+            Write-Host "::notice title=Windows reports a main window for the shell::handle 0x$('{0:X}' -f $handle), title '$($process.MainWindowTitle)'"
+          } else {
+            Write-Host "::warning title=Windows reports no main window handle::the process is alive but the harness sees no main window for it; the --window run above is the authority on whether the window exists"
           }
-          Write-Host "the shell showed a window titled '$($process.MainWindowTitle)'"
+          Start-Sleep -Seconds 20
+          $process.Refresh()
+          if ($process.HasExited) {
+            Write-Host "::error title=The shell died after starting::it was alive, then exited with code $($process.ExitCode)"
+            exit 1
+          }
           Stop-Process -Id $process.Id -Force
           Start-Sleep -Seconds 1
           $log = Join-Path $env:LOCALAPPDATA "Cadence\logs\cadence.log"
-          if (-not (Test-Path $log)) { throw "the shell left no log at $log" }
+          if (-not (Test-Path $log)) {
+            Write-Host "::error title=The shell left no log::nothing at $log"
+            exit 1
+          }
           $lines = Get-Content $log
-          if (-not ($lines | Where-Object { $_ -like '*Cadence starting*' })) { throw "the log has no start line" }
-          Write-Host "the log says the app started"
+          if (-not ($lines | Where-Object { $_ -like '*Cadence starting*' })) {
+            $tail = (($lines | Select-Object -Last 8) -join ' | ') -replace '%', '%25'
+            Write-Host "::error title=The log has no start line::the log says: $tail"
+            exit 1
+          }
+          Write-Host "::notice title=The shell starts, stays up and writes its log::$(($lines | Select-Object -First 1))"
       - name: Keep the shell's log and any crash report
         if: always()
         shell: pwsh

@@ -124,14 +124,15 @@ public sealed class Shell : IDisposable
     /// same text the "Copy diagnostics" button puts on the clipboard, so a support message and a checked build show
     /// the same facts.
     /// </summary>
-    public string WriteDiagnostics(string path)
+    public string WriteDiagnostics(string path, string? extra = null)
     {
         var full = System.IO.Path.GetFullPath(path);
-        AtomicFile.WriteAllText(full, Diagnostics());
+        var text = Diagnostics();
+        if (!string.IsNullOrEmpty(extra)) text += extra;
+        AtomicFile.WriteAllText(full, text);
         _log.LogInformation("diagnostics written to {Path}", full);
         return full;
     }
-
     private static string Size(string path)
     {
         try

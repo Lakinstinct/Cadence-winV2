@@ -9,7 +9,9 @@ namespace Cadence.App;
 ///
 /// One switch is answered before a window opens: <c>--diagnostics &lt;path&gt;</c> runs that same startup chain, writes
 /// the diagnostics text to the path, and exits 0 (or 1, with the failure in the file). It is what a support message
-/// asks for, and it is how a build is checked on a machine nobody can sit in front of.
+/// asks for, and it is how a build is checked on a machine nobody can sit in front of. With <c>--window</c> it also
+/// creates and shows the real window and records the handle and whether it became visible, so the window path is proven
+/// from inside the app rather than guessed from outside it.
 /// </summary>
 public partial class App : Application
 {
@@ -21,10 +23,11 @@ public partial class App : Application
     // Not async: nothing here awaits, and an async method with no await is a warning this project treats as an error.
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        var diagnosticsPath = DiagnosticsPathFrom(Environment.GetCommandLineArgs());
+        var commandLine = Environment.GetCommandLineArgs();
+        var diagnosticsPath = DiagnosticsPathFrom(commandLine);
         if (diagnosticsPath is not null)
         {
-            RunDiagnostics(diagnosticsPath);
+            RunDiagnostics(diagnosticsPath, WantsWindow(commandLine));
             return;
         }
 
@@ -76,16 +79,28 @@ public partial class App : Application
         return null;
     }
 
+    /// <summary>True when a diagnostics run must also open the real window.</summary>
+    internal static bool WantsWindow(IReadOnlyList<string> commandLine)
+    {
+        foreach (var argument in commandLine)
+        {
+            if (argument is "--window" or "-window" or "/window") return true;
+        }
+        return false;
+    }
+
     /// <summary>
     /// Runs the real startup chain, writes what it found, and leaves. The exit code is the answer: 0 means the shell
     /// built itself completely, and anything else means it did not, with the reason in the file.
     /// </summary>
-    private void RunDiagnostics(string path)
+    private void RunDiagnostics(string path, bool showWindow)
     {
         try
         {
             _shell = Shell.Start();
-            _shell.WriteDiagnostics(path);
+            var extra = new System.Text.StringBuilder(256);
+            if (showWindow) extra.AppendLine(ShowTheWindow());
+            _shell.WriteDiagnostics(path, extra.ToString());
             _shell.Dispose();
             _shell = null;
             Environment.Exit(0);
@@ -105,5 +120,22 @@ public partial class App : Application
             }
             Environment.Exit(1);
         }
+    }
+
+    /// <summary>
+    /// Creates the real window, shows it, and reports what the operating system says about it: the handle it was given
+    /// and whether it became visible. A window that was created but never shown would pass a handle check on its own, so
+    /// visibility is asserted rather than assumed, and the line it returns is the evidence a build is checked against.
+    /// </summary>
+    private string ShowTheWindow()
+    {
+        _window = new MainWindow(_shell!);
+        _window.Activate();
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        while (!_window.AppWindow.IsVisible && DateTime.UtcNow < deadline) Thread.Sleep(50);
+        var handle = _window.AppWindow.Id.Value;
+        if (handle == 0) throw new InvalidOperationException("the window was created without a handle");
+        if (!_window.AppWindow.IsVisible) throw new InvalidOperationException("the window was created but never became visible");
+        return $"window: hwnd=0x{handle:X} visible={_window.AppWindow.IsVisible} title=\"{_window.Title}\"";
     }
 }
