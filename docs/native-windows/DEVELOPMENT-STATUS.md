@@ -1,0 +1,103 @@
+# Development status
+
+## Phase
+Phase 0, complete repository intelligence. Frontend half: every screen, component, token, mark state, animation and
+visual risk. Backend half (core documents, solution foundation and later phases) belongs to the other agent.
+
+## Objective
+Account for every discovered macOS feature in the interface before a line of Windows code is written, so that parity can
+be measured rather than claimed. The owner's instruction for this pass: "First with Phase 0 complete parity then report me
+a to z nook and corner."
+
+## Implementation completed
+- Both repositories cloned and read: `ashwingopalsamy/Cadence` at `b720f224` (1301 files, 736 snapshots) and
+  `lakshanir8/Cadence-win` (2426 files).
+- `docs/SPEC.md`, 2214 lines, read end to end; `Sources/CadenceUI` (21,706 lines) and `Sources/CadenceApp` (2,141 lines)
+  read for components, states, geometry and motion.
+- 193 parity rows across 15 surfaces, each with its macOS source and Windows equivalent.
+- 54 components mapped to native WinUI replacements.
+- Every token transcribed with exact values, including 49 screen type roles that are not in the shared token file.
+- The menu-bar palette computed from the source's own OKLCH algorithm, because Windows has no OKLCH, with the contrast
+  ratio of each of the 36 values stated.
+- The dark-mode colour worlds computed from the source's 16% mix rule.
+- 24 tray mark states, 22 motion behaviours, 27 glyphs, and a risk list that separates what is impossible from what is
+  merely hard.
+- A recording harness for the reference itself, since his instruction is that the reference be the app running, not
+  stills: a macOS workflow that builds the app from source, redraws every screen and state, renders filmstrips for the
+  mark and Tempo animations frame by frame, probes real window and video capture on the runner, and fails with evidence
+  if the runner cannot show a window.
+
+## Files created
+- `docs/native-windows/README.md`
+- `docs/native-windows/UI-PARITY.csv`
+- `docs/native-windows/COMPONENT-MAPPING.csv`
+- `docs/native-windows/DESIGN-TOKENS.md`
+- `docs/native-windows/MOTION-INVENTORY.csv`
+- `docs/native-windows/TRAY-MARK-STATES.csv`
+- `docs/native-windows/ICON-MAPPING.csv`
+- `docs/native-windows/UI-RISKS.md`
+- `docs/native-windows/DEVELOPMENT-STATUS.md`
+- `.github/workflows/capture-macos-reference.yml`
+- `tools/mac-capture/Frames.swift`
+- `tools/mac-capture/probe-gui.sh`
+- `tools/mac-capture/manifest.py`
+- `tools/mac-capture/README.md`
+
+## Files modified
+None. This phase adds documents only; no source of either reference repository was changed.
+
+## Tests executed
+No application code exists yet, so there is no test suite to run. Three checks were run on the work itself:
+1. The OKLCH to sRGB algorithm was reimplemented from `Tokens/CadenceColor.swift:200-234` and run for all nine hues on all
+   four bars; the results are the table in `DESIGN-TOKENS.md` section 4.
+2. The dark-mode world colours were computed from the 16% mix rule in `Tokens/CadenceColor.swift:120-127`.
+3. Every CSV was parsed back with a CSV reader to confirm a uniform column count and no broken quoting.
+
+## Passed tests
+1. Passed. The computed light-bar contrast lands at 3.49 to 4.01, against the spec's claim of "3.5 to 4.0"
+   (`docs/SPEC.md` 4.1). Dark bars land at 7.63 to 8.31, against "about 8". The one deviation, green at 3.49, is
+   recorded rather than rounded away.
+2. Passed. Twelve worlds computed, four of them night worlds left unchanged.
+3. Passed. `UI-PARITY.csv` 193 rows by 10 columns, `COMPONENT-MAPPING.csv` 54 by 11, `MOTION-INVENTORY.csv` 22 by 11,
+   `TRAY-MARK-STATES.csv` 24 by 12, `ICON-MAPPING.csv` 30 by 8, every row the same width.
+
+## Failed tests
+None.
+
+4. `probe-gui.sh` and `manifest.py` were syntax-checked here (`bash -n`, `ast.parse`); neither can run without macOS, so
+   their first real run is on the runner.
+
+## Skipped tests and reasons
+No interface test was run because there is no Windows interface yet, and none can run on the machine this report was
+prepared on: it is Linux with no Windows toolchain, and WinUI 3's build refuses there (`MrtCore.PriGen.targets` needs
+`Microsoft.Build.Packaging.Pri.Tasks.dll`, which ships only with the Windows SDK). Compilation and screenshots are
+deferred to a windows-latest runner.
+
+## Runtime verification evidence
+None yet, and none claimed. What exists is source evidence: 736 reference snapshots at known sizes per screen, which is
+the material the visual comparison will run against once there is a Windows build to capture.
+
+## Remaining gaps
+- No Windows build exists, so no row is `IMPLEMENTED` or `VERIFIED`; every row is `NOT_STARTED` by definition.
+- The four decisions in `UI-RISKS.md` section D are open: the type face, the icon set, high contrast behaviour and tray
+  motion. Each changes every screenshot, so they are his to make before Phase 3 draws anything.
+- The macOS reference has no captures above 100% or below 200% scaling, so those comparisons must be captured on
+  Windows and reviewed by eye.
+- The recording harness has not run yet: it needs a push to a repository with Actions, which this machine cannot do. Its
+  first run reports what a macOS runner can and cannot capture, and that result is evidence either way.
+- The backend half of Phase 0 (feature parity, API mapping, database compatibility, security model, test matrix) is the
+  other agent's.
+
+## Functional parity
+Not started. 0 of 193 interface rows implemented, 0 verified. The inventory is complete, the implementation is not
+begun, and no claim of parity is made.
+
+## Visual parity
+Not measured. No Windows pixels exist to compare. The measurement plan is fixed: the 736 reference images, matched by
+state, theme and width, with component geometry, text alignment, colour, spacing, icon geometry and conditional states
+measured separately, and large blank backgrounds excluded so similarity is not inflated.
+
+## Next phase
+Phase 3, the design system, once the four decisions in section D are answered. Until then the token layer can be built
+because it is fully specified, but no screen should be drawn, because the face and the icons decide how every screen
+looks.

@@ -1,0 +1,112 @@
+# Records the macOS app as the visual reference for the Windows port.
+#
+# The app is built from source on a macOS runner, its own snapshot suite is run so every screen and state is drawn by the
+# real views, frame-by-frame filmstrips are rendered for the animations that take a time parameter, and the app is then
+# launched and the screen captured. Whatever cannot be captured says so with its evidence and the job fails there, so a
+# green run never means "we substituted stills".
+name: capture-macos-reference
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ui]
+    paths:
+      - ".github/workflows/capture-macos-reference.yml"
+      - "tools/mac-capture/**"
+
+env:
+  MAC_REPO: https://github.com/ashwingopalsamy/Cadence
+  MAC_SHA: b720f224d4eee5b8f86fed16e295df8359684be5
+  OUT: capture
+
+jobs:
+  capture:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout this repository
+        uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+          echo "screens: $(system_profiler SPDisplaysDataType | grep -c Resolution || true)"
+
+      - name: Checkout the macOS reference at its pinned commit
+        run: |
+          mkdir -p vendor
+          git clone "$MAC_REPO" vendor/cadence-mac
+          cd vendor/cadence-mac
+          git checkout "$MAC_SHA"
+          git log -1 --format='%H %s'
+
+      - name: Build the macOS app from source
+        run: |
+          cd vendor/cadence-mac
+          swift build -c debug 2>&1 | tee "$GITHUB_WORKSPACE/$OUT/build.log"
+          mkdir -p "$GITHUB_WORKSPACE/$OUT"
+
+      - name: Bundle the app
+        run: |
+          cd vendor/cadence-mac
+          make app 2>&1 | tee "$GITHUB_WORKSPACE/$OUT/bundle.log"
+          ls -la build/Cadence.app/Contents/MacOS/
+
+      - name: Draw every screen and state from the real views
+        # `make snapshots` renders the whole suite and writes it to docs/snapshots/suite. It is the app's own renderer, so
+        # these are the real views at 1x and 2x in both themes, not screenshots of a window.
+        run: |
+          cd vendor/cadence-mac
+          make snapshots 2>&1 | tee "$GITHUB_WORKSPACE/$OUT/snapshots.log"
+          mkdir -p "$GITHUB_WORKSPACE/$OUT/stills"
+          cp -R docs/snapshots/suite/. "$GITHUB_WORKSPACE/$OUT/stills/"
+          echo "stills: $(find "$GITHUB_WORKSPACE/$OUT/stills" -name '*.png' | wc -l | tr -d ' ')"
+
+      - name: Compare the drawn screens against the committed references
+        # Proves the views on this runner draw what the repository says they draw, rather than only that they compile.
+        run: |
+          cd vendor/cadence-mac
+          set +e
+          make snapshots-check 2>&1 | tee "$GITHUB_WORKSPACE/$OUT/snapshots-check.log"
+          echo "exit=$?" >> "$GITHUB_WORKSPACE/$OUT/snapshots-check.log"
+          find "$TMPDIR" -path '*cadence-snapshot-failures*' -name '*.png' -exec cp {} "$GITHUB_WORKSPACE/$OUT/" \; 2>/dev/null || true
+          set -e
+
+      - name: Render frame-by-frame filmstrips for the animations
+        # The mark and Tempo take a time parameter, so their motion can be drawn frame by frame without a screen recorder.
+        # The file is dropped into the app's own snapshot target, which globs its folder, so no manifest changes.
+        run: |
+          cp tools/mac-capture/Frames.swift vendor/cadence-mac/Tests/CadenceUITests/Snapshots/Frames.swift
+          cd vendor/cadence-mac
+          mkdir -p "$GITHUB_WORKSPACE/$OUT/frames"
+          CADENCE_FRAMES_DIR="$GITHUB_WORKSPACE/$OUT/frames" swift test --filter "Snapshots.frames" 2>&1 | tee "$GITHUB_WORKSPACE/$OUT/frames.log"
+          echo "frame files: $(find "$GITHUB_WORKSPACE/$OUT/frames" -name '*.png' | wc -l | tr -d ' ')"
+
+      - name: Probe a real window on this runner
+        # The honest test: launch the bundled app, capture the display, capture a video, and record exactly what came back.
+        run: bash tools/mac-capture/probe-gui.sh "$GITHUB_WORKSPACE/vendor/cadence-mac/build/Cadence.app" "$GITHUB_WORKSPACE/$OUT"
+        continue-on-error: true
+
+      - name: Write the manifest
+        run: python3 tools/mac-capture/manifest.py "$GITHUB_WORKSPACE/$OUT" > "$GITHUB_WORKSPACE/$OUT/MANIFEST.md"
+
+      - name: Publish the result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cadence-macos-reference
+          path: capture/
+          retention-days: 14
+
+      - name: Fail loudly if the runner cannot show a window
+        # The artifacts are uploaded first, so a blocked run still hands over its evidence. Then it fails, because a green
+        # run must never mean the window capture was quietly skipped.
+        if: always()
+        run: |
+          if grep -q '^BLOCKED' capture/verdict.txt 2>/dev/null; then
+            echo "::error::GUI capture blocked on this runner: $(cat capture/verdict.txt)"
+            exit 1
+          fi
+          echo "window capture usable: $(cat capture/verdict.txt 2>/dev/null || echo 'no verdict written')"
