@@ -1,6 +1,6 @@
 # Cadence for Windows: the whole picture, Phase 0
 
-Written 19 December 2026 for Lakshan. It is a single report on the macOS app we are copying, what a Windows build has to carry, what cannot be carried, and what is still open. You do not need to have seen either branch to read it: every number here is counted from the two reference repositories, and every claim names the file it came from.
+Written 19 December 2026 for Lakshan. It is a single report on the macOS app we are copying, what a Windows build has to carry, the Windows mechanism that replaces each Mac one, and what is still open. You do not need to have seen either branch to read it: every number here is counted from the two reference repositories, and every claim names the file it came from.
 
 Two repositories were read in full, at the same commit:
 
@@ -138,7 +138,7 @@ The Mac's look is defined by numbers, and those numbers are all recorded.
 
 Windows has no OKLCH, so the frontend computed each of the 36 bar values into sRGB using the Mac's own algorithm, and stated the contrast of every one. The result lands at 3.49 to 4.01 on a light bar against the spec's claim of 3.5 to 4.0, and 7.63 to 8.31 on a dark bar against "about 8". The one deviation, green at 3.49, is recorded rather than rounded away.
 
-**Type.** Eleven base sizes from 11 to 68, each with one fixed line height on a 4-point grid, plus 49 screen-specific roles. The heavy rounded numerals are the app's personality: 58/900 for the big number, 38/900 for the answer line, 28/900 for section titles. This is where Windows will differ most, because SF Pro Rounded cannot be shipped. See section 6.
+**Type.** Eleven base sizes from 11 to 68, each with one fixed line height on a 4-point grid, plus 49 screen-specific roles. The heavy rounded numerals are the app's personality: 58/900 for the big number, 38/900 for the answer line, 28/900 for section titles. SF Pro Rounded may not be bundled, so the app uses it when it is installed and falls back to a bundled open rounded face otherwise. See section 7.
 
 **Space, shape, size.** One 4-point rhythm, five corner radii (24 for cards and glass, 16 for tiles, 12 for controls, 8 for small parts, full for pills), fixed control heights (40, 32, 28, 24, 20) and fixed row heights (40 for tasks and log rows, 44 for settings, 36 for found items).
 
@@ -146,27 +146,39 @@ Windows has no OKLCH, so the frontend computed each of the 36 bar values into sR
 
 **Tray states.** 24, each with its geometry: water level and softness, ring kind (plain, thick, dashed, dotted, open at the top, broken), arcs on the ring (a notch at the top for wrap-up, ears for on call, a half arc for yesterday), a centre (dot, hollow dot), a solid disc with a cut for a late addition or a bang for a problem, and a colour. Every state is distinct by form alone, so colour never carries meaning by itself. `TRAY-MARK-STATES.csv` on `ui` has all 24 with the Mac line that defines each.
 
-**Icons.** 27 glyphs. The Mac uses SF Symbols with hierarchical rendering, which gives each glyph two or three tones from one shape. SF Symbols cannot be used outside Apple platforms, so the frontend proposed Lucide (ISC licence) replacements, one row per glyph with the reason for the match. The alternative is drawing 27 original filled glyphs to keep the two-tone look. That is open decision D2.
+**Icons.** 27 glyphs. The Mac uses SF Symbols with hierarchical rendering, which gives each glyph two or three tones from one shape. SF Symbols may not be used outside Apple platforms, so the 27 glyphs are redrawn as original filled vectors from the Mac's rendered shapes, which keeps the two-tone look rather than flattening it. See section 7.
 
 **Strings.** 854 localised strings. The words are part of the design and have their own rules: sentence case, no long dashes, unknown shows as a dash, never print zero for something not recorded, "behind" only ever describes a data source. The Windows build carries the same strings, not new ones.
 
-## 4. What cannot be matched on Windows, and why
+## 4. The platform differences, and the alternative for each
 
-This is the honest part. Nine things have no Windows equivalent, or a weaker one, and each was checked against the Mac source.
+His instruction: replicate the Mac, do not invent, and find an alternative rather than saying something cannot be done. So this is not a list of refusals. Each row names the Mac mechanism, the Windows mechanism that replaces it, what the difference actually is, and how it will be measured rather than asserted. Where an alternative falls short, it says by how much and on what measure.
 
-| What | Why it cannot be matched | What Windows gets instead |
-|---|---|---|
-| Sandbox that blocks the network | The Windows UI framework (WinUI 3) runs with full trust, and the isolated app container is not a documented host for it | First attempt an isolated container in a prototype. If that fails, a firewall rule that blocks the app plus no network code plus collectors in a separate process. The About pane must then say so instead of claiming no network calls |
-| Trackpad haptics | Windows gives a desktop app no public haptic API | Sound and motion only |
-| Liquid Glass | Windows has blur and tint (Mica, Acrylic). Neither bends light the way glass does, and neither is available on every surface | A frosted panel with the same 24-point corners, padding and layout, and the same opaque fallback when transparency is off |
-| SF Pro and SF Pro Rounded | Apple licenses them for Apple platforms only | An open face, or a mix. This is the single largest visual gap and it is his decision, D1 |
-| SF Symbols | Apple-licensed, and the two-tone hierarchical rendering has no direct equivalent | A stroke icon set (Lucide), or 27 original filled glyphs. Open decision D2 |
-| The menu-bar item's own chrome | macOS draws the item, its highlight and its spacing. Windows draws the tray icon and decides everything around it | The artwork matches, the surrounding chrome cannot |
-| Window caption buttons | The Mac hides its title bar into a unified toolbar. Windows draws its own buttons in its own place | A custom title bar that matches the toolbar's look, not the system buttons |
-| The store-change signal | macOS has a system-wide notification the app can listen for | The app asks the core for changes over the local pipe, and the core watches the database. Slower, and measurable |
-| Apple Intelligence | Out of scope on the Mac too: the spike found the model unavailable and the owner decided the deterministic parser is the only capture path | Nothing. The same parser |
+| What | How the Mac does it | The Windows alternative | The difference, stated | How it gets measured |
+|---|---|---|---|---|
+| Blocking the network | The app runs in an App Sandbox with no network permission, so the operating system refuses every connection | Run the app in a Windows AppContainer, which is the same idea: the OS refuses connections to a process without the internet capability. Prototyped in Phase 9 before anything depends on it. If the UI framework will not run there, the fallback is a firewall rule that blocks the app plus no network code plus collectors in a separate process | In a container the guarantee is enforced by the OS, as on the Mac. As a firewall rule it is enforced by policy and can be changed by an administrator, which is weaker | A packaged build tries a TCP and an HTTPS connection; the capture records which mechanism refused it. The About pane states the mechanism in use, not a claim |
+| Trackpad haptics | A trackpad tap on seal and a tick on a toggle snap | Sound plus a short visual pulse at the seal, timed to the sound | No tactile channel exists for a Windows desktop app. The seal keeps its sound and its motion, and loses the tap | Recorded as the one sense not reproduced, in the known limitations, with the two cues that remain |
+| Liquid Glass | A real glass material that blurs, tints and refracts what is behind it | A layered composition: Acrylic or Mica for the blur and tint, a subtle specular gradient across the 24-point corner, the same padding and layout, and the same opaque fallback when transparency is off | Refraction, the bending of the background at the edges, is not reproduced. Blur, tint, corner, layout and fallback are | Pixel difference on the glass regions only, panel, capture bar and sheets, at both themes, with the refraction band reported separately so it does not hide behind the rest of the surface |
+| The type | SF Pro and SF Pro Rounded, 11 sizes and 49 screen roles, with the heavy rounded numerals carrying the identity | Use the Mac faces when they are installed on the machine, under the user's own licence, never bundled. When they are absent, a bundled open rounded face chosen for close metrics, with a font setting so the face can be switched | With the Mac faces installed the difference is zero. With the fallback, glyph shapes and widths differ, most visibly in the 58/900 and 38/900 numerals | Two measurement sets: one with the Mac faces installed, which is the target, and one with the fallback. Per-screen pixel diff plus a table of measured text widths for the display sizes |
+| The icons | 27 SF Symbols with two-tone hierarchical rendering | Redraw all 27 as original vectors from the Mac's own rendered shapes, filled, so the two-tone look survives rather than flattening to strokes. No substitute set and no Lucide | The silhouettes match by construction, being drawn from the reference. Individual curve weights may differ by a pixel at 1x | Overlay diff per glyph at 1x and 2x, and a side-by-side sheet in the UI test report |
+| The menu-bar item's own chrome | macOS draws the item, the highlight behind the mark while the panel is open, and the fixed 18-point length | Draw the mark at 18 points inside the tray icon box, at the monitor's DPI, with the same artwork and the same 24 states | The shell owns the icon box, the spacing, the hover rectangle and the overflow behaviour, and an app cannot draw behind its own icon. The mark matches; the rectangle around it does not | Screenshot of the tray area at 100 and 200 percent, mark overlay measured, surrounding chrome reported as the shell's |
+| Window caption buttons | A hidden title bar unified with the toolbar | A custom title bar that matches the toolbar's look, height and controls, with the system caption buttons where Windows puts them | The three system buttons are the shell's. Everything around them matches | Screenshot comparison of the window's top strip, buttons excluded from the similarity score and reported separately |
+| The store-change signal | A system-wide notification the app listens for | The core watches the database and pushes a change event over the local pipe, coalesced to at most ten a second | A change reaches the interface a little later than on the Mac. The target is 250 ms | Write from the command line, measure until the interface shows it, reported as a number |
+| Apple Intelligence | Not used on the Mac either: the spike found the model unavailable and the owner decided the deterministic parser is the only capture path | The same deterministic parser, no model | None | The parser's own tests, identical on both platforms |
 
-Then the ones that are close but not identical: text metrics (a different text engine measures differently, so a few line heights will need a small correction), spring animations (close shape, not the same settle), a panel that takes typing without stealing focus (Windows will mark the window as foreground in some cases, so it must be tested app by app), sheets (a dialog is centred and modal, a custom window can match position but not the animation), and the tray mark's motion (Windows replaces the icon to animate it, so a measured, stepped frame rate, or a still mark with motion only in the panel).
+The same treatment for the seven that are close rather than absent:
+
+| What | The alternative | The difference, stated | How it gets measured |
+|---|---|---|---|
+| Text metrics | The same sizes, line heights and tracking, re-measured against the reference with the chosen face | A different text engine measures differently, so a few line heights need a small correction | Per-screen diff, with each corrected line listed |
+| Spring animations | A composition spring with the same period and damping ratio | The settle is close, not identical | Frame capture against the Mac filmstrip |
+| A panel that takes typing without stealing focus | A no-activate window with keyboard focus | Windows marks the window as foreground in some cases, so the editor may lose focus in some apps | Tested app by app, listed per app |
+| Sheets | A custom window at the Mac's one width and one top edge | The entry animation is replaced, the position and size match | Screenshot at each step of a flow |
+| Tray motion | Animate in the tray, by replacing the icon per frame, at a frame rate measured on the target machine | The shell was not built for 60 frames a second. The rate will be lower and it will be measured, not assumed | Frame rate recorded on reference hardware, and the animation kept only if it reads as smooth |
+| High contrast | The Mac's own behaviour: thicken strokes, strengthen hairlines, keep the palette. Windows contrast themes are not allowed to replace the colour worlds | The system's high-contrast mode then does not recolour the app, which is a real accessibility trade and must be stated in the settings, with the thickened-stroke behaviour as the compensation | Screenshot set in a Windows contrast theme, plus a contrast-ratio table for the palette as used |
+| Sound | The same six tones re-rendered as WAV from the repo's own generator, since the Windows audio stack does not read the Mac's format | None: the same tones, the same levels | File hashes against the generated set, and a listen check |
+
+Two of these need care with the licence, and both are recorded as such. SF Pro and SF Pro Rounded may be used only where Apple's licence allows it, so they are detected and used when installed, never shipped inside the app. The 27 glyphs are redrawn from the Mac's own rendered output, not extracted from the symbol font.
 
 ## 5. Gaps, skipped tests and the test plan
 
@@ -192,7 +204,7 @@ The Mac skips none. The earlier port's register lists 33 skipped on Windows with
 
 The comparison work is what makes parity a fact rather than an opinion: the same scripted sequence on both platforms must produce identical ledger hashes; a rebuild must reproduce the database byte for byte; a proof exported on either platform must verify with the other's verifier; and the 25 proof fixtures (2 valid, 23 tampered) must behave the same way on both.
 
-## 6. The four decisions taken
+## 6. The build decisions taken
 
 These are settled and recorded so nothing drifts:
 
@@ -201,14 +213,16 @@ These are settled and recorded so nothing drifts:
 3. **Fix the 27 skipped tests with Windows twins.** None accepted as a platform difference.
 4. **Keep four Windows-only commands, drop six.** Keep `mark` (the tray needs it), `presence import-spool`, `setup startup-task` and `secret` (Credential Manager); drop `plan edit`, `plan move`, `entry edit`, `day note` and `collect watch`, because each one forks the command surface the two platforms share. `parse` stays as a bridge call only, since the capture bar needs it.
 
-## 7. The four decisions still open
+## 7. The visual decisions, settled by his ruling
 
-These are the frontend's, and each one changes every screenshot, so they are yours to make before Phase 3 draws anything:
+His words: replicate the Mac at 100 percent parity, do not invent, match everything, and find an alternative rather than saying something cannot be done. That settles the four questions the frontend left open, and each one now has a mechanism rather than a choice:
 
-1. **The type face.** (a) an open rounded face with close metrics, so the heavy numerals keep their shape; (b) Segoe UI Variable everywhere, most native, least Cadence; (c) two faces, an open rounded one for numerals and answer lines only, Segoe for text. The frontend recommends (c).
-2. **The icon set.** Lucide for all 27 glyphs (cheap, consistent, flat), or 27 original filled glyphs (closer to the Mac's two-tone look, more work).
-3. **High contrast.** Either Windows contrast themes override the colour worlds, which is the system behaviour and the most accessible, or the app keeps its palette and only thickens strokes, which is the Mac's behaviour. Both cannot be true.
-4. **Tray motion.** Either the mark animates in the tray at a measured, stepped frame rate, or it holds the end state and animates only in the panel. A stuttering animation is worse than a still mark.
+1. **The type face.** The Mac faces are used when they are installed on the machine, under the user's own licence, and are never bundled inside the app. When they are absent, a bundled open rounded face with close metrics takes over, and a font setting lets the face be switched. This is measured twice: once with the Mac faces installed, which is the parity target, and once with the fallback, which is what most Windows users will see.
+2. **The icons.** The 27 glyphs are redrawn as original vectors from the Mac's own rendered shapes, filled rather than stroked, so the two-tone look survives. No substitute set.
+3. **High contrast.** The app keeps the Mac's behaviour: it thickens strokes and strengthens hairlines and keeps its palette, rather than letting a Windows contrast theme replace the colour worlds. The cost is real and is stated in the settings: a system theme will not recolour this app, and the thickened strokes are the compensation.
+4. **Tray motion.** The mark animates in the tray, by replacing the icon per frame, at a frame rate measured on the target machine. It is not moved into the panel. If the measured rate reads as a stutter, that is reported as a measured shortfall against the Mac, not quietly dropped.
+
+Two licensing facts go with this, because they decide how the first two are implemented. SF Pro and SF Pro Rounded may be used only where Apple's licence allows it, which is why they are detected and used when present rather than shipped. The glyphs are drawn from the Mac's rendered output, not extracted from the symbol font.
 
 ## 8. Where the two halves disagree, both kept
 
@@ -239,4 +253,4 @@ The macOS reference itself has one limitation that matters for the visual target
 
 Phase 1 starts on your word: the Windows solution, thirteen projects, one executable that opens a window with no browser inside it. Then the core behind the local pipe, then presence, collectors, proof, security, performance, the installer, and the functional half of parity verification. The interface phases are the frontend's.
 
-The four decisions in section 7 are the only thing that blocks drawing, not building. The token layer can be built as soon as you say go, because it is fully specified.
+Nothing blocks drawing any more: the four visual questions are settled in section 7, so the token layer and the screens can both start as soon as you say go. What remains unproven is what only a Windows machine can answer, and section 9 lists it.
