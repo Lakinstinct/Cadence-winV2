@@ -46,7 +46,11 @@ public partial class App : Application
                 _shell = null;
             };
             _window.Activate();
-            _shell.BringToFrontRequested += () => DispatcherQueue.TryEnqueue(() => _window?.Activate());
+            // Application has no DispatcherQueue property of its own in WinUI 3; the UI thread's queue is asked for
+            // directly, and a null answer means there is no UI thread to marshal onto, so the hook is not wired.
+            var dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+            if (dispatcher is not null)
+                _shell.BringToFrontRequested += () => dispatcher.TryEnqueue(() => _window?.Activate());
         }
         catch (Exception failure)
         {
