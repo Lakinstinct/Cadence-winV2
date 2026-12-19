@@ -108,3 +108,28 @@ Phase 3, the design system. The four decisions are answered, so the face and the
 first Phase 3 step is the font measurement in `FONT-STRATEGY.md` (weight coverage, tabular figures, metrics against the
 references, per-face tracking corrections) and the icon set drawn from the repository's own artwork, because both decide
 how every screen looks.
+
+## Phase 3, in progress: what is drawn, what is proven
+The design system has two halves, and they are at different stages. The half that can be tested anywhere is done and
+tested here; the half that needs WinUI is written but has never been compiled, because this machine has no Windows
+toolchain and WinUI's build needs the Windows SDK.
+
+Tested on Linux, 63 design-system tests and 10 contract tests:
+- The token layer: 11 base type roles and 40 screen roles, colour worlds, bar hues, motion curves, the mark's geometry.
+- The icon set: 27 glyphs generated from `assets/icons/*.svg` into `IconSet.cs`, with the path parser (`SvgPath`) that
+  turns those strings into commands, including the arc flags and the smooth-curve mirroring.
+- The mark: `MarkDrawing` builds every state on every bar, and `MarkGeometry` holds the arc maths both renderers use.
+  Its arc endpoints are asserted against the numbers in the reviewed previews, so the Windows renderer starts from
+  points that have already been seen.
+- The capture pipeline's non-UI half: `PngWriter` writes a real PNG (checked chunk by chunk, and decoded by an
+  independent decoder), and `PixelCheck` fails a flat, transparent or nearly-empty render so a blank capture cannot
+  pass as a drawing.
+
+Written, not yet compiled anywhere: `Cadence.UI` (theme brushes, the typeface resolution, `GlyphView`, `MarkView`) and
+`Cadence.UI.CaptureHarness`, which draws the mark on both bars and both high-contrast variants, the glyph set at 24 and
+16, and a specimen of every type role, then writes `verdict.txt` beside the images. The windows-latest workflow is the
+only place these compile; until it is green, none of this half is claimed as built.
+
+Two facts worth recording: Windows App SDK 1.7.250606001 and SDK BuildTools 10.0.26100.1742 are both real, published
+versions (checked against nuget.org, not assumed), and the harness carries the Windows App SDK runtime beside its own
+executable (`WindowsAppSDKSelfContained`) so the runner needs nothing installed.

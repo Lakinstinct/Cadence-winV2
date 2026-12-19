@@ -163,3 +163,165 @@ public class IconSetTests
         Assert.Empty(IconSet.ByName("xmark").Secondary);
     }
 }
+
+public class SvgPathTests
+{
+    [Fact]
+    public void EveryGlyphPathParses_WithNothingUnsupported()
+    {
+        var total = 0;
+        foreach (var glyph in IconSet.All)
+        {
+            foreach (var data in glyph.Primary.Concat(glyph.Secondary).Concat(glyph.Filled))
+            {
+                var commands = SvgPath.Parse(data);
+                Assert.NotEmpty(commands);
+                Assert.IsType<PathCommand.MoveTo>(commands[0]);
+                total++;
+            }
+        }
+        Assert.True(total >= 27, $"only {total} paths were checked");
+    }
+
+    [Fact]
+    public void AbsoluteAndRelativeFormsAgree()
+    {
+        var absolute = SvgPath.Parse("M4 6L8 10H12V14Z");
+        var relative = SvgPath.Parse("m4 6l4 4h4v4z");
+        Assert.Equal(absolute.Count, relative.Count);
+        for (var i = 0; i < absolute.Count; i++)
+        {
+            Assert.Equal(absolute[i].GetType(), relative[i].GetType());
+        }
+        Assert.Equal(new PathCommand.LineTo(8, 10), absolute[1]);
+        Assert.Equal(new PathCommand.LineTo(8, 10), relative[1]);
+    }
+
+    [Fact]
+    public void AnArcKeepsItsRadiiFlagsAndEndPoint()
+    {
+        var commands = SvgPath.Parse("M6 5.5H18A2.5 2.5 0 0 1 20.5 8V18Z");
+        var arc = Assert.IsType<PathCommand.ArcTo>(commands[2]);
+        Assert.Equal(2.5, arc.RadiusX);
+        Assert.Equal(2.5, arc.RadiusY);
+        Assert.False(arc.LargeArc);
+        Assert.True(arc.Sweep);
+        Assert.Equal(20.5, arc.X);
+        Assert.Equal(8, arc.Y);
+        Assert.IsType<PathCommand.Close>(commands[^1]);
+    }
+
+    [Fact]
+    public void NegativeAndDecimalNumbersRead()
+    {
+        var commands = SvgPath.Parse("M-1.5 2.25L-.5-3");
+        Assert.Equal(new PathCommand.MoveTo(-1.5, 2.25), commands[0]);
+        Assert.Equal(new PathCommand.LineTo(-0.5, -3), commands[1]);
+    }
+
+    [Fact]
+    public void ASmoothCurveMirrorsThePreviousControlPoint()
+    {
+        // Two cubics in a row, then a smooth one: the reflected control point continues the first curve's direction.
+        var commands = SvgPath.Parse("M2 12C2 8 4 6 8 6S14 2 18 6");
+        var smooth = Assert.IsType<PathCommand.CubicTo>(commands[2]);
+        // The previous curve ended at (8,6) with its second control point at (4,6), so the mirror through the current
+        // point is (12,6): the smooth curve leaves in the same direction the first one arrived.
+        Assert.Equal(12, smooth.X1);
+        Assert.Equal(6, smooth.Y1);
+        Assert.Equal(14, smooth.X2);
+        Assert.Equal(2, smooth.Y2);
+        Assert.Equal(18, smooth.X);
+        Assert.Equal(6, smooth.Y);
+    }
+
+    [Fact]
+    public void SomethingOutsideTheSubsetIsRejected()
+    {
+        Assert.Throws<FormatException>(() => SvgPath.Parse("M4 6Q8 10 12 14"));
+    }
+}
+
+public class RgbaTests
+{
+    [Fact]
+    public void LiftingBrightensWithoutClippingTheAlpha()
+    {
+        var lifted = Rgba.FromHex("#804020").Lifted(1.35);
+        Assert.Equal(0xAD, lifted.R);
+        Assert.Equal(0x56, lifted.G);
+        Assert.Equal(0x2B, lifted.B);
+        Assert.Equal(255, lifted.A);
+    }
+
+    [Fact]
+    public void LiftingNeverOverflows()
+    {
+        var lifted = Rgba.FromHex("#F0F0F0").Lifted(1.35);
+        Assert.Equal(255, lifted.R);
+    }
+}
+
+public class MarkGeometryTests
+{
+    [Fact]
+    public void TwelveOClockIsAboveTheCentre()
+    {
+        // The plain ring, radius 6.9 around (9,9): the start point the reviewed preview drew is (9, 2.1).
+        var start = MarkGeometry.OnCircle(CadenceMarkTokens.CentreX, CadenceMarkTokens.CentreY, CadenceMarkTokens.RingRadius, 0);
+        Assert.Equal(9, start.X, 6);
+        Assert.Equal(2.1, start.Y, 6);
+    }
+
+    [Fact]
+    public void ClockwiseFromTwelveGoesRightAndThenDown()
+    {
+        var right = MarkGeometry.OnCircle(9, 9, 6.9, 90);
+        Assert.Equal(15.9, right.X, 6);
+        Assert.Equal(9, right.Y, 6);
+        var bottom = MarkGeometry.OnCircle(9, 9, 6.9, 180);
+        Assert.Equal(9, bottom.X, 6);
+        Assert.Equal(15.9, bottom.Y, 6);
+    }
+
+    [Fact]
+    public void ThePreviewedHalfRingMatchesThisMaths()
+    {
+        // The half accent runs 180 to 359.9 at radius 6.9; the preview drew "M9 15.9A6.9 6.9 0 0 1 8.988 2.1".
+        var arc = MarkGeometry.ArcFor(9, 9, 6.9, CadenceMarkTokens.Half.From, CadenceMarkTokens.Half.To);
+        Assert.Equal(9, arc.Start.X, 6);
+        Assert.Equal(15.9, arc.Start.Y, 6);
+        Assert.Equal(8.988, arc.End.X, 3);
+        Assert.Equal(2.1, arc.End.Y, 3);
+        Assert.False(arc.IsLargeArc);
+        Assert.False(arc.IsFullCircle);
+    }
+
+    [Fact]
+    public void ARingThatMeetsItselfIsACircleNotAnArc()
+    {
+        var arc = MarkGeometry.ArcFor(9, 9, 6.9, 0, 360);
+        Assert.True(arc.IsFullCircle);
+        Assert.False(arc.IsLargeArc);
+    }
+
+    [Fact]
+    public void AnOpenRingLongerThanHalfTheCircleIsTheLongWayRound()
+    {
+        // The broken ring runs 72 to 390, which is 318 degrees: it must be drawn the long way round or it would be the
+        // 42 degree gap instead of the ring.
+        var arc = MarkGeometry.ArcFor(9, 9, 6.9, CadenceMarkTokens.Broken.From, CadenceMarkTokens.Broken.To);
+        Assert.True(arc.IsLargeArc);
+        Assert.Equal(MarkGeometry.OnCircle(9, 9, 6.9, 72).X, arc.Start.X, 6);
+        Assert.Equal(MarkGeometry.OnCircle(9, 9, 6.9, 30).X, arc.End.X, 6);
+    }
+
+    [Fact]
+    public void ARoundedRectangleKeepsItsCornersInsideItsBox()
+    {
+        var points = MarkGeometry.RoundedRectangle(8.25, 4.6, 1.5, 5.4, 0.75);
+        Assert.Equal(8, points.Count);
+        Assert.All(points, p => Assert.InRange(p.X, 8.25, 9.75));
+        Assert.All(points, p => Assert.InRange(p.Y, 4.6, 10.0));
+    }
+}

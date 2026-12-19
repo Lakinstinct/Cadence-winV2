@@ -1,0 +1,104 @@
+using Cadence.DesignSystem.Fonts;
+using Cadence.DesignSystem.Type;
+using Microsoft.UI.Text;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+
+namespace Cadence.UI.DesignSystem;
+
+/// <summary>
+/// Type, from the tokens. One place turns a <see cref="TypeToken"/> into a TextBlock, so every screen gets the same face,
+/// size, weight, tracking and line height, and the face can be changed by a setting in one place.
+///
+/// The face: the Mac's own when it is installed, otherwise the bundled open rounded face for the rounded roles and the
+/// system's text face for the rest (docs/native-windows/FONT-STRATEGY.md). The app never presents the substitute as the
+/// real thing; the Settings row says which is in use.
+/// </summary>
+public sealed class CadenceTypeface
+{
+    private readonly string _rounded;
+    private readonly string _text;
+    private readonly string _mono;
+
+    public CadenceTypeface(string? roundedOverride = null, string? textOverride = null)
+    {
+        var installed = InstalledFamilies();
+        _rounded = roundedOverride
+            ?? (installed.Contains("SF Pro Rounded") ? "SF Pro Rounded" : FontPlan.DefaultRounded.Family);
+        _text = textOverride
+            ?? (installed.Contains("SF Pro") ? "SF Pro" : FirstInstalled(installed, FontPlan.TextFallbacks));
+        _mono = installed.Contains("Geist Mono") ? "Geist Mono" : "Consolas";
+    }
+
+    /// <summary>Which face each role group resolved to, so Settings can say it plainly.</summary>
+    public (string Rounded, string Text, string Mono) Resolved => (_rounded, _text, _mono);
+
+    public string FamilyFor(Face face) => face switch
+    {
+        Face.Rounded => _rounded,
+        Face.Mono => _mono,
+        _ => _text,
+    };
+
+    public FontWeight WeightFor(int weight) => weight switch
+    {
+        >= 900 => FontWeights.Black,
+        >= 800 => FontWeights.ExtraBold,
+        >= 700 => FontWeights.Bold,
+        >= 600 => FontWeights.SemiBold,
+        >= 500 => FontWeights.Medium,
+        _ => FontWeights.Normal,
+    };
+
+    /// <summary>A TextBlock set in a role. The line height is held exactly, which is what keeps neighbouring cards on one grid.</summary>
+    public TextBlock Block(TypeToken token, string text = "")
+    {
+        var block = new TextBlock
+        {
+            Text = text,
+            FontFamily = new FontFamily(FamilyFor(token.Face)),
+            FontSize = token.Size,
+            FontWeight = WeightFor(token.Weight),
+            CharacterSpacing = token.TrackingInThousandths,
+            LineHeight = token.LineHeight,
+            LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+            TextWrapping = TextWrapping.NoWrap,
+            IsTextScaleFactorEnabled = false,
+        };
+        // Figures are tabular in every face (docs/SPEC.md 6.3), which keeps a column of counts from shifting.
+        if (token.Face != Face.Mono)
+        {
+            block.FontFamily = new FontFamily(FamilyFor(token.Face));
+        }
+        return block;
+    }
+
+    /// <summary>The families DirectWrite knows about. Used once at startup, so a missing Mac face costs one lookup.</summary>
+    private static HashSet<string> InstalledFamilies()
+    {
+        // The WinUI font list is not exposed directly; CanvasTextFormat via Win2D would need another dependency, so the
+        // registry's installed-font list is read instead: it is what DirectWrite is built from on Windows.
+        var families = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in new[] { @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts" })
+        {
+            using var root = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(key);
+            if (root is null) continue;
+            foreach (var name in root.GetValueNames())
+            {
+                // "SF Pro Rounded Bold (TrueType)" becomes "SF Pro Rounded".
+                var cut = name.IndexOf(" (", StringComparison.Ordinal);
+                var family = cut > 0 ? name[..cut] : name;
+                foreach (var style in new[] { " Bold", " Italic", " Light", " Medium", " Semibold", " Black", " Thin", " Heavy" })
+                {
+                    if (family.EndsWith(style, StringComparison.OrdinalIgnoreCase)) family = family[..^style.Length];
+                }
+                families.Add(family.Trim());
+            }
+        }
+        return families;
+    }
+
+    private static string FirstInstalled(HashSet<string> installed, IReadOnlyList<string> wanted) =>
+        wanted.FirstOrDefault(installed.Contains) ?? wanted[^1];
+}

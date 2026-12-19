@@ -14,4 +14,7 @@
   <ItemGroup>
     <ProjectReference Include="../Cadence.DesignSystem/Cadence.DesignSystem.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cadence.Capture/Cadence.Capture.csproj" />
+  </ItemGroup>
 </Project>

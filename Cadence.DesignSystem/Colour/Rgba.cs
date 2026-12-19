@@ -30,6 +30,13 @@ public readonly record struct Rgba(byte R, byte G, byte B, byte A = 255)
         return new Rgba(Channel(R), Channel(G), Channel(B), A);
     }
 
+    /// <summary>The colour brightened by multiplying its channels, as the mark's rise lifts the water. Alpha is kept.</summary>
+    public Rgba Lifted(double factor)
+    {
+        byte Channel(byte c) => (byte)Math.Clamp(Math.Round(c * factor, MidpointRounding.AwayFromZero), 0, 255);
+        return new Rgba(Channel(R), Channel(G), Channel(B), A);
+    }
+
     public Rgba WithAlpha(double alpha) => new(R, G, B, (byte)Math.Round(Math.Clamp(alpha, 0, 1) * 255));
 
     /// <summary>WCAG 2.1 relative luminance.</summary>
