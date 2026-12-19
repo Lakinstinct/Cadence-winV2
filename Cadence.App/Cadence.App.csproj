@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The shell: a native WinUI 3 window, no WebView, no browser control of any kind. Unpackaged for now so the runner can
+    build and start it without a signing certificate; Phase 12 decides packaging, and Phase 9 proves what isolation the
+    packaged form actually gets.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>Cadence.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableMsixTooling>false</EnableMsixTooling>
+    <AssemblyName>Cadence</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cadence.Contracts/Cadence.Contracts.csproj" />
+    <ProjectReference Include="../Cadence.CoreBridge/Cadence.CoreBridge.csproj" />
+    <ProjectReference Include="../Cadence.Diagnostics/Cadence.Diagnostics.csproj" />
+    <ProjectReference Include="../Cadence.Platform/Cadence.Platform.csproj" />
+    <ProjectReference Include="../Cadence.Security/Cadence.Security.csproj" />
+    <ProjectReference Include="../Cadence.Collectors/Cadence.Collectors.csproj" />
+    <ProjectReference Include="../Cadence.Presence/Cadence.Presence.csproj" />
+  </ItemGroup>
+</Project>

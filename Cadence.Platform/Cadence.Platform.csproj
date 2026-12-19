@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The Windows shell's foundations: the data folders, the single-instance guard, the startup task, the hotkey host
+    and the tray icon. Win32 through P/Invoke, no WinUI types, so it compiles off Windows and is unit-tested where it can be.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>CS1591</NoWarn>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cadence.Contracts/Cadence.Contracts.csproj" />
+    <ProjectReference Include="../Cadence.Security/Cadence.Security.csproj" />
+    <ProjectReference Include="../Cadence.Diagnostics/Cadence.Diagnostics.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,90 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Cadence.Contracts;
+
+namespace Cadence.Platform;
+
+/// <summary>The three global shortcuts, as a person writes them.</summary>
+public sealed record HotkeySettings(string Capture = "Ctrl+Alt+L", string QuickNote = "Ctrl+Alt+N", string Discreet = "Ctrl+Alt+D")
+{
+    public static HotkeySettings Default { get; } = new();
+}
+
+/// <summary>How the app keeps its no-network promise on this machine. Named so the About pane can say which is in use.</summary>
+public enum IsolationMode
+{
+    /// <summary>Not decided yet: the Phase 9 prototype has not run.</summary>
+    Unproven,
+    /// <summary>The app runs inside an AppContainer without the internet capability.</summary>
+    Container,
+    /// <summary>A firewall rule blocks the app, with no network code in it or in the core.</summary>
+    FirewallRule,
+}
+
+/// <summary>
+/// <c>windows.json</c>: the settings that belong to the Windows shell alone. They live in their own file because
+/// <c>config.json</c> is the macOS app's, and its validator rejects a key it does not know. Nothing here is read by the
+/// core, and nothing here changes what the ledger means.
+/// </summary>
+public sealed record WindowsSettings(
+    HotkeySettings? Hotkeys = null,
+    string FontFace = "auto",
+    IsolationMode Isolation = IsolationMode.Unproven,
+    string? LastVersion = null)
+{
+    public static HotkeySettings DefaultHotkeys { get; } = HotkeySettings.Default;
+
+    /// <summary>Reads the file, or the defaults when there is none. A damaged file never stops the app starting.</summary>
+    public static WindowsSettings Load(DataFolders folders)
+    {
+        try
+        {
+            if (!File.Exists(folders.WindowsSettings)) return new WindowsSettings();
+            var text = File.ReadAllText(folders.WindowsSettings);
+            if (JsonNode.Parse(text) is not JsonObject root) return new WindowsSettings();
+            var hotkeys = root["hotkeys"] as JsonObject;
+            var isolation = root["isolation"]?.GetValue<string>() switch
+            {
+                "container" => IsolationMode.Container,
+                "firewall" => IsolationMode.FirewallRule,
+                _ => IsolationMode.Unproven,
+            };
+            return new WindowsSettings(
+                hotkeys is null
+                    ? HotkeySettings.Default
+                    : new HotkeySettings(
+                        hotkeys["capture"]?.GetValue<string>() ?? HotkeySettings.Default.Capture,
+                        hotkeys["quickNote"]?.GetValue<string>() ?? HotkeySettings.Default.QuickNote,
+                        hotkeys["discreet"]?.GetValue<string>() ?? HotkeySettings.Default.Discreet),
+                root["fontFace"]?.GetValue<string>() ?? "auto",
+                isolation,
+                root["lastVersion"]?.GetValue<string>());
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+        {
+            return new WindowsSettings();
+        }
+    }
+
+    public void Save(DataFolders folders, string? accountName = null)
+    {
+        var root = new JsonObject
+        {
+            ["hotkeys"] = new JsonObject
+            {
+                ["capture"] = (Hotkeys ?? DefaultHotkeys).Capture,
+                ["quickNote"] = (Hotkeys ?? DefaultHotkeys).QuickNote,
+                ["discreet"] = (Hotkeys ?? DefaultHotkeys).Discreet,
+            },
+            ["fontFace"] = FontFace,
+            ["isolation"] = Isolation switch
+            {
+                IsolationMode.Container => "container",
+                IsolationMode.FirewallRule => "firewall",
+                _ => "unproven",
+            },
+        };
+        if (LastVersion is { } version) root["lastVersion"] = version;
+        AtomicFile.WriteAllText(folders.WindowsSettings, root.ToJsonString(ConfigStore.Options), accountName);
+    }
+}

@@ -1,0 +1,74 @@
+name: windows-build
+
+# Nothing counts as built until this runner is green: the build machines this branch was written on have no Windows
+# toolchain, and the WinUI XAML compiler is a Windows executable, so the app can only be compiled here.
+on:
+  push:
+    branches: [core, main, report]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    name: Portable projects and their tests
+    runs-on: windows-latest
+    steps:
+      - name: Check out this branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Bring in the contracts from the ui branch
+        # Cadence.Contracts is the frontend's, and it lands on core when the two halves merge. Until then the build takes
+        # the published cut, so the bridge is always compiled against the real contract rather than a copy of it.
+        run: |
+          git fetch --depth=1 origin ui
+          git checkout FETCH_HEAD -- Cadence.Contracts Cadence.Contracts.Tests
+      - name: Set up .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the portable projects
+        run: dotnet build Cadence.Tests/Cadence.Tests.csproj -c Release --nologo
+      - name: Run the shell's tests
+        run: dotnet test Cadence.Tests/Cadence.Tests.csproj -c Release --no-build --logger "console;verbosity=normal"
+      - name: Run the contract's tests
+        run: dotnet test Cadence.Contracts.Tests/Cadence.Contracts.Tests.csproj -c Release --logger "console;verbosity=normal"
+
+  app:
+    name: The native shell
+    runs-on: windows-latest
+    needs: portable
+    steps:
+      - name: Check out this branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Bring in the contracts from the ui branch
+        run: |
+          git fetch --depth=1 origin ui
+          git checkout FETCH_HEAD -- Cadence.Contracts Cadence.Contracts.Tests
+      - name: Set up .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the shell for x64
+        run: dotnet build Cadence.App/Cadence.App.csproj -c Release -p:Platform=x64 -p:RuntimeIdentifier=win-x64 --nologo
+      - name: The shell carries no browser control
+        shell: pwsh
+        run: |
+          $folder = "Cadence.App/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64"
+          if (-not (Test-Path "$folder/Cadence.exe")) { throw "the shell did not build: no Cadence.exe in $folder" }
+          $hits = Get-ChildItem -Path $folder -Recurse -Filter "*WebView*" -ErrorAction SilentlyContinue
+          if ($hits) { throw ("a browser control is shipped beside the app: " + ($hits.FullName -join ", ")) }
+          Write-Host "no WebView2 files beside the shell"
+      - name: Run the tests about the built shell
+        run: dotnet test Cadence.UITests/Cadence.UITests.csproj -c Release -p:Platform=x64 -p:RuntimeIdentifier=win-x64 --logger "console;verbosity=normal"
+      - name: Keep the build log and the binary list
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cadence-shell
+          path: |
+            Cadence.App/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Cadence.exe
+            Cadence.App/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/*.dll
+          if-no-files-found: warn
+          retention-days: 14

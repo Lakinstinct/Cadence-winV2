@@ -1,0 +1,67 @@
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Cadence.Collectors;
+
+/// <summary>Why a collector command was refused before it ever ran.</summary>
+public sealed record CommandRefusal(string Reason);
+
+/// <summary>
+/// What a collector is allowed to run, and the digest of exactly that. The rule from the macOS app carries over
+/// unchanged: an argument list, never a shell; an absolute path; a fixed environment, plus only the keys the collector
+/// declares; and a digest of the approved argv and environment keys, so a later change to either is refused until the
+/// person approves it again.
+/// </summary>
+public static class CollectorApproval
+{
+    /// <summary>Checks a command before it is offered for approval.</summary>
+    public static CommandRefusal? Validate(string name, IReadOnlyList<string> argv)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return new CommandRefusal("a collector needs a name");
+        if (argv.Count == 0) return new CommandRefusal("a collector needs a command");
+        var executable = argv[0];
+        if (string.IsNullOrWhiteSpace(executable)) return new CommandRefusal("the command has an empty first element");
+        if (!Path.IsPathFullyQualified(executable))
+            return new CommandRefusal("the executable must be an absolute path, so a changed PATH cannot swap it");
+        if (executable.Contains('\n') || executable.Contains('\r'))
+            return new CommandRefusal("the executable path has a line break in it");
+        foreach (var argument in argv)
+        {
+            if (argument.Contains('\0')) return new CommandRefusal("an argument has a null character in it");
+        }
+        if (LooksLikeShell(executable))
+            return new CommandRefusal("a shell would let the command grow past what was approved");
+        return null;
+    }
+
+    /// <summary>
+    /// The digest a person approves: the collector's name, its argv in order, and its environment keys in order. Values
+    /// are deliberately not in the digest, because they are secrets and the point is to pin the shape, not to store them.
+    /// </summary>
+    public static string Digest(string name, IReadOnlyList<string> argv, IReadOnlyList<string> envKeys)
+    {
+        var builder = new StringBuilder();
+        builder.Append("collector/1\n").Append(name).Append('\n');
+        builder.Append(argv.Count).Append('\n');
+        foreach (var argument in argv) builder.Append(argument.Length).Append(':').Append(argument).Append('\n');
+        var keys = envKeys.OrderBy(key => key, StringComparer.Ordinal).ToList();
+        builder.Append(keys.Count).Append('\n');
+        foreach (var key in keys) builder.Append(key.Length).Append(':').Append(key).Append('\n');
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString()));
+        return Convert.ToHexString(bytes).ToLowerInvariant();
+    }
+
+    /// <summary>True when a stored approval still covers this command. A changed argv or a new environment key is a new approval.</summary>
+    public static bool IsApproved(string storedDigest, string name, IReadOnlyList<string> argv, IReadOnlyList<string> envKeys) =>
+        !string.IsNullOrEmpty(storedDigest) &&
+        string.Equals(storedDigest, Digest(name, argv, envKeys), StringComparison.Ordinal);
+
+    private static bool LooksLikeShell(string executable)
+    {
+        // A path from either platform: the check runs on Linux in tests and on Windows in the app.
+        var name = executable.Replace('\\', '/');
+        var cut = name.LastIndexOf('/');
+        var file = (cut >= 0 ? name[(cut + 1)..] : name).ToLowerInvariant();
+        return file is "cmd.exe" or "powershell.exe" or "pwsh.exe" or "sh" or "bash" or "zsh" or "wsl.exe";
+    }
+}

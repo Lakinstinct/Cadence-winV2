@@ -1,0 +1,28 @@
+namespace Cadence.Bridge;
+
+/// <summary>
+/// How the shell reaches the core. The pipe name is derived from the user and the app instance so two accounts on one
+/// machine never meet, and the executable is the one shipped beside the app.
+/// </summary>
+public sealed record BridgeOptions
+{
+    /// <summary>The pipe the core is listening on. Set by the app from the store's folder and the user's identity.</summary>
+    public string PipeName { get; init; } = "cadence-bridge";
+
+    /// <summary>How long to wait for a connection before reporting that the core is not running.</summary>
+    public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>How long to wait before the first retry, doubling to <see cref="MaxReconnectDelay"/>.</summary>
+    public TimeSpan ReconnectDelay { get; init; } = TimeSpan.FromMilliseconds(250);
+
+    public TimeSpan MaxReconnectDelay { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// The core's executable. When set, the shell starts it if nothing is listening; when null, the shell only connects,
+    /// which is what the tests use and what a developer running the core by hand wants.
+    /// </summary>
+    public string? CoreExecutable { get; init; }
+
+    /// <summary>The arguments the shell passes when it starts the core. The pipe name is appended by the shell.</summary>
+    public IReadOnlyList<string> CoreArguments { get; init; } = new[] { "bridge" };
+}

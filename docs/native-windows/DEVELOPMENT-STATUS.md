@@ -79,3 +79,132 @@ Not measured. The reference baselines exist (736 PNG in `docs/snapshots/`, 710 o
 ## Next phase
 
 Phase 1: the native solution foundation, on the owner's word. Nothing starts before he has read this report, per his instruction of 19 December 2026.
+
+---
+
+# Phase 1, backend half: the native solution foundation
+
+## Phase
+
+Phase 1: native application foundation. Backend half only. The design system, the tray and the screens are the frontend's
+and are not touched here.
+
+## Objective
+
+A native Windows executable that builds and launches with no browser dependency, with the foundations a long-running app
+needs: single instance, structured logging, crash recovery, configuration and the local data directories, plus the
+bridge that implements the published contract behind the interface.
+
+## Implementation completed
+
+- Eleven projects, in the layout the prompt names: `Cadence.App`, `Cadence.CoreBridge`, `Cadence.Platform`,
+  `Cadence.Security`, `Cadence.Diagnostics`, `Cadence.Collectors`, `Cadence.Presence`, `Cadence.Tests`,
+  `Cadence.UITests`, `Cadence.Installer`, and the solution `Cadence.Windows.slnx`. `Cadence.Contracts` is the
+  frontend's and is consumed, not copied.
+- **The bridge**: `ICadenceBridge` implemented in full, 50 calls, over a named pipe carrying JSON-RPC 2.0, one object per
+  line. Cancellation by request id, the contract's two timeouts, the eight error kinds mapped from the core's own
+  spelling, and a change stream that coalesces to ten a second and always delivers the last event.
+- **The shell**: WinUI 3, no WebView and no browser control of any kind. Startup order is folders, log, crash reporter,
+  settings, single-instance guard, bridge, window. A second launch signals the running app and exits.
+- **The store's folders**: the same seven subfolders the macOS app uses, under `%LOCALAPPDATA%\Cadence`, created
+  owner-only with inheritance switched off, and every rule read back rather than assumed.
+- **Configuration**: `config.json` in exactly the macOS shape, because the Mac's validator rejects an unknown key.
+  Windows-only settings live in a separate `windows.json`, so the Mac never sees a key it does not know. Writes are
+  atomic, validated the way the Mac validates, and keep every key this build does not understand.
+- **Logging and crash recovery**: one line per record, rotation at 1 MB with five kept, credentials redacted before they
+  reach disk, and a crash report beside the log naming the build, the machine and the last thing the app was doing.
+- **Collector approval groundwork**: the digest a person approves, over the collector's name, its argv and its
+  environment keys, with a shell refused and a relative path refused before anything can run.
+- **Presence groundwork**: the Windows idle reading and the Mac's two thresholds, so Phase 6 starts from the same rules.
+- **CI**: `.github/workflows/windows-build.yml`, two jobs on `windows-latest`, actions pinned to commit SHAs. The first
+  job builds and tests the portable projects and the contracts; the second builds the shell for x64, fails if any
+  WebView file is shipped beside it, and runs the tests about the built binary.
+
+## Files created
+
+```
+Cadence.Windows.slnx
+Cadence.CoreBridge/   BridgeOptions.cs  Wire.cs  PipeTransport.cs  CoreBridge.cs  ChangeStream.cs
+Cadence.Platform/     AppIdentity.cs  DataFolders.cs  AtomicFile.cs  ConfigStore.cs  WindowsSettings.cs
+                      SingleInstance.cs  StartupTask.cs  Hotkeys.cs
+Cadence.Security/     AclResult.cs  OwnerOnlyAcl.cs  PipeAcl.cs
+Cadence.Diagnostics/  RollingFileLogger.cs  CadenceLoggerProvider.cs  CrashReporter.cs
+Cadence.Collectors/   CollectorApproval.cs
+Cadence.Presence/     IdleClock.cs
+Cadence.App/          Cadence.App.csproj  app.manifest  App.xaml  App.xaml.cs  Shell.cs
+                      MainWindow.xaml  MainWindow.xaml.cs
+Cadence.Tests/        Cadence.Tests.csproj  TestHome.cs  FakeCore.cs  FolderTests.cs  ConfigTests.cs
+                      LoggingTests.cs  CrashTests.cs  HotkeyTests.cs  BridgeTests.cs  WireTests.cs
+                      InstanceAndTaskTests.cs  CollectorTests.cs  PresenceTests.cs
+Cadence.UITests/      Cadence.UITests.csproj  NoBrowserTests.cs
+Cadence.Installer/    README.md
+.github/workflows/windows-build.yml
+```
+
+## Files modified
+
+`docs/native-windows/DEVELOPMENT-STATUS.md` (this section). No file owned by the frontend was changed, and no file in
+either reference repository was touched.
+
+## Tests executed
+
+`dotnet test Cadence.Tests/Cadence.Tests.csproj` on .NET SDK 10.0.405, Linux x64. The same command runs on the
+`windows-latest` runner in `windows-build.yml`.
+
+The bridge tests use a real named pipe and a real line protocol: a test double stands in for the core, and every call
+goes over the wire and comes back as the contract's own types.
+
+## Passed tests
+
+81 of 81, twice in a row, 0 skipped. By area: folders and their access rules 4, configuration 8, logging and redaction 9,
+crash reports 2, hotkeys 9, the bridge 11, the wire format 6, single instance and the startup task 5, collector approval
+11, presence arithmetic 6, plus the theory cases. The contract's own 10 tests run in the same workflow.
+
+## Failed tests
+
+None in the final run. Four failed on the way and were fixed rather than deleted: a folder count that forgot the crash
+folder, a shell-path check that assumed Windows separators, a record comparison that compared arrays by reference, and a
+connection race where two calls opening the pipe at once made the second report a core that was in fact running. That
+last one was a real defect in the transport and is now a regression test.
+
+## Skipped tests and reasons
+
+None. Nothing is skipped on any platform: the access-rule and Task Scheduler tests assert the unsupported-platform answer
+on Linux and the real behaviour on Windows, rather than being skipped off Windows.
+
+## Runtime verification evidence
+
+- `dotnet test` on .NET 10.0.405 (Linux x64): 81 passed, 0 failed, 0 skipped, twice.
+- `dotnet restore` of the shell project succeeds against the real packages: `Microsoft.WindowsAppSDK` 2.7.2,
+  `Microsoft.Windows.SDK.BuildTools` 10.0.28000.3231, `Microsoft.Extensions.*` 11.0.1.
+- The shell cannot be compiled off Windows, and now there is a concrete reason rather than a guess: the WinUI XAML
+  compiler is a Windows executable and fails with `Exec format error` under Linux
+  (`microsoft.windowsappsdk.winui/2.7.2/.../net472/XamlCompiler.exe`). The first compile and the first launch are
+  therefore on the runner, and nothing here is claimed as built until that run is green.
+
+## Remaining gaps
+
+- No green runner yet. The workflow is written but has not run, so the shell is `IMPLEMENTED` at best and no call is
+  `VERIFIED`. The first push must be read for its run id before anything in this phase is called built.
+- The core's side of the bridge does not exist yet: the Swift `cadence bridge` command is Phase 2. Until it does, the
+  shell reports "Cadence is not running" honestly and the bridge tests use the test double.
+- The window is the Phase 1 shell, not a screen: it shows what the app found on this machine and nothing else.
+- Tray, hotkey registration on a real window, session events, the presence pipeline, collectors, proof, isolation and
+  packaging are Phase 4, 6, 7, 8, 9 and 12, in that order.
+- `Cadence.UI`, `Cadence.DesignSystem` and `Cadence.ViewModels` are the frontend's and are not in this solution yet.
+
+## Functional parity
+
+1 of 98 feature rows has code behind it (F-067, single instance), and 1 more is partly served (F-012, the data folders).
+Neither is `VERIFIED`. The rest remain `NOT_STARTED`.
+
+## Visual parity
+
+Not measured, and not started: the shell is deliberately plain, because every screen belongs to the design system the
+frontend is building.
+
+## Next phase
+
+Phase 2: the Swift core behind this bridge, the typed contracts proven against a real core rather than a test double, and
+the cross-platform comparison that makes "equivalent results" a fact: the same scripted sequence producing identical
+ledger hashes on macOS and Windows.

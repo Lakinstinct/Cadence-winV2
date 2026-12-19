@@ -1,0 +1,157 @@
+using System.Diagnostics;
+using Cadence.Bridge;
+using Cadence.Contracts;
+using Cadence.Diagnostics;
+using Cadence.Platform;
+using Cadence.Security;
+using Microsoft.Extensions.Logging;
+
+namespace Cadence.App;
+
+/// <summary>
+/// Everything the shell owns, built in one place so the window has nothing to assemble for itself: the store's folders,
+/// the log, the crash reporter, the Windows settings, the single-instance guard and the bridge to the core.
+///
+/// It is disposable as a unit, because half a shell is worse than none: if the folders cannot be made owner-only, or the
+/// log cannot be opened, the app says so and stops.
+/// </summary>
+public sealed class Shell : IDisposable
+{
+    private readonly ILogger _log;
+    private readonly RollingFileLogger _file;
+    private readonly CrashReporter _crashes;
+    private readonly SingleInstance _instance;
+    private readonly CoreBridge _bridge;
+    private readonly CadenceLoggerProvider _provider;
+    private bool _disposed;
+
+    private Shell(DataFolders folders, RollingFileLogger file, CrashReporter crashes, WindowsSettings settings,
+        SingleInstance instance, CoreBridge bridge, CadenceLoggerProvider provider, ILogger log)
+    {
+        _provider = provider;
+        Folders = folders;
+        _file = file;
+        _crashes = crashes;
+        Settings = settings;
+        _instance = instance;
+        _bridge = bridge;
+        _log = log;
+    }
+
+    public DataFolders Folders { get; }
+    public WindowsSettings Settings { get; }
+    public ICadenceBridge Bridge => _bridge;
+    public bool IsAnotherInstance => !_instance.IsFirst;
+    public bool IsCoreRunning => _bridge.IsCoreRunning;
+    public string LogPath => _file.Path;
+    public string? LastCrashPath => _crashes.LastCrashPath;
+
+    /// <summary>Raised when a later launch asked this instance to show itself.</summary>
+    public event Action? BringToFrontRequested;
+
+    /// <summary>
+    /// Builds the shell. The order matters: folders first, because everything else lives in them; the log second, so a
+    /// failure in anything after it can be recorded; the crash reporter third, so an unhandled exception is captured
+    /// from that point on; then settings and the instance guard; the bridge last, because it may need to start the core.
+    /// </summary>
+    public static Shell Start(DataFolders? folders = null)
+    {
+        var store = folders ?? DataFolders.Default();
+        var folderOutcomes = store.Ensure();
+        var denied = folderOutcomes.Where(outcome => outcome.Result == AclResult.Failed).ToList();
+
+        var file = new RollingFileLogger(store.Log);
+        var provider = new CadenceLoggerProvider(file, LogLevel.Information);
+        var log = provider.CreateLogger("cadence.shell");
+
+        var crashes = new CrashReporter(file, store.Crashes, () => "the shell is starting");
+        crashes.Hook();
+
+        log.LogInformation("Cadence starting; store at {Store}", store.Root);
+        foreach (var outcome in denied)
+            log.LogWarning("the store's access rule is not right: {Detail}", outcome.Detail);
+
+        var settings = WindowsSettings.Load(store);
+        new ConfigStore(store).EnsureDefault(TimeZoneInfo.Local.Id);
+
+        var instance = SingleInstance.Acquire(store);
+        if (!instance.IsFirst)
+        {
+            SingleInstance.SignalRunningInstance();
+            log.LogInformation("another instance is running; this one is leaving");
+        }
+
+        var bridge = new CoreBridge(new BridgeOptions
+        {
+            PipeName = PipeAcl.PipeName(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+        });
+
+        var shell = new Shell(store, file, crashes, settings, instance, bridge, provider, log);
+        instance.ActivationRequested += () => shell.BringToFrontRequested?.Invoke();
+        return shell;
+    }
+
+    /// <summary>Writes a crash report for a failure the app caught itself, and returns where it went.</summary>
+    public string? ReportCrash(string source, Exception failure) => _crashes.Capture(source, failure);
+
+    /// <summary>
+    /// The text behind "Copy diagnostics": the facts a person can paste into a message when something is wrong. It
+    /// names the build, the folders, the log, the last crash and whether the core answered, and it holds no secret.
+    /// </summary>
+    public string Diagnostics()
+    {
+        var builder = new System.Text.StringBuilder(1024);
+        builder.AppendLine("Cadence for Windows, diagnostics");
+        builder.AppendLine($"at: {DateTimeOffset.UtcNow:O}");
+        builder.AppendLine($"version: {typeof(Shell).Assembly.GetName().Version}");
+        builder.AppendLine($"os: {Environment.OSVersion}");
+        builder.AppendLine($"runtime: {Environment.Version}");
+        builder.AppendLine($"store: {Folders.Root}");
+        builder.AppendLine($"store exists: {Folders.Exists()}");
+        builder.AppendLine($"database bytes: {Size(Folders.Database)}");
+        builder.AppendLine($"config: {Folders.Config} ({(File.Exists(Folders.Config) ? "present" : "absent")})");
+        builder.AppendLine($"log: {Folders.Log} ({Size(Folders.Log)} bytes)");
+        builder.AppendLine($"last crash: {_crashes.LastCrashPath ?? "none this session"}");
+        builder.AppendLine($"core: {(_bridge.IsCoreRunning ? "connected" : "not running")}");
+        builder.AppendLine($"isolation: {Settings.Isolation}");
+        var access = OwnerOnlyAcl.CheckDirectory(Folders.Root);
+        builder.AppendLine($"store access: {access.Result} ({access.Detail})");
+        return builder.ToString();
+    }
+
+    private static string Size(string path)
+    {
+        try
+        {
+            return File.Exists(path) ? new FileInfo(path).Length.ToString(System.Globalization.CultureInfo.InvariantCulture) : "none";
+        }
+        catch (IOException)
+        {
+            return "unreadable";
+        }
+    }
+
+    /// <summary>Opens the store's folder in Explorer, the way the Mac's failure card offers "Show the folder".</summary>
+    public void OpenStoreFolder()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(Folders.Root) { UseShellExecute = true });
+        }
+        catch (Exception failure) when (failure is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            _log.LogWarning("could not open the store folder: {Message}", failure.Message);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _instance.Dispose();
+        _bridge.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        _crashes.Dispose();
+        _provider.Dispose();
+        _file.Dispose();
+    }
+}
