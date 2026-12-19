@@ -17,6 +17,9 @@ namespace Cadence.UI.DesignSystem;
 /// </summary>
 public sealed class CadenceTypeface
 {
+    /// <summary>The app's one typeface resolution, so Settings can report what every screen is actually set in.</summary>
+    public static CadenceTypeface Current { get; } = new();
+
     private readonly string _rounded;
     private readonly string _text;
     private readonly string _mono;

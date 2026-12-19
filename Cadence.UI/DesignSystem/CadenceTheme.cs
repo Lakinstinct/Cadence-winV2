@@ -18,6 +18,12 @@ namespace Cadence.UI.DesignSystem;
 /// </summary>
 public sealed class CadenceTheme
 {
+    /// <summary>
+    /// The app's one theme. A single window means a single theme, and every component asks this rather than holding a
+    /// colour, so a system change reaches all of them through <see cref="Changed"/>.
+    /// </summary>
+    public static CadenceTheme Current { get; } = new();
+
     private readonly UISettings _settings = new();
     // High contrast is not on UISettings in the Windows App SDK; it is its own class, with its own change event.
     private readonly AccessibilitySettings _accessibility = new();

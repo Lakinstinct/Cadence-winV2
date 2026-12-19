@@ -4,6 +4,7 @@ using Cadence.Contracts;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Mark;
 using Cadence.DesignSystem.Type;
+using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -124,6 +125,8 @@ internal static class Sheets
         yield return new Sheet("glyphs-24", Glyphs(24, MarkDrawing.LightBar.Ink), LightBarGround, 3);
         yield return new Sheet("glyphs-16", Glyphs(16, MarkDrawing.LightBar.Ink), LightBarGround, 3);
         yield return new Sheet("type-specimen", TypeSpecimen(), Rgba.FromHex("#F7F6FA"), 2);
+        yield return new Sheet("components-light", Components(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("components-dark", Components(), CadenceColor.Canvas.Value(true), 2);
     }
 
     /// <summary>Every day state's mark on one bar, at tray size and at four times it, so a stroke can be judged and counted.</summary>
@@ -168,6 +171,36 @@ internal static class Sheets
             grid.Children.Add(view);
         }
         return grid;
+    }
+
+    /// <summary>The component set on one sheet: a card with a header, rows in each kind, chips, the plan bar and the buttons.</summary>
+    private static FrameworkElement Components()
+    {
+        var card = new CadenceCard { Title = "Your plan", Width = 320 };
+        card.HeaderTrailing = new CadenceChip { Text = "Table" };
+        card.AddRow(new CadenceRow { Label = "Ship retry budget for capture path", Trailing = new CadenceChip { Text = "ACME-482913" }, Done = true });
+        card.AddRow(new CadenceRow { Label = "Review settlement batching RFC", Trailing = new CadenceChip { Text = "SELF-114" }, Done = true });
+        card.AddRow(new CadenceRow { Label = "Draft webhook replay prototype", Trailing = new CadenceChip { Text = "Reprioritised" } });
+        card.AddRow(new CadenceRow { Label = "Update the on-call runbook" });
+        card.AddRow(new CadenceRow { Label = "Prepare design review notes" });
+
+        var bar = new CadenceProgressBar { DoneShare = 0.4, PlannedShare = 0.3, Margin = new Thickness(0, 12, 0, 12) };
+
+        var settings = new CadenceCard { Title = "Settings rows", Width = 320 };
+        settings.AddRow(new CadenceRow { Kind = RowKind.Settings, Label = "Show Tempo", Detail = "A figure that follows the day", Trailing = new CadenceChip { Text = "On" } });
+        settings.AddRow(new CadenceRow { Kind = RowKind.Found, Label = "Merged: ledger test clock fix", Detail = "collected" });
+
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 12, 0, 0) };
+        buttons.Children.Add(new CadenceButton { Kind = ButtonKind.Primary, Label = "Wrap up" });
+        buttons.Children.Add(new CadenceButton { Kind = ButtonKind.Secondary, Label = "Plan your day" });
+        buttons.Children.Add(new CadenceButton { Kind = ButtonKind.Quiet, Label = "Undo" });
+
+        var column = new StackPanel { Padding = new Thickness(16), Spacing = 12, Width = 360 };
+        column.Children.Add(card);
+        column.Children.Add(bar);
+        column.Children.Add(settings);
+        column.Children.Add(buttons);
+        return column;
     }
 
     private static FrameworkElement TypeSpecimen()
