@@ -72,6 +72,62 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  core:
+    name: The Swift core and its tests
+    # Linux, because the core is cross-platform Swift and a clean machine is a better witness than this build box. The
+    # toolchain is the one that is known to work: Swift 6.2 for Ubuntu 22.04, so the runner is pinned to 22.04 rather
+    # than taking whatever ubuntu-latest becomes.
+    runs-on: ubuntu-22.04
+    env:
+      CADENCE_HOME: ${{ runner.temp }}/cadence-home
+      MACOS_REFERENCE: ${{ runner.temp }}/macos-cadence
+    steps:
+      - name: Check out this branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install the Swift toolchain
+        run: |
+          curl -fsSL https://download.swift.org/swift-6.2-release/ubuntu2204/swift-6.2-RELEASE/swift-6.2-RELEASE-ubuntu22.04.tar.gz -o /tmp/swift.tar.gz
+          tar xzf /tmp/swift.tar.gz -C "$HOME"
+          echo "$HOME/swift-6.2-RELEASE-ubuntu22.04/usr/bin" >> "$GITHUB_PATH"
+          "$HOME/swift-6.2-RELEASE-ubuntu22.04/usr/bin/swift" --version
+      - name: Take the macOS repository at the pinned commit
+        # The Mac's own verifier and fixtures, at the commit the parity audit names, rather than a copy of them.
+        run: |
+          git clone --filter=blob:none https://github.com/ashwingopalsamy/Cadence.git "$MACOS_REFERENCE"
+          cd "$MACOS_REFERENCE"
+          git checkout b720f224d4eee5b8f86fed16e295df8359684be5
+          git rev-parse HEAD
+      - name: Build the core and the CLI
+        run: |
+          out=$(swift build --package-path core -c debug 2>&1) || {
+            echo "$out" | tail -40
+            echo "::error title=The core did not build::$(echo "$out" | grep -E 'error:' | head -5 | tr '\n' ' ')"
+            exit 1
+          }
+          echo "$out" | tail -3
+      - name: Run the core's tests
+        run: |
+          out=$(swift test --package-path core --parallel 2>&1) || {
+            echo "$out" | tail -60
+            echo "::error title=The core's tests failed::$(echo "$out" | grep -E 'error:|\) failed|failed \(' | head -5 | tr '\n' ' ')"
+            exit 1
+          }
+          echo "$out" | grep -E 'Test run with|passed after' | tail -3
+      - name: Make a proof with this core and verify it with the Mac's own verifier
+        run: |
+          mkdir -p "$CADENCE_HOME"
+          day=$(date +%F)
+          out=$(swift run --package-path core cadence demo seed 2>&1) || { echo "$out" | tail -20; echo "::error title=The demo seed failed::$(echo "$out" | tail -2 | tr '\n' ' ')"; exit 1; }
+          out=$(swift run --package-path core cadence export proof --from "$day" --to "$day" -o "$RUNNER_TEMP/proof.json" 2>&1) || { echo "$out" | tail -20; echo "::error title=The proof export failed::$(echo "$out" | tail -2 | tr '\n' ' ')"; exit 1; }
+          echo "$out"
+          out=$(python3 "$MACOS_REFERENCE/tools/verify_proof.py" "$RUNNER_TEMP/proof.json" 2>&1) || {
+            echo "$out"
+            echo "::error title=The Mac's verifier rejected this core's proof::$(echo "$out" | tail -3 | tr '\n' ' ')"
+            exit 1
+          }
+          echo "$out"
+          echo "::notice title=The Mac's verifier accepted this core's proof::$(echo "$out" | grep RESULT | tr '\n' ' ')"
+
   app:
     name: The native shell
     runs-on: windows-latest
