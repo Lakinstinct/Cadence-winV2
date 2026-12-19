@@ -13,6 +13,11 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Default globbing is off, so the one file is named explicitly: a project with no compile items fails when the
+         Windows workflow builds every project it finds, which is exactly what happened once. -->
+    <Compile Include="Placeholder.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.7.250606001" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.1742" />
   </ItemGroup>

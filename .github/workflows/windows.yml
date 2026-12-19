@@ -48,20 +48,31 @@ jobs:
           $projects = Get-ChildItem -Recurse -Filter *.csproj -File | Where-Object { $_.FullName -notmatch '\\bin\\|\\obj\\' }
           if (-not $solutions -and -not $projects) { throw "Nothing to build: no solution and no project found." }
           $built = 0
+          # Every failure is echoed as an annotation with the first compiler errors in it, because the job log is not
+          # readable without a token and "process completed with exit code 1" says nothing about what broke.
+          function Fail-Build($label, $output) {
+            $errors = $output | Select-String -Pattern ': error |error [A-Z]+[0-9]+' | Select-Object -First 6
+            if (-not $errors) { $errors = $output | Select-Object -Last 6 }
+            foreach ($line in $errors) { Write-Host "::error::$label :: $line" }
+            throw "build failed: $label"
+          }
           foreach ($sln in $solutions) {
             Write-Host "::group::solution $($sln.FullName)"
-            dotnet restore $sln.FullName
-            if ($LASTEXITCODE -ne 0) { throw "restore failed: $($sln.Name)" }
-            dotnet build $sln.FullName -c Release --no-restore
-            if ($LASTEXITCODE -ne 0) { throw "build failed: $($sln.Name)" }
+            $out = dotnet restore $sln.FullName 2>&1
+            $out | Write-Host
+            if ($LASTEXITCODE -ne 0) { Fail-Build "$($sln.Name) restore" $out }
+            $out = dotnet build $sln.FullName -c Release --no-restore 2>&1
+            $out | Write-Host
+            if ($LASTEXITCODE -ne 0) { Fail-Build $sln.Name $out }
             $built++
             Write-Host "::endgroup::"
           }
           if ($solutions.Count -eq 0) {
             foreach ($project in $projects) {
               Write-Host "::group::project $($project.FullName)"
-              dotnet build $project.FullName -c Release
-              if ($LASTEXITCODE -ne 0) { throw "build failed: $($project.Name)" }
+              $out = dotnet build $project.FullName -c Release 2>&1
+              $out | Write-Host
+              if ($LASTEXITCODE -ne 0) { Fail-Build $project.Name $out }
               $built++
               Write-Host "::endgroup::"
             }

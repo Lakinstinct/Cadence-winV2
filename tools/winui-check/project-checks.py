@@ -50,6 +50,9 @@ def fail(message):
     return False
 
 
+DOTNET = "dotnet"
+
+
 def check_sdk(root, dotnet):
     path = os.path.join(root, "global.json")
     if not os.path.exists(path):
@@ -106,7 +109,7 @@ def check_projects(root, dotnet):
     return ok
 
 
-def check_every_project_builds(root):
+def check_every_project_builds(root, dotnet):
     """The Windows workflow builds every csproj it finds, so a project with nothing to compile fails there.
 
     That happened: the restore-only project in tools/winui-check had no source files, and the build stopped with "no
@@ -119,21 +122,25 @@ def check_every_project_builds(root):
             if not name.endswith(".csproj"):
                 continue
             project = os.path.join(dirpath, name)
-            folder = os.path.dirname(project)
-            sources = [
-                f for f in os.listdir(folder)
-                if f.endswith(".cs")
-            ]
-            nested = any(
-                f.endswith(".cs")
-                for _, _, files in os.walk(folder)
-                for f in files
-                if "/obj/" not in os.path.join(folder, f)
+            # What matters is what the project actually compiles, not what is on disk: a project can disable the default
+            # globbing and then hold a source file it never includes. This asks MSBuild for its Compile items.
+            result = subprocess.run(
+                [DOTNET, "msbuild", project, "-nologo", "-getItem:Compile"], capture_output=True, text=True
             )
-            if not sources and not nested:
-                ok = fail(f"{os.path.relpath(project, root)} has no C# files; the workflow builds every project and would fail on it")
+            if result.returncode != 0:
+                ok = fail(f"{os.path.relpath(project, root)} does not evaluate")
+                continue
+            try:
+                items = json.loads(result.stdout)["Items"]["Compile"]
+            except Exception:
+                ok = fail(f"{os.path.relpath(project, root)} did not report its compile items")
+                continue
+            if not items:
+                ok = fail(
+                    f"{os.path.relpath(project, root)} compiles nothing; the workflow builds every project and would fail on it"
+                )
             else:
-                print(f"ok: {os.path.relpath(project, root)} has something to compile")
+                print(f"ok: {os.path.relpath(project, root)} compiles {len(items)} file(s)")
     return ok
 
 
@@ -161,11 +168,13 @@ def check_versions(root):
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else "."
     dotnet = os.environ.get("DOTNET", "dotnet")
+    global DOTNET
+    DOTNET = dotnet
     results = [
         check_sdk(root, dotnet),
         check_projects(root, dotnet),
         check_versions(root),
-        check_every_project_builds(root),
+        check_every_project_builds(root, dotnet),
     ]
     return 0 if all(results) else 1
 
