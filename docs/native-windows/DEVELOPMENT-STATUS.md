@@ -82,8 +82,11 @@ the material the visual comparison will run against once there is a Windows buil
 
 ## Remaining gaps
 - No Windows build exists, so no row is `IMPLEMENTED` or `VERIFIED`; every row is `NOT_STARTED` by definition.
-- The four decisions in `UI-RISKS.md` section D are open: the type face, the icon set, high contrast behaviour and tray
-  motion. Each changes every screenshot, so they are his to make before Phase 3 draws anything.
+- The four decisions are answered and recorded, and they override my recommendations: the icons are the repository's own
+  artwork redrawn where needed (not Lucide); the type is the Mac's faces with a bundled open rounded default and a
+  setting, stated plainly as a substitute when it is one; high contrast keeps the palette and thickens strokes, against
+  the Windows default; and the tray keeps the Mac's motion through a layered overlay rather than falling back to a still
+  mark. `UI-RISKS.md` is now a list of mechanisms, and no row ends at "impossible".
 - The macOS reference has no captures above 100% or below 200% scaling, so those comparisons must be captured on
   Windows and reviewed by eye.
 - The recording harness has not run yet: it needs a push to a repository with Actions, which this machine cannot do. Its
@@ -101,6 +104,7 @@ state, theme and width, with component geometry, text alignment, colour, spacing
 measured separately, and large blank backgrounds excluded so similarity is not inflated.
 
 ## Next phase
-Phase 3, the design system, once the four decisions in section D are answered. Until then the token layer can be built
-because it is fully specified, but no screen should be drawn, because the face and the icons decide how every screen
-looks.
+Phase 3, the design system. The four decisions are answered, so the face and the icons are settled in principle: the
+first Phase 3 step is the font measurement in `FONT-STRATEGY.md` (weight coverage, tabular figures, metrics against the
+references, per-face tracking corrections) and the icon set drawn from the repository's own artwork, because both decide
+how every screen looks.

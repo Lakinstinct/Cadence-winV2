@@ -14,7 +14,11 @@ prompt) and `lakshanir8/Cadence-win` (the existing Windows attempt). Every row n
 | `MOTION-INVENTORY.csv` | Every animation: token, duration, curve, where it runs, and its Reduce Motion end state |
 | `TRAY-MARK-STATES.csv` | The 24 menu-bar mark states and the exact geometry that draws them |
 | `ICON-MAPPING.csv` | Every glyph the interface uses, and the vector replacement on Windows |
-| `UI-RISKS.md` | What will be hard or impossible to match natively, with the evidence for each |
+| `UI-RISKS.md` | Every difference from the Mac, and the mechanism that closes it. Nothing ends at "impossible" |
+| `FONT-STRATEGY.md` | The faces: a bundled open rounded default, the Mac's faces when installed, a setting, and why a lookalike is labelled as one |
+| `TRAY-MOTION.md` | How the mark's rise, seal, crossfade and breath run in the Windows tray, and the frame rate to expect |
+| `CONTRACT-DECISIONS.md` | `Cadence.Contracts` first cut: the four answers, the settled points, and what the contract carries |
+| `WORKFLOWS.md` | The two macOS workflows: the automatic capture, and the manual interactive session |
 | `DEVELOPMENT-STATUS.md` | The phase status in the format the master prompt requires |
 
 Two folders outside this one hold the recording harness that produces the reference the documents point at:

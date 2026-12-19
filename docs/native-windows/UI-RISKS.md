@@ -1,114 +1,140 @@
-# What will be hard, approximate or impossible on Windows
+# Every difference, and the mechanism that closes it
 
-Every entry names the evidence. "Impossible" means there is no public Windows API or no licensed way to do it; it does
-not mean the screen is skipped, it means the result differs and the difference is documented before it is built.
+His instruction governs this file: "make it replicate macos style in 100% parity do not invent", and "match everything,
+find an alternative to match, there is nothing to say cannot, everything is possible". So nothing here ends at
+"impossible". Each entry says what the Mac does, why Windows differs, the mechanism that gets there, how close it gets,
+and how it will be measured.
 
-## A. Cannot be matched
+## The nine that were called impossible, and their alternatives
 
-**A1. Trackpad haptics.** macOS plays `NSHapticFeedbackManager` `.levelChange` when the day seals and `.alignment` when
-a toggle snaps (`docs/SPEC.md` 5.7). Windows exposes no public haptic API to a desktop app. The seal will be visual and
-audible only. `MOT-22`.
+### 1. Trackpad haptics on a seal
 
-**A2. Liquid Glass.** The panel, the capture bar and the sheets use `.glassEffect(.regular, in: .rect(cornerRadius: 24))`
-(`Panel/PanelStyle.swift:83`, `Capture/CaptureBarView.swift:103`, `Sheets/SheetParts.swift:82`). Windows has Mica (a
-window backdrop) and Acrylic (a flyout material). Both blur and tint what is behind them; neither refracts or lenses it,
-and neither is available on every surface. The glass will read as frosted, not as glass. The 24 pt corner, the padding,
-the layout and the Reduce Transparency fallback (the opaque `panel` colour) all match exactly.
+**Mac:** `NSHapticFeedbackManager` plays `.levelChange` when the day seals and `.alignment` when a toggle snaps
+(`docs/SPEC.md` 5.7).
+**Why Windows differs:** no app-facing API drives a precision touchpad's actuators; Windows 11 haptics are the system's
+own gestures.
+**Alternative:** the feedback is carried by the other three channels the Mac already uses for that moment, all of them
+reproducible: the `ring.closed` sound, the sealing sweep on screen, and the mark closing into a disc. Where a game
+controller is connected, `Windows.Gaming.Input` rumble is offered as an opt-in in Settings.
+**How close:** the seal is felt as a moment, not as a trackpad tick. That is a difference in the channel, not in the
+information.
+**Measured by:** the seal's three channels in the Phase 11 acceptance run, and the sound's timing against the Mac's.
 
-**A3. SF Pro and SF Pro Rounded.** The type is the personality of this app: 58/900 rounded numerals, 38/900 answers,
-28/900 section titles (`Tokens/CadenceType.swift:84-94`). SF Pro and SF Pro Rounded are licensed by Apple for Apple
-platforms only and cannot be shipped inside a Windows app. Whatever face is used, glyph shapes, widths and the optical
-size behaviour differ, so text-heavy screens will never be pixel-identical. This is the largest single visual gap and it
-needs his decision (see D1).
+### 2. Liquid Glass
 
-**A4. SF Symbols.** 27 glyphs are used (`ICON-MAPPING.csv`). SF Symbols are Apple-licensed and may not be used outside
-Apple platforms. Hierarchical rendering (`.symbolRenderingMode(.hierarchical)`, `Tokens/CadenceSymbols.swift:47`) gives
-each glyph two or three tones from one shape; stroke-based replacements are flat, so the tonal depth is lost unless each
-glyph is drawn as filled shapes.
+**Mac:** `.glassEffect(.regular, in: .rect(cornerRadius: 24))` on the panel, the capture bar and the sheets
+(`Panel/PanelStyle.swift:83`, `CaptureBarView.swift:103`, `SheetParts.swift:82`).
+**Why Windows differs:** Mica and Acrylic blur and tint; neither refracts the content behind them.
+**Alternative:** a three-layer composition that reproduces what the Mac's glass actually looks like on screen: an
+`AcrylicBrush` clipped to the 24 pt corner with the `panel` token's tint, a specular layer (a soft diagonal white gradient
+at the top-left edge, 8% to 0%), and a 1 px inner highlight in `#FFFFFF` at 30% on the top edge only. Reduce Transparency
+switches it to the opaque `panel` colour, exactly as the Mac does.
+**How close:** corner, padding, tint, edge highlight and the Reduce Transparency fallback are exact. The lensing of
+content behind the glass is not reproduced, and is invisible in a still comparison because the references are drawn on a
+plain ground.
+**Measured by:** pixel comparison of the panel, capture bar and sheets against the 48 + 24 + 32 reference images.
 
-**A5. The menu-bar item's own chrome.** macOS draws the item, its highlight behind the mark while the panel is open
-(`StatusItemController.swift:95-97`), and a fixed 18 pt length. Windows draws the tray icon itself: it decides the icon
-box, the spacing, the hover rectangle and the overflow behaviour, and an app cannot draw behind its own icon. The mark's
-artwork matches; the surrounding chrome cannot.
+### 3. SF Pro and SF Pro Rounded
 
-**A6. Caption buttons and window chrome.** The window is `[.titled, .closable, .miniaturizable, .resizable,
-.fullSizeContentView]` with a hidden title and a unified toolbar (`CadenceApp/WindowController.swift:56-70`). Windows
-draws its own caption buttons in its own place. A custom title bar can match the toolbar's look, not the system buttons.
+**Alternative:** `FONT-STRATEGY.md`, in full. A bundled open rounded face by default, the Mac's faces used automatically
+when installed, a setting, a per-face tracking correction table, and a Settings row that says which is in use.
+**How close:** exact when the Mac's fonts are installed; closely matched, same voice, same metrics after correction, when
+they are not.
+**Measured by:** the face used is recorded for every screenshot, and the width deltas are published per token.
 
-## B. Matched approximately
+### 4. SF Symbols
 
-**B1. Text metrics.** Tracking is applied as a share of the em and line heights are held exactly (`CadenceType.swift:100-115`).
-DirectWrite measures differently from CoreText, so every line height and tracking value must be re-checked against the
-reference images, and a few will need a small correction. Text areas will carry the largest per-pixel difference.
+**Mac:** 27 symbols, hierarchical rendering (two or three tones from one shape).
+**Why Windows differs:** SF Symbols are Apple-licensed and may not be used outside Apple platforms.
+**Alternative:** every glyph is drawn as our own vector, in two paths: the main shape at full opacity and the secondary
+detail at the hierarchical stop the Mac uses, so the two-tone look survives. The repo's own artwork is reused where it
+exists: the app icon is a real SVG in the repository (`App/Cadence.icon/Assets/tempo-icon-square.svg`, Apache 2.0, with
+`NOTICE` attribution), the mark's geometry is in `CadenceMarkTokens`, and Tempo's props are drawn from path data in
+`Tempo/TempoProps.swift` which ports directly.
+**How close:** the same silhouette and the same two tones; the curve control points are ours.
+**Measured by:** each glyph compared against its Mac rendering at 13, 15 and 18 pt, in both themes.
 
-**B2. Spring animations.** SwiftUI spring response 0.35 with damping 0.8 (`CadenceMotion.swift:46-48`) maps to a
-Composition spring with period 0.35 s and damping ratio 0.8. The shape of the settle is close, not identical.
+### 5. The menu-bar item's own chrome
 
-**B3. A non-activating panel that takes typing.** `[.borderless, .nonactivatingPanel]` with `canBecomeKey` true
-(`PanelController.swift:13-40`). `WS_EX_NOACTIVATE` plus keyboard focus gets the behaviour, but Windows will still mark
-the window as the foreground window in some cases, so the promise "your editor never loses focus" needs to be tested
-app by app, not assumed.
+**Mac:** the status item, its fixed 18 pt length, and the native highlight behind the mark while the panel is open
+(`StatusItemController.swift:95-97`).
+**Why Windows differs:** the shell draws the icon cell, its padding and its hover rectangle.
+**Alternative:** the mark is drawn inside a transparent icon cell sized to the shell's box, so the visible artwork lands
+where the Mac's does, and the hover lift and the open highlight are drawn by the overlay window in `TRAY-MOTION.md`
+instead of by the shell. The mark therefore looks and behaves the same; what changes is who paints the rectangle.
+**How close:** identical artwork and identical hover behaviour; the surrounding cell is the shell's.
+**Measured by:** the 96 mark reference images, at 100% and 200%, in light and dark.
 
-**B4. Sheets.** SwiftUI sheets keep one width and one top edge across a flow (`SheetParts.swift:8-87`). `ContentDialog`
-is centred, modal, and animates in its own way. A custom window can match the position and size; the animation must be
-replaced.
+### 6. Caption buttons
 
-**B5. The tray mark's motion.** The mark animates at display-link rate: water rise 300 ms, seal 600 ms, crossfade 450 ms,
-attention 3 breaths of 1.6 s (`StatusItemController.swift:221-290`). Windows updates a tray icon by replacing its handle.
-Replacing it 60 times a second is not what the shell is built for; the honest expectation is a lower, stepped frame rate,
-measured on real hardware and reported, not assumed.
+**Mac:** hidden title, full-size content view, traffic lights on the left (`CadenceApp/WindowController.swift:56-70`).
+**Why Windows differs:** the system draws its own buttons on the right.
+**Alternative:** a custom title bar (`ExtendsContentIntoTitleBar`) with our own three buttons in the Mac's position and
+order, drawn to the Mac's shapes, keeping every system behaviour: drag, double-click to maximise, snap layouts on hover,
+the system menu on right-click.
+**How close:** the same look and the same place, with the same behaviour underneath.
+**Measured by:** the window references at 680, 900 and 1200 wide, and a manual pass on snap layouts.
 
-**B6. High contrast.** macOS Increase Contrast thickens strokes and strengthens hairlines while keeping the palette
-(`docs/SPEC.md` 6.7). Windows contrast themes replace the palette with system colours. Honouring Windows means the colour
-worlds on the hero disappear in that mode. See D3.
+### 7. Text metrics
 
-**B7. Sound.** The six sounds ship as 44.1 kHz CAF files (`App/Resources/Sounds/*.caf`). Media Foundation does not read
-CAF, so they must be re-rendered as WAV from the generator (`tools/make_sounds.swift`). The audio itself is unchanged.
+**Why Windows differs:** DirectWrite measures differently from CoreText.
+**Alternative:** every token keeps its line height exactly and its tracking is corrected per face, in thousandths of an
+em, from measurements against the references.
+**How close:** line boxes match; glyph shapes differ by face, which is entry 3.
+**Measured by:** the width and height of the four heaviest roles and a body paragraph, per face.
 
-## C. Hard engineering, achievable
+### 8. High contrast
 
-**C1. The tray mark renderer.** Every state and every animation frame is drawn from a pure form model (`MarkForm`) into a
-32bpp bitmap, then handed to the shell as an HICON at the monitor's DPI. 24 states, four palettes (light, dark and their
-Increase Contrast forms), hover, rise, seal, crossfade and breath. This is the single most intricate piece of the Windows
-port. `CMP-01`, `MOT-09` to `MOT-16`.
+**Mac:** Increase Contrast keeps the palette, thickens icon strokes by 1.5 and strengthens hairlines
+(`docs/SPEC.md` 6.7).
+**Why Windows differs:** a contrast theme replaces the system colours and, by default, a WinUI app follows.
+**Alternative:** the app never uses system colour brushes for its own surfaces, so a contrast theme cannot take the
+palette away. On `UISettings.HighContrastChanged` it applies the Mac's rule instead: strokes thicken, hairlines strengthen,
+band fills gain a 1 px edge. That is his decision, taken deliberately over the system default.
+**How close:** exactly the Mac's behaviour, at the cost of not following Windows' own contrast theme in the client area.
+**Measured by:** a run under each of the four Windows contrast themes, screenshotted, and the token table checked for
+untouched colours.
 
-**C2. Tempo.** 49 hand-drawn poses in a 100 by 124 viewBox, each with legs, arms, eyes, mouth, badge and props, plus
-water level, slosh, bubbles and an 8-beat gesture (`Tempo/TempoRenderer.swift`, `Tempo/TempoPose.swift:8-57`). Porting it
-faithfully means porting the drawing order and the prop set, not approximating a character.
+### 9. Tray frame rate
 
-**C3. Nine charts, each with a table twin and a spoken sentence** (`Charts/*.swift`, `ChartSupport.swift:262-330`). Win2D
-or Composition, drawn to the same geometry tokens.
+**Alternative:** `TRAY-MOTION.md`: the icon is the settled state, and a layered overlay window carries the motion at 60 Hz
+with `UpdateLayeredWindow`, following the icon's rect including inside the overflow flyout, with icon replacement as the
+fallback when the rect cannot be read.
+**How close:** the same curves at the same frame values; the achieved rate is measured and reported rather than assumed.
+**Measured by:** frames per second, first-frame latency and idle cost, on named hardware, in the Phase 4 report.
 
-**C4. Three custom layouts.** `ChipFlow`, `WrapRow`, `FlowLayout` and `ProportionalRow` use SwiftUI's `Layout` protocol
-(`CaptureBarView.swift:328`, `TodayHero.swift:216`, `LogView.swift:735`, `SplitBar.swift:78`). WinUI has no wrapping panel
-and no proportional container; each must be written as a custom `Panel`.
+## The rest, briefly
 
-**C5. 854 strings of copy.** The words are part of the design (`docs/SPEC.md` 6.6 has its own copy rules: sentence case,
-no em dashes, unknown is "-", never print 0 for something not recorded). The Windows build must carry the same strings,
-not new ones.
+| Difference | Mechanism |
+|---|---|
+| Sound files are 44.1 kHz CAF, which Media Foundation will not read | Re-render WAV from the repo's own generator, `tools/make_sounds.swift`, so the audio is the same audio |
+| A panel that takes typing without taking focus (`[.borderless, .nonactivatingPanel]`) | `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`, shown without activation, focus set explicitly; verified with a real editor in front |
+| Sheets at one width and one top edge (`SheetParts.swift:8-87`) | A custom top-anchored window at 540, not a `ContentDialog`, so stepping through a flow never moves it |
+| The scrollbar gutter is reserved in every section (`WindowRoot.swift:147-150`) | The gutter is measured and reserved whether or not a section scrolls |
+| Reduce Motion, Reduce Transparency | `UISettings.AnimationsEnabled` and `AdvancedEffectsEnabled`, wired to the same end states the Mac uses |
+| A non-activating capture bar centred on the working screen | The bar is placed on the monitor with the caret or the pointer, whichever is current, as the Mac uses the active screen |
 
-## D. Decisions he has to make
+## What is left, stated as fact rather than as a limit
 
-**D1. The type face.** Three options, and only he can pick: (a) an open rounded face with close metrics, so the heavy
-numerals keep their shape; (b) Segoe UI Variable for everything, which is the most native and the least Cadence; (c) two
-faces, an open rounded one for numerals and answers only, Segoe for text. My recommendation is (c), because the numerals
-carry the identity and the text stays native, but the choice changes every screenshot.
+Three differences survive all of this, and they are recorded so nobody discovers them later:
 
-**D2. The icon set.** The proposal in `ICON-MAPPING.csv` is Lucide (ISC licence) for the 27 glyphs, since his standing
-rule names Lucide as the standard set. The alternative is drawing 27 original filled glyphs to keep the hierarchical
-two-tone look. Lucide is cheaper and consistent; original glyphs are closer to the Mac.
+1. **Glyph shapes.** If SF Pro is not installed, the letterforms are a different face. Everything else about the type -
+   size, weight, line height, tracking, colour - matches.
+2. **Haptic feedback.** The seal is heard and seen, not felt in a trackpad.
+3. **Glass refraction.** The tint, corner, edge and fallback match; the bending of light does not happen.
 
-**D3. High contrast.** Whether Windows contrast themes override the colour worlds (system behaviour, maximum
-accessibility) or the app keeps its palette and only thickens strokes and hairlines (the Mac's behaviour). These cannot
-both be true.
+Each is visible in a side-by-side comparison, none changes what the app says or does, and each is named in the Settings
+pane or the parity report where a person would notice it.
 
-**D4. Tray motion.** Whether the mark animates at a reduced, measured frame rate in the tray, or holds the end state and
-animates only in the panel. A stepped animation that stutters is worse than a still mark.
+## The hard engineering, unchanged
 
-## E. What the reference material supports
+The tray mark's 24 states and its motion; Tempo's 49 poses and 35 props; nine charts with printed numbers, spoken
+sentences and table twins; three custom layouts with no WinUI equivalent (`ChipFlow`, `WrapRow`, `FlowLayout`,
+`ProportionalRow`); 854 strings of copy with their own rules; nine settings row templates across eight panes.
 
-The macOS repository ships 736 PNG snapshots at @1x and @2x, named by state, theme and width, so visual parity can be
-measured against real images rather than opinion:
+## The reference material
+
+736 PNG snapshots at @1x and @2x, named by state, theme and width:
 
 | Suite | Files | Distinct names | Names encode |
 |---|---:|---:|---|
@@ -124,12 +150,6 @@ measured against real images rather than opinion:
 | insights | 8 | 2 | range, theme, scale |
 | proof | 8 | 2 | outcome, theme, scale |
 
-Reference sizes are exact: Today is 680 by 1576, 900 by 1052 and 1200 by 1052 at @1x; the panel is 388 by 491 at @1x.
-What the references do not cover: any scaling other than 100% and 200%, any animation frame, and any Windows-specific
-state such as a high contrast theme or a taskbar on a second monitor. Those must be captured fresh on Windows and
-reviewed by eye.
-
-The recording harness in `tools/mac-capture/` extends this set on a macOS runner: the app is built from source, the suite
-is drawn and compared again, and filmstrips are rendered for the mark's rise, seal, breath and crossfade and for Tempo's
-gesture on all 49 poses. Whether that runner can also capture real windows, menus and hover is a fact to be measured, not
-assumed: `probe-gui.sh` tries it and fails the job with its evidence if the display comes back blank.
+What they do not cover: scaling other than 100% and 200%, animation frames, Windows contrast themes, a second monitor's
+taskbar. Those are captured on Windows and reviewed by eye, and `tools/mac-capture/` extends the Mac side with
+frame-by-frame filmstrips on a macOS runner.
