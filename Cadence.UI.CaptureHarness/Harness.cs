@@ -190,6 +190,15 @@ internal static class Sheets
         settings.AddRow(new CadenceRow { Kind = RowKind.Settings, Label = "Show Tempo", Detail = "A figure that follows the day", Trailing = new CadenceChip { Text = "On" } });
         settings.AddRow(new CadenceRow { Kind = RowKind.Found, Label = "Merged: ledger test clock fix", Detail = "collected" });
 
+        var tiles = new CadenceCard { Title = "Tiles", Width = 320 };
+        var tileRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        tileRow.Children.Add(new CadenceTile { Label = "You have merged", Figure = "≥2", Unit = "PRs", Sentence = "Merged pull requests today" });
+        tileRow.Children.Add(new CadenceTile { Label = "Day length", Figure = "7", Unit = "h 07 m", Sentence = "First activity to now" });
+        tiles.AddRow(tileRow);
+
+        var toggleRow = new CadenceRow { Kind = RowKind.Settings, Label = "Show Tempo", Detail = "A figure that follows the day" };
+        toggleRow.Trailing = CadenceToggle.Create();
+
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 12, 0, 0) };
         buttons.Children.Add(new CadenceButton { Kind = ButtonKind.Primary, Label = "Wrap up" });
         buttons.Children.Add(new CadenceButton { Kind = ButtonKind.Secondary, Label = "Plan your day" });
@@ -199,6 +208,8 @@ internal static class Sheets
         column.Children.Add(card);
         column.Children.Add(bar);
         column.Children.Add(settings);
+        column.Children.Add(tiles);
+        column.Children.Add(toggleRow);
         column.Children.Add(buttons);
         return column;
     }
