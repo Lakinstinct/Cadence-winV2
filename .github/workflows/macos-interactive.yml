@@ -1,12 +1,12 @@
 # An interactive macOS session on a runner, so the macOS app can be clicked through by hand.
 #
-# Manual only, by design: this is the one workflow that must never fire on a push. It fails before doing anything if
-# either secret is missing, because a session nobody can reach is worse than no session. The VNC password is read from
-# the secret and handed to the screen-sharing agent; it is never written to the repository, never echoed, and never
-# given a default here.
+# Manual only, by design: this is the one workflow that must never fire on a push. It needs nothing set up beforehand:
+# the VNC password is generated inside the job and printed into the run summary, next to the address, so the person
+# connecting can read both from one page. Everything else about the session stays masked.
 #
-# Required repository secret:
-#   VNC_PASSWORD   a password for the VNC login, at least 8 characters. He chooses it; nothing else is needed.
+# Optional repository secret:
+#   VNC_PASSWORD   if it is set, it is used instead of a generated one. GitHub masks secret values in logs, so the
+#                  summary will show *** for that password; leave the secret unset to get a readable one.
 #
 # The tunnel needs no account and no token: it is an SSH reverse tunnel from a free public relay (pinggy first, then
 # localhost.run), which the script tries in order and reports on honestly if neither can carry it.
@@ -29,21 +29,42 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
-      - name: Refuse to start without the password
-        env:
-          VNC_PASSWORD: ${{ secrets.VNC_PASSWORD }}
-        run: |
-          if [ -z "${VNC_PASSWORD:-}" ]; then
-            echo "::error::Cannot open a session: the VNC_PASSWORD repository secret is not set."
-            exit 1
-          fi
-          if [ "${#VNC_PASSWORD}" -lt 8 ]; then
-            echo "::error::VNC_PASSWORD is shorter than 8 characters, which the screen-sharing agent will refuse."
-            exit 1
-          fi
-          echo "The password is present."
-
       - uses: actions/checkout@v4
+
+      - name: Choose the password
+        # Ten characters from the kernel's random source, letters and digits only so it can be typed on any keyboard.
+        # The value is printed in the summary below because it is the one thing the person connecting has to read; it
+        # is not registered with the log masker, which would blank it out of the summary too.
+        id: password
+        env:
+          SECRET: ${{ secrets.VNC_PASSWORD }}
+        run: |
+          if [ -n "${SECRET:-}" ] && [ "${#SECRET}" -ge 8 ]; then
+            password="$SECRET"
+            source="the VNC_PASSWORD secret"
+          else
+            password="$(head -c 512 /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | cut -c1-10)"
+            source="generated in this job"
+          fi
+          if [ "${#password}" -lt 8 ]; then
+            echo "::error::Could not produce a password of at least 8 characters."
+            exit 1
+          fi
+          echo "value=$password" >> "$GITHUB_OUTPUT"
+          echo "source=$source" >> "$GITHUB_OUTPUT"
+          {
+            echo ""
+            echo "### Screen sharing"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Password | \`$password\` |"
+            echo "| Password from | $source |"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$source" = "the VNC_PASSWORD secret" ]; then
+            echo "::warning::The password came from the VNC_PASSWORD secret, which GitHub masks, so the summary shows *** instead of the password. Delete the secret and run again for a readable one."
+          fi
 
       - name: Build the macOS app so there is something to click
         run: |
@@ -58,17 +79,19 @@ jobs:
 
       - name: Enable Screen Sharing and set its password
         env:
-          VNC_PASSWORD: ${{ secrets.VNC_PASSWORD }}
+          PASSWORD: ${{ steps.password.outputs.value }}
         run: |
-          # kickstart has no way to read the password from stdin, so it is passed as an argument. It is registered with
-          # the runner's mask first, so if any command in this job were to echo it the log shows *** instead, and the
-          # job never prints it itself.
-          echo "::add-mask::$VNC_PASSWORD"
+          if [ -z "${PASSWORD:-}" ]; then
+            echo "::error::No password reached this step."
+            exit 1
+          fi
+          # kickstart has no way to read the password from stdin, so it is passed as an argument. Nothing in this job
+          # echoes it afterwards.
           sudo launchctl load -w /System/Library/LaunchDaemons/com.apple.screensharing.plist || true
           sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart \
             -configure -clientopts -setvnclegacy -vnclegacy yes -restart -agent -privs -all >/dev/null
           sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart \
-            -configure -clientopts -setvncpw -vncpw "$VNC_PASSWORD" -restart -agent >/dev/null
+            -configure -clientopts -setvncpw -vncpw "$PASSWORD" -restart -agent >/dev/null
           lsof -nP -iTCP:5900 -sTCP:LISTEN || echo "nothing is listening on 5900 yet"
 
       - name: Open a no-account tunnel and hold the session
