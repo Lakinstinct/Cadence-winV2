@@ -36,4 +36,5 @@
     <ProjectReference Include="../Cadence.Collectors/Cadence.Collectors.csproj" />
     <ProjectReference Include="../Cadence.Presence/Cadence.Presence.csproj" />
   </ItemGroup>
+  <Import Project="../build/NoBrowserPayload.targets" />
 </Project>

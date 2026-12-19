@@ -51,6 +51,38 @@ public class LoggingTests
     }
 
     [Fact]
+    public void TheLogCanBeReadWhileTheAppIsStillWritingIt()
+    {
+        using var home = new TestHome();
+        using var log = new RollingFileLogger(home.Folders.Log);
+        log.Write(LogLevel.Information, "test", "first line");
+
+        // On Windows a writer that keeps the file open blocks an ordinary reader, so the file is closed between
+        // records. This is the difference the crash test found on the runner and the reason it is checked here.
+        var text = File.ReadAllText(home.Folders.Log);
+        Assert.Contains("first line", text);
+    }
+
+    [Fact]
+    public void TwoWritersOnTheSameFileBothLand()
+    {
+        using var home = new TestHome();
+        using var first = new RollingFileLogger(home.Folders.Log);
+        using var second = new RollingFileLogger(home.Folders.Log);
+
+        for (var index = 0; index < 25; index++)
+        {
+            first.Write(LogLevel.Information, "first", $"first {index}");
+            second.Write(LogLevel.Information, "second", $"second {index}");
+        }
+
+        var lines = File.ReadAllLines(home.Folders.Log);
+        Assert.Equal(50, lines.Length);
+        Assert.Contains(lines, line => line.Contains("first 24", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.Contains("second 24", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void WritingAfterDisposeIsQuietRatherThanFatal()
     {
         using var home = new TestHome();

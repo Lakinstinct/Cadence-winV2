@@ -70,6 +70,9 @@ jobs:
     name: The native shell
     runs-on: windows-latest
     needs: portable
+    env:
+      SHELL_EXE: ${{ github.workspace }}\Cadence.App\bin\x64\Release\net10.0-windows10.0.19041.0\win-x64\Cadence.exe
+      SHELL_LOG: ${{ github.workspace }}\shell-log.txt
     steps:
       - name: Check out this branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -91,8 +94,72 @@ jobs:
           $hits = Get-ChildItem -Path $folder -Recurse -Filter "*WebView*" -ErrorAction SilentlyContinue
           if ($hits) { throw ("a browser control is shipped beside the app: " + ($hits.FullName -join ", ")) }
           Write-Host "no WebView2 files beside the shell"
-      - name: Run the tests about the built shell
-        run: dotnet test Cadence.UITests/Cadence.UITests.csproj -c Release -p:Platform=x64 -p:RuntimeIdentifier=win-x64 --logger "console;verbosity=normal"
+      - name: The shell builds itself and says what it found
+        # The startup chain is the part that can fail on a real machine: the store's folders and their access rule, the
+        # log, the settings, the single-instance guard, the bridge. --diagnostics runs exactly that chain, writes what
+        # it found and exits, so this step proves the app starts without needing anyone to sit in front of it.
+        shell: pwsh
+        run: |
+          $report = Join-Path $env:RUNNER_TEMP "cadence-diagnostics.txt"
+          $process = Start-Process -FilePath $env:SHELL_EXE -ArgumentList '--diagnostics', $report -PassThru
+          if (-not $process.WaitForExit(120000)) {
+            Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+            throw "the shell's diagnostics run did not finish in two minutes"
+          }
+          if (Test-Path $report) { Get-Content $report }
+          if ($process.ExitCode -ne 0) { throw "the shell could not build itself: exit code $($process.ExitCode)" }
+          if (-not (Test-Path $report)) { throw "the shell exited 0 but wrote no diagnostics to $report" }
+          $text = Get-Content $report -Raw
+          foreach ($expected in @('Cadence for Windows, diagnostics', 'store exists: True', 'isolation:')) {
+            if ($text -notlike "*$expected*") { throw "the diagnostics do not say '$expected'" }
+          }
+          if ($text -notmatch 'store access: (Applied|AlreadyCorrect)') {
+            throw "the store's folders are not owner-only: $((Get-Content $report) -match 'store access:')"
+          }
+          Write-Host "the shell built itself: store, log, settings, instance guard and bridge"
+      - name: The shell opens a window and stays up
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath $env:SHELL_EXE -PassThru
+          $deadline = (Get-Date).AddSeconds(120)
+          $handle = 0
+          while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 1
+            if ($process.HasExited) { break }
+            $process.Refresh()
+            if ($process.MainWindowHandle -ne 0) { $handle = $process.MainWindowHandle; break }
+          }
+          if ($process.HasExited) {
+            throw "the shell exited on its own with code $($process.ExitCode); the log follows"
+          }
+          if ($handle -eq 0) {
+            Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+            throw "the shell never showed a window in two minutes"
+          }
+          Write-Host "the shell showed a window titled '$($process.MainWindowTitle)'"
+          Stop-Process -Id $process.Id -Force
+          Start-Sleep -Seconds 1
+          $log = Join-Path $env:LOCALAPPDATA "Cadence\logs\cadence.log"
+          if (-not (Test-Path $log)) { throw "the shell left no log at $log" }
+          $lines = Get-Content $log
+          if (-not ($lines | Where-Object { $_ -like '*Cadence starting*' })) { throw "the log has no start line" }
+          Write-Host "the log says the app started"
+      - name: Keep the shell's log and any crash report
+        if: always()
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:LOCALAPPDATA "Cadence\logs\cadence.log"
+          if (Test-Path $log) {
+            Copy-Item $log $env:SHELL_LOG
+            Get-Content $log
+          } else {
+            Write-Host "no log was written"
+          }
+          $crashes = Join-Path $env:LOCALAPPDATA "Cadence\logs\crashes"
+          if (Test-Path $crashes) {
+            Copy-Item $crashes "shell-crashes" -Recurse
+            Get-ChildItem $crashes | ForEach-Object { Write-Host "== $($_.Name)"; Get-Content $_.FullName }
+          }
       - name: Keep the build log and the binary list
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -101,5 +168,7 @@ jobs:
           path: |
             Cadence.App/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/Cadence.exe
             Cadence.App/bin/x64/Release/net10.0-windows10.0.19041.0/win-x64/*.dll
+            shell-log.txt
+            shell-crashes/**
           if-no-files-found: warn
           retention-days: 14

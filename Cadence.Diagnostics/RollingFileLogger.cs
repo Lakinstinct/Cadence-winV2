@@ -7,7 +7,8 @@ namespace Cadence.Diagnostics;
 /// A log file that rotates at a fixed size, the way the macOS app's <c>logs/</c> folder does (1 MB, a handful kept).
 /// One lock around the file, so the shell, the bridge and the presence sampler can all write to it without interleaving
 /// half a line. Lines are UTF-8 without a byte order mark, one per record, and never contain a secret: callers pass
-/// message text, and <see cref="Redact"/> strips anything shaped like a token before it is written.
+/// message text, and <see cref="Redact"/> strips anything shaped like a token before it is written. The file is opened
+/// and closed for each record rather than held open, so it can be read at any time on any platform.
 /// </summary>
 public sealed class RollingFileLogger : IDisposable
 {
@@ -16,8 +17,8 @@ public sealed class RollingFileLogger : IDisposable
     private readonly long _maxBytes;
     private readonly int _keep;
     private readonly TimeProvider _time;
-    private StreamWriter? _writer;
     private long _written;
+    private bool _sized;
     private bool _disposed;
 
     public RollingFileLogger(string path, long maxBytes = 1_000_000, int keep = 5, TimeProvider? time = null)
@@ -44,26 +45,42 @@ public sealed class RollingFileLogger : IDisposable
             if (_disposed) return;
             try
             {
-                EnsureWriter();
+                var folder = System.IO.Path.GetDirectoryName(_path);
+                if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
+                if (!_sized)
+                {
+                    _written = File.Exists(_path) ? new FileInfo(_path).Length : 0;
+                    _sized = true;
+                }
                 var bytes = Encoding.UTF8.GetByteCount(line) + 1;
                 if (_written + bytes > _maxBytes) Rotate();
-                _writer!.Write(line);
-                _writer.Write('\n');
-                _writer.Flush();
+                Append(line);
                 _written += bytes;
             }
             catch (IOException)
             {
                 // A log that cannot be written must never take the app down with it. The next call retries.
-                _writer?.Dispose();
-                _writer = null;
             }
             catch (UnauthorizedAccessException)
             {
-                _writer?.Dispose();
-                _writer = null;
             }
         }
+    }
+
+    /// <summary>
+    /// One record, one open. The file is opened for append, written and closed again, and every share mode is allowed
+    /// while it is open, so a person, Explorer's preview or a support tool can read the log while the app is running.
+    /// A handle held open across writes would be faster, but on Windows a writer holding the file open blocks an
+    /// ordinary reader, and a log nobody can read until the app quits is not much of a log. The volume is a handful of
+    /// lines a second at most, and the single-instance guard means one process writes this file.
+    /// </summary>
+    private void Append(string line)
+    {
+        using var stream = new FileStream(_path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        using var writer = new StreamWriter(stream, new UTF8Encoding(false));
+        writer.Write(line);
+        writer.Write('\n');
+        writer.Flush();
     }
 
     /// <summary>
@@ -115,19 +132,8 @@ public sealed class RollingFileLogger : IDisposable
         return result;
     }
 
-    private void EnsureWriter()
-    {
-        if (_writer is not null) return;
-        var folder = System.IO.Path.GetDirectoryName(_path);
-        if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
-        _written = File.Exists(_path) ? new FileInfo(_path).Length : 0;
-        _writer = new StreamWriter(new FileStream(_path, FileMode.Append, FileAccess.Write, FileShare.Read), new UTF8Encoding(false));
-    }
-
     private void Rotate()
     {
-        _writer?.Dispose();
-        _writer = null;
         for (var index = _keep - 1; index >= 1; index--)
         {
             var from = index == 1 ? _path : $"{_path}.{index - 1}";
@@ -137,7 +143,6 @@ public sealed class RollingFileLogger : IDisposable
             File.Move(from, to);
         }
         _written = 0;
-        EnsureWriter();
     }
 
     public void Dispose()
@@ -146,8 +151,6 @@ public sealed class RollingFileLogger : IDisposable
         {
             if (_disposed) return;
             _disposed = true;
-            _writer?.Dispose();
-            _writer = null;
         }
     }
 }

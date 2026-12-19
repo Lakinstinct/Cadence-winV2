@@ -15,6 +15,10 @@ screens, contracts). Where a decision spans both, the entry says which half impl
 | D-04 | Four Windows-only commands are kept, six are dropped, `parse` is a bridge call only | 19 Dec 2026 | Settled |
 | D-05 | `config.json` keeps the macOS shape exactly; Windows-only settings live in `windows.json` | 19 Dec 2026 | Settled, implemented in Phase 1 |
 | D-06 | Visual parity means replicating the Mac, with the closest mechanism where a Mac API does not exist | 19 Dec 2026 | Settled |
+| D-07 | The log is opened for each record and closed again, never held open | 20 Dec 2026 | Settled, implemented |
+| D-08 | The shell answers `--diagnostics <path>` before it opens a window | 20 Dec 2026 | Settled, implemented |
+| D-09 | The WebView2 loader the Windows App SDK carries is dropped from the output | 20 Dec 2026 | Settled, implemented |
+| D-10 | Test data is built for the platform under test; the collector rules are asked in a fixed order | 20 Dec 2026 | Settled, implemented |
 
 ## D-01 The contract carries whole objects computed in Swift
 
@@ -116,3 +120,80 @@ replacement, the difference that remains and how it is measured.
 shipped inside the app, and the glyphs are drawn from the Mac's rendered output, not extracted from the symbol font.
 High contrast diverging from Windows system behaviour is a real accessibility trade and must be stated in Settings and in
 the known limitations.
+
+## D-07 The log is opened for each record and closed again, never held open
+
+**Decided.** `RollingFileLogger` opens `cadence.log` for append, writes one record, flushes and closes. It does not keep
+a writer handle between records, and every share mode is allowed while the handle is open.
+
+**Why.** On Windows a process that holds a file open for writing blocks an ordinary reader, so `File.ReadAllText`,
+`type` and PowerShell's `Get-Content` all fail with "the file is in use by another process" while the app runs. The
+runner proved it: `CrashTests.ACrashWritesAReportBesideTheLogAndSaysWhatHappened` reads the log to check the crash line,
+and it failed on Windows only. The same code passes on Linux, because Linux does not enforce share modes, which is
+exactly why a Windows-only difference has to be designed for rather than tested for.
+
+**Evidence.** Run `50503364187`, job "Portable projects and their tests", step "Run the shell's tests": 5 failures, one of
+them that `System.IO.IOException` on the log path. Local rerun on .NET 10.0.405 after the change: 84 passed, 0 failed,
+three times in a row.
+
+**Constrains.** A log nobody can read while the app is running is not a log, so no component may reintroduce a held
+writer handle. Two loggers on the same path are supported, and there is a test for it. The byte counter behind rotation
+belongs to one instance, which is a rotation trigger rather than a correctness problem, because the single-instance
+guard means one process writes this file.
+
+## D-08 The shell answers `--diagnostics <path>` before it opens a window
+
+**Decided.** `Cadence.exe --diagnostics <path>` runs the real startup chain (folders and their access rule, log, crash
+reporter, settings, single-instance guard, bridge), writes the same text the "Copy diagnostics" button copies, and exits
+0. A startup failure exits 1, with the reason in the file.
+
+**Why.** Two needs, one mechanism: a support message needs the facts, and a build has to be checked on a machine nobody
+can sit in front of. The alternative was a CI step that launches a window and hopes, which proves less and is harder to
+read when it fails.
+
+**Evidence.** Implemented in `Cadence.App/App.xaml.cs` and `Cadence.App/Shell.cs`. The workflow step "The shell builds
+itself and says what it found" asserts the exit code, `store exists: True` and `store access: Applied` or
+`AlreadyCorrect`. Awaiting a runner result.
+
+**Constrains.** The switch must never grow a separate startup path: it calls `Shell.Start`, the same call the window path
+makes, or it stops being evidence. The report is written through `AtomicFile`, so a reader never sees half of one.
+
+## D-09 The WebView2 loader the Windows App SDK carries is dropped from the output
+
+**Decided.** The shell's output folder contains no file with "WebView" in its name. `build/NoBrowserPayload.targets`,
+imported by `Cadence.App` and `Cadence.UITests`, drops the WebView2 assets before they are copied and deletes any that
+still arrive after the build, naming them in the build log.
+
+**Why.** The prompt's first rule is that no browser control ships. The Windows App SDK carries `WebView2Loader.dll` as a
+native asset through `Microsoft.Web.WebView2` 1.0.3719.77, and it lands in the output folder whether or not a single
+WebView2 type is used. Shipping it would mean the delivered folder contains a browser binary the shell never touches,
+and both the CI check and the UI test assert that it is not there.
+
+**Evidence.** The package layout on the build machine: `microsoft.web.webview2/1.0.3719.77/runtimes/win-x64/native/
+WebView2Loader.dll`, pulled in by `Microsoft.WindowsAppSDK` 2.7.2. The checks are the workflow step "The shell carries no
+browser control" and `NoBrowserTests.NoBrowserRuntimeIsShippedBesideTheApp`; the launch step proves the shell starts and
+shows its window without the file.
+
+**Constrains.** If a future WinUI version needs the loader for something the shell does use, the launch step will fail and
+the file comes back with the reason recorded here. Nothing else may re-add a browser payload: a WebView2 folder, a
+Chromium runtime or a CEF assembly fails the same two checks.
+
+## D-10 Test data is built for the platform under test, and the collector rules are asked in a fixed order
+
+**Decided.** Two changes, one cause. First, `CollectorTests` builds its paths from the platform it is running on
+(`/usr/bin/gh` on Linux, `C:\Program Files\GitHub CLI\gh.exe` on Windows) instead of borrowing Unix paths everywhere.
+Second, `CollectorApproval.Validate` asks the shell rule before the absolute-path rule.
+
+**Why.** Four of the runner's five failures were the same mistake: a POSIX path is not absolute on Windows, so the path
+rule answered first and the tests named for the shell rule failed with "must be an absolute path". The product was right
+and the data was wrong. Asking the shell rule first fixes the other half of it: a shell is refused as a shell wherever it
+is seen, so the reason a person reads names the real risk, and `/bin/sh` on Windows no longer answers "not an absolute
+path" when the command was refused for being a shell.
+
+**Evidence.** Run `50503364187`, the same step: `AShellIsRefusedBecauseItCouldGrowPastWhatWasApproved` for
+`/usr/bin/pwsh.exe`, `/bin/sh` and `/bin/bash`, and `AnOrdinaryCommandIsAccepted` with the refusal "the executable must
+be an absolute path, so a changed PATH cannot swap it". Local rerun after the change: 84 passed, 0 failed.
+
+**Constrains.** No test may name a path, a separator or a drive letter that only one platform has, and a rule that is
+true on both platforms is asserted on both. Where a test genuinely needs platform behaviour it branches on
+`OperatingSystem.IsWindows()` and asserts both branches, rather than being skipped off Windows.

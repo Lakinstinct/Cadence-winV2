@@ -25,7 +25,14 @@ public sealed class FakeCore : IAsyncDisposable
     }
 
     public string PipeName { get; }
-    public List<string> Methods { get; } = new();
+
+    private readonly List<string> _methods = new();
+
+    /// <summary>
+    /// A snapshot of the methods the core has seen, taken under the same lock the server writes with. A test that
+    /// enumerates the live list races the server thread and fails with "Collection was modified".
+    /// </summary>
+    public string[] Methods { get { lock (_methods) return _methods.ToArray(); } }
 
     /// <summary>Sends a notification to whoever is connected, the way the core pushes a store change.</summary>
     public async Task NotifyAsync(JsonObject notification)
@@ -50,7 +57,7 @@ public sealed class FakeCore : IAsyncDisposable
                 var request = JsonNode.Parse(line) as JsonObject;
                 if (request is null) continue;
                 var method = request["method"]?.GetValue<string>() ?? string.Empty;
-                lock (Methods) Methods.Add(method);
+                lock (_methods) _methods.Add(method);
                 var reply = _handler(request);
                 if (reply is null) continue;
                 await writer.WriteLineAsync(reply.ToJsonString()).ConfigureAwait(false);

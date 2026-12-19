@@ -21,16 +21,21 @@ public static class CollectorApproval
         if (argv.Count == 0) return new CommandRefusal("a collector needs a command");
         var executable = argv[0];
         if (string.IsNullOrWhiteSpace(executable)) return new CommandRefusal("the command has an empty first element");
-        if (!Path.IsPathFullyQualified(executable))
-            return new CommandRefusal("the executable must be an absolute path, so a changed PATH cannot swap it");
         if (executable.Contains('\n') || executable.Contains('\r'))
             return new CommandRefusal("the executable path has a line break in it");
         foreach (var argument in argv)
         {
             if (argument.Contains('\0')) return new CommandRefusal("an argument has a null character in it");
         }
+        // The shell rule is asked first, on purpose, and it reads a path from either platform. A shell is refused as a
+        // shell wherever it is seen: asking the absolute-path rule first would answer a Windows reader of "/bin/sh"
+        // with "not an absolute path", which is true there but hides the reason the command was really refused.
         if (LooksLikeShell(executable))
             return new CommandRefusal("a shell would let the command grow past what was approved");
+        // Then the path rule, against the platform the collector will actually run on: a POSIX path is not absolute on
+        // Windows and could not be started there, so it is refused rather than stored as something that cannot run.
+        if (!Path.IsPathFullyQualified(executable))
+            return new CommandRefusal("the executable must be an absolute path, so a changed PATH cannot swap it");
         return null;
     }
 

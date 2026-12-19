@@ -5,8 +5,9 @@ namespace Cadence.UITests;
 
 /// <summary>
 /// The prompt's first rule, checked against the built app rather than promised in a document: the shell carries no
-/// browser control. A WebView2 reference would appear here as a referenced assembly or a shipped runtime folder, and
-/// either one fails the build.
+/// browser control. A WebView2 reference would appear here as a referenced assembly, and a browser runtime would appear
+/// as a shipped file. The Windows App SDK delivers `WebView2Loader.dll` as a framework asset whether or not one is used,
+/// so `build/NoBrowserPayload.targets` drops it from the output; if it ever comes back, this test says so.
 /// </summary>
 public class NoBrowserTests
 {

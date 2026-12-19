@@ -208,3 +208,95 @@ frontend is building.
 Phase 2: the Swift core behind this bridge, the typed contracts proven against a real core rather than a test double, and
 the cross-platform comparison that makes "equivalent results" a fact: the same scripted sequence producing identical
 ledger hashes on macOS and Windows.
+
+---
+
+# Phase 1, second pass: the five failures the runner reported
+
+## Phase
+
+Phase 1, still. The shell is not called built until the `windows-latest` runner is green, so this pass fixes what the
+runner found and does not start Phase 2.
+
+## What the runner reported
+
+Run `50503364187` on `4ad5527`, job "Portable projects and their tests", step "Run the shell's tests": 81 tests,
+76 passed, 5 failed. The job's log needs repository admin to download, so the failing names were read for me from the
+log and are quoted here as they arrived.
+
+1. `CollectorTests.AShellIsRefusedBecauseItCouldGrowPastWhatWasApproved`, three cases (`/usr/bin/pwsh.exe`, `/bin/sh`,
+   `/bin/bash`): the refusal said "the executable must be an absolute path" and the test expected the word "shell".
+2. `CollectorTests.AnOrdinaryCommandIsAccepted`: `Assert.Null` failed with the same refusal, because `/usr/bin/gh` is not
+   an absolute path on Windows.
+3. `CrashTests.ACrashWritesAReportBesideTheLogAndSaysWhatHappened`: `System.IO.IOException`, the log file in use by
+   another process while the test read it.
+
+The job "The native shell" never ran: it needs the portable job, so the shell has not been compiled once yet.
+
+## Implementation completed
+
+- **The collector rules are asked in a fixed order** (`Cadence.Collectors/CollectorApproval.cs`): line break, then null
+  characters, then the shell rule, then the absolute-path rule. A shell is now refused as a shell on either platform, so
+  a Windows reader of `/bin/sh` is told the real reason instead of "not an absolute path". A POSIX path is still refused
+  on Windows, by the path rule, because it could not be started there.
+- **The collector tests build their data for the platform under test** (`Cadence.Tests/CollectorTests.cs`): absolute
+  paths, shell paths and an ordinary command come from `OperatingSystem.IsWindows()`. Two cases are added: a Windows
+  shell path is refused wherever it is seen, and a path that is absolute on another platform is not accepted here.
+- **The log is opened for each record and closed again** (`Cadence.Diagnostics/RollingFileLogger.cs`): append, write,
+  flush, close, with every share mode allowed. This is D-07. Two tests are added: the log can be read while the app is
+  still writing it, and two loggers on the same path both land.
+- **The shell answers `--diagnostics <path>` before it opens a window** (`Cadence.App/App.xaml.cs`,
+  `Cadence.App/Shell.cs`): it runs `Shell.Start`, writes the diagnostics text atomically and exits 0, or exits 1 with the
+  failure in the file. This is D-08, and it is what lets the runner prove the startup chain without a person in front of
+  the screen.
+- **The shell no longer declares `async void OnLaunched` with nothing to await** (`Cadence.App/App.xaml.cs`). That is
+  CS1998, a warning this project escalates to an error, so the app job would have failed on it even with the tests green.
+- **The WebView2 loader the Windows App SDK carries is dropped from the output** (`build/NoBrowserPayload.targets`,
+  imported by `Cadence.App` and `Cadence.UITests`). This is D-09: the file arrives as a framework asset whether or not a
+  browser control is used, and the shipped folder must have none.
+- **The test double's method list is a snapshot taken under its own lock** (`Cadence.Tests/FakeCore.cs`). A test that
+  enumerated the live list raced the pipe server thread and failed with "Collection was modified" once the suite grew.
+- **The workflow's second job now proves three things** (`.github/workflows/windows-build.yml`): the shell compiles for
+  x64, it builds itself and reports its state through `--diagnostics` with the store's folders owner-only, and it opens a
+  window and stays up for two minutes, with the log and any crash report kept as an artifact.
+
+## Tests executed
+
+`dotnet test Cadence.Tests/Cadence.Tests.csproj -c Release` on .NET SDK 10.0.405, Linux x64, three times in a row; and
+`dotnet test Cadence.Contracts.Tests/Cadence.Contracts.Tests.csproj` once.
+
+## Passed tests
+
+84 of 84 in `Cadence.Tests`, three runs, 0 failed, 0 skipped (81 before this pass, plus the two log tests, the split of
+the relative-path theory and the two new collector cases). 10 of 10 in `Cadence.Contracts.Tests`.
+
+## Failed tests
+
+None in the final local run. Two failed on the way and both were fixed rather than weakened: an assertion of mine that
+expected the path rule to answer for an empty executable, and `BridgeTests.CancellingByIdEndsTheCallAndTellsTheCore`,
+which exposed a real race in the test double's method list.
+
+## Skipped tests and reasons
+
+None, on any platform.
+
+## Runtime verification evidence
+
+- Local, after the change: 84 passed, 0 failed, 0 skipped, three consecutive runs; the contract's 10 passed.
+- The five failures above are Windows-only differences that the local suite cannot see. They are fixed by removing the
+  conditions that caused them (no held file handle, no borrowed Unix paths, no rule order that hides the real reason),
+  not by branching on the platform in the product.
+- Not yet verified, and not claimed: that the shell compiles, that it starts, and that the window appears. Those are the
+  three checks the second job now makes, and the run id that says so has not come back yet.
+
+## Remaining gaps
+
+- No green runner yet on this branch. Everything in the list above is `IMPLEMENTED`; none of it is `VERIFIED`.
+- The window launch check assumes a runner session that can create a window. If `windows-latest` cannot, the step fails
+  with the log attached rather than passing quietly, and the fallback is the `--diagnostics` step, which does not need a
+  desktop.
+- The core's side of the bridge is still Phase 2; the shell still reports "Cadence is not running" honestly.
+
+## Next phase
+
+Phase 2, on a green runner: the Swift core behind the bridge, proven against a real core rather than a test double.

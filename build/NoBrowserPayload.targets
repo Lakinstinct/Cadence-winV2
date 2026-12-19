@@ -1,0 +1,28 @@
+<Project>
+  <!--
+    The prompt's first rule is that no browser control ships with the app. The Windows App SDK carries the WebView2
+    loader as a native asset, and it lands in the output folder whether or not a single WebView2 type is used, so the
+    shipped folder would contain a browser file the shell never touches. Two steps fix that without pretending:
+    the asset is dropped before it is copied, and anything that still arrives is deleted after the build and named in
+    the log. The CI launch step then proves the shell starts and shows its window without the file present.
+
+    This file is imported by the two projects that pull the Windows App SDK: the shell itself, and the tests that
+    inspect the built shell.
+  -->
+  <Target Name="DropTheBrowserPayloadBeforeCopy" AfterTargets="ResolvePackageAssets" BeforeTargets="CopyFilesToOutputDirectory">
+    <ItemGroup>
+      <NativeCopyLocalItems Remove="**\*WebView*" />
+      <ReferenceCopyLocalPaths Remove="**\*WebView*" />
+      <RuntimeCopyLocalItems Remove="**\*WebView*" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="NoBrowserFileIsLeftInTheOutput" AfterTargets="Build">
+    <ItemGroup>
+      <BrowserFileLeftInTheOutput Include="$(OutDir)**\*WebView*" />
+    </ItemGroup>
+    <Delete Files="@(BrowserFileLeftInTheOutput)" />
+    <Message Importance="high" Condition="'@(BrowserFileLeftInTheOutput)' != ''"
+             Text="dropped browser payload from the output: @(BrowserFileLeftInTheOutput->'%(Filename)%(Extension)', ', ')" />
+  </Target>
+</Project>

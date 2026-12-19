@@ -22,4 +22,5 @@
   <ItemGroup>
     <ProjectReference Include="../Cadence.App/Cadence.App.csproj" />
   </ItemGroup>
+  <Import Project="../build/NoBrowserPayload.targets" />
 </Project>
