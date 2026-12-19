@@ -1,9 +1,9 @@
 using Cadence.DesignSystem.Fonts;
 using Cadence.DesignSystem.Type;
-using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Windows.UI.Text;
 
 namespace Cadence.UI.DesignSystem;
 

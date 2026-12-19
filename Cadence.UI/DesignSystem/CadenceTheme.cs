@@ -1,4 +1,5 @@
 using Cadence.DesignSystem.Colour;
+using Cadence.DesignSystem.Geometry;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
@@ -46,14 +47,11 @@ public sealed class CadenceTheme
         IsDark = foreground.R + foreground.G + foreground.B > 3 * 128;
         IncreaseContrast = _settings.HighContrast;
         _brushes.Clear();
-        OnChanged();
-    }
-
-    private void OnChanged()
-    {
-        Refresh();
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    // The system's own event: read the settings again, which is also what tells the views.
+    private void OnChanged() => Refresh();
 
     /// <summary>The brush for a token, cached per theme so a screen with many rows shares one brush.</summary>
     public SolidColorBrush Brush(ColorToken token)
