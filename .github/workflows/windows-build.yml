@@ -31,9 +31,40 @@ jobs:
       - name: Build the portable projects
         run: dotnet build Cadence.Tests/Cadence.Tests.csproj -c Release --nologo
       - name: Run the shell's tests
-        run: dotnet test Cadence.Tests/Cadence.Tests.csproj -c Release --no-build --logger "console;verbosity=normal"
+        run: dotnet test Cadence.Tests/Cadence.Tests.csproj -c Release --no-build --logger "console;verbosity=normal" --logger "trx;LogFileName=shell-tests.trx" --results-directory TestResults
       - name: Run the contract's tests
-        run: dotnet test Cadence.Contracts.Tests/Cadence.Contracts.Tests.csproj -c Release --logger "console;verbosity=normal"
+        run: dotnet test Cadence.Contracts.Tests/Cadence.Contracts.Tests.csproj -c Release --logger "console;verbosity=normal" --logger "trx;LogFileName=contract-tests.trx" --results-directory TestResults
+      - name: Name every failing test in the job summary
+        # The run's log needs repository admin to download, so the failures are written where anyone can read them: the
+        # summary, and a result file kept as an artifact below.
+        if: always()
+        shell: pwsh
+        run: |
+          $failed = @()
+          Get-ChildItem -Path TestResults -Filter *.trx -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
+            [xml]$doc = Get-Content $_.FullName
+            $ns = @{ t = 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010' }
+            $failed += Select-Xml -Xml $doc -XPath '//t:UnitTestResult[@outcome="Failed"]' -Namespace $ns | ForEach-Object {
+              $name = $_.Node.testName
+              $message = ($_.Node.Output.ErrorInfo.Message -split "`n")[0]
+              "$name :: $message"
+            }
+          }
+          if ($failed.Count -eq 0) {
+            "No failing tests were recorded." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          } else {
+            "### Failing tests ($($failed.Count))" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            $failed | ForEach-Object { "- $_" } | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            $failed | ForEach-Object { Write-Host "FAILED: $_" }
+          }
+      - name: Keep the test results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: test-results
+          path: TestResults
+          if-no-files-found: warn
+          retention-days: 14
 
   app:
     name: The native shell
