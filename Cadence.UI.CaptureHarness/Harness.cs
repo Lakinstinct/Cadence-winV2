@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Graphics;
 
 namespace Cadence.UI.CaptureHarness;
 
@@ -26,20 +27,44 @@ internal static class Harness
         var failures = 0;
         foreach (var sheet in Sheets.All())
         {
-            host.Children.Clear();
-            host.Background = new SolidColorBrush(CadenceTheme.ToColour(sheet.Background));
-            host.Children.Add(sheet.Root);
-            await Settle(host);
+            // One bad sheet must not cost the others: each is caught, recorded and counted.
+            try
+            {
+                host.Children.Clear();
+                host.Background = new SolidColorBrush(CadenceTheme.ToColour(sheet.Background));
+                host.Children.Add(sheet.Root);
 
-            var path = Path.Combine(output, sheet.Name + ".png");
-            var (width, height, pixels) = await Capture(host, path, sheet.Scale);
-            var check = PixelCheck.Check(width, height, pixels);
-            var line = $"{sheet.Name}: {width}x{height} at {sheet.Scale}x, {check.DistinctColours} colours, " +
-                       $"{check.InkFraction:P1} drawn, {(check.Passed ? "drawn" : "FAILED")}" +
-                       (check.Reason is null ? "" : $" - {check.Reason}");
-            verdict.Add(line);
-            Console.WriteLine(line);
-            if (!check.Passed) failures++;
+                // Size the window to the sheet before rendering, so nothing is cut off at the window's edge, and give the
+                // root an explicit size so the layout does not depend on the window's own default.
+                host.Width = double.NaN;
+                host.Height = double.NaN;
+                host.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+                var desired = host.DesiredSize;
+                var raster = host.XamlRoot?.RasterizationScale ?? 1.0;
+                window.AppWindow.Resize(new SizeInt32(
+                    Math.Max(1, (int)Math.Ceiling(desired.Width * raster)),
+                    Math.Max(1, (int)Math.Ceiling(desired.Height * raster))));
+                host.Width = desired.Width;
+                host.Height = desired.Height;
+                await Settle(host);
+
+                var path = Path.Combine(output, sheet.Name + ".png");
+                var (width, height, pixels) = await Capture(host, path, sheet.Scale);
+                var check = PixelCheck.Check(width, height, pixels);
+                var line = $"{sheet.Name}: {width}x{height} at {sheet.Scale}x, {check.DistinctColours} colours, " +
+                           $"{check.InkFraction:P1} drawn, {(check.Passed ? "drawn" : "FAILED")}" +
+                           (check.Reason is null ? "" : $" - {check.Reason}");
+                verdict.Add(line);
+                Console.WriteLine(line);
+                if (!check.Passed) failures++;
+            }
+            catch (Exception error)
+            {
+                var line = $"{sheet.Name}: FAILED - {error.GetType().Name}: {error.Message}";
+                verdict.Add(line);
+                Console.Error.WriteLine(line);
+                failures++;
+            }
         }
 
         var summary = Path.Combine(output, "verdict.txt");

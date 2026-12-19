@@ -87,9 +87,17 @@ jobs:
             Where-Object { $_.FullName -notmatch '\\bin\\|\\obj\\' -and (Select-String -Path $_.FullName -Pattern 'CaptureHarness' -Quiet) }
           if (-not $harness) { Write-Host "No capture harness in this commit yet."; exit 0 }
           foreach ($project in $harness) {
-            $exe = Get-ChildItem -Recurse -Filter *.exe -File -Path (Join-Path $project.DirectoryName "bin") -ErrorAction SilentlyContinue |
-              Where-Object { $_.Name -like "*CaptureHarness*" } | Select-Object -First 1
+            # Publish rather than build: the harness carries the Windows App SDK runtime beside itself, and publish is
+            # the step that lays that runtime down, so the executable can start on a machine with nothing installed.
+            dotnet publish $project.FullName -c Release
+            if ($LASTEXITCODE -ne 0) { throw "publish failed: $($project.Name)" }
+            $candidates = Get-ChildItem -Recurse -Filter *.exe -File -Path (Join-Path $project.DirectoryName "bin") -ErrorAction SilentlyContinue |
+              Where-Object { $_.Name -like "*CaptureHarness*" }
+            # Prefer the published copy: it is the one with the runtime beside it.
+            $exe = $candidates | Where-Object { $_.FullName -match '\\publish\\' } | Select-Object -First 1
+            if (-not $exe) { $exe = $candidates | Select-Object -First 1 }
             if (-not $exe) { throw "The harness project is present but no executable was produced: $($project.Name)" }
+            Write-Host "running $($exe.FullName)"
             & $exe.FullName --capture captures
             if ($LASTEXITCODE -ne 0) { throw "the harness failed to render: exit $LASTEXITCODE" }
           }
