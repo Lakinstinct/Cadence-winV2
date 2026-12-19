@@ -1,0 +1,108 @@
+# A two-line correction so the macOS reference compiles on the runner's Swift toolchain.
+#
+# The macOS repository has no CI of its own, so the first automatic compile of it is ours, and it fails on Swift 6.3.3
+# with two errors that are both about the compiler, not the design:
+#
+#   1. Tempo/TempoRenderer.swift, bubble(elapsed:): the tuple is declared (CGFloat, Double) but `rise` is a Double, which
+#      Swift 6.3 will not convert implicitly. The fix is the explicit conversion Swift 5 accepted silently. The value is
+#      identical: CGFloat(Double) is exact for these magnitudes, and the drawing code reads it as a CGFloat anyway.
+#
+#   2. Sheets/WrapUpSheet.swift, SignalTile.body: the compiler gives up type-checking one expression that carries a
+#      gesture, a hover, a focus, three key handlers, a context menu and six accessibility modifiers. The fix moves the
+#      content and its gesture and focus modifiers into a `private var tile` and leaves the key handlers and the
+#      accessibility on `body`, so each expression is small enough to check. The modifiers are the same modifiers in the
+#      same order, and the comment about ⌫ is kept where it was.
+#
+# Neither change is a design change, and neither alters what the app draws or does. Nothing else in the vendored source
+# is touched, no Xcode version is pinned, and the macOS repository is not forked: the patch is applied to the checkout the
+# capture workflow makes, and only for the length of that run.
+#
+# Apply with:  git -C vendor/cadence-mac apply tools/mac-capture/patches/macos-build-fix.patch
+#
+diff --git a/Sources/CadenceUI/Sheets/WrapUpSheet.swift b/Sources/CadenceUI/Sheets/WrapUpSheet.swift
+index 97be916..a97fbd9 100644
+--- a/Sources/CadenceUI/Sheets/WrapUpSheet.swift
++++ b/Sources/CadenceUI/Sheets/WrapUpSheet.swift
+@@ -654,6 +654,37 @@ struct SignalTile: View {
+     @State private var hover = false
+ 
+     var body: some View {
++        tile
++            .onKeyPress(.space) {
++                onTap()
++                return .handled
++            }
++            .onKeyPress(.return) {
++                onHold()
++                return .handled
++            }
++            // Clear is on the context menu and the VoiceOver actions; ⌫ reaches it from the keyboard.
++            .onKeyPress(.delete) {
++                onClear()
++                return .handled
++            }
++            .contextMenu {
++                Button("Add a note", action: onHold)
++                Button("Clear", action: onClear)
++            }
++            .accessibilityElement(children: .ignore)
++            .accessibilityLabel(signal.label)
++            .accessibilityValue(count == "-" ? String(localized: "Not set") : count + (note.map { ", \($0)" } ?? ""))
++            .accessibilityAddTraits(.isButton)
++            .accessibilityHint("Space counts one. Return adds a note. Delete clears.")
++            .accessibilityAction(.default, onTap)
++            .accessibilityAction(named: "Add a note", onHold)
++            .accessibilityAction(named: "Clear", onClear)
++    }
++
++    /// The tile's content with its gesture and focus modifiers. Kept out of `body` so each expression stays small enough
++    /// for the type checker, which gave up on the single chain under Swift 6.3.
++    private var tile: some View {
+         HStack(spacing: CadenceSpace.s8) {
+             Circle()
+                 .fill(CadenceColor.family(signal.family).color)
+@@ -703,30 +734,5 @@ struct SignalTile: View {
+         .onHover { hover = $0 }
+         .focusable()
+         .focused($focused)
+-        .onKeyPress(.space) {
+-            onTap()
+-            return .handled
+-        }
+-        .onKeyPress(.return) {
+-            onHold()
+-            return .handled
+-        }
+-        // Clear is on the context menu and the VoiceOver actions; ⌫ reaches it from the keyboard.
+-        .onKeyPress(.delete) {
+-            onClear()
+-            return .handled
+-        }
+-        .contextMenu {
+-            Button("Add a note", action: onHold)
+-            Button("Clear", action: onClear)
+-        }
+-        .accessibilityElement(children: .ignore)
+-        .accessibilityLabel(signal.label)
+-        .accessibilityValue(count == "-" ? String(localized: "Not set") : count + (note.map { ", \($0)" } ?? ""))
+-        .accessibilityAddTraits(.isButton)
+-        .accessibilityHint("Space counts one. Return adds a note. Delete clears.")
+-        .accessibilityAction(.default, onTap)
+-        .accessibilityAction(named: "Add a note", onHold)
+-        .accessibilityAction(named: "Clear", onClear)
+     }
+ }
+diff --git a/Sources/CadenceUI/Tempo/TempoRenderer.swift b/Sources/CadenceUI/Tempo/TempoRenderer.swift
+index e1284e9..2cdf45b 100644
+--- a/Sources/CadenceUI/Tempo/TempoRenderer.swift
++++ b/Sources/CadenceUI/Tempo/TempoRenderer.swift
+@@ -354,7 +354,8 @@ struct TempoMotion {
+         let p = (t / m.bubbleRise).truncatingRemainder(dividingBy: 1)
+         let rise = CubicCurve.easeIn(p)
+         let opacity = Keyframes.value(p, [(0, 0), (0.2, m.bubbleOpacity), (1, 0)], curves: [.easeIn])
+-        return (rise, opacity)
++        // `rise` is a Double and the tuple is declared (CGFloat, Double), which Swift 6.3 will not convert implicitly.
++        return (CGFloat(rise), opacity)
+     }
+ }
+ 

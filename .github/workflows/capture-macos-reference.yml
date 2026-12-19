@@ -42,6 +42,14 @@ jobs:
           git checkout "$MAC_SHA"
           git log -1 --format='%H %s'
 
+      - name: Apply the build correction to the vendored source
+        # Two compiler-only fixes, explained in full in the patch's own header: a CGFloat conversion the newer Swift
+        # requires, and one SwiftUI expression split so the type checker can finish. Behaviour and design are unchanged.
+        run: |
+          git -C vendor/cadence-mac apply --verbose "$GITHUB_WORKSPACE/tools/mac-capture/patches/macos-build-fix.patch" \
+            || { echo "::error::The build correction did not apply. The vendored commit or its lines have changed."; exit 1; }
+          git -C vendor/cadence-mac diff --stat
+
       - name: Build the macOS app from source
         run: |
           cd vendor/cadence-mac
