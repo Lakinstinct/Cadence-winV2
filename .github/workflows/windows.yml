@@ -27,6 +27,13 @@ jobs:
           dotnet --version
           dotnet --list-sdks
 
+      - name: Check the generated sources are current
+        # The icon set is generated from the SVGs that were reviewed, and the tokens are hand-written. A stale generated
+        # file would mean the pictures and the app disagree, so it is checked before anything is built.
+        run: |
+          python -m pip install --quiet fonttools
+          python tools/icons/build.py --check
+
       - name: Restore and build everything that exists
         shell: pwsh
         run: |
