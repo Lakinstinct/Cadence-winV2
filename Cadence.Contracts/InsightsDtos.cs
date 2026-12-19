@@ -1,0 +1,71 @@
+namespace Cadence.Contracts;
+
+/// <summary>A range a summary, a recap or a page covers.</summary>
+public sealed record RangeDto(RangeKind Kind, DateOnly From, DateOnly To, string Label);
+
+/// <summary>One finding, already worded by the core's templates. It never invents a trend from two points.</summary>
+public sealed record FindingDto(string Id, string Text, string? Comparison = null, bool IsCaution = false);
+
+/// <summary>A summary of a range: the numbers the recap frames and the stand-up read.</summary>
+public sealed record SummaryDto(
+    RangeDto Range,
+    int Planned,
+    int Done,
+    int ItemsLogged,
+    int PrsMerged,
+    int Reviews,
+    int MeetingsLed,
+    int DecisionsChallenged,
+    int Mentored,
+    int Incidents,
+    int SlipsReprioritised,
+    int SlipsBlocked,
+    int SlipsTooBig,
+    int Dropped,
+    int GenAiSessions,
+    int WorkdaysCounted);
+
+/// <summary>One chapter of Insights: a label, a number, a claim, a comparison, a picture and its table twin.</summary>
+public sealed record InsightsChapterDto(
+    InsightsChapter Id,
+    string Label,
+    string Number,
+    string? Unit,
+    string Claim,
+    string Comparison,
+    ChartKind Chart,
+    ChartFiguresDto Figures,
+    IReadOnlyList<IReadOnlyList<string>> TableRows,
+    string? Trend = null,
+    bool TrendUp = false);
+
+/// <summary>The figures a chart draws, plus the sentence it reads as. Every number in the picture is here.</summary>
+public sealed record ChartFiguresDto(string Summary, IReadOnlyList<string> Columns, IReadOnlyList<ChartSeriesDto> Series);
+
+/// <summary>One series of a chart: a name, a colour family, and its points.</summary>
+public sealed record ChartSeriesDto(string Name, Family? Family, IReadOnlyList<double> Values, IReadOnlyList<string>? Labels = null);
+
+/// <summary>The Insights page: the range, the nine chapters in order, and whether there is enough data yet.</summary>
+public sealed record InsightsDto(
+    RangeDto Range,
+    IReadOnlyList<InsightsChapterDto> Chapters,
+    bool Forming,
+    string? FormingNote = null);
+
+/// <summary>One frame of a recap: a caption, a sentence, a Tempo pose and the tiles it draws.</summary>
+public sealed record RecapFrameDto(
+    int Index,
+    string Caption,
+    string Text,
+    string Pose,
+    double? Level = null,
+    IReadOnlyList<RecapTileDto>? Tiles = null);
+
+/// <summary>One tile of a recap frame: a count and what it counts.</summary>
+public sealed record RecapTileDto(string Label, int Count, Family? Family = null, bool Outlined = false);
+
+/// <summary>A recap, ready to page through.</summary>
+public sealed record RecapDto(RecapKind Kind, RangeDto Range, IReadOnlyList<RecapFrameDto> Frames);
+
+/// <summary>A recap that exists, for the hub's list.</summary>
+public sealed record RecapRefDto(string Id, RecapKind Kind, string Title, DateOnly From, DateOnly To);

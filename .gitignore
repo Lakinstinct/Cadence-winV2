@@ -41,3 +41,7 @@ project.fragment.lock.json
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Reference capture output, and the vendored macOS checkout
+capture/
+vendor/

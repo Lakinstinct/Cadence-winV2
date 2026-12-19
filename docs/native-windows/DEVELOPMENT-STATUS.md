@@ -22,6 +22,9 @@ a to z nook and corner."
 - The dark-mode colour worlds computed from the source's 16% mix rule.
 - 24 tray mark states, 22 motion behaviours, 27 glyphs, and a risk list that separates what is impossible from what is
   merely hard.
+- The first cut of `Cadence.Contracts`, at the backend agent's request, which is Phase 1 work done early: 51 calls,
+  `Cancel`, the change stream, the eight errors, the closed sets and the DTOs, compiled and tested here (10 tests), with
+  the four open points answered and the seven disagreements listed in `CONTRACT-DECISIONS.md`.
 - A recording harness for the reference itself, since his instruction is that the reference be the app running, not
   stills: a macOS workflow that builds the app from source, redraws every screen and state, renders filmstrips for the
   mark and Tempo animations frame by frame, probes real window and video capture on the runner, and fails with evidence
