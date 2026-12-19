@@ -61,12 +61,18 @@ public static class CollectorApproval
         !string.IsNullOrEmpty(storedDigest) &&
         string.Equals(storedDigest, Digest(name, argv, envKeys), StringComparison.Ordinal);
 
+    /// <summary>
+    /// The names that mean "a shell", on either platform. Windows writes them with an extension and Unix does not, so
+    /// the extension comes off before the name is compared: bash.exe and bash are the same shell, and so are cmd.exe and
+    /// sh.exe. The list is the shells the two platforms ship, plus the ones a developer commonly has on PATH.
+    /// </summary>
     private static bool LooksLikeShell(string executable)
     {
-        // A path from either platform: the check runs on Linux in tests and on Windows in the app.
         var name = executable.Replace('\\', '/');
         var cut = name.LastIndexOf('/');
         var file = (cut >= 0 ? name[(cut + 1)..] : name).ToLowerInvariant();
-        return file is "cmd.exe" or "powershell.exe" or "pwsh.exe" or "sh" or "bash" or "zsh" or "wsl.exe";
+        if (file.EndsWith(".exe", StringComparison.Ordinal)) file = file[..^4];
+        return file is "sh" or "bash" or "zsh" or "dash" or "ksh" or "fish" or "csh" or "tcsh"
+            or "cmd" or "powershell" or "pwsh" or "wsl";
     }
 }

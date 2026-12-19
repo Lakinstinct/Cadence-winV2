@@ -19,6 +19,7 @@ screens, contracts). Where a decision spans both, the entry says which half impl
 | D-08 | The shell answers `--diagnostics <path>` before it opens a window | 20 Dec 2026 | Settled, implemented |
 | D-09 | The WebView2 loader the Windows App SDK carries is dropped from the output | 20 Dec 2026 | Settled, implemented |
 | D-10 | Test data is built for the platform under test; the collector rules are asked in a fixed order | 20 Dec 2026 | Settled, implemented |
+| D-11 | The shell rule compares the executable's name without its extension | 20 Dec 2026 | Settled, implemented |
 
 ## D-01 The contract carries whole objects computed in Swift
 
@@ -197,3 +198,24 @@ be an absolute path, so a changed PATH cannot swap it". Local rerun after the ch
 **Constrains.** No test may name a path, a separator or a drive letter that only one platform has, and a rule that is
 true on both platforms is asserted on both. Where a test genuinely needs platform behaviour it branches on
 `OperatingSystem.IsWindows()` and asserts both branches, rather than being skipped off Windows.
+
+## D-11 The shell rule compares the executable's name without its extension
+
+**Decided.** `CollectorApproval.LooksLikeShell` takes the path's last segment, lowercases it, removes a trailing `.exe`,
+and then compares it against the shell names. The list is `sh`, `bash`, `zsh`, `dash`, `ksh`, `fish`, `csh`, `tcsh`,
+`cmd`, `powershell`, `pwsh` and `wsl`, which covers what both platforms ship and what a developer commonly has.
+
+**Why.** D-10 put the shell rule first, and the next run found the rule itself was incomplete: the list held `bash` but
+not `bash.exe`, so `C:\Program Files\Git\bin\bash.exe` passed the shell rule, passed the path rule because it is
+absolute on Windows, and was accepted as a runnable collector. An extension is not part of a program's name, and
+comparing the name with it was the mistake.
+
+**Evidence.** Run `50545280634`, job summary, verbatim: `FAILED:
+Cadence.Tests.CollectorTests.AShellIsRefusedBecauseItCouldGrowPastWhatWasApproved(executable: "C:\\Program Files\\Git\\bin\\bash.exe")
+:: Assert.NotNull() Failure: Value is null`. That run was otherwise green: 83 of 84, with the log handle, the borrowed
+paths and `AnOrdinaryCommandIsAccepted` all passing. After the change, the Windows shell paths are a test in their own
+right, run on both platforms: seven absolute Windows shell paths must each be refused as a shell, and
+`C:\tools\shellcheck.exe` must not be. Local rerun: 85 passed, 0 failed.
+
+**Constrains.** The comparison stays on the whole name, never a substring: a program called `shellcheck.exe` is not a
+shell. A new shell is added to the list by name, without an extension, and gets a case in the test that runs everywhere.

@@ -75,11 +75,33 @@ public class CollectorTests
     [Fact]
     public void AWindowsShellPathIsRefusedWhereverItIsSeen()
     {
-        // On Windows this path is absolute, so the shell rule answers. On any other platform it is not absolute, and the
-        // shell rule still answers first: the refusal names the real risk on both.
-        var refusal = CollectorApproval.Validate("x", new[] { @"C:\Windows\System32\cmd.exe", "/c", "gh api graphql" });
-        Assert.NotNull(refusal);
-        Assert.Contains("shell", refusal!.Reason);
+        // On Windows these paths are absolute, so the shell rule answers. On any other platform they are not absolute,
+        // and the shell rule still answers first, because a shell is a shell whatever the path style. The runner found
+        // the one that used to slip through: bash.exe was not in the list, because only the Unix spelling was.
+        string[] shells =
+        {
+            @"C:\Program Files\Git\bin\bash.exe",
+            @"C:\Program Files\Git\usr\bin\sh.exe",
+            @"C:\Program Files\Git\usr\bin\zsh.exe",
+            @"C:\Windows\System32\cmd.exe",
+            @"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+            @"C:\Program Files\PowerShell\7\pwsh.exe",
+            @"C:\Windows\System32\wsl.exe",
+        };
+        foreach (var shell in shells)
+        {
+            var refusal = CollectorApproval.Validate("x", new[] { shell, "-c", "gh api graphql" });
+            Assert.NotNull(refusal);
+            Assert.Contains("shell", refusal!.Reason);
+        }
+    }
+
+    [Fact]
+    public void ANameThatMerelyContainsAShellNameIsNotAShell()
+    {
+        var refusal = CollectorApproval.Validate("x", new[] { @"C:\tools\shellcheck.exe" });
+        if (OperatingSystem.IsWindows()) Assert.Null(refusal);
+        else Assert.Contains("absolute path", refusal!.Reason);
     }
 
     [Fact]

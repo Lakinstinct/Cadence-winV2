@@ -233,6 +233,20 @@ log and are quoted here as they arrived.
 
 The job "The native shell" never ran: it needs the portable job, so the shell has not been compiled once yet.
 
+## The second run
+
+Run `50545280634` on `d9d4e27`: 83 of 84 passed. The log handle, the borrowed paths and `AnOrdinaryCommandIsAccepted`
+were green. One left, verbatim from the job summary:
+
+```
+FAILED: Cadence.Tests.CollectorTests.AShellIsRefusedBecauseItCouldGrowPastWhatWasApproved(executable: "C:\\Program Files\\Git\\bin\\bash.exe") :: Assert.NotNull() Failure: Value is null
+```
+
+That was a real gap in the product, not in the test data: the shell list held `bash` and not `bash.exe`, so the most
+common Windows bash there is walked past both rules. The name is compared without its extension now (D-11), and the
+Windows shell paths are a test of their own that runs on both platforms, so the same gap fails here before it reaches
+the runner.
+
 ## Implementation completed
 
 - **The collector rules are asked in a fixed order** (`Cadence.Collectors/CollectorApproval.cs`): line break, then null
@@ -240,8 +254,12 @@ The job "The native shell" never ran: it needs the portable job, so the shell ha
   a Windows reader of `/bin/sh` is told the real reason instead of "not an absolute path". A POSIX path is still refused
   on Windows, by the path rule, because it could not be started there.
 - **The collector tests build their data for the platform under test** (`Cadence.Tests/CollectorTests.cs`): absolute
-  paths, shell paths and an ordinary command come from `OperatingSystem.IsWindows()`. Two cases are added: a Windows
-  shell path is refused wherever it is seen, and a path that is absolute on another platform is not accepted here.
+  paths, shell paths and an ordinary command come from `OperatingSystem.IsWindows()`. Cases added: a Windows shell path
+  is refused wherever it is seen, a path that is absolute on another platform is not accepted here, and a name that
+  merely contains a shell name is not a shell.
+- **The shell rule compares the executable's name without its extension** (`Cadence.Collectors/CollectorApproval.cs`).
+  This is D-11, and it is what run `50545280634` found: `bash.exe` was not in the list, because only the Unix spelling
+  was. Seven absolute Windows shell paths are now a test that runs on both platforms.
 - **The log is opened for each record and closed again** (`Cadence.Diagnostics/RollingFileLogger.cs`): append, write,
   flush, close, with every share mode allowed. This is D-07. Two tests are added: the log can be read while the app is
   still writing it, and two loggers on the same path both land.
@@ -268,7 +286,8 @@ The job "The native shell" never ran: it needs the portable job, so the shell ha
 ## Passed tests
 
 84 of 84 in `Cadence.Tests`, three runs, 0 failed, 0 skipped (81 before this pass, plus the two log tests, the split of
-the relative-path theory and the two new collector cases). 10 of 10 in `Cadence.Contracts.Tests`.
+the relative-path theory and the two new collector cases). 10 of 10 in `Cadence.Contracts.Tests`. After D-11, 85 of 85,
+one run, 0 failed, 0 skipped.
 
 ## Failed tests
 
