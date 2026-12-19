@@ -1,0 +1,32 @@
+# Roadmap
+
+The phase order the owner set, with what is actually true of each phase today. A phase is only marked done when the
+evidence for every line of it exists; the evidence is named here and lives in the document or run it points at.
+
+The two halves of the build are separate: this record covers the data, integrations, quality and release half plus the
+shell and platform work behind it. The screens, tray, design system and charts belong to the other half and their
+status is in its own record.
+
+| Phase | Items | State |
+|---|---|---|
+| 1, foundation | the native shell builds and launches | **Verified.** Run `50547089177`: the shell compiles on Windows, starts, shows its window (`hwnd=0x3008C visible=True`) and stays up, with no browser payload shipped. |
+| 2, shell and platform | 6 to 8: presence and idle detection, day seal, day reopen, housekeeping, a doctor that checks the collector agent and the MCP server | **Partly.** Day seal and reopen are verified with a run (`CORE-PARITY-AUDIT.md`). Idle detection is `Cadence.Presence/IdleClock.cs` with unit tests but no run on a real session. Housekeeping and the doctor are the Mac's code, present, not yet exercised. |
+| 3, data and core | 9 to 11: store, backups, ledger, hashing, proofs, canonical JSON, ULIDs, `verify_proof.py` | **Item 9 and 11 verified.** Store at `%LOCALAPPDATA%\Cadence` (run `50547089177`), schema byte-identical, backups write/list/verify/retain with a run. A proof written by this core passes the Mac's own `tools/verify_proof.py` (`PROOF-COMPATIBILITY.md`). Item 10's ledger, hashing and witness are the Mac's own files; seal, reopen and streak have a run. Byte-identical proofs for the same store on both platforms is still open. |
+| 4, screens | items 1 and 3 | The other half's. |
+| 5, charts and Tempo | item 2 | The other half's. |
+| 6, integrations | 12 to 14: collectors, `setup claude-code`, MCP over stdio, CLI with `--json` | **Source parity done, runs pending.** All 54 Mac command names exist, `Output.swift` is byte-identical, `setup claude-code --print/--apply` is the Mac's file (`CLI-PARITY.md`). The CI job builds the CLI and exercises it; the 117 CLI tests run there. |
+| 7, quality | 15 to 17: 140+ tests, CI with the macOS reference job, README that agrees with state | **Mostly.** 1,412 Swift tests (the Mac's own) run in CI on a clean machine, plus 88 C# tests on `windows-latest`; the macOS reference is cloned at the pinned commit in the same job and its verifier is used. This file and `README.md` carry a state per line with its evidence. |
+| 8, release | 18 and 19: signed installer, tag `v1.0` pinned to a Cadence commit, NOTICE | **Item 19 done**, `NOTICE-DEVIATIONS.md`. Item 18 is blocked on a code-signing certificate, which the owner is handling. |
+
+## What is blocked, and on what
+
+- **The signed release (18)**: a code-signing certificate. Everything up to signing can be built, and the installer work
+  is Phase 12 of the master prompt.
+- **Byte-identical proofs for the same store on both platforms**: needs the cross-platform fixture comparison, which
+  needs a store built by the Mac's own code as a fixture. The Mac repository's test vectors are the starting point.
+
+## What is a known nuisance, not a blocker
+
+The Swift package manager will not do a second build in a warm `.build` on this project's build box, so the CLI is built
+and tested on the CI runner instead (`core/README.md`). The core itself compiles here, and the harnesses link against its
+object files, which is how the proof and behaviour runs were produced.

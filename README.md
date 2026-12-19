@@ -2,8 +2,74 @@
 
 A native Windows build of Cadence, built to full parity with the macOS app.
 
-The macOS app is the reference: the same workflow, the same screens, the same behaviour. Where
-this build and the Mac disagree, the Mac is right and this is the bug.
+The macOS app is the reference: the same workflow, the same screens, the same behaviour. Where this build and the Mac
+disagree, the Mac is right and this is the bug. The reference is the public repository
+[`ashwingopalsamy/Cadence`](https://github.com/ashwingopalsamy/Cadence), Apache-2.0, pinned at
+`b720f224d4eee5b8f86fed16e295df8359684be5`.
 
-Nothing here is a web wrapper. It is a native Windows application, and it is built to match the
-Mac screen for screen rather than to approximate it.
+Nothing here is a web wrapper. It is a native Windows application, and it is built to match the Mac screen for screen
+rather than to approximate it.
+
+## What is in the tree
+
+| Path | What it is |
+|---|---|
+| `Cadence.App` | The native shell: WinUI 3, no WebView and no browser control of any kind. |
+| `Cadence.CoreBridge` | `ICadenceBridge` over a named pipe, JSON-RPC 2.0, one object per line. |
+| `Cadence.Platform`, `Cadence.Security`, `Cadence.Diagnostics` | Folders and their access rule, the log, the crash report, settings, the single-instance guard, startup and hotkeys. |
+| `Cadence.Collectors`, `Cadence.Presence` | Collector approval, and the Windows idle clock. |
+| `Cadence.UI`, `Cadence.DesignSystem`, `Cadence.ViewModels` | The screens, the design system and the view models. The other half of this build owns these. |
+| `core/` | The Swift core the app runs: the Mac's own `CadenceCore`, `CadenceIngest`, `CadenceLogic` and `CadenceMCP` and the `cadence` CLI, ported. |
+| `docs/native-windows/` | The plan, the parity inventories, the audits and the decisions, each with its evidence. |
+
+## Status, with the evidence for each line
+
+A line appears here only when something backs it: a green run, a committed capture, or a named passing test.
+
+| State | What is proven | Evidence |
+|---|---|---|
+| Shell | Compiles on Windows, starts, builds its store, log, settings, single-instance guard and bridge, shows its window and stays up | Run [`50547089177`](https://github.com/Lakinstinct/cadence-windows/actions/runs/50547089177), jobs "Portable projects and their tests" and "The native shell", every step green; window `hwnd=0x3008C visible=True` |
+| Shell | No browser control ships beside it | Same run, step "The shell carries no browser control"; `build/NoBrowserPayload.targets` drops the loader the Windows App SDK carries |
+| Core | The Mac's core is in `core/` and its store schema is byte-identical to the Mac's | `docs/native-windows/CORE-PARITY-AUDIT.md`, files compared against `b720f224` |
+| Proofs | A proof written by this core is accepted by the Mac's own verifier | `docs/native-windows/PROOF-COMPATIBILITY.md`: `tools/verify_proof.py` prints `RESULT PASS`; the file is committed as `docs/native-windows/proof-sample-windows.json` |
+| Backups | Written, listed, verified, and retained as 14 daily plus 8 weekly | `CORE-PARITY-AUDIT.md`, the behaviour harness run: 30 days of backups keep 17, the newest 14 plus weekly older ones |
+| Day mechanics | A day seals with its counts and streak, and reopens with the seal it replaces | Same harness run: `SealResult` and `ReopenResult` printed in `CORE-PARITY-AUDIT.md` |
+| CLI | Every one of the Mac's 54 command names exists, `--json` is the Mac's own `Output.swift` | `docs/native-windows/CLI-PARITY.md`; the CLI is built and exercised in the CI job "The Swift core and its tests" |
+
+Screens, the tray, the design system and the charts are not described here: they are the other half of this build and
+their status belongs to its own record. The release (item 18) waits on a code-signing certificate.
+
+## Building it
+
+The shell needs the .NET 10 SDK and Windows; the WinUI XAML compiler is a Windows executable, so the shell is built on the
+`windows-latest` runner rather than anywhere else.
+
+```sh
+dotnet build Cadence.Tests/Cadence.Tests.csproj -c Release      # the portable half and its tests
+dotnet test  Cadence.Tests/Cadence.Tests.csproj -c Release
+dotnet build Cadence.App/Cadence.App.csproj -c Release -p:Platform=x64 -p:RuntimeIdentifier=win-x64
+```
+
+The core needs Swift 6.2. It builds on Linux and Windows from one manifest, with a vendored SQLite and a Credential
+Manager shim for Windows:
+
+```sh
+swift build --package-path core -c debug
+swift test  --package-path core
+```
+
+`core/README.md` records the one machine-specific trap: a second `swift build` in a warm `.build` on this project's build
+box hangs, so the CLI is built on the runner instead.
+
+## CI
+
+`.github/workflows/windows-build.yml` has three jobs: the portable C# projects and their tests on `windows-latest`, the
+native shell on `windows-latest` (build, no browser payload, `--diagnostics --window`, a real launch, the log kept as an
+artifact), and the Swift core on `ubuntu-22.04` (build, the whole suite, then a proof verified by the Mac's own
+`tools/verify_proof.py` at the pinned commit). Every failure writes an `::error::` annotation with its cause, because the
+run log needs repository admin and the annotations do not.
+
+## Licence
+
+The Swift core and the macOS reference are Apache-2.0. `core/LICENSE` and `core/NOTICE` are the upstream project's, and
+`docs/native-windows/NOTICE-DEVIATIONS.md` records every place this build differs from the Mac on purpose.
