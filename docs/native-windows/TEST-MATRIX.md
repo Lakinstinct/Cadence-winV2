@@ -79,7 +79,7 @@ Skipped tests in the reference repository: **0** (`grep XCTSkip Tests` returns n
 
 ## 4. The 27 tests skipped on Windows by the earlier port, and their plan
 
-Source: `lakshanir8/Cadence-win` `docs/WINDOWS-SKIPPED-TESTS.md`. Counted from `.disabled(if: isWindowsPlatform)` markers; the file records 33 before replacement rounds and 27 after.
+Source: `lakshanir8/Cadence-win` `docs/WINDOWS-SKIPPED-TESTS.md`. The table below enumerates the 33 the register lists with a reason each; the port reports 27 remaining after its own replacement rounds, without itemising which six it removed. The figure to quote is therefore 27 reported against 33 enumerated.
 
 | Category | Count | Tests | Windows plan |
 |---|---|---|---|
