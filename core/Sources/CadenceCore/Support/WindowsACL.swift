@@ -1,0 +1,143 @@
+import Foundation
+
+/// Reads who can open a file or folder on Windows, from `icacls <path>` (read-only). The Windows counterpart of the
+/// POSIX mode check. Account names are the English ones icacls prints; other languages are not handled yet.
+public enum WindowsACL {
+    /// The accounts that may hold access without it counting as exposure: the owner, the system and administrators.
+    static let expected: Set<String> = ["nt authority\\system", "builtin\\administrators", "creator owner"]
+    /// Accounts that make a folder open to people other than its owner.
+    static let broad: Set<String> = ["everyone", "builtin\\users", "nt authority\\authenticated users", "nt authority\\interactive"]
+
+    /// The accounts in `icacls` output that have any access and are broad groups. `user` is the current account name
+    /// (with or without its domain); it never counts. Deny entries `(DENY)` are ignored.
+    public static func broadAccounts(icaclsOutput: String, user: String) -> [String] {
+        var found: [String] = []
+        let me = user.lowercased()
+        for rawLine in icaclsOutput.split(whereSeparator: { $0 == "\n" || $0 == "\r\n" }) {
+            var line = String(rawLine).trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("Successfully processed") || line.hasPrefix("Failed processing") || line.isEmpty { continue }
+            // The first line starts with the path; keep only what follows the last space before an account name.
+            guard let colon = line.range(of: ":(") else { continue }
+            line = String(line[line.startIndex..<colon.lowerBound])
+            let upper = line.lowercased()
+            // Find the account inside "<path> <ACCOUNT>" on the first line.
+            let account = Self.account(in: upper)
+            if account.isEmpty || expected.contains(account) || account == me || account.hasSuffix("\\" + me) { continue }
+            let rest = String(rawLine)
+            if rest.contains("(DENY)") { continue }
+            if broad.contains(account) { found.append(account) }
+        }
+        return found
+    }
+
+    /// The account name at the end of a line's text before `:(`. On the first line the path comes first, so the
+    /// account is the longest known suffix; otherwise the whole text is the account.
+    static func account(in text: String) -> String {
+        for known in expected.union(broad) where text == known || text.hasSuffix(" " + known) { return known }
+        // An unknown account such as DOMAIN\someone: take from the last space before a backslash.
+        if let slash = text.lastIndex(of: "\\") {
+            let start = text[..<slash].lastIndex(of: " ").map { text.index(after: $0) } ?? text.startIndex
+            return String(text[start...])
+        }
+        return text.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Broad accounts that can open `path`, or nil when icacls could not be run or failed.
+    /// Why the last `broadAccounts(of:)` returned nil, for the doctor's warning (the caller runs one check at a time).
+    nonisolated(unsafe) public static var lastFailure = ""
+
+    public static func broadAccounts(of path: String, user: String, runner: any ProcessRunner, workingDirectory: URL, environment: [String: String]) -> [String]? {
+        // Resolve icacls under the real Windows folder, and run it from there: the caller's working folder (a test's
+        // home, locked down by the very test that reads it) is not a safe place to start a child from.
+        let root = PlatformInfo.environmentValue("SystemRoot", in: environment)
+            ?? PlatformInfo.environmentValue("SystemRoot", in: ProcessInfo.processInfo.environment) ?? "C:\\Windows"
+        let system32 = root + "\\System32"
+        let env = ["PATH": system32, "SystemRoot": root]
+        let request = ProcessRequest(
+            executable: system32 + "\\icacls.exe", arguments: [path.replacingOccurrences(of: "/", with: "\\")], environment: env,
+            workingDirectory: URL(fileURLWithPath: system32), timeout: .seconds(10))
+        let result: ProcessResult
+        do { result = try runner.run(request) } catch {
+            lastFailure = "icacls could not start: \(error)"
+            return nil
+        }
+        guard result.succeeded, !result.timedOut else {
+            let said = String(decoding: (result.stderrTail.isEmpty ? result.stdout : result.stderrTail).suffix(160), as: UTF8.self)
+                .replacingOccurrences(of: "\n", with: " ")
+            lastFailure = "icacls ended \(result.termination), timed out \(result.timedOut): \(said)"
+            return nil
+        }
+        return broadAccounts(icaclsOutput: String(decoding: result.stdout, as: UTF8.self), user: user)
+    }
+}
+
+extension WindowsACL {
+    /// POSIX-style mode bits for `path`, read from its DACL with `icacls <path> /save <file>` (read-only: it writes
+    /// only the scratch file). Nil when icacls could not run or its output had no DACL; `lastFailure` says why.
+    /// Set `CADENCE_ACL_FACTS=0` to turn this off and get the old fixed answer back.
+    ///
+    /// STATUS: WRITTEN, not run on Windows. The text parsing is tested on Linux; the process call and the exact
+    /// layout of the saved file are proven only by a Windows CI run.
+    static func posixMode(of path: String) -> Int? {
+        let environment = ProcessInfo.processInfo.environment
+        if environment["CADENCE_ACL_FACTS"] == "0" { return nil }
+        let root = PlatformInfo.environmentValue("SystemRoot", in: environment) ?? "C:\\Windows"
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("cadence-acl-\(UUID().uuidString).txt")
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: root + "\\System32\\icacls.exe")
+        process.arguments = [path.replacingOccurrences(of: "/", with: "\\"), "/save", scratch.path.replacingOccurrences(of: "/", with: "\\")]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch {
+            lastFailure = "icacls could not start: \(error)"
+            return nil
+        }
+        process.waitUntilExit()
+        guard process.terminationStatus == 0, let data = try? Data(contentsOf: scratch) else {
+            lastFailure = "icacls /save ended with status \(process.terminationStatus)"
+            return nil
+        }
+        guard let entries = AccessControl.entries(sddl: AccessControl.decodeSaved(data)) else {
+            lastFailure = "icacls /save wrote no DACL (\(AccessControl.describeSaved(data)))"
+            return nil
+        }
+        return AccessControl.posixMode(entries)
+    }
+
+    /// Whether `path` is owned by the current account (or by Administrators), read from `cmd /c dir /q` (the owner
+    /// column), which is much faster than starting PowerShell (about 2 minutes per read on the CI runner, run
+    /// 47534115162). Nil when the file's line cannot be found; `lastFailure` says why.
+    ///
+    /// Limit: "Administrators" is matched by its English group name (BUILTIN\Administrators), so on a non-English
+    /// Windows an Administrators-owned file reads as not yours. STATUS: WRITTEN, not run on Windows; the line parsing
+    /// is tested on Linux, the `dir` call is proven only by CI.
+    static func ownedByUser(of path: String) -> Bool? {
+        let environment = ProcessInfo.processInfo.environment
+        let root = PlatformInfo.environmentValue("SystemRoot", in: environment) ?? "C:\\Windows"
+        let native = path.replacingOccurrences(of: "/", with: "\\")
+        let user = PlatformInfo.environmentValue("USERNAME", in: environment) ?? ""
+        let domain = PlatformInfo.environmentValue("USERDOMAIN", in: environment) ?? ""
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: root + "\\System32\\cmd.exe")
+        process.arguments = ["/c", "dir", "/q", "/a", native]
+        let out = Pipe()
+        process.standardOutput = out
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch {
+            lastFailure = "cmd could not start: \(error)"
+            return nil
+        }
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        let text = String(decoding: data, as: UTF8.self)
+        let name = (native as NSString).lastPathComponent
+        guard process.terminationStatus == 0,
+            let answer = AccessControl.ownerFromDirLine(text, fileName: name, domain: domain, user: user)
+        else {
+            lastFailure = "dir /q owner query ended with status \(process.terminationStatus), \(data.count) bytes, text \(text.debugDescription)"
+            return nil
+        }
+        return answer
+    }
+}

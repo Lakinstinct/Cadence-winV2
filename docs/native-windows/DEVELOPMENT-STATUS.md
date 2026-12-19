@@ -319,3 +319,34 @@ None, on any platform.
 ## Next phase
 
 Phase 2, on a green runner: the Swift core behind the bridge, proven against a real core rather than a test double.
+
+---
+
+# Phase 1 verified
+
+Run `50547089177` on `7d62a79`: both jobs green, every step in them green.
+
+| Job | Steps that matter | Result |
+|---|---|---|
+| Portable projects and their tests | build, the shell's 88 tests, the contract's 10 tests | success |
+| The native shell | build for x64, no browser payload, builds itself and shows its window, starts normally and leaves a log | success |
+
+Runtime evidence, read from the run's annotations rather than from a document:
+
+```
+notice | 2026-12-19T22:22:36.447Z info cadence.shell: Cadence starting; store at C:\Users\runneradmin\AppData\Local\Cadence
+notice | handle 0x201CC, title 'Cadence'
+notice | window: hwnd=0x3008C visible=True title="Cadence"
+```
+
+The first line is the app's own log, written by the startup chain. The second is what Windows reported for the launched
+process. The third is the app's own report from `--diagnostics --window`: a real handle and a window that became
+visible. The store's folders were owner-only, checked in the same run (`store access: Applied`), and no WebView file was
+shipped beside the shell.
+
+What this settles: the shell compiles on Windows, starts, builds its store, log, settings, single-instance guard and
+bridge, shows its window and stays up. Phase 1 is `VERIFIED` for those, not `IMPLEMENTED`.
+
+What it does not settle: the core behind the bridge still does not exist in this repository, so every contract call
+still ends in "Cadence is not running". That is Phase 2, which has started: the Swift package is in `core/` and builds
+here.
