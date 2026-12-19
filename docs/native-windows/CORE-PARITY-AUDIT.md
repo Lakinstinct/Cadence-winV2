@@ -59,8 +59,33 @@ Mac's `Support/SystemProcessRunner.swift` is replaced by the two platform files.
 
 ## What is not yet verified
 
-Everything above is a source comparison. None of it is a run. The next step is behavioural: build the CLI, produce a
-proof on a seeded demo store, and verify it with the Mac's own `tools/verify_proof.py`. That needs the CLI target built
-on this machine, which is blocked by a build-loop problem recorded in `core/README.md`: a second `swift build` in a warm
-`.build` hangs at planning with no output, so each target must be built from a fresh `.build`, and the whole package does
-not fit in one build window here.
+Everything above is a source comparison except the two runs recorded below.
+
+### Runs that back it
+
+`core/scripts/behaviour-harness.swift`, linked against the built core and run on a throwaway `CADENCE_HOME`:
+
+```
+PASS  entries are logged: 1 entries on 2026-12-20
+PASS  a day seals: SealResult(day: 2026-12-20, sealedAt: "2026-12-20T04:52:14+05:30", counts: true, carried: [],
+      entryCounts: ["presence": 1, "entries": 1], plan: PlanCounts(done: 0, slipped: 0, dropped: 0, moved: 0, open: 0),
+      streak: Streak(current: 0, best: 0, pausedBy: [], atRisk: false))
+PASS  a sealed day reopens with its history: ReopenResult(day: 2026-12-20, reopenedAt: "2026-12-20T04:52:14+05:30",
+      sealedAt: "2026-12-20T04:52:14+05:30", streak: Streak(current: 0, best: 0, pausedBy: [], atRisk: false))
+PASS  a backup is written, listed and verified: 1 file(s), each opened and checked
+ALL PASS
+```
+
+So item 10's day mechanics — seal with its counts and streak, reopen with the seal it replaces — and item 9's backup
+write, list and verify have a run behind them, not only a file path.
+
+The store's location on Windows is already proven by the shell job's own log line from run `50547089177`:
+`info cadence.shell: Cadence starting; store at C:\Users\runneradmin\AppData\Local\Cadence`.
+
+### Still open
+
+- Backup **retention** (14 daily, 8 weekly): the code is `Backups.dailyKept`/`weeklyKept` and `prune()`, but no run has
+  yet filled the tiers and counted what survives.
+- Byte-identical proofs for the *same* store on both platforms, and the reverse direction (a macOS proof checked by this
+  code). The forward direction is done: `PROOF-COMPATIBILITY.md`.
+- The CLI target does not build on this machine, so nothing that needs `cadence …` has run here yet.
