@@ -78,22 +78,39 @@ jobs:
     # toolchain is the one that is known to work: Swift 6.2 for Ubuntu 22.04, so the runner is pinned to 22.04 rather
     # than taking whatever ubuntu-latest becomes.
     runs-on: ubuntu-22.04
+    # The official toolchain image, version-matched to the core, instead of a tarball installed onto the runner: the
+    # hand-installed 6.2 runtime next to the image's own one is what left libswiftObservation.so unable to resolve
+    # swift::threading::fatal when the test bundle was linked.
+    container: swift:6.2
     # The two working directories are exported to GITHUB_ENV in the first step rather than set here: the runner
     # context is not available in a job-level env block, and using it there makes GitHub reject the whole workflow
     # file before any job is scheduled.
     steps:
+      - name: Check the image has what the job needs
+        # The image carries the toolchain; this only makes sure the checkout and the Mac's verifier have their tools,
+        # and says plainly which ones it had to add.
+        run: |
+          set -e
+          echo "swift: $(swift --version 2>&1 | head -1)"
+          missing=""
+          for tool in git python3; do
+            command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
+          done
+          if [ -n "$missing" ]; then
+            echo "installing:$missing"
+            apt-get update -qq
+            apt-get install -y -qq $missing
+          else
+            echo "git and python3 were already in the image"
+          fi
+          git --version
+          python3 --version
       - name: Set the working directories
         run: |
           echo "CADENCE_HOME=$RUNNER_TEMP/cadence-home" >> "$GITHUB_ENV"
           echo "MACOS_REFERENCE=$RUNNER_TEMP/macos-cadence" >> "$GITHUB_ENV"
       - name: Check out this branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Install the Swift toolchain
-        run: |
-          curl -fsSL https://download.swift.org/swift-6.2-release/ubuntu2204/swift-6.2-RELEASE/swift-6.2-RELEASE-ubuntu22.04.tar.gz -o /tmp/swift.tar.gz
-          tar xzf /tmp/swift.tar.gz -C "$HOME"
-          echo "$HOME/swift-6.2-RELEASE-ubuntu22.04/usr/bin" >> "$GITHUB_PATH"
-          "$HOME/swift-6.2-RELEASE-ubuntu22.04/usr/bin/swift" --version
       - name: Take the macOS repository at the pinned commit
         # The Mac's own verifier and fixtures, at the commit the parity audit names, rather than a copy of them.
         run: |
