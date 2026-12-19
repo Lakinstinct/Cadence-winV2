@@ -10,4 +10,8 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>Cadence.Capture</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- The rasteriser reads the same mark model the on-screen view reads, so a tray icon cannot drift from the mark. -->
+    <ProjectReference Include="../Cadence.DesignSystem/Cadence.DesignSystem.csproj" />
+  </ItemGroup>
 </Project>
