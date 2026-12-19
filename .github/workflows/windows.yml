@@ -52,6 +52,9 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          # The whole step is wrapped: a throw that never reached the annotation helper still has to name itself, because
+          # the job log needs a token to read and the annotations are the only thing visible without one.
+          try {
           $solutions = Get-ChildItem -Recurse -Filter *.sln -File | Where-Object { $_.FullName -notmatch '\\bin\\|\\obj\\' }
           $projects = Get-ChildItem -Recurse -Filter *.csproj -File | Where-Object { $_.FullName -notmatch '\\bin\\|\\obj\\' }
           if (-not $solutions -and -not $projects) { throw "Nothing to build: no solution and no project found." }
@@ -82,8 +85,10 @@ jobs:
               Write-Host "::group::project $($project.FullName)"
               # Which engine builds a project is decided by its framework, not by its name: anything targeting Windows
               # is a WinUI project and needs Visual Studio's MSBuild for the resource-index task.
-              $isWindows = (Select-String -Path $project.FullName -Pattern 'windows10|windows\d' -Quiet)
-              if ($isWindows) {
+              # (The variable is not called $isWindows: that is a PowerShell automatic variable, PowerShell is
+              # case-insensitive, and assigning it throws. tools/winui-check/workflow-lint.py now checks for that class.)
+              $targetsWindows = (Select-String -Path $project.FullName -Pattern 'windows10|windows\d' -Quiet)
+              if ($targetsWindows) {
                 $out = & $env:MSBUILD $project.FullName /restore /p:Configuration=Release /p:Platform=x64 /nologo /v:minimal 2>&1
               } else {
                 $out = dotnet build $project.FullName -c Release 2>&1
@@ -95,6 +100,10 @@ jobs:
             }
           }
           Write-Host "built $built target(s)"
+          } catch {
+            Write-Host "::error::build step :: $($_.Exception.Message)"
+            throw
+          }
 
       - name: Test everything that has tests
         shell: pwsh
