@@ -1,4 +1,7 @@
 #!/bin/bash
+# No longer run by the workflow: screen capture needs a screen-recording consent click that a hosted runner
+# cannot give, proven on the runner. The reference is drawn by the app's own views instead. Kept as the record of
+# what was tried and what it returned.
 # Probes whether a macOS CI runner can really show and capture the app's windows.
 #
 # It launches the bundled app against a throwaway CADENCE_HOME, waits for it, captures the display with `screencapture`,

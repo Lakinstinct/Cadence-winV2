@@ -16,7 +16,7 @@ macOS runner and hands back a named, listed set of images.
 4. **Frames.** `tools/mac-capture/Frames.swift` is dropped into the app's snapshot target and renders filmstrips: the
    mark rising, sealing, breathing and crossfading, and Tempo's gesture beat by beat for all 49 poses. These are drawn
    from a time value, so they are exact and do not need a screen recorder.
-5. **Probe.** `probe-gui.sh` launches the bundled app and tries the real thing: `screencapture` of the display, of the
+5. **Probe (no longer run).** `probe-gui.sh` launches the bundled app and tries the real thing: `screencapture` of the display, of the
    windows, `screencapture -v` for video, and an AppleScript click on the menu-bar item. It then measures the results
    instead of trusting exit codes, because a capture without a screen-recording grant comes back as one flat colour.
 6. **Manifest.** `manifest.py` lists every file with what it shows and repeats the logs' last lines.

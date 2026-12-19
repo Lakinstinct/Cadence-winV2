@@ -65,16 +65,17 @@ else:
     say("_No filmstrips were produced._")
 say("")
 
-say("## Real windows on the runner\n")
-verdict = os.path.join(root, "verdict.txt")
-if os.path.exists(verdict):
-    say("```")
-    say(open(verdict, errors="replace").read().strip())
-    say("```")
-    say("")
-    say("See `PROBE.md` for the commands, their exit codes and the display information.")
+say("## Coverage\n")
+coverage = os.path.join(root, "coverage.md")
+if os.path.exists(coverage):
+    say(open(coverage, errors="replace").read().strip())
 else:
-    say("_The probe did not run, so nothing is claimed about real window capture._")
+    say("_No coverage table was written, so coverage is unproven._")
+say("")
+
+say("## Real windows on the runner\n")
+say("Nothing is claimed here. Screen capture needs a screen-recording consent click that a hosted runner cannot give,")
+say("so the reference is drawn by the app's own views instead of photographed from a window. See the workflow comment.")
 say("")
 
 say("## Logs\n")

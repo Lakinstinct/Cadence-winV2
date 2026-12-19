@@ -133,3 +133,14 @@ only place these compile; until it is green, none of this half is claimed as bui
 Two facts worth recording: Windows App SDK 1.7.250606001 and SDK BuildTools 10.0.26100.1742 are both real, published
 versions (checked against nuget.org, not assumed), and the harness carries the Windows App SDK runtime beside its own
 executable (`WindowsAppSDKSelfContained`) so the runner needs nothing installed.
+
+## The macOS reference is drawn, not photographed
+Screen capture on a hosted macOS runner is blocked by a consent click no workflow can make, proven on the runner rather
+than assumed. The reference is therefore produced by the app's own XCTest snapshot target
+(`Tests/CadenceUITests/Snapshots`), which draws every view through SwiftUI's ImageRenderer and, for the few controls
+ImageRenderer cannot draw, through a window that is never shown. No display, no permission, and the real views doing the
+drawing rather than a reimplementation.
+
+`tools/mac-capture/coverage.py` is the contract: 710 renders across 11 surfaces, each in light and dark at 1x and 2x, and
+a run that draws fewer fails instead of passing quietly. `probe-gui.sh` stays in the tree as the record of what was tried
+and is no longer run.
