@@ -23,15 +23,23 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Toolchain
-        # global.json pins the SDK. This says so plainly if it did not take effect, because the failure it prevents -
-        # Windows App SDK's resource-index task looking for a path that only exists in the 10.x layout - appears much
-        # later and looks like a broken package rather than a wrong SDK.
+        # Two build engines are needed and this finds both. The portable projects build with the dotnet SDK; the WinUI
+        # projects cannot, because Windows App SDK 1.7's resource-index task resolves Microsoft.Build.Packaging.Pri.Tasks
+        # from Visual Studio's MSBuild layout, which the dotnet SDK does not carry (MSB4062). So MSBuild from Visual
+        # Studio is located here, once, and used for those two projects.
         shell: pwsh
         run: |
           dotnet --version
           dotnet --list-sdks
           $version = (dotnet --version).Trim()
           if (-not $version.StartsWith("10.0.4")) { throw "global.json did not take effect: the build resolved SDK $version" }
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (-not (Test-Path $vswhere)) { throw "vswhere not found; cannot locate Visual Studio's MSBuild" }
+          $msbuild = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
+          if (-not $msbuild) { throw "Visual Studio MSBuild not found on this image" }
+          Write-Host "MSBuild: $msbuild"
+          & $msbuild -version
+          "MSBUILD=$msbuild" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Check the generated sources are current
         # The icon set is generated from the SVGs that were reviewed, and the tokens are hand-written. A stale generated
@@ -47,15 +55,17 @@ jobs:
           $solutions = Get-ChildItem -Recurse -Filter *.sln -File | Where-Object { $_.FullName -notmatch '\\bin\\|\\obj\\' }
           $projects = Get-ChildItem -Recurse -Filter *.csproj -File | Where-Object { $_.FullName -notmatch '\\bin\\|\\obj\\' }
           if (-not $solutions -and -not $projects) { throw "Nothing to build: no solution and no project found." }
-          $built = 0
-          # Every failure is echoed as an annotation with the first compiler errors in it, because the job log is not
-          # readable without a token and "process completed with exit code 1" says nothing about what broke.
+
+          # A failure is echoed as annotations with the first compiler errors, because the job log needs a token to read
+          # and "process completed with exit code 1" says nothing about what broke.
           function Fail-Build($label, $output) {
             $errors = $output | Select-String -Pattern ': error |error [A-Z]+[0-9]+' | Select-Object -First 6
             if (-not $errors) { $errors = $output | Select-Object -Last 6 }
             foreach ($line in $errors) { Write-Host "::error::$label :: $line" }
             throw "build failed: $label"
           }
+
+          $built = 0
           foreach ($sln in $solutions) {
             Write-Host "::group::solution $($sln.FullName)"
             $out = dotnet restore $sln.FullName 2>&1
@@ -70,7 +80,14 @@ jobs:
           if ($solutions.Count -eq 0) {
             foreach ($project in $projects) {
               Write-Host "::group::project $($project.FullName)"
-              $out = dotnet build $project.FullName -c Release 2>&1
+              # Which engine builds a project is decided by its framework, not by its name: anything targeting Windows
+              # is a WinUI project and needs Visual Studio's MSBuild for the resource-index task.
+              $isWindows = (Select-String -Path $project.FullName -Pattern 'windows10|windows\d' -Quiet)
+              if ($isWindows) {
+                $out = & $env:MSBUILD $project.FullName /restore /p:Configuration=Release /p:Platform=x64 /nologo /v:minimal 2>&1
+              } else {
+                $out = dotnet build $project.FullName -c Release 2>&1
+              }
               $out | Write-Host
               if ($LASTEXITCODE -ne 0) { Fail-Build $project.Name $out }
               $built++
@@ -106,8 +123,12 @@ jobs:
           foreach ($project in $harness) {
             # Publish rather than build: the harness carries the Windows App SDK runtime beside itself, and publish is
             # the step that lays that runtime down, so the executable can start on a machine with nothing installed.
-            dotnet publish $project.FullName -c Release
-            if ($LASTEXITCODE -ne 0) { throw "publish failed: $($project.Name)" }
+            $out = & $env:MSBUILD $project.FullName /t:Publish /restore /p:Configuration=Release /p:Platform=x64 /nologo /v:minimal 2>&1
+            $out | Write-Host
+            if ($LASTEXITCODE -ne 0) {
+              $out | Select-String -Pattern ': error ' | Select-Object -First 6 | ForEach-Object { Write-Host "::error::publish :: $_" }
+              throw "publish failed: $($project.Name)"
+            }
             $candidates = Get-ChildItem -Recurse -Filter *.exe -File -Path (Join-Path $project.DirectoryName "bin") -ErrorAction SilentlyContinue |
               Where-Object { $_.Name -like "*CaptureHarness*" }
             # Prefer the published copy: it is the one with the runtime beside it.
