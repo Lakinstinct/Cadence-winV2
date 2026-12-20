@@ -1,0 +1,109 @@
+{
+  "note": "Independent fixtures for the Cadence ledger's two hashes, computed with a Python implementation written from the contract rather than from any C# or Swift code. Every input is written out, so each value can be recomputed by hand or in any language.",
+  "contract": {
+    "data_digest": "sha256(canon(data)) as lower-case hex",
+    "hash": "sha256(canon({v, seq, id, at, actor, type, subject, data_digest, prev})) as lower-case hex",
+    "canon": "RFC 8785: object keys sorted by UTF-16 code units, no whitespace, strings escaped minimally with non-ASCII emitted as UTF-8, integers plain",
+    "genesis_prev": "0000000000000000000000000000000000000000000000000000000000000000",
+    "timestamp_format": "RFC 3339 UTC with exactly three fractional digits and a Z, truncated not rounded",
+    "id_format": "ULID, 26 upper-case Crockford base32 characters"
+  },
+  "fixtures": {
+    "genesis": {
+      "seq": 1,
+      "id": "01JA0000000000000000000001",
+      "at": "2026-10-01T08:00:00.000Z",
+      "actor": "app",
+      "type": "ledger.genesis",
+      "subject": "ledger",
+      "data": {
+        "created": "2026-10-01T08:00:00.000Z",
+        "app_version": "0.1.0",
+        "profile": {
+          "name": "Ada Example",
+          "zone": "Europe/Berlin"
+        }
+      },
+      "canonical_data": "{\"app_version\":\"0.1.0\",\"created\":\"2026-10-01T08:00:00.000Z\",\"profile\":{\"name\":\"Ada Example\",\"zone\":\"Europe/Berlin\"}}",
+      "data_digest": "94d3a5357a5998282bb6865c2f66b980677cd0a3a688a87b432c865a7cb65529",
+      "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+      "hash": "3ad16d70bafaaf30b3974ef581bbdcf297ec4e990fbe0ed70a0ea1402cdfaa03"
+    },
+    "entry": {
+      "seq": 2,
+      "id": "01JA0000000000000000000002",
+      "at": "2026-10-29T09:05:00.000Z",
+      "actor": "app",
+      "type": "entry.created",
+      "subject": "entry:01JA0000000000000000000002",
+      "data": {
+        "id": "01JA0000000000000000000002",
+        "day": "2026-10-29",
+        "kind": "review.given",
+        "family": "review",
+        "title": "Reviewed idempotency keys for refunds",
+        "occurred_at": "2026-10-29T11:04:00.000+01:00",
+        "duration_s": 1800,
+        "quantity": 1,
+        "ticket": {
+          "key": "ACME-482861",
+          "class": "assigned"
+        },
+        "links": [],
+        "tags": [
+          "refunds"
+        ],
+        "attrs": {},
+        "origin": "self",
+        "source": null,
+        "source_ref": null,
+        "status": "accepted",
+        "backfilled": false,
+        "after_seal": false,
+        "export": "include"
+      },
+      "canonical_data": "{\"after_seal\":false,\"attrs\":{},\"backfilled\":false,\"day\":\"2026-10-29\",\"duration_s\":1800,\"export\":\"include\",\"family\":\"review\",\"id\":\"01JA0000000000000000000002\",\"kind\":\"review.given\",\"links\":[],\"occurred_at\":\"2026-10-29T11:04:00.000+01:00\",\"origin\":\"self\",\"quantity\":1,\"source\":null,\"source_ref\":null,\"status\":\"accepted\",\"tags\":[\"refunds\"],\"ticket\":{\"class\":\"assigned\",\"key\":\"ACME-482861\"},\"title\":\"Reviewed idempotency keys for refunds\"}",
+      "data_digest": "55592b7477f3632a28ab7ee62af30af4e0940053c0aab572d10124520e8cbd15",
+      "prev": "3ad16d70bafaaf30b3974ef581bbdcf297ec4e990fbe0ed70a0ea1402cdfaa03",
+      "hash": "5c6ecf1dddae047d2c78439cf495e68fb60325b4fc9abb5a8493d4977a893333"
+    },
+    "unicode": {
+      "seq": 3,
+      "id": "01JA0000000000000000000003",
+      "at": "2026-10-30T10:00:00.000Z",
+      "actor": "collector:github",
+      "type": "entry.created",
+      "subject": "entry:01JA0000000000000000000003",
+      "data": {
+        "id": "01JA0000000000000000000003",
+        "day": "2026-10-30",
+        "kind": "pr.merged",
+        "family": "delivery",
+        "title": "Corrigé la sérialisation — naïve ✓",
+        "occurred_at": "2026-10-30T11:00:00.000+01:00",
+        "duration_s": null,
+        "quantity": 1,
+        "ticket": null,
+        "links": [
+          {
+            "kind": "pr",
+            "url": "https://git.example.com/acme/api/pull/42"
+          }
+        ],
+        "tags": [],
+        "attrs": {},
+        "origin": "collected",
+        "source": "github",
+        "source_ref": "github:pr:42",
+        "status": "accepted",
+        "backfilled": false,
+        "after_seal": false,
+        "export": "include"
+      },
+      "canonical_data": "{\"after_seal\":false,\"attrs\":{},\"backfilled\":false,\"day\":\"2026-10-30\",\"duration_s\":null,\"export\":\"include\",\"family\":\"delivery\",\"id\":\"01JA0000000000000000000003\",\"kind\":\"pr.merged\",\"links\":[{\"kind\":\"pr\",\"url\":\"https://git.example.com/acme/api/pull/42\"}],\"occurred_at\":\"2026-10-30T11:00:00.000+01:00\",\"origin\":\"collected\",\"quantity\":1,\"source\":\"github\",\"source_ref\":\"github:pr:42\",\"status\":\"accepted\",\"tags\":[],\"ticket\":null,\"title\":\"Corrigé la sérialisation — naïve ✓\"}",
+      "data_digest": "9e53c7ed83ef438816af4ea64c27dd56e17786c9cfa71d631088fd6e9c1c99bf",
+      "prev": "5c6ecf1dddae047d2c78439cf495e68fb60325b4fc9abb5a8493d4977a893333",
+      "hash": "a83079f1bb8aa5e207361dcdc7c17e0eb53e44f0e6d1065d634c62dde883d632"
+    }
+  }
+}

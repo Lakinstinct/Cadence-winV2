@@ -73,3 +73,31 @@ test suite covers this too and the CI core job will report it in its own right.
 repository will too once the CLI target builds on the build machine; the harness exists because the Swift package manager
 cannot build the CLI target on this machine right now (the warm-`.build` problem in `core/README.md`). It calls only
 public API the CLI's `export proof` calls, it is not shipped, and it is deleted the moment the CLI builds here.
+
+## An outside check: the ledger conformance kit
+
+Everything above compares this build with the Mac's own files. The ledger conformance kit is the one check that comes
+from neither tree: three events whose canonical text, `data_digest` and `hash` were computed by an implementation written
+from the contract in Python, not from any Swift or C# code.
+
+Its fixtures are in `core/Tests/Vectors/conformance/hashes.json`, unchanged from the kit, and
+`Tests/CadenceCoreTests/ConformanceKitTests.swift` runs them on every CI run:
+
+```
+PASS  genesis: canonical data, data_digest, event hash
+PASS  entry:   canonical data, data_digest, event hash
+PASS  unicode: canonical data, data_digest, event hash
+PASS  the Mac's twenty-type payload vector round trips through this codec
+PASS  a type outside the twenty is refused
+```
+
+All three digests match. The unicode fixture is the one that matters most: it carries a non-ASCII payload, so it tests the
+escaping rule (non-ASCII emitted as UTF-8, minimal escaping) that a hand-written writer gets wrong silently.
+
+The kit's other half is its twenty-type payload vector, which is already `Tests/Vectors/payloads/golden.json` in this
+repository, record for record. So the round trip above is that vector parsed and written back by this core's codec, and
+it is the same test this repository already had.
+
+The kit's author names two limits and they hold here: the Mac writes every payload field including nulls, so a serializer
+set to skip nulls would produce a different digest for the same event (this one does not), and a green run says the
+ledgers are byte-compatible and nothing else. It is not parity, and it is not reported as parity.
