@@ -34,6 +34,7 @@ internal static class Harness
         window.Activate();
 
         var verdict = new List<string>();
+        var exceptions = new List<string>();
         var failures = 0;
         foreach (var sheet in Sheets.All())
         {
@@ -72,8 +73,12 @@ internal static class Harness
             {
                 // The whole exception, not only its type and message: a COMException from WinUI carries no stack in its
                 // message, so a failure read that way names nothing and costs a run to chase.
+                // The whole exception goes to a file of its own as well as the console: the capture step keeps only the
+                // tail of stdout, so a block that scrolled past is a failure nobody can read.
                 Console.Error.WriteLine($"{sheet.Name}: --- exception ---");
                 Console.Error.WriteLine(error.ToString());
+                exceptions.Add($"=== {sheet.Name} ===");
+                exceptions.Add(error.ToString());
                 var line = $"{sheet.Name}: FAILED - {error.GetType().Name}: {error.Message}";
                 verdict.Add(line);
                 Console.Error.WriteLine(line);
@@ -81,6 +86,10 @@ internal static class Harness
             }
         }
 
+        if (exceptions.Count > 0)
+        {
+            await File.WriteAllLinesAsync(Path.Combine(output, "exceptions.txt"), exceptions);
+        }
         var summary = Path.Combine(output, "verdict.txt");
         await File.WriteAllLinesAsync(summary, verdict.Prepend(
             failures == 0 ? $"all {verdict.Count} sheets drawn" : $"{failures} of {verdict.Count} sheets failed"));
@@ -146,6 +155,11 @@ internal static class Sheets
         yield return new Sheet("components-log-search", LogBar(search: true, chips: false, clear: false), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("components-log-chips", LogBar(search: false, chips: true, clear: false), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("components-log-clear", LogBar(search: false, chips: false, clear: true), CadenceColor.Canvas.Value(false), 2);
+        // The search field is the first TextBox this project has ever tried to render, so it is drawn twice more: bare in a
+        // plain StackPanel with no ScrollViewer anywhere, then the same with an explicit size. Which of the two draws says
+        // whether the control can render at all under the capture window, or whether the arrangement is what throws.
+        yield return new Sheet("components-textbox-plain", TextBoxSheet(sized: false), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("components-textbox-sized", TextBoxSheet(sized: true), CadenceColor.Canvas.Value(false), 2);
         // Today, populated, from a specimen day: the screen the app opens on. A blank render fails the harness, so this is
         // evidence that the screen draws rather than a claim that it does.
         yield return new Sheet("today-populated", Today(), CadenceColor.Canvas.Value(false), 2);
@@ -234,6 +248,20 @@ internal static class Sheets
             Content = bar,
             Padding = new Thickness(CadenceSpace.WindowContent),
         };
+    }
+
+    /// <summary>A TextBox on its own, with nothing else on the sheet, optionally given an explicit size.</summary>
+    private static FrameworkElement TextBoxSheet(bool sized)
+    {
+        var field = new TextBox { PlaceholderText = "Search titles, tickets and notes" };
+        if (sized)
+        {
+            field.Width = 480;
+            field.Height = 32;
+        }
+        var stack = new StackPanel { Spacing = CadenceSpace.S8, Padding = new Thickness(CadenceSpace.S24) };
+        stack.Children.Add(field);
+        return stack;
     }
 
     /// <summary>The filter chip in its three states, alone, so a render failure is unambiguous.</summary>
