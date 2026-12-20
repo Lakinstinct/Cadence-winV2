@@ -17,12 +17,14 @@ let ids = ULIDGenerator(clock: clock, random: SystemRandomSource())
 let store = try SQLiteStore(
     path: roots.database.path, clock: clock, ids: ids, projector: LedgerProjector(), busyTimeoutMilliseconds: 3000)
 let config = try ConfigStore.load(from: roots.config, fallbackZone: PlatformInfo.systemZoneIdentifier()).0
-let journal = try Journal(store: store, config: config, clock: clock, ids: ids, actor: .cli)
+// Swift 6 makes top-level state in a script main-actor isolated, and the server's sendable closures cannot reach it.
+// `nonisolated(unsafe)` is the documented escape for exactly this: a script whose state lives for the whole run.
+nonisolated(unsafe) let journal = try Journal(store: store, config: config, clock: clock, ids: ids, actor: .cli)
 
 let server = BridgeServer(
     methods: CoreMethods(open: { journal }, roots: roots, clock: clock),
     feed: nil)
-var failures = 0
+nonisolated(unsafe) var failures = 0
 
 func call(_ id: String, _ method: String, _ params: String = "{}") async -> JSONValue? {
     let line = #"{"jsonrpc":"2.0","id":"\#(id)","method":"\#(method)","params":\#(params)}"#

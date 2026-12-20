@@ -197,12 +197,28 @@ jobs:
       - name: Check out this branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Set up Swift for Windows
-        # The community's setup action, pinned by commit like every other action here. It installs the official toolchain
-        # from swift.org; nothing is paid and nothing private is downloaded.
-        uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
-        with:
-          branch: swift-6.2-release
-          tag: swift-6.2-RELEASE
+        # WinGet is the way swift.org documents for Windows, and the runner already carries the Visual Studio C++ tools and
+        # the Windows SDK the toolchain needs. If WinGet leaves no toolchain, the fallback is the release installer at a URL
+        # checked by hand: download.swift.org/swift-6.2-release/windows10/swift-6.2-RELEASE/swift-6.2-RELEASE-windows10.exe.
+        # The previous attempt used a setup action whose asset name for this runner did not exist, which is why this step
+        # names its own URLs instead of trusting a pattern.
+        shell: pwsh
+        run: |
+          winget install --id Swift.Toolchain -e --source winget --accept-package-agreements --accept-source-agreements --disable-interactivity
+          $swift = Get-ChildItem -Path "C:\Program Files\Swift", "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Recurse -Filter swift.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $swift) {
+            Write-Host "WinGet left no toolchain; falling back to the release installer"
+            $url = "https://download.swift.org/swift-6.2-release/windows10/swift-6.2-RELEASE/swift-6.2-RELEASE-windows10.exe"
+            $installer = Join-Path $env:RUNNER_TEMP "swift-installer.exe"
+            Invoke-WebRequest -Uri $url -OutFile $installer
+            Start-Process -FilePath $installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+            $swift = Get-ChildItem -Path "C:\Program Files\Swift" -Recurse -Filter swift.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          }
+          if (-not $swift) { throw "no swift.exe after installing the toolchain" }
+          Write-Host "swift at $($swift.Directory.FullName)"
+          Get-ChildItem -Path "C:\Program Files\Swift" -Recurse -Directory -Filter bin -ErrorAction SilentlyContinue |
+            ForEach-Object { Add-Content -Path $env:GITHUB_PATH -Value $_.FullName }
+          Add-Content -Path $env:GITHUB_PATH -Value $swift.Directory.FullName
       - name: Say which toolchain this is
         shell: bash
         run: |
