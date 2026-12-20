@@ -110,7 +110,19 @@ jobs:
           }
           echo "$out" | tail -2
       - name: Run the shell's tests
-        run: dotnet test Cadence.Tests/Cadence.Tests.csproj -c Release --no-build --logger "console;verbosity=normal" --logger "trx;LogFileName=shell-tests.trx" --results-directory TestResults
+        # The console output is captured and its failing lines lifted into annotations: when a test fails without writing a
+        # trx, the summary step has nothing to name, and the run reads as "exit code 1" with no test named at all.
+        shell: bash
+        run: |
+          out=$(dotnet test Cadence.Tests/Cadence.Tests.csproj -c Release --no-build --logger "console;verbosity=normal" --logger "trx;LogFileName=shell-tests.trx" --results-directory TestResults 2>&1) || {
+            echo "$out" | tail -80
+            echo "$out" | grep -E '(Failed |error [A-Z]+[0-9]+|\[FAIL\]|Assert)' | head -20 | while IFS= read -r line; do
+              safe=$(printf '%s' "$line" | sed 's/%/%25/g')
+              echo "::error title=The shell's tests failed::$safe"
+            done
+            exit 1
+          }
+          echo "$out" | tail -6
       - name: Run the contract's tests
         run: dotnet test Cadence.Contracts.Tests/Cadence.Contracts.Tests.csproj -c Release --logger "console;verbosity=normal" --logger "trx;LogFileName=contract-tests.trx" --results-directory TestResults
       - name: Run the design system's tests
