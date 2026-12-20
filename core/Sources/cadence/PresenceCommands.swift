@@ -115,7 +115,7 @@ struct PresenceBackfill: ParsableCommand {
         #elseif os(Windows)
         return try windowsPowerLog(home: home)
         #else
-        throw .io("the power log is read on macOS and Windows only; use --file with a pmset-style log")
+        throw .io("presence backfill needs macOS, or Windows for the System event log; use --file with a log from either")
         #endif
     }
 
