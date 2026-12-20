@@ -88,8 +88,13 @@ import Testing
         var all: [HousekeepingStatus] { lock.withLock { seen } }
     }
 
+    /// How long a condition is given to come true. Three seconds on the machine that wrote these tests; a shared CI
+    /// runner gives four detached loops less of a chance, and the Linux job already sets CADENCE_BUDGET_SLACK=2 for the
+    /// same reason, so the wait honours that switch too rather than the assertion being weakened.
+    static let waitSlack = Double(ProcessInfo.processInfo.environment["CADENCE_BUDGET_SLACK"] ?? "") ?? 1
+
     func eventually(_ condition: @Sendable () -> Bool) async -> Bool {
-        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3 * Self.waitSlack))
         while ContinuousClock.now < deadline {
             if condition() { return true }
             try? await Task.sleep(for: .milliseconds(5))
