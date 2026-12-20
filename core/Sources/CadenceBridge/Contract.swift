@@ -24,7 +24,7 @@ public enum Contract {
         return [
             "date": .string(state.day.description),
             "kind": .string(state.kind.rawValue),
-            "kind_label": context?.view.day.label.jsonValue ?? .null,
+            "kind_label": context.flatMap { $0.view.day.label }.map { .string($0) } ?? .null,
             "on_call": onCall(state.onCall, on: state.day, in: zone),
             "started_at": state.startedAt.map { .string(Timestamp.utc($0)) } ?? .null,
             "sealed_at": state.sealedAt.map { .string(Timestamp.utc($0)) } ?? .null,
@@ -113,9 +113,9 @@ public enum Contract {
             "status": .string(task.status.rawValue),
             "planned_at": .string(task.plannedAt),
             "ticket": task.ticket.map { .string($0.key) } ?? .null,
-            "slip_reason": task.reason.jsonValue,
-            "reason_note": task.reasonNote.jsonValue,
-            "estimate_min": task.estimateMin.jsonValue,
+            "slip_reason": task.reason.map { .string($0) } ?? .null,
+            "reason_note": task.reasonNote.map { .string($0) } ?? .null,
+            "estimate_min": task.estimateMin.map { .int($0) } ?? .null,
         ]
     }
 
@@ -127,8 +127,8 @@ public enum Contract {
             "kind": .string(entry.kind.rawValue),
             "family": .string(entry.family.rawValue),
             "title": .string(entry.title),
-            "occurred_at": entry.occurredAt.jsonValue,
-            "duration_seconds": entry.durationS.jsonValue,
+            "occurred_at": entry.occurredAt.map { .string($0) } ?? .null,
+            "duration_seconds": entry.durationS.map { .int($0) } ?? .null,
             "quantity": .int(entry.quantity),
             "ticket": entry.ticket.map { ticket in
                 .object([
@@ -139,8 +139,8 @@ public enum Contract {
             "links": .array(entry.links.map { .object(["url": .string($0.url), "title": .null]) }),
             "tags": .array(entry.tags.map { .string($0) }),
             "origin": .string(entry.origin.rawValue),
-            "source": entry.source.jsonValue,
-            "source_ref": entry.sourceRef.jsonValue,
+            "source": entry.source.map { .string($0) } ?? .null,
+            "source_ref": entry.sourceRef.map { .string($0) } ?? .null,
             "status": .string(entry.status.rawValue),
             "backfilled": .bool(entry.backfilled),
             "after_seal": .bool(entry.afterSeal),
