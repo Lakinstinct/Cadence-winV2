@@ -155,7 +155,10 @@ public sealed class LogView : UserControl
         _ => origin.ToString(),
     };
 
-    private static UIElement Row(EntryDto entry)
+    /// <summary>Raised when a row is opened, so the section can show the entry's detail and its versions.</summary>
+    public event Action<EntryDto>? EntrySelected;
+
+    private UIElement Row(EntryDto entry)
     {
         var row = new Grid { ColumnSpacing = CadenceSpace.S8, Padding = new Thickness(0, CadenceSpace.S6, 0, CadenceSpace.S6) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -192,7 +195,28 @@ public sealed class LogView : UserControl
         Grid.SetColumn(stamp, 2);
         row.Children.Add(stamp);
 
-        return row;
+        // A row is a button that happens to look like a row: the platform then supplies focus, the keyboard and the
+        // automation peer, and the paint comes from the template's own brush names so Windows' grey never shows.
+        var theme = CadenceTheme.Current;
+        var button = new Button
+        {
+            Content = row,
+            Background = theme.Brush(CadenceColor.Card),
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(CadenceRadius.Small),
+            Padding = new Thickness(CadenceSpace.S8, 0, CadenceSpace.S8, 0),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            UseSystemFocusVisuals = true,
+        };
+        button.Resources["ButtonBackground"] = theme.Brush(CadenceColor.Card);
+        button.Resources["ButtonBackgroundPointerOver"] = theme.Brush(CadenceColor.Track);
+        button.Resources["ButtonBackgroundPressed"] = theme.Brush(CadenceColor.Track);
+        button.Resources["ButtonBorderBrush"] = theme.Brush(CadenceColor.Line);
+        button.Resources["ButtonBorderBrushPointerOver"] = theme.Brush(CadenceColor.Line);
+        button.Resources["ButtonBorderBrushPressed"] = theme.Brush(CadenceColor.Line);
+        button.Click += (_, _) => EntrySelected?.Invoke(entry);
+        return button;
     }
 
     /// <summary>

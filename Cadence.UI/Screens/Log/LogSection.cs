@@ -21,6 +21,7 @@ public sealed class LogSection : UserControl, ISection
     private readonly ICadenceBridge _bridge;
     private readonly LogView _view = new();
     private readonly TextBlock _notice;
+    private readonly LogDetail _detail;
 
     public LogSection(ICadenceBridge bridge)
     {
@@ -35,13 +36,25 @@ public sealed class LogSection : UserControl, ISection
         // own type, so `_ = LoadAsync()` tried to assign a Task to it.
         _view.FilterChanged += filter => _ = LoadAsync();
 
+        // The list on the left and the open entry's detail on the right, which is the Mac's own arrangement. The detail is
+        // only there once an entry is opened: an empty pane would claim the entry was opened and had nothing to say.
+        _detail = new LogDetail { Visibility = Visibility.Collapsed };
+        _view.EntrySelected += entry => _ = OpenAsync(entry);
+
+        var body = new Grid();
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        body.Children.Add(_view);
+        Grid.SetColumn(_detail, 1);
+        body.Children.Add(_detail);
+
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         Grid.SetRow(_notice, 0);
         root.Children.Add(_notice);
-        Grid.SetRow(_view, 1);
-        root.Children.Add(_view);
+        Grid.SetRow(body, 1);
+        root.Children.Add(body);
         Content = root;
     }
 
@@ -71,6 +84,24 @@ public sealed class LogSection : UserControl, ISection
 
         Entries = [];
         _notice.Text = result.Error?.Message ?? "The core did not answer.";
+        _notice.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>
+    /// Opens one entry: the entry itself, then its versions from the core. A history the core refuses is said in its own
+    /// words beside the entry rather than shown as an entry with no past.
+    /// </summary>
+    private async Task OpenAsync(EntryDto entry)
+    {
+        _detail.Visibility = Visibility.Visible;
+        _detail.Show(entry, []);
+        var result = await _bridge.GetEntryHistoryAsync(new EntryRequest(Guid.NewGuid().ToString("N"), entry.Id));
+        if (result is { IsOk: true, Value: { } versions })
+        {
+            _detail.Show(entry, versions);
+            return;
+        }
+        _notice.Text = result.Error?.Message ?? "The core did not answer with this entry's versions.";
         _notice.Visibility = Visibility.Visible;
     }
 }

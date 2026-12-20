@@ -149,6 +149,8 @@ internal static class Sheets
         yield return new Sheet("log-nothing-matches", Log(new LogFilterState("zzz")), CadenceColor.Canvas.Value(false), 2);
         // An entry logged after its day was wrapped: the mark beside its title.
         yield return new Sheet("log-after-wrap-up", Log(withLate: true), CadenceColor.Canvas.Value(false), 2);
+        // An entry opened: the detail beside the list, with its versions and the actor that made each.
+        yield return new Sheet("log-detail", LogWithDetail(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("inbox-proposals", Inbox(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-general", Settings(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("insights-chapters", Insights(), CadenceColor.Canvas.Value(false), 2);
@@ -192,6 +194,27 @@ internal static class Sheets
                 new DateTimeOffset(2026, 10, 30, 21, 5, 0, TimeSpan.FromHours(5.5)), afterSeal: true));
         }
         return entries;
+    }
+
+    /// <summary>The Log with one entry open, which is the detail beside the list.</summary>
+    private static FrameworkElement LogWithDetail()
+    {
+        var entry = LogEntries().First();
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var list = new LogView { Width = 460 };
+        list.Show(LogEntries());
+        grid.Children.Add(list);
+        var detail = new LogDetail { Width = 300 };
+        detail.Show(entry,
+        [
+            new EntryVersionDto(entry.Id, 1, new DateTimeOffset(2026, 10, 30, 14, 2, 0, TimeSpan.FromHours(5.5)), "self-reported", "Logged"),
+            new EntryVersionDto(entry.Id, 2, new DateTimeOffset(2026, 10, 30, 14, 9, 0, TimeSpan.FromHours(5.5)), "cli", "Title changed"),
+        ]);
+        Grid.SetColumn(detail, 1);
+        grid.Children.Add(detail);
+        return grid;
     }
 
     /// <summary>
