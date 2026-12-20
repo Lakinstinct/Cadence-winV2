@@ -66,7 +66,7 @@ release, none in the engine.
 ## Structural gaps the nineteen items do not name
 
 1. **The two halves have never been built together.** *Closed in phase A: both halves are in one tree, one solution and
-   one CI job.* `ui` has the contracts and the design system, `core` has the
+   one CI job, green on run 50631387054 at `f4fea8e`.* `ui` has the contracts and the design system, `core` has the
    engine and the bridge that serves those contracts. Neither branch references the other's projects, and `main` is
    empty. The CI's `portable` job does check out `Cadence.Contracts` from the `ui` branch beside the core's C# projects,
    so the contract compiles against the bridge in CI, but the two branches are not one tree and no branch produces the
