@@ -30,7 +30,7 @@ struct BridgeCommand: ParsableCommand {
         let server = BridgeServer(
             methods: CoreMethods(
                 open: { try context.openJournal(actor: .app) }, roots: context.roots, clock: context.clock,
-                doctor: { try DoctorCommand.reportJSON() }),
+                doctor: { try DoctorCommand.reportJSON() }, selfExecutable: currentExecutablePath()),
             note: { message in FileHandle.standardError.write(Data("bridge: \(message)\n".utf8)) })
 
         startHousekeeping(context: context)

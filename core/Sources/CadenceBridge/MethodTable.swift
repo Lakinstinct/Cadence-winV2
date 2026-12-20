@@ -18,15 +18,19 @@ public struct CoreMethods: BridgeMethods {
     /// (`Sources/cadence/AdminCommands.swift`), and this port keeps that layering: the bridge asks the CLI for it instead
     /// of growing a second doctor, and a process without one says so.
     private let doctor: (@Sendable () throws -> JSONValue)?
+    /// The path of the running binary, which is what a collector's approval digest is built from. The CLI passes its own
+    /// resolved path, the same value `CollectCommands.currentExecutablePath()` gives there.
+    private let selfExecutable: String?
 
     public init(
         open: @escaping @Sendable () throws -> Journal, roots: FileRoots? = nil, clock: any Clock = BridgeClock(),
-        doctor: (@Sendable () throws -> JSONValue)? = nil
+        doctor: (@Sendable () throws -> JSONValue)? = nil, selfExecutable: String? = nil
     ) {
         self.open = open
         self.roots = roots
         self.clock = clock
         self.doctor = doctor
+        self.selfExecutable = selfExecutable
     }
 
     private func folder() throws -> FileRoots {
@@ -291,6 +295,73 @@ public struct CoreMethods: BridgeMethods {
                     facts: NotificationFacts(state: state))
                 return .result(Contract.notificationPlan(NotificationPlan.scheduled(input)))
 
+            // MARK: collectors
+
+            case "collectors.status":
+                let journal = try open()
+                let (scheduler, runner) = try collectors(journal)
+                var rows: [JSONValue] = []
+                for collector in journal.config.collectors {
+                    rows.append(try collectorRow(collector, scheduler: scheduler, runner: runner))
+                }
+                return .result(.array(rows))
+
+            case "collectors.approve":
+                let journal = try open()
+                let (scheduler, runner) = try collectors(journal)
+                guard let name = params["name"]?.stringValue,
+                    let collector = journal.config.collectors.first(where: { $0.name == name })
+                else { throw CadenceError.validation("collectors.approve needs the name of a collector in config.json") }
+                let plan = try CollectorRunner.plan(for: collector, selfExecutable: try executable())
+                // The shell shows the person a command and approves what it showed. If that is not the command the core
+                // would run, the core refuses: approving something nobody saw is the one thing this must not do.
+                let argv = strings(params, "argv")
+                if !argv.isEmpty, argv != plan.arguments {
+                    throw CadenceError.validation("collectors.approve: the command sent is not the one this build would run")
+                }
+                if let keys = params["env_keys"]?.arrayValue?.compactMap(\.stringValue),
+                    Set(keys) != Set(plan.env.keys)
+                {
+                    throw CadenceError.validation("collectors.approve: the environment keys sent are not the ones this build would pass")
+                }
+                try runner.approve(plan)
+                return .result(try collectorRow(collector, scheduler: scheduler, runner: runner))
+
+            case "collectors.run":
+                let journal = try open()
+                let (scheduler, runner) = try collectors(journal)
+                let steps: [CollectStep]
+                if let name = params["name"]?.stringValue, !name.isEmpty {
+                    steps = try scheduler.runIncremental(name: name)
+                } else {
+                    steps = try scheduler.runDue()
+                }
+                var counts: [String: JSONValue] = [:]
+                var errors: [JSONValue] = []
+                var runID: String?
+                for step in steps {
+                    switch step.result {
+                    case .ran(let report):
+                        runID = runID ?? report.runID
+                        for (key, value) in report.counts { counts[key] = .int(value) }
+                        if report.status != "ok" {
+                            errors.append(
+                                .object([
+                                    "collector": .string(step.collector),
+                                    "message": .string(report.problems.first ?? "the run reported \(report.status)"),
+                                ]))
+                        }
+                    case .refused(let refusal):
+                        errors.append(.object(["collector": .string(step.collector), "message": .string(refusal.message)]))
+                    }
+                }
+                _ = runner
+                return .result([
+                    "run_id": .string(runID ?? ULIDGenerator(clock: clock, random: SystemRandomSource()).next()),
+                    "counts": .object(counts),
+                    "errors": .array(errors),
+                ])
+
             case "doctor":
                 guard let doctor else { throw CadenceError.validation("this core process has no doctor") }
                 return .result(try doctor())
@@ -526,6 +597,52 @@ public struct CoreMethods: BridgeMethods {
         } catch {
             throw CadenceError.validation("config: a value could not be written as JSON")
         }
+    }
+
+    /// The Mac's own scheduler and runner, built the way the CLI's `openScheduler()` builds them.
+    private func collectors(_ journal: Journal) throws -> (CollectScheduler, CollectorRunner) {
+        let roots = try folder()
+        let zone = TimeZone(identifier: journal.config.profile.timezone) ?? .current
+        let ids = ULIDGenerator(clock: clock, random: SystemRandomSource())
+        let transform = MapTransform(
+            roots: roots, zone: zone, boundary: journal.config.dayBoundary, clock: clock, ids: ids)
+        let runner = CollectorRunner(
+            roots: roots, journal: journal, runner: SystemProcessRunner(), selfExecutable: try executable(),
+            environment: ProcessInfo.processInfo.environment, transform: transform)
+        return (CollectScheduler(runner: runner, journal: journal, roots: roots, clock: clock), runner)
+    }
+
+    private func executable() throws -> String {
+        guard let selfExecutable, !selfExecutable.isEmpty else {
+            throw CadenceError.validation("this core process does not know its own path, so it cannot build a collector plan")
+        }
+        return selfExecutable
+    }
+
+    /// One collector as the core knows it. The title, what it reads, the sentence under it and its one action are the Mac's
+    /// Sources pane, which the shell ports; the plan, the approval, the health and the last run are the core's.
+    private func collectorRow(
+        _ collector: Config.Collector, scheduler: CollectScheduler, runner: CollectorRunner
+    ) throws -> JSONValue {
+        let plan = try? CollectorRunner.plan(for: collector, selfExecutable: try executable())
+        let approved = plan.map(runner.isApproved) ?? false
+        let history = try scheduler.history(name: collector.name)
+        let health = try runner.health(name: collector.name)
+        let state = !collector.enabled ? "off" : (!approved ? "needs_approval" : (health.isFailing ? "failing" : "ok"))
+        let action = state == "needs_approval" ? "approve" : (state == "off" ? "details" : "run_now")
+        return [
+            "name": .string(collector.name),
+            "title": .string(""),
+            "executable": .string(plan?.executable ?? collector.command?.first ?? ""),
+            "argv": .array((plan?.arguments ?? collector.command ?? []).map { .string($0) }),
+            "env_keys": .array((plan?.env.keys.sorted() ?? collector.env.keys.sorted()).map { .string($0) }),
+            "reads": .string(""),
+            "state": .string(state),
+            "action": .string(action),
+            "state_text": .string(""),
+            "last_sync": history.lastRun.map { .string(Timestamp.utc($0)) } ?? .null,
+            "failures_in_a_row": .int(Int64(health.failuresInARow)),
+        ]
     }
 
     /// The proof file's own check list: the seven ids the verifier walks.

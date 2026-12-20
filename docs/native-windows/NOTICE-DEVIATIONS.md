@@ -69,6 +69,7 @@ one is filled from the nearest thing the core does have, or comes back null, and
 | `DayContextDto.findings` | An empty list. | The Mac's findings are a range projection (`Findings`), not a day one; the day area will answer it when `findings.get` lands, and until then an empty list is what the day has. |
 | `EntryDto.links[].title` | null. | A ledger link is its kind and its URL. A title is what a collector saw, and it is not in the entry. |
 | `ConfigDto.hotkey_capture`, `hotkey_quick_note`, `hotkey_discreet` | Empty strings. | Hotkeys are Windows settings and live in the shell's own `windows.json` (`Cadence.Platform/WindowsSettings.cs`), which the core does not read. The shell fills these three from the file it owns. |
+| `CollectorStatusDto.title`, `reads`, `state_text` | Empty strings. | These are the words of the Mac's Sources pane, which lives in `CadenceUI`; the shell ports that pane and owns them. The core answers what it owns: the plan's executable, argv and env keys, whether that plan is approved, the failures in a row and the last run. |
 | `BackupDto.weekly` | True for the newest backup of each week. | The Mac keeps this week's newest backup as the one retention holds beyond the last fourteen days; it does not store a weekly flag, so the flag is that same rule rather than a second copy of the retention numbers. |
 
 `config.set` applies each patch field through the Mac's own `Config.setting(_:to:)`, so the whole config is re-validated as
