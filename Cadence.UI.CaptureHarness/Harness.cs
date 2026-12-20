@@ -3,6 +3,7 @@ using Cadence.Capture;
 using Cadence.Contracts;
 using TaskStatus = Cadence.Contracts.TaskStatus;
 using Cadence.DesignSystem.Colour;
+using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Mark;
 using Cadence.DesignSystem.Type;
 using Cadence.UI.Components;
