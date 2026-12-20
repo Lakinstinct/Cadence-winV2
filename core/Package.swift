@@ -37,7 +37,11 @@ let core: [Target] = [
     .target(name: "CadenceIngest", dependencies: ["CadenceCore"]),
     // The protocol the shell speaks: JSON-RPC 2.0 framing, ids, cancellation and the contract's eight failure kinds.
     // The method table that answers each call is built on top of it.
-    .target(name: "CadenceBridge", dependencies: ["CadenceCore", "CadenceLogic"]),
+    // advapi32 is where ConvertStringSecurityDescriptorToSecurityDescriptorW lives, which is how the pipe asks for an
+    // owner-only DACL; nothing in the bridge used it before.
+    .target(
+        name: "CadenceBridge", dependencies: ["CadenceCore", "CadenceLogic"],
+        linkerSettings: [.linkedLibrary("advapi32", .when(platforms: [.windows]))]),
     // The bridge's own proof: it drives the real method table through the real protocol against a real store, and it runs on
     // both platforms the core builds on. Swift 5 language mode, because its top-level code is the script and Swift 6 makes
     // top-level state main-actor isolated, which the server's @Sendable closures cannot reach.

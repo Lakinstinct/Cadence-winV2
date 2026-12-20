@@ -10,9 +10,9 @@
     /// served — the shell holds one connection for the app's lifetime — and when it disconnects the server waits for the next
     /// one, so a restarted shell reconnects to a core that never went away.
     ///
-    /// Security: the pipe is created with the process's default security descriptor, which is the user's own, plus SYSTEM and
-    /// Administrators. Narrowing it to an explicit owner-only DACL is the next change here and is recorded as still to do in
-    /// `docs/native-windows/NOTICE-DEVIATIONS.md`; it is not silently assumed.
+    /// Security: the pipe is created with a descriptor that allows only the user who started the core, so no other account on
+    /// the machine can connect to it. `ownerOnlyAttributes` builds that descriptor; `docs/native-windows/NOTICE-DEVIATIONS.md`
+    /// records it, and the run that proves it is the one whose "The bridge answers a call on Windows" step passed.
     public final class NamedPipeServer: @unchecked Sendable {
         /// The largest line the bridge accepts. A proof does not travel over the pipe — its bytes are written to a file and
         /// the path is what the shell sends — so a megabyte is generous and still bounded.
@@ -33,12 +33,16 @@
         /// Serves until the process is stopped. Each client is one connection; a disconnect is not an error.
         public func run() throws {
             while true {
+                // Owner-only, and freed as soon as the pipe exists: the kernel copies the descriptor when the pipe is made.
+                var attributes = try Self.ownerOnlyAttributes()
+                defer { _ = LocalFree(attributes.lpSecurityDescriptor) }
+
                 // The Win32 calls are imported with the nullability C gives them, so a handle comes back as `HANDLE?`:
                 // unwrapped once here, the way PlatformFS opens a file, and every call below takes the plain handle.
                 let created = CreateNamedPipeW(
                     wide(path), DWORD(PIPE_ACCESS_DUPLEX),
                     DWORD(PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS),
-                    DWORD(PIPE_UNLIMITED_INSTANCES), DWORD(64 * 1024), DWORD(64 * 1024), 0, nil)
+                    DWORD(PIPE_UNLIMITED_INSTANCES), DWORD(64 * 1024), DWORD(64 * 1024), 0, &attributes)
                 guard let pipe = created, pipe != INVALID_HANDLE_VALUE else {
                     throw CadenceError.io("cannot create the bridge pipe \(path): error \(GetLastError())")
                 }
@@ -87,6 +91,33 @@
                 written += Int(count)
             }
             return true
+        }
+
+        /// A DACL with no inherited entries that allows everything to OWNER RIGHTS, which the kernel resolves to whoever owns
+        /// the object: the user who started the core, and nobody else. Written as SDDL because the alternative — reading the
+        /// process token's user SID and assembling the ACL by hand — is the same rule with a page of memory arithmetic
+        /// around it, and this one is a string anyone can read.
+        private static let ownerOnlySDDL = "D:P(A;;GA;;;OW)"
+
+        /// `SDDL_REVISION_1`. The SDK defines it as a macro, which Swift does not import.
+        private static let sddlRevision: DWORD = 1
+
+        /// A `SECURITY_ATTRIBUTES` carrying that descriptor. The caller frees `lpSecurityDescriptor` with `LocalFree` once the
+        /// pipe exists.
+        private static func ownerOnlyAttributes() throws -> SECURITY_ATTRIBUTES {
+            var descriptor: PSECURITY_DESCRIPTOR? = nil
+            let converted = ownerOnlySDDL.withCString(encodedAs: UTF16.self) { sddl in
+                ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, sddlRevision, &descriptor, nil)
+            }
+            guard converted, descriptor != nil else {
+                throw CadenceError.io("cannot build the bridge pipe's security descriptor: error \(GetLastError())")
+            }
+            // bInheritHandle stays at the zero the struct starts with: a pipe handle is not something a child process should
+            // inherit.
+            var attributes = SECURITY_ATTRIBUTES()
+            attributes.nLength = DWORD(MemoryLayout<SECURITY_ATTRIBUTES>.size)
+            attributes.lpSecurityDescriptor = descriptor
+            return attributes
         }
 
         /// A Swift string as the null-terminated UTF-16 the Win32 wide API wants.
