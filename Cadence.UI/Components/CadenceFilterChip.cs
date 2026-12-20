@@ -33,9 +33,10 @@ public sealed class CadenceFilterChip : Button
         BorderThickness = new Thickness(0);
         CornerRadius = new CornerRadius(CadenceSize.ControlToolbar / 2);
         UseSystemFocusVisuals = false;
-        // Stretch, so the capsule covers the template's own border and no grey shows at its edges. The background is a
-        // brush rather than null, which is how CadenceButton does it: the template binds to it, and a null there is a
-        // path this design system has never taken.
+        // A stretched capsule over a real background brush, which is how CadenceButton is built. This is not a guess about
+        // a cause: the component's first shape - a null Background and a shrink-wrapped capsule - has never been on a
+        // sheet, because the capture harness failed on its own missing using before any sheet rendered. This shape has:
+        // components-filter-chip drew at 622x152 with it. It stays until something shows it is wrong.
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Center;
 
