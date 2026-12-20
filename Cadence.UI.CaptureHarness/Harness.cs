@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices.WindowsRuntime;
 using Cadence.Capture;
 using Cadence.Contracts;
+using TaskStatus = Cadence.Contracts.TaskStatus;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Mark;
 using Cadence.DesignSystem.Type;

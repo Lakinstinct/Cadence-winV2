@@ -1,4 +1,5 @@
 using Cadence.Contracts;
+using TaskStatus = Cadence.Contracts.TaskStatus;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Type;
@@ -47,22 +48,22 @@ public sealed class TodayView : UserControl
         _column.Children.Clear();
 
         var story = day.Story;
-        _hero.Children.Add(Text(CadenceType.Answer, story.Headline, ColorToken.Ink));
-        _hero.Children.Add(Text(CadenceType.Sentence, story.Sentence, ColorToken.Ink2));
-        _hero.Children.Add(Text(CadenceType.Body, story.Voice, ColorToken.Ink3));
+        _hero.Children.Add(Text(CadenceType.Answer, story.Headline, CadenceColor.Ink));
+        _hero.Children.Add(Text(CadenceType.Sentence, story.Sentence, CadenceColor.Ink2));
+        _hero.Children.Add(Text(CadenceType.Body, story.Voice, CadenceColor.Ink3));
 
         var ring = day.Ring;
         _hero.Children.Add(Text(
             CadenceType.Label,
             $"{ring.Done} of {ring.Planned} done · {ring.Slipped} slipped · {ring.Dropped} dropped",
-            ColorToken.Ink3));
+            CadenceColor.Ink3));
 
         if (day.Streak is { } streak)
         {
             _hero.Children.Add(Text(
                 CadenceType.Comparison,
                 streak.SealedWorkdays == 1 ? "1 sealed workday" : $"{streak.SealedWorkdays} sealed workdays",
-                ColorToken.Ink3));
+                CadenceColor.Ink3));
         }
 
         _column.Children.Add(_hero);
@@ -78,7 +79,7 @@ public sealed class TodayView : UserControl
                 _column.Children.Add(Note(story.Sentence));
                 break;
             case TodayLayout.DayOff:
-                _column.Children.Add(Card(Strings.ThisWeek, Text(CadenceType.Body, WeekLine(day), ColorToken.Ink)));
+                _column.Children.Add(Card(Strings.ThisWeek, Text(CadenceType.Body, WeekLine(day), CadenceColor.Ink)));
                 break;
             case TodayLayout.Unplanned:
                 _column.Children.Add(Note(Strings.Unplanned));
@@ -87,7 +88,7 @@ public sealed class TodayView : UserControl
                 _column.Children.Add(Card(Strings.Plan, _planRows));
                 if (day.Tasks.Count == 0)
                 {
-                    _planRows.Children.Add(Text(CadenceType.Body, Strings.NoPlan, ColorToken.Ink3));
+                    _planRows.Children.Add(Text(CadenceType.Body, Strings.NoPlan, CadenceColor.Ink3));
                 }
                 else
                 {
@@ -133,14 +134,14 @@ public sealed class TodayView : UserControl
         var stack = new StackPanel { Spacing = CadenceSpace.S4 };
         foreach (var entry in entries)
         {
-            stack.Children.Add(Text(CadenceType.Body, entry.Title, ColorToken.Ink));
+            stack.Children.Add(Text(CadenceType.Body, entry.Title, CadenceColor.Ink));
         }
 
         return stack;
     }
 
     /// <summary>A line of the app's own words, not a card: a day off, an empty day, a refusal.</summary>
-    private UIElement Note(string text) => Text(CadenceType.Sentence, text, ColorToken.Ink2);
+    private UIElement Note(string text) => Text(CadenceType.Sentence, text, CadenceColor.Ink2);
 
     private enum TodayLayout { FirstRun, StoreProblem, DayOff, Unplanned, Full }
 
@@ -157,18 +158,18 @@ public sealed class TodayView : UserControl
         {
             Width = 8,
             Height = 8,
-            Fill = CadenceTheme.Current.Brush(task.Status == TaskStatus.Done ? ColorToken.Good : ColorToken.Ink3),
+            Fill = CadenceTheme.Current.Brush(task.Status == TaskStatus.Done ? CadenceColor.Good : CadenceColor.Ink3),
             VerticalAlignment = VerticalAlignment.Center,
         };
         Grid.SetColumn(bead, 0);
         row.Children.Add(bead);
 
-        var title = Text(CadenceType.Body, task.Title, ColorToken.Ink);
+        var title = Text(CadenceType.Body, task.Title, CadenceColor.Ink);
         title.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(title, 1);
         row.Children.Add(title);
 
-        var state = Text(CadenceType.Comparison, StateWord(task), ColorToken.Ink3);
+        var state = Text(CadenceType.Comparison, StateWord(task), CadenceColor.Ink3);
         state.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(state, 2);
         row.Children.Add(state);
@@ -206,7 +207,7 @@ public sealed class TodayView : UserControl
     private static CadenceSurface Card(string label, UIElement content)
     {
         var stack = new StackPanel { Spacing = CadenceSpace.S12 };
-        stack.Children.Add(Text(CadenceType.Label, label, ColorToken.Ink3));
+        stack.Children.Add(Text(CadenceType.Label, label, CadenceColor.Ink3));
         stack.Children.Add(content);
         return new CadenceSurface
         {

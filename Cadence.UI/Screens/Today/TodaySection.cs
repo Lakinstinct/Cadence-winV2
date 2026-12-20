@@ -1,4 +1,5 @@
 using Cadence.Contracts;
+using TaskStatus = Cadence.Contracts.TaskStatus;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Type;
@@ -24,7 +25,7 @@ public sealed class TodaySection : UserControl, ISection
     {
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
         _notice = CadenceTypeface.Current.Block(CadenceType.Body);
-        _notice.Foreground = CadenceTheme.Current.Brush(ColorToken.Ink2);
+        _notice.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink2);
         _notice.TextWrapping = TextWrapping.Wrap;
         _notice.Visibility = Visibility.Collapsed;
         _notice.Margin = new Thickness(CadenceSpace.WindowContent, CadenceSpace.S12, CadenceSpace.WindowContent, 0);
