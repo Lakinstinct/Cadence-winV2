@@ -119,7 +119,11 @@ import Testing
             // expectation below is not printed with the issue, and this is the only place the runner's own output can be
             // read from.
             if owned != true {
-                Issue.record("ownedByUser(\(url.path)) said \(String(describing: owned)); \(WindowsACL.lastFailure)")
+                // Printed with a marker as well as recorded: Swift Testing's annotation carries the test name but not the
+                // issue's own text, and the workflow lifts these lines into annotations, which is the only way to read the
+                // runner's own output without the log.
+                print("CADENCE-DIAG ownedByUser(\(url.path)) said \(String(describing: owned)); \(WindowsACL.lastFailure)")
+                Issue.record("ownedByUser said \(String(describing: owned)); \(WindowsACL.lastFailure)")
             }
             #expect(owned == true, "\(WindowsACL.lastFailure)")
             #expect(PlatformFS.facts(url, followSymlinks: false)?.ownedByUser == true, "\(WindowsACL.lastFailure)")

@@ -134,34 +134,46 @@ extension WindowsACL {
         let native = Self.nativePath(path)
         let user = PlatformInfo.environmentValue("USERNAME", in: environment) ?? ""
         let domain = PlatformInfo.environmentValue("USERDOMAIN", in: environment) ?? ""
+        let name = (native as NSString).lastPathComponent
+        // Two forms of the same question. A directory listing always carries the owner column, so it is asked first;
+        // asking `dir /q` for the file itself is the second try, because what cmd prints for a single file depends on the
+        // build of cmd. Whichever answers first wins, and the failure records both, with the raw output of each.
+        let parent = (native as NSString).deletingLastPathComponent
+        let targets = parent.isEmpty ? [native] : [parent, native]
+        var notes: [String] = []
+        for target in targets {
+            let (status, data, text) = Self.dirOutput(root: root, target: target)
+            if status == nil {
+                notes.append("cmd could not start for \(target)")
+                continue
+            }
+            if let answer = status == 0
+                ? AccessControl.ownerFromDirLine(text, fileName: name, domain: domain, user: user)
+                : nil
+            {
+                return answer
+            }
+            notes.append(
+                "dir /q /a \(target) ended with status \(status!), \(data.count) bytes, "
+                    + "looking for a line ending in \" \(name)\", text \(text.debugDescription)")
+        }
+        lastFailure = "USERDOMAIN=\(domain) USERNAME=\(user); " + notes.joined(separator: " | ")
+        return nil
+    }
+
+    /// Runs `dir /q /a <target>` and returns its status, its byte count and its text. Nil status when cmd could not start.
+    private static func dirOutput(root: String, target: String) -> (Int32?, Data, String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: root + "\\System32\\cmd.exe")
-        // The parent directory, not the file. A directory listing always carries the owner column; asking `dir /q` for a
-        // single file returns a line whose shape depends on the build of cmd, and on the CI runner that form came back
-        // with no owner on it at all, which read as "unknown".
-        let parent = (native as NSString).deletingLastPathComponent
-        process.arguments = ["/c", "dir", "/q", "/a", parent.isEmpty ? native : parent]
+        process.arguments = ["/c", "dir", "/q", "/a", target]
         let out = Pipe()
         process.standardOutput = out
         process.standardError = FileHandle.nullDevice
         do { try process.run() } catch {
-            lastFailure = "cmd could not start: \(error)"
-            return nil
+            return (nil, Data(), "cmd could not start: \(error)")
         }
         let data = out.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        let text = String(decoding: data, as: UTF8.self)
-        let name = (native as NSString).lastPathComponent
-        guard process.terminationStatus == 0,
-            let answer = AccessControl.ownerFromDirLine(text, fileName: name, domain: domain, user: user)
-        else {
-            // The whole command and its whole output, because this is read from a CI annotation where there is no log to
-            // open: what the runner actually printed is the only way to fix a parser that did not recognise it.
-            lastFailure = "dir /q /a \(parent.isEmpty ? native : parent) ended with status \(process.terminationStatus), "
-                + "\(data.count) bytes, looking for a line ending in \" \(name)\", USERDOMAIN=\(domain) USERNAME=\(user), "
-                + "text \(text.debugDescription)"
-            return nil
-        }
-        return answer
+        return (process.terminationStatus, data, String(decoding: data, as: UTF8.self))
     }
 }

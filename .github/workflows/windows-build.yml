@@ -362,7 +362,7 @@ jobs:
             # Every issue, not a tail: the summary says how many there were, and a failure that scrolls past the last
             # eighty lines is a failure nobody can act on.
             echo "$out" | tail -400
-            echo "$out" | grep -E '(recorded an issue|error:|✘)' | head -60 | while IFS= read -r line; do
+            echo "$out" | grep -E '(recorded an issue|error:|✘|CADENCE-DIAG)' | head -60 | while IFS= read -r line; do
               safe=$(printf '%s' "$line" | sed 's/%/%25/g')
               echo "::error title=A core test failed on Windows::$safe"
             done
