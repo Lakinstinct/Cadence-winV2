@@ -89,31 +89,62 @@ runs:
           if (Test-Path $log) { Get-Content $log -Tail 40 | ForEach-Object { Write-Host $_ } }
           exit 1
         }
+        # Both the toolchain's bin and the runtime's bin, and in this step's own environment as well as in GITHUB_PATH:
+        # GITHUB_PATH only reaches later steps, and swift.exe cannot start without the runtime DLLs beside it in
+        # Runtimes/<version>/usr/bin. That is what killed the previous attempt silently: the exe was found, could not load
+        # its dependencies, and exited with no output at all.
         $bins | ForEach-Object { Write-Host "on PATH from next step: $_"; $_ | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append }
+        foreach ($bin in $bins) { $env:PATH = "$bin;$env:PATH" }
 
         $sdk = [Environment]::GetEnvironmentVariable('SDKROOT', 'Machine')
         if (-not $sdk) { $sdk = [Environment]::GetEnvironmentVariable('SDKROOT', 'User') }
         if ($sdk) {
           Write-Host "SDKROOT $sdk"
           "SDKROOT=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $env:SDKROOT = $sdk
         } else {
           Write-Host "::warning::the installer set no SDKROOT, so the build may not find the Windows SDK"
         }
 
         # Prove it runs, here, so a toolchain that installed but cannot start is this step's failure and not a mystery
-        # inside the build.
+        # inside the build. Both streams and the exit code are captured, because a missing dependent DLL makes an exe exit
+        # with no output at all, and an uncaught one makes the step die without saying why.
         $swift = Get-ChildItem -Path $bins -Filter swift.exe -ErrorAction SilentlyContinue | Select-Object -First 1
         if (-not $swift) {
           Write-Host "::error title=The installer left no swift.exe::$($bins -join ', ')"
           exit 1
         }
-        $version = & $swift.FullName --version 2>&1 | Out-String
-        Write-Host $version
-        if ($LASTEXITCODE -ne 0 -or $version -notmatch 'Swift version') {
-          Write-Host "::error title=swift.exe would not report its version::$(($version -split "`n")[0..2] -join ' ')"
+        Write-Host "running $($swift.FullName) --version"
+        $probeStart = [Diagnostics.ProcessStartInfo]::new($swift.FullName)
+        $probeStart.ArgumentList.Add('--version')
+        $probeStart.UseShellExecute = $false
+        $probeStart.RedirectStandardOutput = $true
+        $probeStart.RedirectStandardError = $true
+        $probe = [Diagnostics.Process]::Start($probeStart)
+        $stdout = $probe.StandardOutput.ReadToEnd()
+        $stderr = $probe.StandardError.ReadToEnd()
+        $null = $probe.WaitForExit(180000)
+        $code = $probe.ExitCode
+        Write-Host "swift --version exited $code"
+        if ($stdout) { Write-Host "stdout: $($stdout.Trim())" }
+        if ($stderr) { Write-Host "stderr: $($stderr.Trim())" }
+        $version = ($stdout + "`n" + $stderr)
+        if ($code -ne 0 -or $version -notmatch 'Swift version') {
+          # 0xC0000135, which PowerShell prints as -1073741515, is STATUS_DLL_NOT_FOUND: the shape of a toolchain whose
+          # runtime directory is not on PATH.
+          Write-Host "::error title=swift.exe did not start::exit $code; stdout '$($stdout.Trim())'; stderr '$($stderr.Trim())'"
+          Write-Host "--- what is actually in those directories ---"
+          foreach ($bin in $bins) {
+            Write-Host "$bin :"
+            Get-ChildItem -Path $bin -ErrorAction SilentlyContinue | Select-Object -First 40 |
+              ForEach-Object { Write-Host "  $($_.Name)" }
+          }
+          Write-Host "--- PATH ---"
+          Write-Host $env:PATH
           exit 1
         }
-        "swift-version=$(($version -split "`n")[0].Trim())" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+        $first = ($version -split "`n" | Where-Object { $_ -match 'Swift version' } | Select-Object -First 1).Trim()
+        "swift-version=$first" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
     - name: Keep the installer log
       if: failure()
