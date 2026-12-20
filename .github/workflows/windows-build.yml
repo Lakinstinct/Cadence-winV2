@@ -344,6 +344,30 @@ jobs:
             exit 1
           }
           echo "$out" | tail -3
+      - name: Show what this runner's cmd prints for a file's owner
+        # The owner read parses `dir /q` output, and the parser has been guessing at the layout. This creates a file, asks
+        # cmd about it both ways, and prints the answer - to the log and as notices, so it can be read from the API.
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "probe-$([guid]::NewGuid().ToString('N'))"
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          $file = Join-Path $dir "f.json"
+          Set-Content -Path $file -Value "{}" -NoNewline
+          $lines = @()
+          $lines += "PROBE dir=$dir file=$file"
+          $lines += "PROBE USERDOMAIN=$env:USERDOMAIN USERNAME=$env:USERNAME COMPUTERNAME=$env:COMPUTERNAME"
+          $lines += "PROBE whoami: $(& cmd /c whoami 2>&1)"
+          $lines += "PROBE --- dir /q /a on the folder ---"
+          $lines += @(& cmd /c dir /q /a $dir 2>&1 | ForEach-Object { "$_" })
+          $lines += "PROBE --- dir /q /a on the file ---"
+          $lines += @(& cmd /c dir /q /a $file 2>&1 | ForEach-Object { "$_" })
+          $lines += "PROBE --- end ---"
+          foreach ($line in $lines) {
+            Write-Host $line
+            $safe = $line -replace '%', '%25' -replace "`r", ''
+            Write-Host "::notice title=Owner probe::$safe"
+          }
+
       - name: Run the core's tests on Windows
         # The suite, the ledger vectors and the conformance kit's three digests have only ever run on Linux, and parity
         # is a claim about the Windows half. So the same tests run here, unfiltered: no skip list, no exclusion by name.
