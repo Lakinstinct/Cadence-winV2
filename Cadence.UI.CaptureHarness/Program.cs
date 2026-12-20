@@ -44,9 +44,22 @@ public static class Program
     }
 }
 
-/// <summary>The application object WinUI needs; the harness drives its own window, so nothing is launched here.</summary>
+/// <summary>
+/// The application object WinUI needs; the harness drives its own window, so nothing is launched here.
+///
+/// It merges the WinUI control resources, which the real app merges at <c>Cadence.App/App.xaml</c> with
+/// <c>&lt;XamlControlsResources /&gt;</c> (and <c>Cadence.Tests/XamlResourceTests.cs</c> asserts is there). Without them a
+/// control whose default style comes from those resources cannot resolve it, and the failure lands on the Add that puts
+/// the tree into the window rather than on the control. TextBox is the first control in this project that needs them:
+/// Button, Border, TextBlock, StackPanel and ScrollViewer resolve without.
+/// </summary>
 public sealed class HarnessApp : Application
 {
+    public HarnessApp()
+    {
+        Resources.MergedDictionaries.Add(new Microsoft.UI.Xaml.Controls.XamlControlsResources());
+    }
+
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
     }
