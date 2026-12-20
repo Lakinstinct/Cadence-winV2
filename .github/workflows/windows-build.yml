@@ -60,6 +60,28 @@ jobs:
           }
           build Cadence.UI/Cadence.UI.csproj
           build Cadence.UI.CaptureHarness/Cadence.UI.CaptureHarness.csproj -p:Platform=x64
+      - name: Render every capture, and fail on a blank one
+        # The harness draws each sheet to a PNG and exits non-zero when a render is blank or flat. Until this step existed
+        # the harness was only built, never run, so "the capture proves it draws" was a claim about a binary nobody ran.
+        shell: bash
+        run: |
+          out=$(dotnet run --project Cadence.UI.CaptureHarness/Cadence.UI.CaptureHarness.csproj -c Release -p:Platform=x64 -- --capture captures 2>&1) || {
+            echo "$out" | tail -60
+            echo "$out" | grep -E '(FAILED|blank|error)' | head -10 | while IFS= read -r line; do
+              safe=$(printf '%s' "$line" | sed 's/%/%25/g')
+              echo "::error title=A capture failed::$safe"
+            done
+            exit 1
+          }
+          echo "$out" | tail -20
+      - name: Keep the captures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: captures
+          path: captures
+          if-no-files-found: warn
+          retention-days: 14
       - name: Build the shell's own projects
         shell: bash
         run: |
