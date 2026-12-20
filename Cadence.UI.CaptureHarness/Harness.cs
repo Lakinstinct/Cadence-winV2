@@ -244,7 +244,9 @@ internal static class Sheets
         var day = new DateOnly(2026, 10, 30);
         var range = new RangeDto(RangeKind.Cycle, day.AddDays(-90), day, "1 Aug to 30 Oct");
         var view = new InsightsView { Width = 720 };
-        var chapters = new List<InsightsChapterDto>
+        // `var x = new List<T>` followed by a collection expression reads as an array creation and wants a size, so the
+        // type is written out and the expression is the initialiser.
+        List<InsightsChapterDto> chapters =
         [
             Chapter(InsightsChapter.Plan, "Plan", "84", "%", "You finished 21 of the 25 tasks you planned.",
                 "Same point last month: 79%", ChartKind.PlanWeeks, WeekBars(100, true), [["Week", "Done", "Share"], ["W42", "5 of 6", "83%"], ["W43", "6 of 6", "100%"], ["W44", "4 of 6", "67%"], ["W45", "6 of 7", "86%"]], "up"),
