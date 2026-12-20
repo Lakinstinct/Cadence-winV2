@@ -81,6 +81,18 @@ import Testing
         }
     }
 
+    /// The jobs log every run, and the app's sink is a file the whole test process shares. That file, not the
+    /// scheduling, is what made a three-second wait for four loops fail on a loaded runner: measured on one core, the
+    /// real sink made the same wait fifteen times slower at 300 concurrent runs and 1.7 seconds at 5,000, while a sink
+    /// that keeps its records here never took more than 12 milliseconds. A scheduling test should not depend on a disk.
+    final class RecordingLog: AppLogSink, @unchecked Sendable {
+        private let lock = NSLock()
+        private var records: [LogRecord] = []
+        func log(_ record: LogRecord) { lock.withLock { records.append(record) } }
+        var all: [LogRecord] { lock.withLock { records } }
+        func first(_ operation: LogOperation) -> LogRecord? { lock.withLock { records.first { $0.operation == operation } } }
+    }
+
     final class Changes: @unchecked Sendable {
         private let lock = NSLock()
         private var seen: [HousekeepingStatus] = []
@@ -88,13 +100,8 @@ import Testing
         var all: [HousekeepingStatus] { lock.withLock { seen } }
     }
 
-    /// How long a condition is given to come true. Three seconds on the machine that wrote these tests; a shared CI
-    /// runner gives four detached loops less of a chance, and the Linux job already sets CADENCE_BUDGET_SLACK=2 for the
-    /// same reason, so the wait honours that switch too rather than the assertion being weakened.
-    static let waitSlack = Double(ProcessInfo.processInfo.environment["CADENCE_BUDGET_SLACK"] ?? "") ?? 1
-
     func eventually(_ condition: @Sendable () -> Bool) async -> Bool {
-        let deadline = ContinuousClock.now.advanced(by: .seconds(3 * Self.waitSlack))
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
         while ContinuousClock.now < deadline {
             if condition() { return true }
             try? await Task.sleep(for: .milliseconds(5))
@@ -104,11 +111,12 @@ import Testing
 
     func housekeeping(
         _ work: FakeWork = FakeWork(), agent: FakeAgent = FakeAgent(.enabled), signal: FakeSignal = FakeSignal(),
-        clock: ManualClock = ManualClock(at(9, 0)), sleeper: ManualSleeper = ManualSleeper(), changes: Changes = Changes()
+        clock: ManualClock = ManualClock(at(9, 0)), sleeper: ManualSleeper = ManualSleeper(), changes: Changes = Changes(),
+        log: RecordingLog = RecordingLog()
     ) -> Housekeeping {
         Housekeeping(
             work: work, agent: agent, signal: signal, clock: clock,
-            sleep: { seconds in await sleeper.sleep(seconds) }, onChange: { changes.add($0) })
+            sleep: { seconds in await sleeper.sleep(seconds) }, onChange: { changes.add($0) }, log: log)
     }
 
     // MARK: Health
@@ -311,11 +319,14 @@ import Testing
         let work = FakeWork()
         work.drain = { .failure(StoreFailure(kind: .other, detail: "cannot read the spool")) }
         let sleeper = ManualSleeper()
-        let hk = housekeeping(work, sleeper: sleeper)
+        let log = RecordingLog()
+        let hk = housekeeping(work, sleeper: sleeper, log: log)
         hk.start()
         defer { hk.stop() }
 
         #expect(await eventually { sleeper.requested.count == 4 })
+        // The failure is in the log as an error, under the job that failed.
+        #expect(await eventually { log.first(.jobSpoolDrain)?.level == .error })
         #expect(hk.status.jobs[.spoolDrain]?.isFailing == true)
         #expect(hk.status.jobs[.backup]?.isFailing == false)
         #expect(hk.status.jobs[.agent]?.isFailing == false)
