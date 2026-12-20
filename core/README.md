@@ -53,7 +53,8 @@ swiftc -typecheck -parse-as-library -swift-version 6 -I /tmp/cl -I $B/Modules $M
 ```
 
 `scripts/build-harness.sh` does all of it, including building the three modules as libraries, typechecking the whole CLI
-target against them, and running the harness, in about 40 seconds. The CLI typecheck is there because the CLI is where the
+target against them, and running the harness, in about 40 seconds. Run it from `core/`, not the repository root: its paths
+are relative to the package. The CLI typecheck is there because the CLI is where the
 async-lock and pipe errors would otherwise first appear on the runner. It is the check to run before a commit that touches the bridge. The harness is the package's own
 `BridgeHarness` target, so CI builds and runs it with `swift run --package-path core BridgeHarness` on both platforms.
 

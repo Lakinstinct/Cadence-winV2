@@ -33,11 +33,13 @@
         /// Serves until the process is stopped. Each client is one connection; a disconnect is not an error.
         public func run() throws {
             while true {
-                let pipe = CreateNamedPipeW(
+                // The Win32 calls are imported with the nullability C gives them, so a handle comes back as `HANDLE?`:
+                // unwrapped once here, the way PlatformFS opens a file, and every call below takes the plain handle.
+                let created = CreateNamedPipeW(
                     wide(path), DWORD(PIPE_ACCESS_DUPLEX),
                     DWORD(PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS),
                     DWORD(PIPE_UNLIMITED_INSTANCES), DWORD(64 * 1024), DWORD(64 * 1024), 0, nil)
-                guard pipe != INVALID_HANDLE_VALUE else {
+                guard let pipe = created, pipe != INVALID_HANDLE_VALUE else {
                     throw CadenceError.io("cannot create the bridge pipe \(path): error \(GetLastError())")
                 }
                 defer { CloseHandle(pipe) }
