@@ -506,9 +506,15 @@ jobs:
           Show-Trace
           if ($result.code -ne 0) { Fail "the installer exited $($result.code): $(Clean $result.err)" }
           $exe = Join-Path $dir "Cadence.exe"
-          $core = Join-Path $dir "cadence.exe"
+          $core = Join-Path $dir "cadence-core.exe"
           if (-not (Test-Path $exe)) { Fail "the installer did not put Cadence.exe where it said: $((Get-ChildItem $dir -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 20 | ForEach-Object { $_.Name }) -join ', ')" }
-          if (-not (Test-Path $core)) { Fail "the installer did not put the core beside the shell" }
+          if (-not (Test-Path $core)) { Fail "the installer did not put the core beside the shell as cadence-core.exe" }
+          # The two binaries must be different files. On Windows "Cadence.exe" and "cadence.exe" are one name, and the
+          # installer used to copy the core over the shell, which is what made the installed shell a Swift binary.
+          if ((Get-Item $exe).Length -eq (Get-Item $core).Length) {
+            Fail "the installed Cadence.exe and cadence-core.exe are the same size, so one replaced the other"
+          }
+          Write-Host "shell: $((Get-Item $exe).Length) bytes, core: $((Get-Item $core).Length) bytes"
           $files = @(Get-ChildItem $dir -Recurse -File)
           Write-Host "installed: $($files.Count) files"
           # The installed listing is kept whatever happens, because the next question about a missing dependency is always

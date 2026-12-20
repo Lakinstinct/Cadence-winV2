@@ -14,6 +14,13 @@ What is here now:
 - The CI job "The installer" builds it on `windows-latest` from the release core, installs it silently into a temporary
   folder, runs the installed shell's `--diagnostics` startup chain, and removes it again.
 
+What lands in `%LOCALAPPDATA%\Programs\Cadence`: `Cadence.exe` (the shell), `cadence-core.exe` (the Swift core), the
+shell's published files, the licence, the notice and the bill of materials. The core is *not* called `cadence.exe` there:
+Windows does not distinguish that from `Cadence.exe`, so it would be copied over the shell's own executable and the
+installed "Cadence.exe" would be the Swift binary, which stops with `STATUS_DLL_NOT_FOUND` because the Swift runtime is not
+beside it. `AppIdentity.CoreExecutable` names the same file, and the CI check fails if the two installed binaries are the
+same size.
+
 What is still open, and honestly:
 
 - No release is signed yet: the build prints `signed: False` and the artifact is named so it cannot be mistaken for a

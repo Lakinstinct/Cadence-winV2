@@ -39,7 +39,10 @@ Unicode true
 !define APP_NAME "Cadence"
 !define APP_PUBLISHER "Cadence"
 !define APP_EXE "Cadence.exe"
-!define CORE_EXE "cadence.exe"
+; Not cadence.exe: Windows does not distinguish that from Cadence.exe, so the core would land on top of the shell's own
+; executable and the installed "Cadence.exe" would be the Swift core, which needs the Swift runtime beside it and stops with
+; STATUS_DLL_NOT_FOUND. The two names have to differ by more than case.
+!define CORE_EXE "cadence-core.exe"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Cadence"
 
 Name "${APP_NAME} ${APP_VERSION}"
@@ -80,9 +83,9 @@ Section "Cadence" SEC_MAIN
   ; The shell, published self-contained: Windows App SDK and .NET travel with it, so the machine needs no runtime of its own.
   File /r "${SOURCE_APP}\*.*"
   !insertmacro Trace "the shell is copied"
-  ; The core: the Swift bridge process the shell talks to.
-  File "${SOURCE_CORE}"
-  !insertmacro Trace "the core is copied"
+  ; The core: the Swift bridge process the shell talks to, under its own name so it cannot replace the shell.
+  File "/oname=${CORE_EXE}" "${SOURCE_CORE}"
+  !insertmacro Trace "the core is copied as ${CORE_EXE}"
 
   CreateDirectory "$SMPROGRAMS"
   CreateShortcut "$SMPROGRAMS\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}"
