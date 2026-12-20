@@ -20,6 +20,7 @@ screens, contracts). Where a decision spans both, the entry says which half impl
 | D-09 | The WebView2 loader the Windows App SDK carries is dropped from the output | 20 Dec 2026 | Settled, implemented |
 | D-10 | Test data is built for the platform under test; the collector rules are asked in a fixed order | 20 Dec 2026 | Settled, implemented |
 | D-11 | The shell rule compares the executable's name without its extension | 20 Dec 2026 | Settled, implemented |
+| D-12 | Windows ships unpackaged (NSIS per-user) for 1.0; MSIX is a follow-on that waits on proven isolation | 20 Dec 2026 | Settled for 1.0, revisited when S-01 can be proven |
 
 ## D-01 The contract carries whole objects computed in Swift
 
@@ -219,3 +220,33 @@ right, run on both platforms: seven absolute Windows shell paths must each be re
 
 **Constrains.** The comparison stays on the whole name, never a substring: a program called `shellcheck.exe` is not a
 shell. A new shell is added to the list by name, without an extension, and gets a case in the test that runs everywhere.
+
+## D-12 Windows ships unpackaged for 1.0; MSIX waits on proven isolation
+
+**Decided.** Cadence for Windows is distributed as the per-user NSIS installer described in `Cadence.Installer`, with the
+shell built `WindowsPackageType=None` and `WindowsAppSDKSelfContained=true`. An MSIX package is not built for 1.0. The
+question is revisited when Phase 9's S-01 - a packaged build shown failing a network connection, with the method recorded -
+can actually be run, and the decision then is made on that result rather than on the packaging fashion.
+
+**Why.** Packaging buys isolation, and today it would buy none that can be claimed:
+
+- The core is a separate process that the shell starts. It runs full trust whether the shell is packaged or not, so the
+  half of the product that could reach the network is unaffected by packaging the shell.
+- `SECURITY-MODEL.md` records that AppContainer is not a documented WinUI 3 host, so "packaged" would in practice mean
+  packaged full trust: identity, a clean install and uninstall, and no isolation to show for it.
+- S-01 has never run. Without it, a package would let the product *look* isolated while every status file would still have
+  to say "network isolation: not verified", which is worse than not shipping the package.
+- MSIX installation requires a signature. Item 18 is blocked on a certificate, so an MSIX today would be an artifact
+  nobody could install without changing their machine's sideloading policy.
+- The unpackaged path is proven end to end, repeatedly, in CI: build, silent install, the installed shell's own
+  `--diagnostics`, uninstall, and an upgrade and rollback with the store surviving (`README.md`, runs `50600787732` and
+  `50611533576`). MSIX has none of that evidence and would be new, unproven work in the last mile.
+
+**Evidence.** `docs/native-windows/SECURITY-MODEL.md` section 4 (AppContainer is not a documented WinUI 3 host) and section
+5 (S-01 NOT_STARTED); `Cadence.App/Cadence.App.csproj` (`WindowsPackageType=None`, `WindowsAppSDKSelfContained=true`); the
+installer runs named above.
+
+**Constrains.** The NSIS script stays the shipping path and keeps working when a package is added later - it is not
+replaced by one. No document, pane or report may describe the app as sandboxed, containerised or network-isolated while
+S-01 is unproven. The revisit has one trigger: S-01 becomes runnable, or distribution through the Store becomes a
+requirement. Either one starts a new entry, and this one stays.
