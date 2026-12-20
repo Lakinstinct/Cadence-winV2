@@ -175,13 +175,19 @@ public struct CoreMethods: BridgeMethods {
                 guard let from = try date(params, "from"), let to = try date(params, "to") else {
                     throw CadenceError.validation("entry.query needs from and to")
                 }
+                // The Mac's Log shows accepted entries only: a proposal waits in the Inbox and counts for nothing until it
+                // is accepted, so listing it in the Log would show work that has not happened. Search also looks inside
+                // notes, which is the Log's own rule (T3.27) rather than the Inbox's. A caller that wants proposals asks
+                // for them by name.
+                let statuses = strings(params, "statuses").compactMap { EntryStatus(rawValue: $0) }
                 let query = EntryQuery(
                     from: from, to: to,
                     kinds: strings(params, "kinds").compactMap { EntryKind(rawValue: $0) },
                     families: strings(params, "families").compactMap { Family(rawValue: $0) },
                     origins: strings(params, "origins").compactMap { Origin(rawValue: $0) },
-                    statuses: [.accepted, .proposed],
+                    statuses: statuses.isEmpty ? [.accepted] : statuses,
                     search: params["search"]?.stringValue,
+                    searchNotes: params["search_notes"]?.boolValue ?? true,
                     cursor: params["cursor"]?.stringValue,
                     limit: Int(params["limit"]?.intValue ?? 50))
                 let page = try journal.query(query)
