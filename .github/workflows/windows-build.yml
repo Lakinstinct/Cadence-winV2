@@ -429,6 +429,16 @@ jobs:
           }
           # Starts a program, waits at most $seconds for it, and hands back its exit code and both streams. A program that
           # outlives its bound is killed and reported, so the step always ends with a reason.
+          # The installer writes a line to this file at each stage, so a silent install that stops says where.
+          function Show-Trace {
+            $trace = Join-Path $env:TEMP "cadence-install-trace.txt"
+            if (Test-Path $trace) {
+              Write-Host "--- install trace ---"
+              Get-Content $trace | ForEach-Object { Write-Host $_ }
+            } else {
+              Write-Host "--- no install trace at $trace ---"
+            }
+          }
           function Run-Bounded($file, $arguments, $seconds, $what) {
             $start = [Diagnostics.ProcessStartInfo]::new($file)
             foreach ($argument in $arguments) { $start.ArgumentList.Add($argument) }
@@ -440,6 +450,7 @@ jobs:
             $err = $process.StandardError.ReadToEndAsync()
             if (-not $process.WaitForExit($seconds * 1000)) {
               try { $process.Kill($true) } catch {}
+              Show-Trace
               Fail "$what was still running after $seconds seconds and was killed"
             }
             Write-Host "$what exited $($process.ExitCode)"
@@ -451,6 +462,7 @@ jobs:
           if (-not (Test-Path $installer)) { Fail "the build left no installer at $installer" }
           $dir = Join-Path $env:RUNNER_TEMP "cadence-installed"
           $code = Run-Bounded $installer @('/S', "/D=$dir") 900 "the silent install"
+          Show-Trace
           if ($code -ne 0) { Fail "the installer exited $code" }
           $exe = Join-Path $dir "Cadence.exe"
           $core = Join-Path $dir "cadence.exe"

@@ -27,6 +27,15 @@ Unicode true
   !define OUTPUT_FILE "Cadence-Setup-${APP_VERSION}.exe"
 !endif
 
+; A trace file, because a silent install that stops says nothing: each stage appends a line to %TEMP%\cadence-install-trace.txt
+; and the CI job prints it when the install does not return. Without it a hung install is a fifteen-minute wait and a guess.
+!define TRACE_FILE "$TEMP\cadence-install-trace.txt"
+!macro Trace text
+  FileOpen $9 "${TRACE_FILE}" a
+  FileWrite $9 "${text}$\r$\n"
+  FileClose $9
+!macroend
+
 !define APP_NAME "Cadence"
 !define APP_PUBLISHER "Cadence"
 !define APP_EXE "Cadence.exe"
@@ -57,18 +66,23 @@ ShowUninstDetails show
 
 Function RegisterStartupTask
   ; The core owns this registration, so the installer asks the core rather than writing a task of its own.
-  ExecWait '"$INSTDIR\${CORE_EXE}" setup startup-task --apply'
+  !insertmacro Trace "registering the startup task"
+  ExecWait '"$INSTDIR\${CORE_EXE}" setup startup-task --apply' $0
+  !insertmacro Trace "the startup task command exited $0"
 FunctionEnd
 
 Section "Cadence" SEC_MAIN
   SectionIn RO
   SetShellVarContext current
   SetOutPath "$INSTDIR"
+  !insertmacro Trace "copying the shell into $INSTDIR"
 
   ; The shell, published self-contained: Windows App SDK and .NET travel with it, so the machine needs no runtime of its own.
   File /r "${SOURCE_APP}\*.*"
+  !insertmacro Trace "the shell is copied"
   ; The core: the Swift bridge process the shell talks to.
   File "${SOURCE_CORE}"
+  !insertmacro Trace "the core is copied"
 
   CreateDirectory "$SMPROGRAMS"
   CreateShortcut "$SMPROGRAMS\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}"
@@ -87,12 +101,20 @@ Section "Cadence" SEC_MAIN
 
   ; An upgrade replaces the program and leaves the store alone: the store lives in %LOCALAPPDATA%\Cadence and this script
   ; never writes there.
+  !insertmacro Trace "the shortcuts and registry entries are written"
 SectionEnd
 
 ; Starting at sign-in is a request, not a default: the box is unticked unless the person ticks it, and the registration is
 ; the one `cadence setup startup-task --apply` makes, asked of the core rather than written here.
 Section "Start Cadence when I sign in" SEC_STARTUP
-  Call RegisterStartupTask
+  ; Silent means nobody is there to be asked, and this section is a request, not a default: an unattended install registers
+  ; nothing and says so in the trace. The interactive installer still offers it.
+  IfSilent silent
+    Call RegisterStartupTask
+    Goto done
+  silent:
+    !insertmacro Trace "silent install: the startup task is left for the person to ask for"
+  done:
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
@@ -106,9 +128,11 @@ FunctionEnd
 
 Section "Uninstall"
   SetShellVarContext current
+  !insertmacro Trace "uninstalling: removing the startup task"
 
   ; The startup task first, so nothing is left pointing at a binary that is about to go.
-  ExecWait '"$INSTDIR\${CORE_EXE}" setup startup-task --remove'
+  ExecWait '"$INSTDIR\${CORE_EXE}" setup startup-task --remove' $0
+  !insertmacro Trace "the startup task removal exited $0"
 
   Delete "$SMPROGRAMS\${APP_NAME}.lnk"
   Delete "$DESKTOP\${APP_NAME}.lnk"
