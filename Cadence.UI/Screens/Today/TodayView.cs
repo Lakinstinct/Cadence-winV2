@@ -1,0 +1,158 @@
+using Cadence.Contracts;
+using Cadence.DesignSystem.Colour;
+using Cadence.DesignSystem.Geometry;
+using Cadence.DesignSystem.Type;
+using Cadence.UI.Components;
+using Cadence.UI.DesignSystem;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace Cadence.UI.Screens.Today;
+
+/// <summary>
+/// Today (docs/SPEC.md 4.6, the Mac's <c>Sources/CadenceUI/Window/Today/</c>): the hero, then the cards the day's layout
+/// calls for.
+///
+/// Built in code rather than XAML so that every colour, face, radius and space comes from the design system by
+/// construction: there is no markup in which a colour could be typed by hand. The Mac's layout arithmetic is
+/// <c>CadenceLogic/TodayGeometry.swift</c> and <c>TodayBandModel.swift</c>, ported already; what this draws is the
+/// populated day. The other day states (first run, a store problem, a day off, an unplanned day, an earlier day) arrive
+/// with their own layout in the next slice, and until then a state this view has no layout for says so in its own words
+/// rather than drawing an empty card.
+/// </summary>
+public sealed class TodayView : UserControl
+{
+    private readonly StackPanel _column = new() { Spacing = CadenceSpace.S16 };
+    private readonly StackPanel _hero = new() { Spacing = CadenceSpace.S4 };
+    private readonly StackPanel _planRows = new() { Spacing = CadenceSpace.S8 };
+
+    public TodayView()
+    {
+        Content = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = _column,
+            Padding = new Thickness(CadenceSpace.WindowContent),
+        };
+        _column.Children.Add(_hero);
+        _column.Children.Add(Card(Strings.Plan, _planRows));
+    }
+
+    /// <summary>Draws the day. Nothing here computes a fact: every string is one the core answered.</summary>
+    public void Show(DayStateDto day)
+    {
+        ArgumentNullException.ThrowIfNull(day);
+        _hero.Children.Clear();
+        _planRows.Children.Clear();
+
+        var story = day.Story;
+        _hero.Children.Add(Text(CadenceType.Answer, story.Headline, ColorToken.Ink));
+        _hero.Children.Add(Text(CadenceType.Sentence, story.Sentence, ColorToken.Ink2));
+        _hero.Children.Add(Text(CadenceType.Body, story.Voice, ColorToken.Ink3));
+
+        var ring = day.Ring;
+        _hero.Children.Add(Text(
+            CadenceType.Label,
+            $"{ring.Done} of {ring.Planned} done · {ring.Slipped} slipped · {ring.Dropped} dropped",
+            ColorToken.Ink3));
+
+        if (day.Streak is { } streak)
+        {
+            _hero.Children.Add(Text(
+                CadenceType.Comparison,
+                streak.SealedWorkdays == 1 ? "1 sealed workday" : $"{streak.SealedWorkdays} sealed workdays",
+                ColorToken.Ink3));
+        }
+
+        if (day.Tasks.Count == 0)
+        {
+            _planRows.Children.Add(Text(CadenceType.Body, Strings.NoPlan, ColorToken.Ink3));
+            return;
+        }
+
+        foreach (var task in day.Tasks)
+        {
+            _planRows.Children.Add(Row(task));
+        }
+    }
+
+    /// <summary>One plan row: its title, and its state in the words the Mac uses for that state.</summary>
+    private static UIElement Row(PlanTaskDto task)
+    {
+        var row = new Grid { Height = CadenceSize.TaskRow, ColumnSpacing = CadenceSpace.S8 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        // The state's own mark: a filled bead for done, a hollow one otherwise, drawn from the same tokens as the ring.
+        var bead = new Microsoft.UI.Xaml.Shapes.Ellipse
+        {
+            Width = 8,
+            Height = 8,
+            Fill = CadenceTheme.Current.Brush(task.Status == TaskStatus.Done ? ColorToken.Good : ColorToken.Ink3),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(bead, 0);
+        row.Children.Add(bead);
+
+        var title = Text(CadenceType.Body, task.Title, ColorToken.Ink);
+        title.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(title, 1);
+        row.Children.Add(title);
+
+        var state = Text(CadenceType.Comparison, StateWord(task), ColorToken.Ink3);
+        state.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(state, 2);
+        row.Children.Add(state);
+
+        return row;
+    }
+
+    /// <summary>The word for a task's state, the same set the Mac shows beside a plan row.</summary>
+    private static string StateWord(PlanTaskDto task) => task.Status switch
+    {
+        TaskStatus.Open => "open",
+        TaskStatus.Done => "done",
+        TaskStatus.Slipped => task.SlipReason is { } reason ? "slipped, " + ReasonWord(reason) : "slipped",
+        TaskStatus.Dropped => "dropped",
+        _ => task.Status.ToString().ToLowerInvariant(),
+    };
+
+    private static string ReasonWord(SlipReason reason) => reason switch
+    {
+        SlipReason.Reprioritised => "reprioritised",
+        SlipReason.Blocked => "blocked",
+        SlipReason.TooBig => "too big",
+        SlipReason.WaitingOnSomeone => "waiting on someone",
+        _ => reason.ToString().ToLowerInvariant(),
+    };
+
+    private static TextBlock Text(TypeToken token, string text, ColorToken colour)
+    {
+        var block = CadenceTypeface.Current.Block(token, text);
+        block.Foreground = CadenceTheme.Current.Brush(colour);
+        block.TextWrapping = TextWrapping.Wrap;
+        return block;
+    }
+
+    private static CadenceSurface Card(string label, UIElement content)
+    {
+        var stack = new StackPanel { Spacing = CadenceSpace.S12 };
+        stack.Children.Add(Text(CadenceType.Label, label, ColorToken.Ink3));
+        stack.Children.Add(content);
+        return new CadenceSurface
+        {
+            Kind = SurfaceKind.Card,
+            InnerPadding = new Thickness(CadenceSpace.S16),
+            Inner = stack,
+        };
+    }
+
+    /// <summary>The words this view says itself, kept in one place so they can be translated later.</summary>
+    private static class Strings
+    {
+        public const string Plan = "PLAN";
+        public const string NoPlan = "Nothing is planned for today yet.";
+    }
+}

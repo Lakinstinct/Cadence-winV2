@@ -6,6 +6,7 @@ using Cadence.DesignSystem.Mark;
 using Cadence.DesignSystem.Type;
 using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
+using Cadence.UI.Screens.Today;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -127,6 +128,37 @@ internal static class Sheets
         yield return new Sheet("type-specimen", TypeSpecimen(), Rgba.FromHex("#F7F6FA"), 2);
         yield return new Sheet("components-light", Components(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("components-dark", Components(), CadenceColor.Canvas.Value(true), 2);
+        // Today, populated, from a specimen day: the screen the app opens on. A blank render fails the harness, so this is
+        // evidence that the screen draws rather than a claim that it does.
+        yield return new Sheet("today-populated", Today(), CadenceColor.Canvas.Value(false), 2);
+    }
+
+    /// <summary>Today with a day in it. The specimen is the Mac's own ACME example, not a production path.</summary>
+    private static FrameworkElement Today()
+    {
+        var view = new TodayView { Width = 720 };
+        var day = new DateOnly(2026, 10, 30);
+        view.Show(new DayStateDto(
+            day,
+            DayKind.Workday,
+            null,
+            null,
+            new DateTimeOffset(2026, 10, 30, 9, 12, 0, TimeSpan.FromHours(5.5)),
+            null,
+            [
+                new PlanTaskDto("01JA0000000000000000000001", day, 1, "Ship the retry budget for the capture path", Origin.SelfReported, TaskStatus.Done),
+                new PlanTaskDto("01JA0000000000000000000002", day, 2, "Review the ADR for the pipe", Origin.SelfReported, TaskStatus.Slipped, SlipReason: SlipReason.Blocked),
+                new PlanTaskDto("01JA0000000000000000000003", day, 3, "Write the migration note", Origin.Agent, TaskStatus.Open),
+            ],
+            new DayRingDto(3, 1, 1, 0, [TaskStatus.Done, TaskStatus.Slipped, TaskStatus.Open]),
+            new StreakDto(12, day.AddDays(-1)),
+            new DayStoryDto(
+                DayState.InRhythm,
+                "steady",
+                "Right in your rhythm.",
+                "One of three done, and it is not noon yet.",
+                "Log it while it is fresh.")));
+        return view;
     }
 
     /// <summary>Every day state's mark on one bar, at tray size and at four times it, so a stroke can be judged and counted.</summary>
