@@ -127,6 +127,13 @@ jobs:
           }
           echo "$out" | tail -3
       - name: Run the core's tests
+        # CADENCE_BUDGET_SLACK is the Mac's own switch for this: its BudgetTests assert the spec's read targets on the
+        # best of several runs, and double the gates when this is set, because a shared runner is slower than the machine
+        # the spec was measured on. No number is changed here, and every measured time is still printed against the
+        # spec's own figure. Without it two of the budget tests fail on this container (insights 165 ms against 100 ms,
+        # recap 226 ms against 150 ms), which says nothing about the code.
+        env:
+          CADENCE_BUDGET_SLACK: '2'
         run: |
           out=$(swift test --package-path core --parallel 2>&1) || {
             echo "$out" | tail -60
