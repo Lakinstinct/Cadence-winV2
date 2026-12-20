@@ -11,13 +11,19 @@ namespace Cadence.UI.Screens.Log;
 /// </summary>
 public sealed record LogFilterState(string Search = "", Family? Family = null, Origin? Origin = null)
 {
+    // The constructor's own parameters are called Family and Origin, and a primary-constructor parameter shadows the type of
+    // the same name inside the record body, so the enum is named by its namespace here. Renaming the properties would have
+    // moved the trap to whoever reads the record next.
     /// <summary>The work kinds offered as chips, in the ring's own order. Presence is reached through All.</summary>
     public static readonly IReadOnlyList<Family> Families =
-        [Family.Delivery, Family.Review, Family.Initiative, Family.Ownership, Family.Leadership, Family.Ai];
+    [
+        Contracts.Family.Delivery, Contracts.Family.Review, Contracts.Family.Initiative,
+        Contracts.Family.Ownership, Contracts.Family.Leadership, Contracts.Family.Ai,
+    ];
 
     /// <summary>The origins offered as chips (docs/SPEC.md section 2).</summary>
     public static readonly IReadOnlyList<Origin> Origins =
-        [Origin.Observed, Origin.Collected, Origin.Agent, Origin.SelfReported];
+        [Contracts.Origin.Observed, Contracts.Origin.Collected, Contracts.Origin.Agent, Contracts.Origin.SelfReported];
 
     /// <summary>The searched text as the query takes it: trimmed, and null when blank.</summary>
     public string? SearchText => string.IsNullOrWhiteSpace(Search) ? null : Search.Trim();
