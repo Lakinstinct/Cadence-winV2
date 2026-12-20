@@ -28,6 +28,9 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The screens. Cadence.UI brings the design system and the contracts with it, so the app names only what it uses
+         directly: the frame and Today. -->
+    <ProjectReference Include="../Cadence.UI/Cadence.UI.csproj" />
     <ProjectReference Include="../Cadence.Contracts/Cadence.Contracts.csproj" />
     <ProjectReference Include="../Cadence.CoreBridge/Cadence.CoreBridge.csproj" />
     <ProjectReference Include="../Cadence.Diagnostics/Cadence.Diagnostics.csproj" />
