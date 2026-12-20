@@ -1,0 +1,107 @@
+# Cadence for Windows: what parity actually means here, and every gap to it
+
+Audit of `Lakinstinct/Cadence-winV2` against the macOS reference, 20 December 2026.
+
+Reference: `github.com/ashwingopalsamy/Cadence` at `b720f224d4eee5b8f86fed16e295df8359684be5` (Apache-2.0), read from a
+clone at that commit: 286 files under `Sources/`, 188 under `Tests/`.
+
+Target: `Lakinstinct/Cadence-winV2` (the repository formerly named `Lakinstinct/cadence-windows`; GitHub redirects the
+old name, so both point at the same place). It carries three branches and they do not meet:
+
+| Branch | Head | What is on it |
+|---|---|---|
+| `main` | `bb0dfb6` | a README and a `.gitignore`. Nothing else. |
+| `ui` | `8daa09d` | `Cadence.Contracts` (10 files), `Cadence.DesignSystem` (18), `Cadence.UI` primitives (6), `Cadence.Capture` + capture harness, 5 design-system tests, 27 assets, 17 documents |
+| `core` | `8f52531` | the Swift core port (113 core + 42 logic + 29 CLI + 7 MCP files), the C# bridge, platform, security, diagnostics, presence, collectors, installer, tests, CI |
+
+## The one-line answer
+
+The engine is ported and green; the interface does not exist yet; and the two halves are on separate branches that have
+never been built together, so neither branch can produce the app.
+
+## How this was measured
+
+- **File level.** Every Mac source and test file was name-matched against the target tree. 119 of 286 Mac source files
+  have no counterpart. 93 of those are `CadenceUI` (every view, token, chart, model, specimen and sheet), 13 are
+  `CadenceApp` (status item, panel, window and hotkey controllers), 10 are `CadenceTokenSheet`, 2 are the CSQLite
+  module map, and 1 is `CadenceCore/Support/SystemProcessRunner.swift`, which was deliberately split into
+  `+Posix.swift` and `+Windows.swift` and is not a gap.
+- **Byte level.** `cmp` on the files that carry the contract: `Store/Schema.swift`, `Store/Schema.sql`,
+  `Store/Migrations.swift`, `Sources/cadence/Output.swift` and `tools/verify_proof.py` are all byte-identical to the
+  Mac's. That is the store schema, the migrations, the CLI's canonical JSON writer and the proof verifier.
+- **Run level.** The last fully green CI run on `core` is **50611533576** on `bda5737`, seven jobs: portable projects,
+  Swift toolchain (windows-2022 and windows-latest), Swift core and its tests, Swift core on Windows, the native
+  shell, the installer.
+
+## The nineteen items
+
+Status words: **DONE** means evidence exists in this repository. **PARTIAL** means part of it exists and the rest is
+named. **MISSING** means nothing of it exists. **UNPROVEN** means the code exists and the proof does not.
+
+| # | Item | What the Mac has | What winV2 has | Status | The gap |
+|---|---|---|---|---|---|
+| 1 | Eleven screens, every state wired | `Sources/CadenceUI/Window/` 19 files: `WindowRoot`, `WindowSections`, `Today/` (9 files), `LogSection`, `InsightsSection`, `ProofSection`, `RecapSection`, `InboxSection`, `SettingsSection`, `IssueBanner` | `Cadence.App/MainWindow.xaml` (40 lines) and `Shell.cs` (171 lines) on `core`: one window, no sections. `ui` has no screen file at all | **MISSING** | All eleven. This is the frontend's half and none of it exists |
+| 2 | Tempo as a real view, 49 poses | `Sources/CadenceUI/Tempo/` 8 files: `TempoPose`, `TempoRenderer`, `TempoPath`, `TempoSpec`, `TempoView`, `TempoSheet`, `TempoProps`, `CadenceTempoTokens` | `CadenceLogic/TempoPose.swift`, `TempoSpec.swift`, `TempoTokens.swift`: the model, no renderer, no gesture, no Reduce Motion path | **MISSING** | Rendering and the hold-still gesture |
+| 3 | 76 sub-components bound to real store data | 173 SwiftUI views (counted in `DEVELOPMENT-STATUS.md`); 214 rows in `COMPONENT-MAPPING.csv` | 6 primitives in `Cadence.UI/Components` (button, chip, row, surface, progress bar, text); every CSV row is `NOT_STARTED` | **MISSING** | 6 of 76, none bound to data |
+| 4 | Captures at 100/125/150/175/200%, light and dark | 736 PNG baselines in `docs/snapshots/` | no `docs/screenshots` on either branch; `Cadence.Capture` (PNG writer, pixel check, mark rasteriser) and a capture harness exist | **MISSING** | The captures themselves. The harness that would take them is written |
+| 5 | Parity rows move only with a capture | `Tests/CadenceUITests` snapshot suites | 154 rows on `core`, 193 on `ui`, all `NOT_STARTED` | **MISSING** | 0 of 154 |
+| 6 | Tray, hotkey, floating panel, login, notifications, housekeeping, sounds | `CadenceApp/StatusItemController`, `PanelController`, `Hotkeys`, `LoginItems`, `Notifications`, `SoundCues`; `CadenceUI/Panel/`, `Housekeeping/`, `Sound/`; 6 `.caf` files in `App/Resources/Sounds` | `Cadence.Platform/Hotkeys.cs` (`RegisterHotKey`), `StartupTask.cs` (Task Scheduler), `CadenceLogic/NotificationPlan`, `NotificationHorizon`, `Housekeeping/` (3), `SoundPolicy` | **PARTIAL** | No tray icon rasteriser, no status item, no floating panel window, no first-run. The Mac's `.caf` sound files have no Windows twin (`.wav`) |
+| 7 | Presence via `GetLastInputInfo`; seal and reopen with history | `CadenceUI/Presence/`, `CadenceApp/PresenceAdapter` | `Cadence.Presence/IdleClock.cs`, `CadenceCore/Presence/` (4 files), `CadenceLogic/Presence/` (2); seal and reopen proven by `behaviour-harness` output recorded in `CORE-PARITY-AUDIT.md` | **PARTIAL** | The code is here; the empirical half on a real desktop is not |
+| 8 | First run's six steps, and the doctor | `CadenceUI/FirstRun/` 3 files; `cadence doctor` | no first-run view; `cadence doctor` is the Mac's own file and `AgentChecks.run()` returns six results, proven twice by `core/scripts/doctor-harness.swift` (`DOCTOR.md`) | **PARTIAL** | First run entirely; the doctor is done |
+| 9 | Store, migrations, backups, restore | `Store/`, `Backup/Backups.swift` (14 daily, 8 weekly) | byte-identical schema, migrations and backup code; backup write/list/verify proven by the behaviour harness | **DONE** | Restore refuses, which is what the Mac does too (`SettingsSheets.swift:91`), and is written in `NOTICE-DEVIATIONS.md` |
+| 10 | Ledger, hashing, proofs, the Mac's verifier | `Hashing/`, `C14N/`, `Ledger/`, `Proof/`, `Witness/` | all ported; CI step "Make a proof with this core and verify it with the Mac's own verifier" runs on every push | **DONE** | Nothing at the format level |
+| 11 | `verify_proof.py` byte compatibility | `tools/verify_proof.py`, 147 lines, embedded in every export | byte-identical file; the CI step above verifies with the Mac's copy | **DONE** | The reverse direction (a Mac-made proof verified here) has no fixture yet |
+| 12 | Collectors | `CadenceCore/Collectors/` 9 files | 10 files, plus `Cadence.Collectors/CollectorApproval.cs` | **PARTIAL** | No live collector has run against a real service in CI. The runner, maps and approval exist |
+| 13 | `setup claude-code` and MCP stdio parity | `SetupCommands.swift`, `MCPCommand.swift`, `CadenceMCP/` 7 files | the same files, 7 of 7 | **PARTIAL** | MCP stdio with a real Claude Code client on Windows is untested (the Mac's own open question G-24) |
+| 14 | CLI `--json` | `Sources/cadence/` 24 files | 29 files; 54 of 54 Mac command names, 11 additions documented in `CLI-PARITY.md`; `Output.swift` byte-identical | **DONE** | Nothing |
+| 15 | 140+ tests | 188 test files | 164: 72 core, 21 CLI, 9 MCP, 17 logic, 1 ingest, 44 vectors | **DONE** | Of the Mac's 50 UI test files, 17 were ported as logic tests; the other 33 test views that do not exist |
+| 16 | CI with the macOS reference | none (the Mac repo has no CI) | `windows-build.yml`: 7 jobs, one clones the Mac at `b720f224` and verifies a Windows proof with the Mac's verifier | **DONE** | Nothing |
+| 17 | README agreeing with the state | — | `core/README.md` is accurate; `docs/native-windows/DEVELOPMENT-STATUS.md` still says "0 of 98 feature rows implemented", which was true when written and is now false for the core | **PARTIAL** | One stale document |
+| 18 | Signed release, tagged `v1.0`, pinned to a commit | none (source only, no updater, ad-hoc signing) | no tag, no release, no certificate; `build.ps1` prints `signed: False` without `-CertificatePath` | **MISSING** | The certificate, and the decision to package (D-12 defers MSIX until isolation can be proven) |
+| 19 | Apache-2.0 NOTICE | `NOTICE`, `LICENSE` | both present in `core/` | **PARTIAL** | The NOTICE still names the repository "Cadence-win" and points at `docs/PORTING.md`, which does not exist |
+
+**Totals: 6 done, 7 partial, 6 missing** of the nineteen. Every one of the six missing items is in the interface or the
+release, none in the engine.
+
+## Structural gaps the nineteen items do not name
+
+1. **The two halves have never been built together.** `ui` has the contracts and the design system, `core` has the
+   engine and the bridge that serves those contracts. Neither branch references the other's projects, and `main` is
+   empty. The CI's `portable` job does check out `Cadence.Contracts` from the `ui` branch beside the core's C# projects,
+   so the contract compiles against the bridge in CI, but the two branches are not one tree and no branch produces the
+   app.
+2. **The parity documents have forked.** `core` carries 154 UI rows and 214 component rows; `ui` carries 193 UI rows and
+   54 component rows. Two different measurements of the same surface. They need to be one document before either can
+   be trusted.
+3. **A stale status document.** `DEVELOPMENT-STATUS.md` describes the tree as it was on day one.
+4. **The NOTICE is out of date** on the repository name and on a file it cites that is not in the tree.
+5. **The conformance kit from the owner is not wired into CI.** It is 13 .NET tests that check the ledger contract
+   independently of any Cadence code. It should run as its own CI job against a store this build writes.
+
+## What cannot be proven in CI, and what would prove it
+
+| Item | Why CI cannot | What would prove it |
+|---|---|---|
+| S-01 packaged isolation | an AppContainer or MSIX install needs a packaged app and a real desktop | a packaged build run on a Windows machine, with the isolation fact read back from the running process |
+| Tray after an Explorer restart, real keystrokes on the hotkey, denied notifications, sound cues | no interactive desktop session in CI | a real machine walkthrough, captured |
+| Sign-in firing the startup task | needs a real console sign-in | one machine test, as the earlier attempt's item 14 also needed |
+| BitLocker state for a standard user | the runner is an administrator | a standard-user machine |
+| The Mac's own rendering and its 736 baselines | CI clones the Mac but cannot render SwiftUI | a Mac-produced capture set, or the baselines taken as the reference they already are |
+| A Mac-produced `cadence.db` | needs a Mac to write one | one fixture file committed, then read here |
+| A Mac-made proof verified here | needs a Mac to make one | one proof fixture committed |
+| MCP stdio with a real Claude Code client | needs the client on Windows | one run on a Windows desktop |
+| A signed release | needs a certificate | the certificate |
+
+## The order to close them
+
+Each phase is a version branch, its own proof, and its own run id.
+
+- **A. One tree.** Bring `ui` and `core` together: contracts, design system, capture harness, bridge, app project, one
+  CI job that builds the whole solution. Nothing on the interface can be measured until this exists.
+- **B. The eleven screens**, each with its states, wired to the bridge, added with its parity row.
+- **C. Shell and platform**: tray, panel, hotkeys, notifications, sounds, first run.
+- **D. Captures and parity rows**: the five scalings, both themes, rows moving only with their capture.
+- **E. Release**: the tag, the package decision, the signature.
+
+Phases A and B are the frontend agent's, C and E are shared, and the engine behind all of them (phases 9 to 14 and 16)
+is already green.
