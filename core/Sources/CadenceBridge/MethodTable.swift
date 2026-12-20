@@ -1,4 +1,5 @@
 import CadenceCore
+import CadenceLogic
 import Foundation
 
 /// Answers the contract's calls by calling the Mac's own code. Every case names the type it delegates to; nothing here
@@ -18,25 +19,74 @@ public struct CoreMethods: BridgeMethods {
             switch method {
             // MARK: day
 
-            case "day.get":
+            case "day.get", "day.state":
                 let journal = try open()
                 let day = try date(params, "date") ?? journal.today()
-                return .result(dayViewJSON(try journal.dayView(day)))
+                return .result(try dayStateJSON(journal, day))
+
+            case "day.story":
+                let journal = try open()
+                let day = try date(params, "date") ?? journal.today()
+                return .result(Contract.dayStory(try state(journal, day), now: Date()))
+
+            case "day.declare":
+                let journal = try open()
+                let day = try date(params, "date") ?? journal.today()
+                guard let text = params["kind"]?.stringValue, let kind = DayKind(rawValue: text) else {
+                    throw CadenceError.validation("day.declare needs a kind")
+                }
+                try journal.declare(day, kind: kind, label: params["label"]?.stringValue, actor: .app)
+                return .result(try dayStateJSON(journal, day))
+
+            case "day.oncall.set":
+                let journal = try open()
+                let day = try date(params, "date") ?? journal.today()
+                try journal.note(day, onCall: params["range"]?.objectValue != nil, actor: .app)
+                return .result(try dayStateJSON(journal, day))
+
+            case "day.note.set":
+                let journal = try open()
+                let day = try date(params, "date") ?? journal.today()
+                try journal.note(
+                    day, focus: params["focus"]?.stringValue, note: params["note"]?.stringValue,
+                    onCall: params["on_call"]?.boolValue, actor: .app)
+                return .result(try dayStateJSON(journal, day))
 
             case "day.seal":
                 let journal = try open()
-                return .result(try journal.seal(try date(params, "date"), actor: .app).json)
+                let day = try date(params, "date") ?? journal.today()
+                let copy = params["copy_standup"]?.boolValue ?? false
+                _ = try journal.seal(day, actor: .app)
+                let standup = try journal.standup(day, actor: .app)
+                let state = try state(journal, day)
+                return .result(
+                    Contract.sealResult(
+                        state, standup: standup, copyStandup: copy, now: Date(),
+                        weekSealed: try weekSealed(journal, day), lastSealed: try lastSealed(journal, day)))
 
             case "day.reopen":
                 let journal = try open()
-                return .result(try journal.reopen(day: try date(params, "date"), actor: .app).json)
+                let day = try date(params, "date") ?? journal.today()
+                _ = try journal.reopen(day: day, actor: .app)
+                return .result(try dayStateJSON(journal, day))
+
+            case "day.history":
+                let journal = try open()
+                let day = try date(params, "date") ?? journal.today()
+                let zone = TimeZone(identifier: try journal.dayView(day).day.tz) ?? .current
+                return .result(Contract.dayHistory(try journal.dayHistory(day), zone: zone))
+
+            case "day.streak":
+                let journal = try open()
+                let day = try date(params, "date") ?? journal.today()
+                return .result(Contract.streak(try journal.streak(asOf: day), lastSealed: try lastSealed(journal, day)))
 
             // MARK: entry
 
             case "entry.log":
                 let journal = try open()
                 let entry = try journal.log(try logRequest(params), actor: .app, origin: .selfReported)
-                return .result(entry.json)
+                return .result(Contract.entry(entry))
 
             // MARK: proof
 
@@ -115,6 +165,40 @@ public struct CoreMethods: BridgeMethods {
     }
 
     // MARK: results
+
+    /// The day as the shell's `DayStateDto` wants it: the app's own read (`DayState(context:)`) and its own assembly
+    /// (`TodayInput`), then the contract's field names.
+    private func dayStateJSON(_ journal: Journal, _ day: LocalDate) throws -> JSONValue {
+        Contract.dayState(
+            try state(journal, day), now: Date(), weekSealed: try weekSealed(journal, day),
+            lastSealed: try lastSealed(journal, day))
+    }
+
+    private func state(_ journal: Journal, _ day: LocalDate) throws -> DayState {
+        DayState(context: try journal.dayContext(on: day, at: nil))
+    }
+
+    /// This week's sealed days, Monday first, from the Mac's own day reads. The contract shows the dates; the core keeps
+    /// the counts, so the dates are read rather than counted twice.
+    private func weekSealed(_ journal: Journal, _ day: LocalDate) throws -> [LocalDate] {
+        var dates: [LocalDate] = []
+        var date = Contract.mondayOf(day)
+        while date <= day {
+            if try journal.dayView(date).day.sealedAt != nil { dates.append(date) }
+            date = date.adding(days: 1)
+        }
+        return dates
+    }
+
+    /// The most recent sealed day at or before this one. The core records seals as events, not as a last-sealed fact, so
+    /// this walks the ledger's own day reads back until it finds one, and gives up rather than scanning for ever.
+    private func lastSealed(_ journal: Journal, _ day: LocalDate) throws -> LocalDate? {
+        for offset in 0..<60 {
+            let date = day.adding(days: -offset)
+            if try journal.dayView(date).day.sealedAt != nil { return date }
+        }
+        return nil
+    }
 
     private func dayViewJSON(_ view: DayView) -> JSONValue {
         [

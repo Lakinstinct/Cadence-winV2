@@ -53,6 +53,27 @@ them.
 Eleven command names beyond the Mac's 54, each with its reason, in `CLI-PARITY.md`: `plan edit`, `plan move`,
 `entry edit`, `note`, `parse`, `secret`, `setup startup-task`, `watch`, `import-spool`, `mark`, `delete`, `move`.
 
+## Additions in the bridge, for fields the core has no source for
+
+The shell's contract (`Cadence.Contracts`, on the `ui` branch) asks for some fields the Mac's ledger does not record. Each
+one is filled from the nearest thing the core does have, or comes back null, and never invented:
+
+| Contract field | What the bridge answers | Why |
+|---|---|---|
+| `DayStateDto.on_call` (`OnCallRangeDto`) | The day's own boundary-to-boundary span when the day is flagged on call, null otherwise. | The Mac records on call as a flag on the day (`Day.onCall`), not as a range. A range is what the day is, so it is the day's own span. |
+| `StreakDto.last_sealed` | The most recent sealed day at or before the day asked for, read from the ledger's own day reads, up to 60 days back. | The Mac computes a streak count (`Streak.current`), and does not keep a last-sealed fact. |
+| `WeekSealsDto.sealed` (the dates) | This week's sealed days, Monday to the day asked for, read the same way. | The core keeps this week's sealed and workday counts, not the dates. `week_start` is the Monday of the day asked for. |
+| `PresenceSpanDto.id` | The span's own start. | A ledger presence span is its day, start, end and source (`PresenceSpanPayload`), so its start is the only identity it has within a day. |
+| `PresenceSpanDto.locked`, `idle_seconds`, `session_event` | `false`, `0`, null. | The ledger records no lock, idle or session state on a span. The Windows presence sampler holds those, in the shell's own presence store; the core never sees them. |
+| `GenAiDayDto.prompts` | null. | The core counts GenAI sessions per day; it does not record a prompt count. `source` is `ledger`. |
+| `DayContextDto.findings` | An empty list. | The Mac's findings are a range projection (`Findings`), not a day one; the day area will answer it when `findings.get` lands, and until then an empty list is what the day has. |
+| `EntryDto.links[].title` | null. | A ledger link is its kind and its URL. A title is what a collector saw, and it is not in the entry. |
+
+`Journal.note(_:focus:note:onCall:actor:)` is an overload the port adds: the Mac's `day.noted` event carries the focus
+line, the note and the on-call flag, and the Mac's `Journal.note` writes only the flag because the app writes the rest from
+its interface. The Windows shell has no interface to write them from, so the bridge writes all three in the one event,
+which is the D-04 addition `note` already was.
+
 ## What is not a deviation
 
 The Swift core's own files are the Mac's, and the store schema, migrations and CLI output type are byte-identical. Where

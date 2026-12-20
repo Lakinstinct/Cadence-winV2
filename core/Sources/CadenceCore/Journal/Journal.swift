@@ -473,6 +473,24 @@ public final class Journal {
         }
     }
 
+    /// Notes a day's focus line and its own note, and sets or clears on call, in the one `day.noted` event the Mac writes
+    /// for all three. A nil field is left as it is. On macOS the app writes this from its interface; on Windows the shell
+    /// has no place to write it from yet, so the bridge does, which is the D-04 addition `note` already was.
+    public func note(
+        _ day: LocalDate, focus: String?, note text: String?, onCall: Bool?, actor: Actor
+    ) throws(CadenceError) {
+        guard focus != nil || text != nil || onCall != nil else { return }
+        func cleaned(_ value: String?) -> String? {
+            value.map { Self.clean($0, limit: Self.maxTitle) }.flatMap { $0.isEmpty ? nil : $0 }
+        }
+        let noted = DayNoted(
+            day: day.description, tz: try zone(of: day).identifier, focus: cleaned(focus), note: cleaned(text),
+            onCall: onCall)
+        try store.transact { () throws(CadenceError) -> Void in
+            try self.append([EventPayload.dayNoted(noted).draft(actor: actor)])
+        }
+    }
+
     /// Records the ticket rules in force as `config.classifier` (digests only, never the pattern text), but only
     /// when they differ from the last recorded rules, or from the defaults when none was recorded. Returns
     /// whether an event was written.

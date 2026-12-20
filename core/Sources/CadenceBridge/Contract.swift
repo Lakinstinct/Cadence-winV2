@@ -1,0 +1,233 @@
+import CadenceCore
+import CadenceLogic
+import Foundation
+
+/// The shell's own types, built from the Mac's values (docs/native-windows/BRIDGE-DESIGN.md).
+///
+/// Nothing here works out a number the core does not already have. Every field is copied from a `CadenceCore` or
+/// `CadenceLogic` value: the day's story, ring, streak and rhythm are the Mac's own projections, and the assembly of a
+/// day is the same one the app makes (`Sources/CadenceLogic/TodayInput.swift`, ported from the Mac's
+/// `Sources/CadenceUI/Window/Today/TodayInput.swift`). Where the contract asks for a field the core has no source for,
+/// it comes back null and the reason is in `NOTICE-DEVIATIONS.md`.
+public enum Contract {
+    // MARK: - The day
+
+    /// `DayStateDto`. The story is the Mac's `DayStory`, the world its `TodayWorld`, the ring its `DayRing`.
+    public static func dayState(
+        _ state: DayState, now: Date, weekSealed: [LocalDate] = [], lastSealed: LocalDate? = nil
+    ) -> JSONValue {
+        let context = state.context
+        let zone = context.flatMap { TimeZone(identifier: $0.zone) } ?? .current
+        let input = todayInput(state, now: now, zone: zone)
+        let story = input.story
+        let tasks = input.plan + input.carried
+        return [
+            "date": .string(state.day.description),
+            "kind": .string(state.kind.rawValue),
+            "kind_label": context?.view.day.label.jsonValue ?? .null,
+            "on_call": onCall(state.onCall, on: state.day, in: zone),
+            "started_at": state.startedAt.map { .string(Timestamp.utc($0)) } ?? .null,
+            "sealed_at": state.sealedAt.map { .string(Timestamp.utc($0)) } ?? .null,
+            "tasks": .array(tasks.map(planTask)),
+            "ring": [
+                "planned": .int(Int64(state.ring.planned)),
+                "done": .int(Int64(state.ring.done)),
+                "slipped": .int(Int64(state.ring.slipped)),
+                "dropped": .int(Int64(state.ring.dropped)),
+                "beads": .array(tasks.map { .string($0.status.rawValue) }),
+            ],
+            "streak": streak(state.streak, lastSealed: lastSealed),
+            "story": [
+                "state": .string(story.state.rawValue),
+                "world": .string(input.world.name),
+                "headline": .string(story.headline),
+                "sentence": .string(story.sentence),
+                "voice": .string(story.voice),
+            ],
+            "context": dayContext(state, input: input, weekSealed: weekSealed, zone: zone),
+        ]
+    }
+
+    /// `DayStoryDto`, for the one surface that asks for the story alone.
+    public static func dayStory(_ state: DayState, now: Date) -> JSONValue {
+        let zone = state.context.flatMap { TimeZone(identifier: $0.zone) } ?? .current
+        let input = todayInput(state, now: now, zone: zone)
+        let story = input.story
+        return [
+            "state": .string(story.state.rawValue),
+            "world": .string(input.world.name),
+            "headline": .string(story.headline),
+            "sentence": .string(story.sentence),
+            "voice": .string(story.voice),
+        ]
+    }
+
+    /// `StreakDto`. The count is the Mac's `Streak.current`; the last sealed day is the most recent sealed day at or
+    /// before this one, which the core does not record as such, so the caller reads it from the ledger.
+    public static func streak(_ streak: Streak?, lastSealed: LocalDate?) -> JSONValue {
+        [
+            "sealed_workdays": .int(Int64(streak?.current ?? 0)),
+            "last_sealed": lastSealed.map { .string($0.description) } ?? .null,
+        ]
+    }
+
+    /// `DayHistoryLineDto`, oldest first, as the Mac's `dayHistory` returns it.
+    public static func dayHistory(_ items: [DayHistoryItem], zone: TimeZone) -> JSONValue {
+        .array(
+            items.map { item in
+                [
+                    "day": .string(Timestamp.local(item.at, in: zone).prefix(10).description),
+                    "kind": .string(item.kind.rawValue),
+                    "at": .string(Timestamp.utc(item.at)),
+                    "actor": .string(item.actor.rawValue),
+                ]
+            })
+    }
+
+    /// `SealResultDto`: the day as it now stands, the witness code, and the stand-up the wrap-up copied.
+    ///
+    /// The code is the one the Mac's own stand-up ends in (`Journal.standup(_:actor:)`, which appends the day's
+    /// `witness.checkpoint`), and the stand-up text comes back only when the shell asked to copy it, the way the
+    /// wrap-up sheet does.
+    public static func sealResult(
+        _ state: DayState, standup: StandupText, copyStandup: Bool, now: Date, weekSealed: [LocalDate],
+        lastSealed: LocalDate?
+    ) -> JSONValue {
+        [
+            "day": dayState(state, now: now, weekSealed: weekSealed, lastSealed: lastSealed),
+            "witness_code": .string(standup.code),
+            "standup": copyStandup ? .string(standup.text) : .null,
+        ]
+    }
+
+    // MARK: - The pieces of a day
+
+    /// `PlanTaskDto`.
+    public static func planTask(_ task: PlanTask) -> JSONValue {
+        [
+            "id": .string(task.id),
+            "day": .string(task.day),
+            "position": .int(task.position),
+            "title": .string(task.title),
+            "origin": .string(task.origin.rawValue),
+            "status": .string(task.status.rawValue),
+            "planned_at": .string(task.plannedAt),
+            "ticket": task.ticket.map { .string($0.key) } ?? .null,
+            "slip_reason": task.reason.jsonValue,
+            "reason_note": task.reasonNote.jsonValue,
+            "estimate_min": task.estimateMin.jsonValue,
+        ]
+    }
+
+    /// `EntryDto`. The note is the entry's own `attrs.note`, which is where the capture parser and the Inbox put it.
+    public static func entry(_ entry: Entry) -> JSONValue {
+        [
+            "id": .string(entry.id),
+            "day": .string(entry.day),
+            "kind": .string(entry.kind.rawValue),
+            "family": .string(entry.family.rawValue),
+            "title": .string(entry.title),
+            "occurred_at": entry.occurredAt.jsonValue,
+            "duration_seconds": entry.durationS.jsonValue,
+            "quantity": .int(entry.quantity),
+            "ticket": entry.ticket.map { ticket in
+                .object([
+                    "key": .string(ticket.key),
+                    "self_initiated": .bool(ticket.class == .selfInitiated),
+                ])
+            } ?? .null,
+            "links": .array(entry.links.map { .object(["url": .string($0.url), "title": .null]) }),
+            "tags": .array(entry.tags.map { .string($0) }),
+            "origin": .string(entry.origin.rawValue),
+            "source": entry.source.jsonValue,
+            "source_ref": entry.sourceRef.jsonValue,
+            "status": .string(entry.status.rawValue),
+            "backfilled": .bool(entry.backfilled),
+            "after_seal": .bool(entry.afterSeal),
+            "export_policy": .string(entry.export.rawValue),
+            "note": entry.attrs["note"].map { .string($0.stringValue ?? "") } ?? .null,
+        ]
+    }
+
+    /// `PresenceSpanDto`. The ledger stores a span as its day, start, end and source, so the id is the span's own start
+    /// (unique within a day) and the three Windows fields the ledger has no source for come back as their empties.
+    public static func presenceSpan(_ span: PresenceRange, day: LocalDate) -> JSONValue {
+        [
+            "id": .string(span.start),
+            "day": .string(day.description),
+            "start": .string(span.start),
+            "end": span.end.isEmpty ? .null : .string(span.end),
+            "locked": .bool(false),
+            "idle_seconds": .int(0),
+            "session_event": .null,
+        ]
+    }
+
+    // MARK: - The day's context
+
+    static func dayContext(
+        _ state: DayState, input: TodayInput, weekSealed: [LocalDate], zone: TimeZone
+    ) -> JSONValue {
+        let context = state.context
+        let rhythm = context?.rhythm
+        let monday = mondayOf(state.day)
+        return [
+            "entries": .array((context?.found ?? []).map(entry)),
+            "presence_spans": .array((context?.view.presence ?? []).map { presenceSpan($0, day: state.day) }),
+            "gen_ai": .object([
+                "sessions": .int(Int64(context?.aiSessions ?? 0)),
+                "prompts": .null,
+                "source": .string("ledger"),
+            ]),
+            "rhythm": .object([
+                "counted_days": .int(Int64(rhythm?.usual?.days ?? 0)),
+                "usual_low": rhythm?.usual.map { .int(Int64($0.low)) } ?? .null,
+                "usual_high": rhythm?.usual.map { .int(Int64($0.high)) } ?? .null,
+                "usual_by_now_low": rhythm?.byNow.map { .int(Int64($0.low)) } ?? .null,
+                "usual_by_now_high": rhythm?.byNow.map { .int(Int64($0.high)) } ?? .null,
+            ]),
+            "findings": .array([]),
+            "first_activity": state.startedAt.map { .string(Timestamp.utc($0)) } ?? .null,
+            "last_activity": context?.view.day.lastActivity.flatMap { Timestamp.parse($0) }.map { .string(Timestamp.utc($0)) }
+                ?? .null,
+            "week": .object([
+                "sealed": .array(weekSealed.map { .string($0.description) }),
+                "week_start": .string(monday.description),
+            ]),
+            "inbox_count": .int(Int64(context?.inbox ?? 0)),
+        ]
+    }
+
+    // MARK: - Assembly
+
+    /// The same assembly the app makes for the day it shows (`Sources/CadenceLogic/TodayInput.swift:112`), from the one
+    /// read the core returns.
+    static func todayInput(_ state: DayState, now: Date, zone: TimeZone) -> TodayInput {
+        let context = state.context
+        return TodayInput(
+            day: context?.storyInput(at: now) ?? DayStory.Input(date: state.day),
+            zone: zone,
+            now: now,
+            firstActivity: state.startedAt,
+            lastActivity: context?.view.day.lastActivity.flatMap { Timestamp.parse($0) },
+            plan: context?.plan ?? [],
+            carried: context?.carried ?? [],
+            found: context?.found ?? [],
+            rhythm: context?.rhythm,
+            week: context.map { WeekSeals(sealed: $0.weekSealed, workdays: $0.weekWorkdays) },
+            history: context?.history ?? [])
+    }
+
+    /// The Mac records on-call as a flag on the day, not as a range. A day that is on call is on call for the whole of
+    /// its own boundary-to-boundary span, which is the range the shell draws.
+    static func onCall(_ onCall: Bool, on day: LocalDate, in zone: TimeZone) -> JSONValue {
+        guard onCall else { return .null }
+        guard let start = Timestamp.instant(clockTime: "00:00", on: day, in: zone) else { return .null }
+        let end = start.addingTimeInterval(86_400)
+        return .object(["from": .string(Timestamp.utc(start)), "to": .string(Timestamp.utc(end))])
+    }
+
+    static func mondayOf(_ day: LocalDate) -> LocalDate {
+        day.adding(days: -(Weekday.allCases.firstIndex(of: day.weekday) ?? 0))
+    }
+}
