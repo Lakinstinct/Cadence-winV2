@@ -31,7 +31,9 @@ public sealed class LogSection : UserControl, ISection
         _notice.Visibility = Visibility.Collapsed;
         _notice.Margin = new Thickness(CadenceSpace.WindowContent, CadenceSpace.S12, CadenceSpace.WindowContent, 0);
 
-        _view.FilterChanged += _ => _ = LoadAsync();
+        // The parameter is named rather than left as `_`: a lambda parameter called `_` is a real variable of the event's
+        // own type, so `_ = LoadAsync()` tried to assign a Task to it.
+        _view.FilterChanged += filter => _ = LoadAsync();
 
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
