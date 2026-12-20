@@ -69,6 +69,10 @@ internal static class Harness
             }
             catch (Exception error)
             {
+                // The whole exception, not only its type and message: a COMException from WinUI carries no stack in its
+                // message, so a failure read that way names nothing and costs a run to chase.
+                Console.Error.WriteLine($"{sheet.Name}: --- exception ---");
+                Console.Error.WriteLine(error.ToString());
                 var line = $"{sheet.Name}: FAILED - {error.GetType().Name}: {error.Message}";
                 verdict.Add(line);
                 Console.Error.WriteLine(line);
@@ -134,6 +138,8 @@ internal static class Sheets
         yield return new Sheet("type-specimen", TypeSpecimen(), Rgba.FromHex("#F7F6FA"), 2);
         yield return new Sheet("components-light", Components(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("components-dark", Components(), CadenceColor.Canvas.Value(true), 2);
+        // The filter chip alone, in its three states: a sheet that fails here names the chip and nothing else.
+        yield return new Sheet("components-filter-chip", FilterChips(), CadenceColor.Canvas.Value(false), 2);
         // Today, populated, from a specimen day: the screen the app opens on. A blank render fails the harness, so this is
         // evidence that the screen draws rather than a claim that it does.
         yield return new Sheet("today-populated", Today(), CadenceColor.Canvas.Value(false), 2);
@@ -194,6 +200,16 @@ internal static class Sheets
                 new DateTimeOffset(2026, 10, 30, 21, 5, 0, TimeSpan.FromHours(5.5)), afterSeal: true));
         }
         return entries;
+    }
+
+    /// <summary>The filter chip in its three states, alone, so a render failure is unambiguous.</summary>
+    private static FrameworkElement FilterChips()
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S8, Padding = new Thickness(CadenceSpace.S24) };
+        row.Children.Add(new CadenceFilterChip { Label = "Delivery" });
+        row.Children.Add(new CadenceFilterChip { Label = "Observed", IsOn = true });
+        row.Children.Add(new CadenceFilterChip { Label = "Unavailable", IsEnabled = false });
+        return row;
     }
 
     /// <summary>The Log with one entry open, which is the detail beside the list.</summary>

@@ -31,10 +31,12 @@ public sealed class CadenceFilterChip : Button
         Height = CadenceSize.ControlToolbar;
         Padding = new Thickness(0);
         BorderThickness = new Thickness(0);
-        Background = null;
         CornerRadius = new CornerRadius(CadenceSize.ControlToolbar / 2);
         UseSystemFocusVisuals = false;
-        HorizontalContentAlignment = HorizontalAlignment.Center;
+        // Stretch, so the capsule covers the template's own border and no grey shows at its edges. The background is a
+        // brush rather than null, which is how CadenceButton does it: the template binds to it, and a null there is a
+        // path this design system has never taken.
+        HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Center;
 
         _label.FontFamily = new FontFamily(CadenceTypeface.Current.FamilyFor(ChipType.Face));
