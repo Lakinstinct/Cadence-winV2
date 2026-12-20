@@ -214,6 +214,14 @@ jobs:
         # to read this image's MSVC STL, and windows-latest's 14.52 STL demands Clang 22. One translation unit that
         # includes <string> answers it in seconds with the same clang SwiftPM uses, instead of a full build that fails
         # eight minutes in.
+        #
+        # Non-blocking on purpose (20 Dec 2026): windows-latest ships MSVC 14.52, whose STL demands Clang 22, while Swift
+        # 6.2 brings Clang 19.1.5. That is a fact about the image, not about this code, so the probe reports the
+        # incompatibility and keeps its STL1000 in the log and the annotation, but it does not fail the run: a run that is
+        # always red for a known reason teaches everyone to ignore red. Only this step is non-blocking. Installing the
+        # toolchain and printing its version above stay blocking, so a broken setup still fails the job, and the Windows
+        # core build continues to run on windows-2022 where the STL does accept this compiler.
+        continue-on-error: true
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
