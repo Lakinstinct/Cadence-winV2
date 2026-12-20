@@ -12,7 +12,10 @@ param(
     [string]$Configuration = "Release",
     [string]$Runtime = "win-x64",
     [string]$CertificatePath = "",
-    [string]$CertificatePassword = ""
+    [string]$CertificatePassword = "",
+    # Reuses the shell already published in build/installer/app, so a second version's installer can be built for the
+    # upgrade exercise without publishing the whole self-contained app again.
+    [switch]$SkipPublish
 )
 
 $ErrorActionPreference = "Stop"
@@ -21,14 +24,19 @@ $work = Join-Path $root "build/installer"
 $app = Join-Path $work "app"
 $output = Join-Path $work "Cadence-Setup-$Version.exe"
 
-Write-Host "== publishing the shell ($Configuration, $Runtime)"
-if (Test-Path $app) { Remove-Item -Recurse -Force $app }
-New-Item -ItemType Directory -Force -Path $app | Out-Null
-# Platform is x64 explicitly: the shell is a WinUI project with a Platforms/x64 configuration, and publishing it without
-# that flag asks for a platform it does not have. The shell's own CI job passes the same two properties.
-dotnet publish (Join-Path $root "Cadence.App/Cadence.App.csproj") `
-    -c $Configuration -p:Platform=x64 -r $Runtime --self-contained true -o $app
-if ($LASTEXITCODE -ne 0) { throw "the shell did not publish" }
+if ($SkipPublish) {
+    Write-Host "== reusing the shell already published in $app"
+    if (-not (Test-Path $app)) { throw "there is nothing published at $app, so -SkipPublish has nothing to reuse" }
+} else {
+    Write-Host "== publishing the shell ($Configuration, $Runtime)"
+    if (Test-Path $app) { Remove-Item -Recurse -Force $app }
+    New-Item -ItemType Directory -Force -Path $app | Out-Null
+    # Platform is x64 explicitly: the shell is a WinUI project with a Platforms/x64 configuration, and publishing it without
+    # that flag asks for a platform it does not have. The shell's own CI job passes the same two properties.
+    dotnet publish (Join-Path $root "Cadence.App/Cadence.App.csproj") `
+        -c $Configuration -p:Platform=x64 -r $Runtime --self-contained true -o $app
+    if ($LASTEXITCODE -ne 0) { throw "the shell did not publish" }
+}
 
 # The core's binary is checked before anything else is done with the app folder: it is the one input this script cannot
 # make for itself, and finding out late is what turned a wrong path into a confusing error about the core.

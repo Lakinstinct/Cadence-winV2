@@ -10,9 +10,14 @@ What is here now:
   uninstalls with a question about the user's data rather than a decision about it. It never writes to the store.
 - `build.ps1` — publishes the shell self-contained, writes the bill of materials for both halves of the product (the shell's
   NuGet graph, the core's `Package.resolved`, and the toolchains that built them), builds the installer, signs it only when
-  a certificate is handed to it, and writes the SHA-256 beside the output.
+  a certificate is handed to it, and writes the SHA-256 beside the output. `-SkipPublish` reuses the shell already published
+  in `build/installer/app`, which is how the CI job builds a second version (1.0.1) for the upgrade exercise without
+  publishing the whole app twice.
 - The CI job "The installer" builds it on `windows-latest` from the release core, installs it silently into a temporary
-  folder, runs the installed shell's `--diagnostics` startup chain, and removes it again.
+  folder, runs the installed shell's `--diagnostics` startup chain, and removes it again. A second step then installs 1.0.0,
+  puts 1.0.1 over it, goes back to 1.0.0, and uninstalls - checking at each move that the recorded version follows, that both
+  executables are in place, and that a marker written into the store is still there afterwards, which is the promise that an
+  upgrade replaces the program and leaves the person's data alone.
 
 What lands in `%LOCALAPPDATA%\Programs\Cadence`: `Cadence.exe` (the shell), `cadence-core.exe` (the Swift core), the
 shell's published files, the licence, the notice and the bill of materials. The core is *not* called `cadence.exe` there:

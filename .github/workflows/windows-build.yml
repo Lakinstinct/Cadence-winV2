@@ -434,6 +434,15 @@ jobs:
             Write-Host ("   with: " + (($needed | ForEach-Object { "$_=$(Test-Path (Join-Path $published $_))" }) -join ' '))
           }
           Get-Item build/installer/Cadence-Setup-1.0.0.exe | ForEach-Object { Write-Host "the installer is $([math]::Round($_.Length / 1MB, 1)) MB" }
+          # A second version of the same build, so the upgrade and rollback exercise has two versions to move between.
+          # -SkipPublish reuses the shell just published instead of publishing the whole app again.
+          pwsh -File Cadence.Installer/build.ps1 -Version 1.0.1 -CoreExe core-bin/cadence.exe -SkipPublish
+          if ($LASTEXITCODE -ne 0) {
+            $tail = (Get-Content $log -Tail 20 -ErrorAction SilentlyContinue) -join ' | '
+            Write-Host "::error title=The second version's installer did not build::exit $LASTEXITCODE; $tail"
+            exit 1
+          }
+          Get-Item build/installer/Cadence-Setup-1.0.1.exe | ForEach-Object { Write-Host "the second installer is $([math]::Round($_.Length / 1MB, 1)) MB" }
       - name: Install it, launch it, remove it
         shell: pwsh
         # Every wait is bounded and every check says why it failed in an annotation, for the same reason as the build step
@@ -628,6 +637,83 @@ jobs:
           }
           Write-Host "uninstalled cleanly"
           Write-Host "the folder afterwards: $(if (Test-Path $dir) { (Get-ChildItem $dir -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count } else { 'gone' }) files"
+      - name: Install over an earlier version, and roll back
+        shell: pwsh
+        # An upgrade must replace the program and leave the person's store alone, and going back to the earlier installer
+        # must do the same. Two versions of the same build make that a real exercise rather than a claim. Every wait is
+        # bounded here too, and every failure names what it expected.
+        timeout-minutes: 25
+        run: |
+          function Fail($message) {
+            Write-Host "::error title=The upgrade and rollback did not check out::$message"
+            exit 1
+          }
+          function Run-Bounded($file, $arguments, $seconds, $what) {
+            $start = [Diagnostics.ProcessStartInfo]::new($file)
+            foreach ($argument in $arguments) { $start.ArgumentList.Add($argument) }
+            $start.UseShellExecute = $false
+            $start.RedirectStandardOutput = $true
+            $start.RedirectStandardError = $true
+            $process = [Diagnostics.Process]::Start($start)
+            $out = $process.StandardOutput.ReadToEndAsync()
+            $err = $process.StandardError.ReadToEndAsync()
+            if (-not $process.WaitForExit($seconds * 1000)) {
+              try { $process.Kill($true) } catch {}
+              Fail "$what was still running after $seconds seconds and was killed"
+            }
+            if ($process.ExitCode -ne 0) {
+              Fail "$what exited $($process.ExitCode): $($err.Result)"
+            }
+            return $process.ExitCode
+          }
+          function Installed-Version {
+            $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Cadence'
+            if (-not (Test-Path $key)) { return $null }
+            return (Get-ItemProperty -Path $key -ErrorAction SilentlyContinue).DisplayVersion
+          }
+          $first = "build/installer/Cadence-Setup-1.0.0.exe"
+          $second = "build/installer/Cadence-Setup-1.0.1.exe"
+          foreach ($installer in @($first, $second)) {
+            if (-not (Test-Path $installer)) { Fail "the build left no installer at $installer" }
+          }
+          $dir = Join-Path $env:RUNNER_TEMP "cadence-upgrade"
+          $env:CADENCE_HOME = Join-Path $env:RUNNER_TEMP "cadence-upgrade-home"
+          if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
+          if (Test-Path $env:CADENCE_HOME) { Remove-Item -Recurse -Force $env:CADENCE_HOME }
+
+          Write-Host "== 1.0.0"
+          $null = Run-Bounded $first @('/S', "/D=$dir") 900 "the first install"
+          if ((Installed-Version) -ne '1.0.0') { Fail "after the first install the recorded version is '$(Installed-Version)', not 1.0.0" }
+          # The person's store: the shell's own startup chain makes it, and a marker in it stands for their data.
+          $null = Run-Bounded (Join-Path $dir 'Cadence.exe') @('--diagnostics', (Join-Path $env:RUNNER_TEMP 'upgrade-report-1.txt')) 300 "the first diagnostics"
+          if (-not (Test-Path $env:CADENCE_HOME)) { Fail "the first run created no store at $env:CADENCE_HOME" }
+          $marker = Join-Path $env:CADENCE_HOME 'upgrade-marker.txt'
+          "written before the upgrade" | Out-File -FilePath $marker -Encoding utf8
+          $storeBefore = (Get-ChildItem $env:CADENCE_HOME -Recurse -File | Measure-Object).Count
+
+          Write-Host "== 1.0.1 over it"
+          $null = Run-Bounded $second @('/S', "/D=$dir") 900 "the upgrade install"
+          if ((Installed-Version) -ne '1.0.1') { Fail "after the upgrade the recorded version is '$(Installed-Version)', not 1.0.1" }
+          if (-not (Test-Path $marker)) { Fail "the upgrade removed the marker in the store, so it wrote where it should not" }
+          $storeAfter = (Get-ChildItem $env:CADENCE_HOME -Recurse -File | Measure-Object).Count
+          Write-Host "store files before $storeBefore, after $storeAfter"
+          if ($storeAfter -lt $storeBefore) { Fail "the store lost files across the upgrade: $storeBefore then $storeAfter" }
+          if (-not (Test-Path (Join-Path $dir 'Cadence.exe'))) { Fail "the upgrade left no shell in the program folder" }
+          if (-not (Test-Path (Join-Path $dir 'cadence-core.exe'))) { Fail "the upgrade left no core in the program folder" }
+
+          Write-Host "== back to 1.0.0"
+          $null = Run-Bounded $first @('/S', "/D=$dir") 900 "the rollback install"
+          if ((Installed-Version) -ne '1.0.0') { Fail "after the rollback the recorded version is '$(Installed-Version)', not 1.0.0" }
+          if (-not (Test-Path $marker)) { Fail "the rollback removed the marker in the store" }
+
+          Write-Host "== uninstall"
+          $null = Run-Bounded (Join-Path $dir 'Uninstall.exe') @('/S') 600 "the silent uninstall"
+          $deadline = (Get-Date).AddSeconds(120)
+          while ((Test-Path (Join-Path $dir 'Cadence.exe')) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+          if (Test-Path (Join-Path $dir 'Cadence.exe')) { Fail "the uninstaller left the shell behind after the rollback" }
+          if (-not (Test-Path $marker)) { Fail "the silent uninstall deleted the person's store, which its default is to keep" }
+          Write-Host "upgraded, rolled back, and uninstalled with the store intact"
+
       - name: Keep the installed listing and the trace
         # Always, because a failed install is exactly when these two files are worth having.
         if: always()
@@ -648,6 +734,8 @@ jobs:
           path: |
             build/installer/Cadence-Setup-1.0.0.exe
             build/installer/Cadence-Setup-1.0.0.exe.sha256
+            build/installer/Cadence-Setup-1.0.1.exe
+            build/installer/Cadence-Setup-1.0.1.exe.sha256
             build/installer/bill-of-materials.txt
 
   app:
