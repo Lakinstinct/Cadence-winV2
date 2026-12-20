@@ -6,7 +6,9 @@ using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Windows.UI;
 
 namespace Cadence.UI.Screens.Log;
 
@@ -170,10 +172,16 @@ public sealed class LogView : UserControl
         Grid.SetColumn(dot, 0);
         row.Children.Add(dot);
 
+        // The title, and beside it the Mac's after-wrap-up mark: an entry logged after its day was wrapped is a fact about
+        // the entry, so it is printed rather than implied.
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S6, VerticalAlignment = VerticalAlignment.Center };
         var title = Text(CadenceType.Body, entry.Title, CadenceColor.Ink);
         title.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(title, 1);
-        row.Children.Add(title);
+        title.TextTrimming = TextTrimming.CharacterEllipsis;
+        line.Children.Add(title);
+        if (entry.AfterSeal) line.Children.Add(AfterWrapUp());
+        Grid.SetColumn(line, 1);
+        row.Children.Add(line);
 
         // The day and the time as the entry records them; an entry with no time shows only its day.
         var when = entry.OccurredAt is { } at
@@ -185,6 +193,26 @@ public sealed class LogView : UserControl
         row.Children.Add(stamp);
 
         return row;
+    }
+
+    /// <summary>
+    /// The Mac's after-wrap-up mark (LogParts.swift, AfterWrapUpMark): an 11/16 badge on the brand at 18 per cent, so the
+    /// mark reads as a note beside the title rather than as a warning about it.
+    /// </summary>
+    private static FrameworkElement AfterWrapUp()
+    {
+        var badge = CadenceTypeface.Current.Block(new TypeToken("list badge", Face.Text, 11, 16, 600, 0, "collected"), "After wrap-up");
+        badge.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink);
+        badge.VerticalAlignment = VerticalAlignment.Center;
+        var brand = CadenceTheme.Current.Brush(CadenceColor.Brand).Color;
+        return new Border
+        {
+            Background = new SolidColorBrush(Color.FromArgb(46, brand.R, brand.G, brand.B)),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(CadenceSpace.S6, 0, CadenceSpace.S6, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = badge,
+        };
     }
 
     /// <summary>The family's colour, from the six the design system defines plus presence's own.</summary>

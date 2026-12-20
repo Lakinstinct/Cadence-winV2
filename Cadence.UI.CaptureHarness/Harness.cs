@@ -147,6 +147,8 @@ internal static class Sheets
         // The Log narrowed by a chip and a search, and the Log with nothing matching: two different facts, two sentences.
         yield return new Sheet("log-filtered", Log(new LogFilterState("retry", Family.Delivery)), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("log-nothing-matches", Log(new LogFilterState("zzz")), CadenceColor.Canvas.Value(false), 2);
+        // An entry logged after its day was wrapped: the mark beside its title.
+        yield return new Sheet("log-after-wrap-up", Log(withLate: true), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("inbox-proposals", Inbox(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-general", Settings(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("insights-chapters", Insights(), CadenceColor.Canvas.Value(false), 2);
@@ -163,25 +165,33 @@ internal static class Sheets
     }
 
     /// <summary>The Log with a few entries, one per family so every colour is on the sheet.</summary>
-    private static FrameworkElement Log(LogFilterState? filter = null)
+    private static FrameworkElement Log(LogFilterState? filter = null, bool withLate = false)
     {
         var view = new LogView { Width = 720 };
         if (filter is not null) view.ApplyFilter(filter);
-        var entries = LogEntries();
+        var entries = LogEntries(withLate);
         view.Show(filter is { IsClear: false } ? entries.Where(e => Matches(e, filter)).ToList() : entries);
         return view;
     }
 
-    private static List<EntryDto> LogEntries()
+    private static List<EntryDto> LogEntries(bool withLate = false)
     {
         var day = new DateOnly(2026, 10, 30);
-        return
+        var entries = new List<EntryDto>
         [
             Entry("01JA0000000000000000000011", day, EntryKind.PrMerged, Family.Delivery, "Merged the retry budget for the capture path", new DateTimeOffset(2026, 10, 30, 14, 2, 0, TimeSpan.FromHours(5.5))),
             Entry("01JA0000000000000000000012", day, EntryKind.ReviewGiven, Family.Review, "Reviewed the ADR for the pipe", new DateTimeOffset(2026, 10, 30, 11, 40, 0, TimeSpan.FromHours(5.5))),
             Entry("01JA0000000000000000000013", day.AddDays(-1), EntryKind.IncidentHandled, Family.Ownership, "On call: paged twice, both resolved", null),
             Entry("01JA0000000000000000000014", day.AddDays(-1), EntryKind.GenaiSession, Family.Ai, "Claude Code session on the migration", new DateTimeOffset(2026, 10, 29, 16, 15, 0, TimeSpan.FromHours(5.5))),
         ];
+        if (withLate)
+        {
+            entries.Add(Entry(
+                "01JA0000000000000000000015", day, EntryKind.WorkDone, Family.Delivery,
+                "Wrote the migration note after wrapping the day up",
+                new DateTimeOffset(2026, 10, 30, 21, 5, 0, TimeSpan.FromHours(5.5)), afterSeal: true));
+        }
+        return entries;
     }
 
     /// <summary>
@@ -193,9 +203,10 @@ internal static class Sheets
         && (filter.Origin is not { } origin || entry.Origin == origin)
         && (filter.SearchText is not { } text || entry.Title.Contains(text, StringComparison.OrdinalIgnoreCase));
 
-    private static EntryDto Entry(string id, DateOnly day, EntryKind kind, Family family, string title, DateTimeOffset? at) =>
+    private static EntryDto Entry(
+        string id, DateOnly day, EntryKind kind, Family family, string title, DateTimeOffset? at, bool afterSeal = false) =>
         new(id, day, kind, family, title, at, null, 1, null, Array.Empty<LinkDto>(), Array.Empty<string>(),
-            Origin.SelfReported, null, null, EntryStatus.Accepted, false, false, ExportPolicy.TitlesAndKeys);
+            Origin.SelfReported, null, null, EntryStatus.Accepted, false, afterSeal, ExportPolicy.TitlesAndKeys);
 
     /// <summary>The Inbox with two proposals: what a collector saw, and why it thought it counted.</summary>
     private static FrameworkElement Inbox()
