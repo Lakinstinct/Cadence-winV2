@@ -31,9 +31,28 @@ public sealed class CadenceTheme
 
     public CadenceTheme()
     {
-        _settings.ColorValuesChanged += (_, _) => OnChanged();
-        _settings.AdvancedEffectsEnabledChanged += (_, _) => OnChanged();
-        _accessibility.HighContrastChanged += (_, _) => OnChanged();
+        // A subscription is best effort. AccessibilitySettings.HighContrastChanged throws COMException 0x80070490 ("Element
+        // not found") in a process that has no accessibility service — the capture harness is one — and the same call
+        // would throw in the app on a machine where that service is not running. A theme that cannot be told about a
+        // contrast change is still a theme; one that throws in its constructor takes the window with it.
+        TrySubscribe(() => _settings.ColorValuesChanged += (_, _) => OnChanged(), "colour values");
+        TrySubscribe(() => _settings.AdvancedEffectsEnabledChanged += (_, _) => OnChanged(), "effects");
+        TrySubscribe(() => _accessibility.HighContrastChanged += (_, _) => OnChanged(), "high contrast");
+    }
+
+    /// <summary>What could not be subscribed to, for the diagnostics report. Empty on a machine with every service.</summary>
+    public IReadOnlyList<string> Unavailable { get; } = [];
+
+    private void TrySubscribe(Action subscribe, string what)
+    {
+        try
+        {
+            subscribe();
+        }
+        catch (Exception failure) when (failure is System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            Unavailable.Add($"{what}: {failure.GetType().Name} 0x{failure.HResult:X}");
+        }
     }
 
     /// <summary>Raised when the system's theme, contrast or transparency setting changes.</summary>
@@ -45,7 +64,22 @@ public sealed class CadenceTheme
     public bool IncreaseContrast { get; private set; }
 
     /// <summary>True when the system asks for less transparency, which makes glass the opaque panel colour.</summary>
-    public bool ReduceTransparency => !_settings.AdvancedEffectsEnabled;
+    public bool ReduceTransparency
+    {
+        get
+        {
+            try
+            {
+                return !_settings.AdvancedEffectsEnabled;
+            }
+            catch (Exception failure) when (failure is System.Runtime.InteropServices.COMException or InvalidOperationException)
+            {
+                // Without the effects service the honest answer is "do not reduce": glass is the default, and a missing
+                // service is not the user asking for less of it.
+                return false;
+            }
+        }
+    }
 
     /// <summary>Reads the system settings again and tells everyone.</summary>
     public void Refresh()
@@ -54,7 +88,14 @@ public sealed class CadenceTheme
         // A dark theme's foreground is light. This is the one place the system's own colour decides anything, and only
         // which way round the palette goes.
         IsDark = foreground.R + foreground.G + foreground.B > 3 * 128;
-        IncreaseContrast = _accessibility.HighContrast;
+        try
+        {
+            IncreaseContrast = _accessibility.HighContrast;
+        }
+        catch (Exception failure) when (failure is System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            IncreaseContrast = false;
+        }
         _brushes.Clear();
         Changed?.Invoke(this, EventArgs.Empty);
     }
