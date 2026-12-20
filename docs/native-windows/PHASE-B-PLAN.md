@@ -47,6 +47,27 @@ Today first, because every other screen is reached from it and it carries the da
 - **B4 Insights** moves eleven rows to `BUILT_UNVERIFIED` (the nine chapters, the forming state and the table twin). The range
   switch stays `NOT_STARTED`: the page draws the range the core was asked for and has no control to ask for another.
 
+## B8's controls: what writes what
+
+The panes are read-only today. These are the controls that make their rows true, and the bridge field each one writes, so
+nothing is added that has nowhere to go. All of them go through `SetConfigAsync` with a `ConfigPatchDto`, which the core
+validates with the Mac's own `setting(_:to:)`, so a bad value is refused rather than written.
+
+| Pane | Control | Writes | Row |
+|---|---|---|---|
+| General | Day boundary hour and minute | `DayBoundaryHour`, `DayBoundaryMinute` | CORE-UI-123 |
+| General | Notification titles on or off | `NotificationTitles` | CORE-UI-123, CORE-UI-129 |
+| Reminders | A time chip per reminder, add and remove | `Reminders` | CORE-UI-124 |
+| Reminders | Wrap-up times | `WrapTimes` | CORE-UI-124 |
+| Capture | Sound level | `Sounds` | CORE-UI-125 |
+| Capture | Capture hotkey recorder | `HotkeyCapture` | CORE-UI-125, CORE-UI-133 |
+| Tickets | Key pattern, self-initiated pattern, title window | `Tickets` | CORE-UI-128 |
+| Sources | Approve, Run now | `ApproveCollectorAsync`, `RunCollectorAsync` | CORE-UI-126 |
+| Data | Back up now | `StoreFactsDto`'s backup call | CORE-UI-130 |
+
+Two of Settings' rows have nothing behind them yet and stay `NOT_STARTED` until they do: the source sheet's exact argv and
+env keys (CORE-UI-127) and the restore sheet's backup picker with confirmation (CORE-UI-131). Neither is a config write.
+
 ## The rules each slice keeps
 
 - The screen is added with the data it reads; no placeholder rows and no sample data outside the capture harness's
