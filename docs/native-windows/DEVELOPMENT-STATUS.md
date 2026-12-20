@@ -9,6 +9,9 @@ describes the tree on 19 December, before any code existed, and it is no longer 
   `CadenceIngest`, `tools`, `examples` and `integrations`; `Store/Schema.swift`, `Store/Schema.sql`,
   `Store/Migrations.swift`, `Sources/cadence/Output.swift` and `tools/verify_proof.py` are byte-identical to the
   Mac's. Last fully green CI run: 50611533576 on `bda5737`, seven jobs.
+- One tree. The interface's projects and the engine's are in this repository together, listed in
+  `Cadence.Windows.slnx`, and one CI job builds and tests every .NET project from one checkout. Nothing is fetched from
+  another branch any more. This is phase A of `PARITY-GAP-AUDIT.md`.
 - The interface does not exist yet. There are no screens, no tray, no panel and no first run on either branch.
   `docs/native-windows/PARITY-GAP-AUDIT.md` is the current measurement: 7 of the nineteen parity items done, 6 partial,
   6 missing, and every missing one is in the interface or the release.

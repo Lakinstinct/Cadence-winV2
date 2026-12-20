@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Not a real project: it exists only so `dotnet restore` pulls the Windows App SDK and the Windows SDK projection into
+    the package cache, where compile.sh finds the reference assemblies. Building Windows targets on a non-Windows host
+    needs EnableWindowsTargeting, and nothing is compiled here.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <UseWinUI>true</UseWinUI>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Default globbing is off, so the one file is named explicitly: a project with no compile items fails when the
+         Windows workflow builds every project it finds, which is exactly what happened once. -->
+    <Compile Include="Placeholder.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.7.250606001" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.1742" />
+  </ItemGroup>
+</Project>

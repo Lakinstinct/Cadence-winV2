@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The capture pipeline's non-UI half: PNG encoding and the check that a render is not blank. It is here rather than in
+    the harness so it can be tested on a machine without Windows, which is where this work is written.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Cadence.Capture</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The rasteriser reads the same mark model the on-screen view reads, so a tray icon cannot drift from the mark. -->
+    <ProjectReference Include="../Cadence.DesignSystem/Cadence.DesignSystem.csproj" />
+  </ItemGroup>
+</Project>

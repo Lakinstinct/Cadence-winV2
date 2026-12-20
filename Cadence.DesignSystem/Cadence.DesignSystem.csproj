@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Pure design system: tokens, colour maths and the menu-bar mark model, with no Windows dependency.
+    Everything here is a value, so it compiles and is tested on Linux in CI as well as on Windows.
+    The WinUI rendering lives in Cadence.UI (see Cadence.UI/DesignSystem).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The closed sets live in the contract, so the day states are defined once and both halves read the same ones. -->
+    <ProjectReference Include="../Cadence.Contracts/Cadence.Contracts.csproj" />
+  </ItemGroup>
+</Project>

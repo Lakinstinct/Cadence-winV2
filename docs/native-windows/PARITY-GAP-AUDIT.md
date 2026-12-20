@@ -65,12 +65,14 @@ release, none in the engine.
 
 ## Structural gaps the nineteen items do not name
 
-1. **The two halves have never been built together.** `ui` has the contracts and the design system, `core` has the
+1. **The two halves have never been built together.** *Closed in phase A: both halves are in one tree, one solution and
+   one CI job.* `ui` has the contracts and the design system, `core` has the
    engine and the bridge that serves those contracts. Neither branch references the other's projects, and `main` is
    empty. The CI's `portable` job does check out `Cadence.Contracts` from the `ui` branch beside the core's C# projects,
    so the contract compiles against the bridge in CI, but the two branches are not one tree and no branch produces the
    app.
-2. **The parity documents have forked.** `core` carries 154 UI rows and 214 component rows; `ui` carries 193 UI rows and
+2. **The parity documents have forked.** *Closed in phase A: one file each, merged row by row with a `source` column;
+   343 UI rows and 268 component rows.* `core` carries 154 UI rows and 214 component rows; `ui` carries 193 UI rows and
    54 component rows. Two different measurements of the same surface. They need to be one document before either can
    be trusted.
 3. **A stale status document.** `DEVELOPMENT-STATUS.md` describes the tree as it was on day one.

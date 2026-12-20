@@ -1,0 +1,92 @@
+using Cadence.DesignSystem.Colour;
+using Cadence.DesignSystem.Geometry;
+using Microsoft.UI;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
+using Windows.UI.ViewManagement;
+
+namespace Cadence.UI.DesignSystem;
+
+/// <summary>
+/// The tokens as brushes, one source for the whole interface. Every surface asks the theme rather than holding a colour,
+/// so a theme change is one notification and no view has a hard-coded value.
+///
+/// Two rules from the design govern it. Increase Contrast keeps the palette and thickens strokes, rather than letting a
+/// Windows contrast theme replace the colours (docs/native-windows/UI-RISKS.md, entry 8), so the app never uses the
+/// system's own brushes for its surfaces. And a colour world's dark value is the light one mixed toward black, which the
+/// tokens already carry.
+/// </summary>
+public sealed class CadenceTheme
+{
+    /// <summary>
+    /// The app's one theme. A single window means a single theme, and every component asks this rather than holding a
+    /// colour, so a system change reaches all of them through <see cref="Changed"/>.
+    /// </summary>
+    public static CadenceTheme Current { get; } = new();
+
+    private readonly UISettings _settings = new();
+    // High contrast is not on UISettings in the Windows App SDK; it is its own class, with its own change event.
+    private readonly AccessibilitySettings _accessibility = new();
+    private readonly Dictionary<string, SolidColorBrush> _brushes = new(StringComparer.Ordinal);
+
+    public CadenceTheme()
+    {
+        _settings.ColorValuesChanged += (_, _) => OnChanged();
+        _settings.AdvancedEffectsEnabledChanged += (_, _) => OnChanged();
+        _accessibility.HighContrastChanged += (_, _) => OnChanged();
+    }
+
+    /// <summary>Raised when the system's theme, contrast or transparency setting changes.</summary>
+    public event EventHandler? Changed;
+
+    public bool IsDark { get; private set; }
+
+    /// <summary>True under a Windows contrast theme. The palette stays; strokes thicken and hairlines strengthen.</summary>
+    public bool IncreaseContrast { get; private set; }
+
+    /// <summary>True when the system asks for less transparency, which makes glass the opaque panel colour.</summary>
+    public bool ReduceTransparency => !_settings.AdvancedEffectsEnabled;
+
+    /// <summary>Reads the system settings again and tells everyone.</summary>
+    public void Refresh()
+    {
+        var foreground = _settings.GetColorValue(UIColorType.Foreground);
+        // A dark theme's foreground is light. This is the one place the system's own colour decides anything, and only
+        // which way round the palette goes.
+        IsDark = foreground.R + foreground.G + foreground.B > 3 * 128;
+        IncreaseContrast = _accessibility.HighContrast;
+        _brushes.Clear();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // The system's own event: read the settings again, which is also what tells the views.
+    private void OnChanged() => Refresh();
+
+    /// <summary>The brush for a token, cached per theme so a screen with many rows shares one brush.</summary>
+    public SolidColorBrush Brush(ColorToken token)
+    {
+        var key = $"{token.Name}|{IsDark}|{IncreaseContrast}";
+        if (_brushes.TryGetValue(key, out var brush)) return brush;
+        brush = new SolidColorBrush(ToColour(token.Value(IsDark, IncreaseContrast)));
+        _brushes[key] = brush;
+        return brush;
+    }
+
+    /// <summary>The brush for a menu-bar hue on the bar it sits on.</summary>
+    public SolidColorBrush BarBrush(BarHue hue, Bar bar) => new(ToColour(hue.On(bar, IncreaseContrast)));
+
+    /// <summary>The brush for a colour world's part, in the theme the app is in.</summary>
+    public SolidColorBrush WorldBrush(ColorToken part) => Brush(part);
+
+    /// <summary>A token with its alpha replaced, for a tint over another surface.</summary>
+    public SolidColorBrush Tint(ColorToken token, double opacity)
+    {
+        var colour = token.Value(IsDark, IncreaseContrast);
+        return new SolidColorBrush(Windows.UI.Color.FromArgb((byte)Math.Round(Math.Clamp(opacity, 0, 1) * 255), colour.R, colour.G, colour.B));
+    }
+
+    public static Windows.UI.Color ToColour(Rgba rgba) => Windows.UI.Color.FromArgb(rgba.A, rgba.R, rgba.G, rgba.B);
+
+    /// <summary>The shadow a floating surface carries. Content never has one.</summary>
+    public static ShadowLayer FloatingShadow => ShadowLayer.Floating;
+}

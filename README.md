@@ -12,13 +12,17 @@ rather than to approximate it.
 
 ## What is in the tree
 
+One tree. The interface and the engine are in this repository together: the shell, the design system, the contracts, the
+bridge and the Swift core are built by one workflow from one checkout, with nothing fetched from another branch. The
+`.NET` projects are in `Cadence.Windows.slnx`; the Swift package is in `core/`.
+
 | Path | What it is |
 |---|---|
 | `Cadence.App` | The native shell: WinUI 3, no WebView and no browser control of any kind. |
 | `Cadence.CoreBridge` | `ICadenceBridge` over a named pipe, JSON-RPC 2.0, one object per line. |
 | `Cadence.Platform`, `Cadence.Security`, `Cadence.Diagnostics` | Folders and their access rule, the log, the crash report, settings, the single-instance guard, startup and hotkeys. |
 | `Cadence.Collectors`, `Cadence.Presence` | Collector approval, and the Windows idle clock. |
-| `Cadence.UI`, `Cadence.DesignSystem`, `Cadence.ViewModels` | The screens, the design system and the view models. The other half of this build owns these. |
+| `Cadence.UI`, `Cadence.DesignSystem`, `Cadence.Capture`, `Cadence.Preview`, `Cadence.UI.CaptureHarness` | The interface: the design system, the shared controls, the capture library that rasterises the mark, the preview host and the harness that captures it. All of it is in this tree. |
 | `core/` | The Swift core the app runs: the Mac's own `CadenceCore`, `CadenceIngest`, `CadenceLogic` and `CadenceMCP` and the `cadence` CLI, ported. |
 | `docs/native-windows/` | The plan, the parity inventories, the audits and the decisions, each with its evidence. |
 

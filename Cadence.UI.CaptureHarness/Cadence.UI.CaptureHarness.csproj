@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Draws every component to PNG so a phase can show what it drew rather than describe it, and fails loudly if a render
+    comes out blank. It runs on the windows-latest runner, which is the only machine with a Windows toolchain here.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <UseWinUI>true</UseWinUI>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Cadence.UI.CaptureHarness</RootNamespace>
+    <AssemblyName>Cadence.UI.CaptureHarness</AssemblyName>
+    <!-- One platform and one runtime, because an unpackaged WinUI app needs both and the runner is x64. -->
+    <Platforms>x64</Platforms>
+    <Platform>x64</Platform>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <!-- Carries the Windows App SDK runtime beside the executable, so the runner needs nothing installed. -->
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <WindowsPackageType>None</WindowsPackageType>
+    <EnableMsixTooling>false</EnableMsixTooling>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.7.250606001" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.1742" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cadence.UI/Cadence.UI.csproj" />
+    <ProjectReference Include="../Cadence.Capture/Cadence.Capture.csproj" />
+    <ProjectReference Include="../Cadence.DesignSystem/Cadence.DesignSystem.csproj" />
+  </ItemGroup>
+</Project>

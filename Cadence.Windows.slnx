@@ -2,14 +2,25 @@
   <Project Path="Cadence.App/Cadence.App.csproj">
     <Platform Project="x64" />
   </Project>
+  <Project Path="Cadence.Capture/Cadence.Capture.csproj" />
   <Project Path="Cadence.Collectors/Cadence.Collectors.csproj" />
   <Project Path="Cadence.Contracts/Cadence.Contracts.csproj" />
+  <Project Path="Cadence.Contracts.Tests/Cadence.Contracts.Tests.csproj" />
   <Project Path="Cadence.CoreBridge/Cadence.CoreBridge.csproj" />
+  <Project Path="Cadence.DesignSystem/Cadence.DesignSystem.csproj" />
+  <Project Path="Cadence.DesignSystem.Tests/Cadence.DesignSystem.Tests.csproj" />
   <Project Path="Cadence.Diagnostics/Cadence.Diagnostics.csproj" />
   <Project Path="Cadence.Platform/Cadence.Platform.csproj" />
   <Project Path="Cadence.Presence/Cadence.Presence.csproj" />
+  <Project Path="Cadence.Preview/Cadence.Preview.csproj" />
   <Project Path="Cadence.Security/Cadence.Security.csproj" />
   <Project Path="Cadence.Tests/Cadence.Tests.csproj" />
+  <Project Path="Cadence.UI/Cadence.UI.csproj">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="Cadence.UI.CaptureHarness/Cadence.UI.CaptureHarness.csproj">
+    <Platform Project="x64" />
+  </Project>
   <Project Path="Cadence.UITests/Cadence.UITests.csproj">
     <Platform Project="x64" />
   </Project>
