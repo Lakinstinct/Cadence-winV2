@@ -8,6 +8,7 @@ using Cadence.DesignSystem.Type;
 using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
 using Cadence.UI.Screens;
+using Cadence.UI.Screens.Log;
 using Cadence.UI.Screens.Today;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -139,7 +140,27 @@ internal static class Sheets
         yield return new Sheet("today-unplanned", TodayFor(Specimen(DayState.NothingLogged, [], 0)), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("today-day-off", TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("today-store-problem", TodayFor(Specimen(DayState.StoreProblem, [], 0)), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("log-entries", Log(), CadenceColor.Canvas.Value(false), 2);
     }
+
+    /// <summary>The Log with a few entries, one per family so every colour is on the sheet.</summary>
+    private static FrameworkElement Log()
+    {
+        var day = new DateOnly(2026, 10, 30);
+        var view = new LogView { Width = 720 };
+        view.Show(
+        [
+            Entry("01JA0000000000000000000011", day, EntryKind.PrMerged, Family.Delivery, "Merged the retry budget for the capture path", new DateTimeOffset(2026, 10, 30, 14, 2, 0, TimeSpan.FromHours(5.5))),
+            Entry("01JA0000000000000000000012", day, EntryKind.ReviewGiven, Family.Review, "Reviewed the ADR for the pipe", new DateTimeOffset(2026, 10, 30, 11, 40, 0, TimeSpan.FromHours(5.5))),
+            Entry("01JA0000000000000000000013", day.AddDays(-1), EntryKind.IncidentHandled, Family.Ownership, "On call: paged twice, both resolved", null),
+            Entry("01JA0000000000000000000014", day.AddDays(-1), EntryKind.GenaiSession, Family.Ai, "Claude Code session on the migration", new DateTimeOffset(2026, 10, 29, 16, 15, 0, TimeSpan.FromHours(5.5))),
+        ]);
+        return view;
+    }
+
+    private static EntryDto Entry(string id, DateOnly day, EntryKind kind, Family family, string title, DateTimeOffset? at) =>
+        new(id, day, kind, family, title, at, null, 1, null, Array.Empty<LinkDto>(), Array.Empty<string>(),
+            Origin.SelfReported, null, null, EntryStatus.Accepted, false, false, ExportPolicy.TitlesAndKeys);
 
     /// <summary>The window's frame with Today registered, which is the app's own shape.</summary>
     private static FrameworkElement Frame()

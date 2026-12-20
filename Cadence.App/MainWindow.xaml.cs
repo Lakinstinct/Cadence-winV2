@@ -1,4 +1,5 @@
 using Cadence.UI.Screens;
+using Cadence.UI.Screens.Log;
 using Cadence.UI.Screens.Today;
 using Microsoft.UI.Xaml;
 using Windows.ApplicationModel.DataTransfer;
@@ -23,7 +24,7 @@ public sealed partial class MainWindow : Window
         if (_shell.IsCoreRunning)
         {
             // The core answered, so the window is the app: the frame with the one section that exists, Today.
-            ShowToday();
+            ShowApp();
             return;
         }
 
@@ -37,10 +38,11 @@ public sealed partial class MainWindow : Window
     /// The frame, with Today in it. A section is registered here by the commit that builds it, so the toolbar never offers
     /// a place to go that leads nowhere.
     /// </summary>
-    private void ShowToday()
+    private void ShowApp()
     {
         var frame = new WindowFrame();
         frame.Register("Today", () => new TodaySection(_shell.Bridge));
+        frame.Register("Log", () => new LogSection(_shell.Bridge));
         frame.Open("Today");
         Content = frame;
     }
