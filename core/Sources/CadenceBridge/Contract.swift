@@ -273,6 +273,95 @@ public enum Contract {
         ]
     }
 
+    // MARK: - Privacy and proof coverage
+
+    /// `PrivacyFactsDto`, the core's half. What the app talks to is a fact the core holds: the collectors it is configured to
+    /// run and the executables they run. The rest is the shell's About pane, and whether the process is isolated is something
+    /// the shell measures about itself, not something the core can see.
+    public static func privacyFacts(collectors: [Config.Collector]) -> JSONValue {
+        let running = collectors.filter(\.enabled)
+        let sources: String =
+            running.isEmpty
+            ? String(localized: "No source is enabled.")
+            : running.map { collector in
+                let command = collector.command?.first ?? collector.builtin ?? ""
+                return command.isEmpty ? collector.name : "\(collector.name): \(command)"
+            }.joined(separator: ", ")
+        return [
+            "network_summary": .string(""),
+            "approved_sources_network": .string(sources),
+            "isolated": .bool(false),
+            "isolation_detail": .string(""),
+            "fonts": .string(""),
+        ]
+    }
+
+    /// `ProofCoverageDto`, the core's half: how many entries the range has, how each one would travel under its own export
+    /// policy, and which of its days are sealed. The preview rows are the proof reader's, which the shell ports.
+    public static func proofCoverage(
+        range: JSONValue, entries: Int, withTitles: Int, asDigests: Int, asHashes: Int, daysSealed: Int, daysOpen: Int
+    ) -> JSONValue {
+        [
+            "range": range,
+            "entries": .int(Int64(entries)),
+            "with_titles": .int(Int64(withTitles)),
+            "as_digests": .int(Int64(asDigests)),
+            "as_hashes": .int(Int64(asHashes)),
+            "days_sealed": .int(Int64(daysSealed)),
+            "days_open": .int(Int64(daysOpen)),
+            "preview": .array([]),
+        ]
+    }
+
+    // MARK: - The capture parser
+
+    /// `CaptureParseDto`. The chips are the core's own tokens (`ParsedCapture.tokens`, one per recognised piece of the line),
+    /// with the value the parser gave each one. Whether a chip is editable, what it draws beside itself and whether it counts
+    /// as a figure are the shell's capture bar, and the Mac detects no duplicates in the parser, so the offers are empty.
+    public static func captureParse(_ parsed: ParsedCapture, zone: TimeZone) -> JSONValue {
+        let chips: [JSONValue] = parsed.tokens.map { token in
+            [
+                "type": .string(Self.chipType(token.kind)),
+                "text": .string(token.text),
+                "value": .string(Self.chipValue(token, parsed: parsed, zone: zone)),
+                "editable": .bool(true),
+                "detail": .null,
+                "family": .null,
+                "is_figure": .bool(false),
+            ]
+        }
+        return ["chips": .array(chips), "duplicate_offers": .array([])]
+    }
+
+    /// The contract's chip type for one of the parser's tokens. They are the same eight, in the same order.
+    static func chipType(_ kind: CaptureToken.Kind) -> String {
+        switch kind {
+        case .kind: "kind"
+        case .ticket: "ticket"
+        case .link: "link"
+        case .time: "time"
+        case .day: "day"
+        case .duration: "duration"
+        case .count: "count"
+        case .tag: "tag"
+        }
+    }
+
+    /// What the parser made of that token: the ticket's key, the link's URL, the kind's name, the time, the day, the seconds,
+    /// the count, the tag. A token the parser kept but did not turn into a value keeps its own text.
+    static func chipValue(_ token: CaptureToken, parsed: ParsedCapture, zone: TimeZone) -> String {
+        switch token.kind {
+        case .kind: return parsed.kind.rawValue
+        case .ticket: return parsed.ticket?.key ?? token.text
+        case .link: return parsed.links.first { token.text.contains($0.url) || $0.url.contains(token.text) }?.url ?? token.text
+        case .time: return parsed.occurredAt.map { Timestamp.clockTime($0, in: zone) } ?? token.text
+        case .day: return parsed.day.description
+        case .duration: return parsed.durationS.map { String($0) } ?? token.text
+        case .count: return String(parsed.quantity)
+        case .tag: return token.text
+        }
+    }
+
     // MARK: - Summary, findings, insights, recaps
 
     /// `RangeDto`, echoed back as the shell sent it.

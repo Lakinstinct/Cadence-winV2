@@ -440,6 +440,51 @@ public struct CoreMethods: BridgeMethods {
                     "log_bytes": .int(logs),
                 ])
 
+            case "entry.parse":
+                let journal = try open()
+                guard let text = params["text"]?.stringValue, !text.isEmpty else {
+                    throw CadenceError.validation("entry.parse needs text")
+                }
+                let zone = TimeZone(identifier: journal.config.profile.timezone) ?? .current
+                let context = CaptureContext(
+                    now: clock.now(), zone: zone, boundary: journal.config.dayBoundary,
+                    classifier: try TicketClassifier(rules: journal.config.tickets))
+                return .result(Contract.captureParse(CaptureParser.parse(text, context: context), zone: zone))
+
+            case "privacy.facts":
+                let journal = try open()
+                return .result(Contract.privacyFacts(collectors: journal.config.collectors))
+
+            case "proof.coverage":
+                let journal = try open()
+                let range = try rangeParams(params)
+                let entries = try journal.query(
+                    EntryQuery(
+                        from: range.from, to: range.to, statuses: [.accepted], limit: EntryQuery.maxLimit)
+                ).entries
+                var titles = 0
+                var digests = 0
+                var hashes = 0
+                for entry in entries {
+                    switch entry.export {
+                    case .include: titles += 1
+                    case .digest: digests += 1
+                    case .exclude: hashes += 1
+                    }
+                }
+                var sealed = 0
+                var open = 0
+                var date = range.from
+                while date <= range.to {
+                    if try journal.dayView(date).day.sealedAt != nil { sealed += 1 } else { open += 1 }
+                    date = date.adding(days: 1)
+                }
+                return .result(
+                    Contract.proofCoverage(
+                        range: Contract.range(kind: range.kind, from: range.from, to: range.to, label: range.label),
+                        entries: entries.count, withTitles: titles, asDigests: digests, asHashes: hashes,
+                        daysSealed: sealed, daysOpen: open))
+
             // MARK: summary, findings, insights and recaps
 
             case "summary.get":
@@ -566,6 +611,15 @@ public struct CoreMethods: BridgeMethods {
                     seenWeeks.insert(week)
                 }
                 return .result(.array(files.map { Contract.backup($0, weekly: weekly[$0.url] ?? false) }))
+
+            case "backups.restore":
+                // The Mac has no restore: its own Settings sheet says so and never replaces the log, it only shows where the
+                // backups are (`Sources/CadenceUI/Settings/SettingsSheets.swift:91`). Overwriting a live store is the one
+                // thing this bridge will not invent, so the call refuses and says why instead of doing something the
+                // reference product deliberately does not do.
+                throw CadenceError.validation(
+                    "Restoring over the live log is not something this build does: the Mac has no restore either. "
+                        + "The backups are listed, and restoring one is a copy of the file with Cadence closed.")
 
             case "store.facts":
                 let journal = try open()
