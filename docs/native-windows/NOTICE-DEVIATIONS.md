@@ -24,6 +24,15 @@ different means is a deviation, and it is written down here or it does not exist
    WebView2 is used; `build/NoBrowserPayload.targets` drops it, and both a CI step and a UI test assert it is gone.
    Decision D-09.
 
+## One directory that is deliberately not here
+
+`docs/snapshots/` is not in this repository. It is 105 MB of PNG baselines (736 files) that the Mac repository uses for
+its visual comparison tests, and it is the other half of this build's material for Phase 4 and Phase 5. Committing it
+here would make every bundle over a hundred megabytes and every clone needlessly heavy, so it is taken from the Mac at
+the pinned commit when a visual comparison needs it: the CI core job already clones that repository at `b720f224`. Every
+other file in `docs/`, `tools/`, `integrations/` and `examples/` is here, byte for byte, because the Swift tests read
+them.
+
 ## Files that exist only here, and why
 
 | File | Why |
