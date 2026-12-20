@@ -475,6 +475,30 @@ jobs:
             if ($err.Result) { Write-Host $err.Result }
             return @{ code = $process.ExitCode; out = $out.Result; err = $err.Result }
           }
+          # The .NET host never wrote a trace, so the failure is native: Cadence.exe is stopped by the loader before any
+          # managed code runs. dumpbin, which ships with the Visual Studio toolchain already on this runner, lists what
+          # each binary imports; every name is then checked against the install folder and System32, and the ones in
+          # neither are the answer.
+          function Find-Dumpbin {
+            $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+            if (-not (Test-Path $vswhere)) { return $null }
+            $vs = & $vswhere -latest -products * -property installationPath
+            if (-not $vs) { return $null }
+            return Get-ChildItem (Join-Path $vs 'VC\Tools\MSVC') -Recurse -Filter dumpbin.exe -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1 -ExpandProperty FullName
+          }
+          function Missing-Imports($dumpbin, $file, $dir) {
+            $text = & $dumpbin /nologo /dependents $file 2>&1 | Out-String
+            $names = [regex]::Matches($text, '(?im)^\s+([A-Za-z0-9_.\-]+\.[Dd][Ll][Ll])\s*$') |
+              ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
+            $missing = @()
+            foreach ($name in $names) {
+              if (Test-Path (Join-Path $dir $name)) { continue }
+              if (Test-Path (Join-Path $env:SystemRoot "System32\$name")) { continue }
+              $missing += $name
+            }
+            return , $missing
+          }
           $installer = "build/installer/Cadence-Setup-1.0.0.exe"
           if (-not (Test-Path $installer)) { Fail "the build left no installer at $installer" }
           $dir = Join-Path $env:RUNNER_TEMP "cadence-installed"
@@ -491,6 +515,23 @@ jobs:
           # answered by it.
           $listing = Join-Path $env:RUNNER_TEMP "installed-files.txt"
           $files | ForEach-Object { $_.FullName.Substring($dir.Length + 1) } | Sort-Object | Set-Content -Path $listing -Encoding utf8
+          # What the binaries import and what is actually here, before anything is launched.
+          $importReport = @()
+          $dumpbin = Find-Dumpbin
+          if ($dumpbin) {
+            Write-Host "dumpbin: $dumpbin"
+            foreach ($binary in @('Cadence.exe', 'Microsoft.ui.xaml.dll', 'Microsoft.WindowsAppRuntime.dll',
+                'Microsoft.WindowsAppRuntime.Bootstrap.dll', 'CoreMessagingXP.dll')) {
+              if (-not (Test-Path (Join-Path $dir $binary))) { continue }
+              $missing = Missing-Imports $dumpbin (Join-Path $dir $binary) $dir
+              $line = if ($missing.Count -gt 0) { "$binary misses $($missing -join ', ')" } else { "$binary has every import" }
+              Write-Host "   $line"
+              $importReport += $line
+            }
+          } else {
+            Write-Host "::warning::dumpbin is not on this runner, so the imports were not checked"
+            $importReport += "dumpbin not found"
+          }
           # The shell's own startup chain, run for real, writing what it found: this is the launch half of the check.
           $report = Join-Path $env:RUNNER_TEMP "installed-diagnostics.txt"
           $env:CADENCE_HOME = Join-Path $env:RUNNER_TEMP "cadence-installed-home"
@@ -526,8 +567,8 @@ jobs:
             Write-Host "--- what Windows recorded about the process ---"
             Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-10) } -MaxEvents 8 -ErrorAction SilentlyContinue |
               ForEach-Object { Write-Host "[$($_.ProviderName)] $($_.Message -replace "`r?`n", ' ')" }
-            Fail ("the installed shell's diagnostics exited {0} (0x{1:X8}); {2} files; {3}; stderr: {4}; present: {5}; host: {6}" -f
-              $result.code, $result.code, $files.Count, ($present -join ' '), (Clean $result.err), $there, (Clean $traceTail))
+            Fail ("the installed shell's diagnostics exited {0} (0x{1:X8}); imports: {2}; stderr: {3}; host: {4}" -f
+              $result.code, $result.code, (Clean ($importReport -join ' | ')), (Clean $result.err), (Clean $traceTail))
           }
           if (-not (Test-Path $report)) { Fail "the installed shell did not write its diagnostics" }
           Get-Content $report | Select-Object -First 12
