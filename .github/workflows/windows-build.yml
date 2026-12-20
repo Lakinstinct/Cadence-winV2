@@ -14,6 +14,12 @@ on:
 permissions:
   contents: read
 
+# One run per branch. A push that lands while an older run is still going cancels that older run, so a branch's newest
+# head is the only one that finishes and the queue does not fill with runs whose result is already superseded.
+concurrency:
+  group: cadence-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   solution:
     name: The whole solution, built and tested as one tree
@@ -65,14 +71,23 @@ jobs:
         # the harness was only built, never run, so "the capture proves it draws" was a claim about a binary nobody ran.
         shell: bash
         run: |
-          out=$(dotnet run --project Cadence.UI.CaptureHarness/Cadence.UI.CaptureHarness.csproj -c Release -p:Platform=x64 -- --capture captures 2>&1) || {
+          # Any non-zero exit fails the step, whether or not the output uses one of the words below. An unhandled
+          # exception is what made this necessary: it prints a stack trace with none of FAILED, blank or error in it, so
+          # the run said only "Process completed with exit code 1." and the cause had to be read out of the log by hand.
+          status=0
+          out=$(dotnet run --project Cadence.UI.CaptureHarness/Cadence.UI.CaptureHarness.csproj -c Release -p:Platform=x64 -- --capture captures 2>&1) || status=$?
+          if [ "$status" -ne 0 ]; then
             echo "$out" | tail -60
-            echo "$out" | grep -E '(FAILED|blank|error)' | head -10 | while IFS= read -r line; do
+            echo "$out" | grep -E '(FAILED|blank|error|Exception)' | head -10 | while IFS= read -r line; do
               safe=$(printf '%s' "$line" | sed 's/%/%25/g')
               echo "::error title=A capture failed::$safe"
             done
+            echo "$out" | tail -10 | while IFS= read -r line; do
+              safe=$(printf '%s' "$line" | sed 's/%/%25/g')
+              echo "::error title=The last lines before the capture run failed::$safe"
+            done
             exit 1
-          }
+          fi
           echo "$out" | tail -20
       - name: Keep the captures
         if: always()
