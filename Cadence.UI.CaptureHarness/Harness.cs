@@ -147,6 +147,16 @@ internal static class Sheets
         yield return new Sheet("inbox-proposals", Inbox(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-general", Settings(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("insights-chapters", Insights(), CadenceColor.Canvas.Value(false), 2);
+        // One sheet per picture, so each chart can be judged on its own and its parity row can move by itself.
+        yield return new Sheet("insights-plan-weeks", Insights(ChartKind.PlanWeeks), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-streak-road", Insights(ChartKind.StreakRoad), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-consistency-calendar", Insights(ChartKind.ConsistencyCalendar), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-split-bar", Insights(ChartKind.SplitBar), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-week-bars", Insights(ChartKind.WeekBars), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-strata", Insights(ChartKind.Strata), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-slip-reasons", Insights(ChartKind.SlipReasons), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-day-shape", Insights(ChartKind.DayShape), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-count-tiles", Insights(ChartKind.CountTiles), CadenceColor.Canvas.Value(false), 2);
     }
 
     /// <summary>The Log with a few entries, one per family so every colour is on the sheet.</summary>
@@ -206,12 +216,16 @@ internal static class Sheets
     /// Insights with all nine chapters and all nine pictures. The figures are the Mac's own specimen shapes, not a
     /// production read: the harness exists to prove every shape renders, and the capture names each one.
     /// </summary>
-    private static FrameworkElement Insights()
+    /// <summary>
+    /// The chapters, or only the one whose picture is `only`. One sheet per picture is what lets a row in UI-PARITY move on
+    /// its own: a sheet of nine proves they all render, and cannot be looked at closely enough to judge one of them.
+    /// </summary>
+    private static FrameworkElement Insights(ChartKind? only = null)
     {
         var day = new DateOnly(2026, 10, 30);
         var range = new RangeDto(RangeKind.Cycle, day.AddDays(-90), day, "1 Aug to 30 Oct");
         var view = new InsightsView { Width = 720 };
-        view.Show(new InsightsDto(range,
+        var chapters = new List<InsightsChapterDto>
         [
             Chapter(InsightsChapter.Plan, "Plan", "84", "%", "You finished 21 of the 25 tasks you planned.",
                 "Same point last month: 79%", ChartKind.PlanWeeks, WeekBars(100, true), [["Week", "Done", "Share"], ["W42", "5 of 6", "83%"], ["W43", "6 of 6", "100%"], ["W44", "4 of 6", "67%"], ["W45", "6 of 7", "86%"]], "up"),
@@ -231,7 +245,8 @@ internal static class Sheets
                 "From workdays only, so days off never move it.", ChartKind.DayShape, DayShape(), [["Day", "Usual start", "Usual end"], ["Mon", "09:40", "18:10"]]),
             Chapter(InsightsChapter.Ai, "AI", "19", null, "Claude Code sessions, on 12 of 20 workdays.",
                 "7 of your 23 merged PRs were AI-assisted.", ChartKind.CountTiles, Tiles(), [["Count", "Value"], ["Claude Code sessions", "19"]]),
-        ], false));
+        ];
+        view.Show(new InsightsDto(range, only is { } kind ? chapters.Where(c => c.Chart == kind).ToList() : chapters, false));
         return view;
     }
 

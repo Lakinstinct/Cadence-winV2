@@ -38,7 +38,10 @@ Today first, because every other screen is reached from it and it carries the da
 
 - The screen is added with the data it reads; no placeholder rows and no sample data outside the capture harness's
   specimens.
-- A parity row in `UI-PARITY.csv` moves from `NOT_STARTED` only when the capture for it exists.
+- A parity row in `UI-PARITY.csv` has three states: `NOT_STARTED` (no code draws it), `BUILT_UNVERIFIED` (code draws it and
+  nobody has looked at its capture) and `DONE` (its own capture exists and has been looked at). A row moves to `DONE` only on
+  its own capture: a sheet holding nine charts never moves nine rows, because a sheet that proves they all render cannot be
+  looked at closely enough to judge one of them.
 - Where the Mac computes something in `CadenceUI` that the bridge does not answer, the row says so in
   `NOTICE-DEVIATIONS.md` and the field stays empty rather than being invented — the same rule phase A's bridge follows.
 - Each slice ends with a run id, and the run is the evidence, not this document.
