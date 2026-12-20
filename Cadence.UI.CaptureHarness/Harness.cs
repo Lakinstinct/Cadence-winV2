@@ -185,7 +185,7 @@ internal static class Sheets
     private static List<EntryDto> LogEntries(bool withLate = false)
     {
         var day = new DateOnly(2026, 10, 30);
-        var entries = new List<EntryDto>
+        List<EntryDto> entries =
         [
             Entry("01JA0000000000000000000011", day, EntryKind.PrMerged, Family.Delivery, "Merged the retry budget for the capture path", new DateTimeOffset(2026, 10, 30, 14, 2, 0, TimeSpan.FromHours(5.5))),
             Entry("01JA0000000000000000000012", day, EntryKind.ReviewGiven, Family.Review, "Reviewed the ADR for the pipe", new DateTimeOffset(2026, 10, 30, 11, 40, 0, TimeSpan.FromHours(5.5))),
