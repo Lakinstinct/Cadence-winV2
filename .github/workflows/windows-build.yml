@@ -417,6 +417,13 @@ jobs:
             Write-Host "::error title=The installer did not build::exit $status; $tail"
             exit 1
           }
+          # What the installer was given to pack, so the installed count can be compared against it.
+          $published = "build/installer/app"
+          if (Test-Path $published) {
+            Write-Host "the published shell is $((Get-ChildItem $published -Recurse -File).Count) files"
+            Write-Host "   with hostfxr: $(Test-Path (Join-Path $published 'hostfxr.dll')), Windows App SDK runtime: $(Test-Path (Join-Path $published 'Microsoft.WindowsAppRuntime.dll'))"
+          }
+          Get-Item build/installer/Cadence-Setup-1.0.0.exe | ForEach-Object { Write-Host "the installer is $([math]::Round($_.Length / 1MB, 1)) MB" }
       - name: Install it, launch it, remove it
         shell: pwsh
         # Every wait is bounded and every check says why it failed in an annotation, for the same reason as the build step
@@ -439,10 +446,11 @@ jobs:
               Write-Host "--- no install trace at $trace ---"
             }
           }
-          function Run-Bounded($file, $arguments, $seconds, $what) {
+          function Run-Bounded($file, $arguments, $seconds, $what, $workingDirectory = $null) {
             $start = [Diagnostics.ProcessStartInfo]::new($file)
             foreach ($argument in $arguments) { $start.ArgumentList.Add($argument) }
             $start.UseShellExecute = $false
+            if ($workingDirectory) { $start.WorkingDirectory = $workingDirectory }
             $start.RedirectStandardOutput = $true
             $start.RedirectStandardError = $true
             $process = [Diagnostics.Process]::Start($start)
@@ -472,8 +480,16 @@ jobs:
           # The shell's own startup chain, run for real, writing what it found: this is the launch half of the check.
           $report = Join-Path $env:RUNNER_TEMP "installed-diagnostics.txt"
           $env:CADENCE_HOME = Join-Path $env:RUNNER_TEMP "cadence-installed-home"
-          $code = Run-Bounded $exe @('--diagnostics', $report) 300 "the installed shell's diagnostics"
-          if ($code -ne 0) { Fail "the installed shell's diagnostics exited $code" }
+          $code = Run-Bounded $exe @('--diagnostics', $report) 300 "the installed shell's diagnostics" $dir
+          if ($code -ne 0) {
+            # 0xC0000135 is STATUS_DLL_NOT_FOUND: the app started and could not load something it needs. The count and the
+            # names say whether the install copied a whole self-contained publish or only part of one.
+            $files = @(Get-ChildItem $dir -Recurse -File)
+            $needed = @('hostfxr.dll', 'coreclr.dll', 'Microsoft.WindowsAppRuntime.dll', 'Microsoft.ui.xaml.dll', 'Cadence.dll') |
+              ForEach-Object { "$_=$(Test-Path (Join-Path $dir $_))" }
+            $first = ($files | Select-Object -First 30 | ForEach-Object { $_.Name }) -join ', '
+            Fail ("the installed shell's diagnostics exited $code (0x{0:X8}); {1} files installed; {2}; first: {3}" -f $code, $files.Count, ($needed -join ' '), $first)
+          }
           if (-not (Test-Path $report)) { Fail "the installed shell did not write its diagnostics" }
           Get-Content $report | Select-Object -First 12
           # And remove it, keeping the data by answering the way the silent default does.
