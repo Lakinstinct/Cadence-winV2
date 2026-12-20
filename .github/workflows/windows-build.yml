@@ -332,11 +332,20 @@ jobs:
             echo "::error title=The bridge answered without a day::$(echo "$answer" | head -c 300)"
             exit 1
           }
+      - name: Record the toolchain that built the core
+        # The installer job has no Swift toolchain, and must not install one for a version string. The version worth
+        # recording is the one that built this binary, so it is written beside the binary and travels with it.
+        shell: bash
+        run: |
+          swift --version > core/.build/release/swift-version.txt 2>&1
+          cat core/.build/release/swift-version.txt
       - name: Keep the core's binary for the installer
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: cadence-core-windows
-          path: core/.build/release/cadence.exe
+          path: |
+            core/.build/release/cadence.exe
+            core/.build/release/swift-version.txt
           if-no-files-found: error
       - name: The bridge harness on Windows
         # The same checks the Linux job runs, on the platform the shell actually calls. It is a package target, so SwiftPM

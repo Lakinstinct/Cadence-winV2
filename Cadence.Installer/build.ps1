@@ -54,9 +54,22 @@ $resolved = Join-Path $root "core/Package.resolved"
 if (Test-Path $resolved) { Get-Content $resolved | Out-File -FilePath $bom -Encoding utf8 -Append }
 "" | Out-File -FilePath $bom -Encoding utf8 -Append
 "## Toolchains" | Out-File -FilePath $bom -Encoding utf8 -Append
-(swift --version 2>&1) | Out-File -FilePath $bom -Encoding utf8 -Append
+# The Swift version that matters is the one that built this core, so it travels beside the core's binary rather than being
+# asked of whatever happens to be on this machine: the installer job has no Swift toolchain, and should not grow one for a
+# version string. The core's CI job writes that file next to cadence.exe and keeps both as one artifact.
+$swiftVersionFile = Join-Path (Split-Path -Parent $core.Path) "swift-version.txt"
+if (Test-Path $swiftVersionFile) {
+    Get-Content $swiftVersionFile | Out-File -FilePath $bom -Encoding utf8 -Append
+} elseif (Get-Command swift -ErrorAction SilentlyContinue) {
+    (swift --version 2>&1) | Out-File -FilePath $bom -Encoding utf8 -Append
+} else {
+    "swift: not recorded (no swift-version.txt beside the core, and no swift on this machine)" |
+        Out-File -FilePath $bom -Encoding utf8 -Append
+}
 (dotnet --version 2>&1) | Out-File -FilePath $bom -Encoding utf8 -Append
 Copy-Item $bom (Join-Path $app "bill-of-materials.txt") -Force
+Write-Host "== the bill of materials ends with the toolchains, and says so in the log:"
+Get-Content $bom -Tail 6 | ForEach-Object { Write-Host "   $_" }
 
 Write-Host "== NSIS"
 $makensis = (Get-Command makensis -ErrorAction SilentlyContinue)
