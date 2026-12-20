@@ -178,19 +178,33 @@ enum AccessControl {
         return (lines[lines.count - 2], lines[lines.count - 1])
     }
 
-    /// Reads who owns `fileName` from `dir /q` output: the line that ends with the file name carries the owner as
-    /// `DOMAIN\\name`. Yours when that line names the current account (`domain\\user`, case-insensitively) or
-    /// BUILTIN\\Administrators; not yours when it names any other account; nil when there is no such line or no
-    /// account on it.
+    /// Reads who owns `fileName` from `dir /q` output: the line that ends with the file name carries the owner before it
+    /// as `DOMAIN\\name`. Yours when that name is the current account (`domain\\user`, case-insensitively, whole or cut off
+    /// at the column) or BUILTIN\\Administrators; not yours when it names any other account; nil when there is no such
+    /// line or no account on it.
+    ///
+    /// No space is required in front of the name. cmd gives the owner a fixed-width column, and an owner longer than the
+    /// column runs straight into the file name: on the CI runner a file's row reads
+    /// `12/20/2026 01:25 PM 2 runnervm4wwbs\u{5c}runneradmf.json`, the owner cut off and welded to the name.
     static func ownerFromDirLine(_ text: String, fileName: String, domain: String, user: String) -> Bool? {
         let lines = text.split(whereSeparator: { $0 == "\n" || $0 == "\r" || $0 == "\r\n" }).map { String($0) }
         let wanted = fileName.lowercased()
-        guard let line = lines.first(where: { $0.lowercased().hasSuffix(" " + wanted) }) else { return nil }
-        let lower = line.lowercased()
+        guard let line = lines.first(where: { $0.lowercased().hasSuffix(wanted) }) else { return nil }
+        let before = String(line.dropLast(fileName.count))
+        let owner = before.split(whereSeparator: { $0 == " " || $0 == "\t" }).last.map(String.init) ?? ""
+        let lower = owner.lowercased()
+        guard !lower.isEmpty else { return nil }
         let me = (domain.isEmpty ? user : domain + "\\" + user).lowercased()
-        if !user.isEmpty && lower.contains(me) { return true }
-        if lower.contains("builtin\\administrators") { return true }
-        return line.contains("\\") ? false : nil
+        if !user.isEmpty {
+            if lower == me || lower.hasSuffix(me) { return true }
+            // A long owner is cut off at the column, so what is left is a prefix of the account rather than all of it.
+            // Eight characters is the floor: a shorter prefix would match almost any account.
+            if lower.count >= 8, me.hasPrefix(lower) { return true }
+        }
+        let admin = "builtin\\administrators"
+        if lower.hasSuffix(admin) { return true }
+        if lower.count >= 8, admin.hasPrefix(lower) { return true }
+        return lower.contains("\\") ? false : nil
     }
 
     /// True when `owner` is the current account, or the Administrators group (files made by an elevated account are

@@ -81,6 +81,29 @@ import Testing
         #expect(AccessControl.ownerFromDirLine(out, fileName: "g.json", domain: "RUNNERVM", user: "runneradmin") == nil)
     }
 
+    /// The welded row this runner actually prints, taken verbatim from the probe in run 50628735229: the owner is longer
+    /// than cmd's owner column, so it is cut off and runs straight into the file name with no space between them.
+    @Test func theOwnerIsReadFromAWeldedRow() {
+        let out = " Volume in drive C is Windows\r\n Volume Serial Number is A0A9-C312\r\n\r\n"
+            + " Directory of C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\own-47E297AD\r\n\r\n"
+            + "12/20/2026 01:25 PM runnervm4wwbs\\runneradm.\r\n"
+            + "12/20/2026 01:25 PM BUILTIN\\Administrators ..\r\n"
+            + "12/20/2026 01:25 PM 2 runnervm4wwbs\\runneradmf.json\r\n"
+            + " 1 File(s) 2 bytes\r\n 2 Dir(s) 77,056,606,208 bytes free\r\n"
+        // The file's own row: owner cut off at "runneradm" and welded to the name.
+        #expect(AccessControl.ownerFromDirLine(out, fileName: "f.json", domain: "runnervm4wwbs", user: "runneradmin") == true)
+        // A row where the owner fits the column and keeps its space.
+        let spaced = "12/20/2026 01:25 PM 2 RUNNERVM\\runneradmin     f.json\r\n"
+        #expect(AccessControl.ownerFromDirLine(spaced, fileName: "f.json", domain: "RUNNERVM", user: "runneradmin") == true)
+        // Somebody else's file, welded the same way.
+        let other = "12/20/2026 01:25 PM 2 CONTOSO\\someoneelsef.json\r\n"
+        #expect(AccessControl.ownerFromDirLine(other, fileName: "f.json", domain: "runnervm4wwbs", user: "runneradmin") == false)
+        // The dot rows are read the same way, and one of them is owned by the user and one by Administrators.
+        #expect(AccessControl.ownerFromDirLine(out, fileName: "..", domain: "runnervm4wwbs", user: "runneradmin") == true)
+        // A name that is not in the listing is unknown, not "not yours".
+        #expect(AccessControl.ownerFromDirLine(out, fileName: "g.json", domain: "runnervm4wwbs", user: "runneradmin") == nil)
+    }
+
     @Test func ownerAndUserAreReadFromTwoLinesAndCompared() {
         let two = AccessControl.ownerAndUser(from: "BUILTIN\\Administrators\r\nRUNNER\\runneradmin\r\n")
         #expect(two?.owner == "BUILTIN\\Administrators" && two?.user == "RUNNER\\runneradmin")
