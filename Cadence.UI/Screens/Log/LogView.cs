@@ -39,16 +39,28 @@ public sealed class LogView : UserControl
         _clear = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Clear filters", Visibility = Visibility.Collapsed };
         _clear.Click += (_, _) => ApplyFilter(new LogFilterState(), notify: true);
 
-        _column.Children.Add(FilterBar());
+        // The bar stays put and the list scrolls under it, which is the Mac's own arrangement: its search field sits in the
+        // section head and its filters above the ScrollView, not inside it. A search field that scrolls away is a control
+        // you cannot reach while reading the thing you searched.
         _column.Children.Add(_count);
         _column.Children.Add(_rows);
-        Content = new ScrollViewer
+        var scroller = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Content = _column,
-            Padding = new Thickness(CadenceSpace.WindowContent),
+            Padding = new Thickness(CadenceSpace.WindowContent, 0, CadenceSpace.WindowContent, CadenceSpace.WindowContent),
         };
+
+        var root = new Grid();
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        var bar = FilterBar();
+        bar.Margin = new Thickness(CadenceSpace.WindowContent, CadenceSpace.WindowContent, CadenceSpace.WindowContent, CadenceSpace.S12);
+        root.Children.Add(bar);
+        Grid.SetRow(scroller, 1);
+        root.Children.Add(scroller);
+        Content = root;
     }
 
     /// <summary>The filter the list is showing, and the one the core was asked about.</summary>
@@ -90,7 +102,7 @@ public sealed class LogView : UserControl
     /// The search field, the two chip rows and Clear. A chip row picks one value or none: pressing the one that is on turns
     /// it off, which is the Mac's own behaviour.
     /// </summary>
-    private UIElement FilterBar()
+    private FrameworkElement FilterBar()
     {
         var bar = new StackPanel { Spacing = CadenceSpace.S8 };
         _search.TextChanged += (_, _) =>
