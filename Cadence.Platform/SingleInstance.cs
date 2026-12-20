@@ -11,6 +11,7 @@ public sealed class SingleInstance : IDisposable
     private readonly FileStream? _lock;
     private readonly EventWaitHandle? _activation;
     private readonly CancellationTokenSource? _watcher;
+    private Thread? _watcherThread;
     private bool _disposed;
 
     private SingleInstance(string lockPath, FileStream? held, EventWaitHandle? activation, CancellationTokenSource? watcher)
@@ -70,12 +71,23 @@ public sealed class SingleInstance : IDisposable
             {
                 while (!token.IsCancellationRequested)
                 {
-                    if (!handle.WaitOne(250)) continue;
+                    // The wait is what throws when Dispose has closed the handle under this thread, so the loop treats
+                    // that as its own cancellation rather than letting it escape: an exception on a background thread
+                    // takes the whole process down, and in the tests it took the test host with it.
+                    try
+                    {
+                        if (!handle.WaitOne(250)) continue;
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                        return;
+                    }
                     if (token.IsCancellationRequested) return;
                     instance.ActivationRequested?.Invoke();
                 }
             })
             { IsBackground = true, Name = "cadence-activation" };
+            instance._watcherThread = thread;
             thread.Start();
         }
         return instance;
@@ -119,8 +131,15 @@ public sealed class SingleInstance : IDisposable
         if (_disposed) return;
         _disposed = true;
         _watcher?.Cancel();
-        _watcher?.Dispose();
+        // The watcher is joined before its handle is closed. Disposing the handle first left the thread inside WaitOne on
+        // a closed SafeWaitHandle, which throws ObjectDisposedException on a background thread; that is not catchable by
+        // the test that disposed the instance, so the host died with fifteen tests passed and none failed.
+        // The join is bounded: a thread that does not leave its wait is still safe, because the loop above treats a closed
+        // handle as its own exit rather than throwing.
+        var thread = _watcherThread;
+        if (thread is not null && thread != Thread.CurrentThread) thread.Join(TimeSpan.FromSeconds(1));
         _activation?.Dispose();
         _lock?.Dispose();
+        _watcher?.Dispose();
     }
 }

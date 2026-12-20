@@ -397,20 +397,28 @@ extension Journal {
         let onCallDays = entriesKnown
             ? dayRows.filter { $0.value.bool("on_call") }.keys.compactMap { LocalDate($0) }.sorted() : []
         var weeks: [WeekPlan] = []
+        // One pass over the counted tasks, each date parsed once: the week walk below used to filter and re-parse the
+        // whole list for every week of a year-long range.
         let doneIDs = Set(done.compactMap { $0.text("id") })
+        var byWeek: [LocalDate: (done: Int, total: Int)] = [:]
+        for row in counted {
+            guard let day = row.text("day").flatMap({ LocalDate($0) }) else { continue }
+            let monday = Findings.monday(of: day)
+            var week = byWeek[monday] ?? (done: 0, total: 0)
+            week.total += 1
+            if doneIDs.contains(row.text("id") ?? "") { week.done += 1 }
+            byWeek[monday] = week
+        }
         var monday = Findings.monday(of: from)
         while monday <= to {
-            let sunday = monday.adding(days: 6)
-            let inWeek = counted.filter { row in
-                guard let day = row.text("day").flatMap({ LocalDate($0) }) else { return false }
-                return day >= monday && day <= sunday
-            }
-            let doneInWeek = inWeek.filter { doneIDs.contains($0.text("id") ?? "") }.count
-            weeks.append(WeekPlan(monday: monday, done: doneInWeek, total: inWeek.count))
+            let week = byWeek[monday] ?? (done: 0, total: 0)
+            weeks.append(WeekPlan(monday: monday, done: week.done, total: week.total))
             monday = monday.adding(days: 7)
         }
 
-        let streak = try self.streak(asOf: min(to, today()))
+        // The declarations and the ledger's first day are already in hand here: passing them on keeps one Insights read
+        // from scanning and decoding every day.declared event a second time.
+        let streak = try self.streak(asOf: min(to, today()), declared: declared, first: ledgerStart)
         return Summary(
             label: label ?? "\(from)..\(to)", from: from, to: to, zone: zone.identifier, workdays: workdays,
             sealedWorkdays: countable.isEmpty ? nil : sealed, countedWorkdays: countable.count,

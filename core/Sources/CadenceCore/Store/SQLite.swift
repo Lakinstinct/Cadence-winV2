@@ -105,20 +105,37 @@ public final class SQLiteDatabase {
             target = "file:\(escaped)?immutable=1"
             flags |= SQLITE_OPEN_URI
         }
+        // A read-write open can come back read-only instead of failing: every SQLite VFS falls back to a read-only
+        // handle when the file cannot be opened for writing at that instant (a sharing conflict on Windows, an ACL being
+        // replaced, a lock another process holds). The handle then opens cleanly and the first write fails with
+        // "attempt to write a readonly database", which names neither the cause nor the open that caused it. So the
+        // request is checked rather than assumed: a read-write open that is read-only is closed and retried, and one
+        // that stays read-only says so here, with the path.
         var db: OpaquePointer?
-        let rc = sqlite3_open_v2(target, &db, flags, nil)
-        guard rc == SQLITE_OK, let db else {
+        var rc: Int32 = SQLITE_OK
+        var attempts = 0
+        while true {
+            attempts += 1
+            db = nil
+            rc = sqlite3_open_v2(target, &db, flags, nil)
+            if rc == SQLITE_OK, let opened = db, readOnly || sqlite3_db_readonly(opened, "main") == 0 {
+                handle = opened
+                break
+            }
             let message = db.map { String(cString: sqlite3_errmsg($0)) } ?? "cannot open database"
-            sqlite3_close(db)
-            #if os(Windows)
+            if let opened = db { sqlite3_close_v2(opened) }
+            db = nil
+            if attempts >= 5 {
                 let folder = URL(fileURLWithPath: path).deletingLastPathComponent().path
                 let folderExists = FileManager.default.fileExists(atPath: folder)
-                throw SQLiteError(code: rc, message: "\(message) (path \(path), folder exists: \(folderExists))")
-            #else
-                throw SQLiteError(code: rc, message: message)
-            #endif
+                throw SQLiteError(
+                    code: rc == SQLITE_OK ? SQLITE_READONLY : rc,
+                    message: "\(message) (path \(path), folder exists: \(folderExists), "
+                        + (rc == SQLITE_OK ? "opened read-only \(attempts) times on a read-write request" : "open attempts: \(attempts)") + ")")
+            }
+            Thread.sleep(forTimeInterval: 0.02 * Double(attempts))
         }
-        handle = db
+        guard let db = handle else { throw SQLiteError(code: rc, message: "the database did not open") }
         sqlite3_extended_result_codes(db, 0)
         sqlite3_busy_timeout(db, busyTimeoutMilliseconds)
         try execute("PRAGMA foreign_keys = ON")

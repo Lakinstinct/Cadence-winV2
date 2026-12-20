@@ -230,6 +230,12 @@ extension Journal {
     /// events instead (`sealInForce`), so one sealed on the 1st and sealed again on the 20th still counts as of the
     /// 5th, and one reopened on the 8th reads as open from then until it is sealed again.
     public func streak(asOf: LocalDate? = nil) throws(CadenceError) -> Streak {
+        try streak(asOf: asOf, declared: nil, first: nil)
+    }
+
+    /// The same walk with the declarations and the ledger's first day already in hand. `summary` reads both for its own
+    /// figures, and reading them again here made one Insights read scan and decode every `day.declared` twice.
+    func streak(asOf: LocalDate?, declared known: [LocalDate: DayKind]?, first knownFirst: LocalDate?) throws(CadenceError) -> Streak {
         let today = self.today()
         let asOf = asOf ?? today
         guard asOf <= today else { throw .validation("date: \(asOf) is in the future") }
@@ -238,7 +244,8 @@ extension Journal {
             asOf == today
             ? clock.now() : Timestamp.resolve(asOf.adding(days: 1), hour: 0, minute: 0, in: zone).addingTimeInterval(-0.001)
         // The walk starts on the day the ledger began, as summary and proof do; earlier days never count.
-        guard let first = try ledgerStart() else { return Streak() }
+        let first: LocalDate
+        if let knownFirst { first = knownFirst } else if let read = try ledgerStart() { first = read } else { return Streak() }
         var reopened = Set<String>()
         for row in try rows("SELECT DISTINCT subject FROM events WHERE type = 'day.reopened'") {
             if let subject = row.text("subject"), subject.hasPrefix("day:") { reopened.insert(String(subject.dropFirst(4))) }
@@ -254,8 +261,10 @@ extension Journal {
             }
             if let at { sealed[date] = (at, row.text("tz").flatMap { TimeZone(identifier: $0) } ?? zone) }
         }
+        let declared: [LocalDate: DayKind]
+        if let known { declared = known } else { declared = try declaredKinds() }
         return DayRules(config: config).streak(
-            sealed: sealed, declared: try declaredKinds(), first: first, asOf: asOf, now: reference, zone: zone)
+            sealed: sealed, declared: declared, first: first, asOf: asOf, now: reference, zone: zone)
     }
 
     /// The day the ledger began: the local day of `ledger.genesis` in the profile zone.
