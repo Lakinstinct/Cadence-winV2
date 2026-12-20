@@ -209,12 +209,44 @@ jobs:
           swift --version
           echo "swift on PATH: $(command -v swift)"
           echo "SDKROOT: ${SDKROOT:-none}"
+      - name: Does this image's STL accept this compiler
+        # The question this job exists for. The core compiles C++ (swift-crypto's BoringSSL), so the toolchain's clang has
+        # to read this image's MSVC STL, and windows-latest's 14.52 STL demands Clang 22. One translation unit that
+        # includes <string> answers it in seconds with the same clang SwiftPM uses, instead of a full build that fails
+        # eight minutes in.
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Write-Host "clang: $((& clang --version 2>&1 | Select-Object -First 1))"
+          $visualStudio = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio' -Directory -ErrorAction SilentlyContinue |
+            Select-Object -ExpandProperty Name
+          Write-Host "Visual Studio: $($visualStudio -join ', ')"
+          $source = Join-Path $env:RUNNER_TEMP 'stl-probe.cpp'
+          $object = Join-Path $env:RUNNER_TEMP 'stl-probe.obj'
+          '#include <string>' | Set-Content -Path $source -Encoding utf8
+          'int main() { std::string s = "ok"; return s.size() == 2 ? 0 : 1; }' | Add-Content -Path $source -Encoding utf8
+          $output = & clang++ -std=c++17 -c $source -o $object 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          if ($output) { Write-Host $output }
+          Write-Host "clang++ exited $code"
+          if ($code -ne 0) {
+            $errors = ($output -split "`n" | Where-Object { $_ -match 'error' } | Select-Object -First 2) -join ' / '
+            Write-Host "::error title=This image's STL refuses this compiler::exit $code; $errors"
+            exit 1
+          }
+          Write-Host "the STL accepted this compiler"
 
   core-windows:
     name: The Swift core on Windows
     # Windows, because the shell is C# and the core is Swift, and this is the only place the two meet. It is also the only
     # place the bridge's named pipe can be built at all.
-    runs-on: windows-latest
+    #
+    # windows-2022 rather than windows-latest, and not for speed: the core compiles C++ (swift-crypto's BoringSSL), so the
+    # toolchain's clang has to read this image's MSVC STL. windows-latest carries Visual Studio 18 with the 14.52 STL,
+    # whose yvals_core.h demands Clang 22 and refuses Swift 6.2's clang with "error STL1000: Unexpected compiler version".
+    # windows-2022 carries VS 2022's 14.4x STL, which has no such requirement. The toolchain job below tests that pairing
+    # on both images before this job depends on it.
+    runs-on: windows-2022
     steps:
       - name: Check out this branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -231,6 +263,28 @@ jobs:
         run: |
           swift --version
           echo "swift on PATH: $(command -v swift)"
+      - name: Say which C++ tools this runner has
+        # If this image's STL ever refuses this compiler too, this step says which MSVC toolset and which STL were in play,
+        # so the next change is a version pin with the version in hand rather than another guess.
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (Test-Path $vswhere) {
+            $version = & $vswhere -latest -products * -property installationVersion
+            $path = & $vswhere -latest -products * -property installationPath
+            Write-Host "Visual Studio $version at $path"
+          } else {
+            Write-Host "::warning::vswhere is not on this image, so the MSVC toolset version is unknown"
+          }
+          $stl = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio' -Recurse -Filter yvals_core.h -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+          if ($stl) {
+            Write-Host "STL header: $($stl.FullName)"
+            Select-String -Path $stl.FullName -Pattern '_STL_VER|expected Clang' | Select-Object -First 3 |
+              ForEach-Object { Write-Host "  $($_.Line.Trim())" }
+          } else {
+            Write-Host "::warning::no yvals_core.h under the Visual Studio directory"
+          }
       - name: Build the core and the CLI on Windows
         # Release, because this binary is what the installer ships.
         shell: bash
