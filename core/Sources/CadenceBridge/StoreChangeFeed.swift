@@ -17,7 +17,7 @@ public final class StoreChangeFeed: BridgeChangeFeed, @unchecked Sendable {
     private let path: String
     private let clock: any Clock
     private let emit: @Sendable (String) -> Void
-    private let lock = NSLock()
+    private let queue = DispatchQueue(label: "in.ashwingopalsamy.cadence.store-change-feed")
     private var observer: StoreObserver?
     private var seq: Int64 = 0
 
@@ -28,33 +28,29 @@ public final class StoreChangeFeed: BridgeChangeFeed, @unchecked Sendable {
     }
 
     public func start() {
-        lock.lock()
-        let already = observer != nil
-        lock.unlock()
-        guard !already else { return }
+        guard queue.sync(execute: { self.observer == nil }) else { return }
         let observer = StoreObserver(
             source: StoreVersionProbe(path: path), clock: clock, timing: .standard, visible: true
         ) { [weak self] in self?.changed() }
-        lock.lock()
-        self.observer = observer
-        lock.unlock()
+        queue.sync { self.observer = observer }
         observer.start()
     }
 
     public func stop() {
-        lock.lock()
-        let observer = self.observer
-        self.observer = nil
-        lock.unlock()
+        let observer = queue.sync { () -> StoreObserver? in
+            let current = self.observer
+            self.observer = nil
+            return current
+        }
         observer?.stop()
     }
 
     /// One line the shell reads as a notification: the method it filters on, and the sequence and time it keeps.
     private func changed() {
-        lock.lock()
-        seq += 1
-        let number = seq
-        lock.unlock()
+        let number = queue.sync { () -> Int64 in
+            seq += 1
+            return seq
+        }
         let message: JSONValue = [
             "jsonrpc": .string("2.0"),
             "method": .string("store.changed"),

@@ -97,14 +97,13 @@ private func readLine(strippingNewline: Bool, from handle: FileHandle) -> String
 }
 
 /// The one writer to the transport. A reply and a change notification come from different threads, so the lines are
-/// serialised here rather than by luck.
+/// serialised here rather than by luck. A serial queue rather than a lock: this is called from the answer loop, which is
+/// async, and Swift will not let a lock be taken there.
 final class BridgeWriter: @unchecked Sendable {
-    private let lock = NSLock()
+    private let queue = DispatchQueue(label: "in.ashwingopalsamy.cadence.bridge-writer")
 
     func line(_ text: String) {
-        lock.lock()
-        defer { lock.unlock() }
-        FileHandle.standardOutput.write(Data((text + "\n").utf8))
+        queue.sync { FileHandle.standardOutput.write(Data((text + "\n").utf8)) }
     }
 }
 
@@ -112,7 +111,7 @@ final class BridgeWriter: @unchecked Sendable {
 final class BlockingBridge: @unchecked Sendable {
     private let server: BridgeServer
     private let answered = DispatchSemaphore(value: 0)
-    private let lock = NSLock()
+    private let queue = DispatchQueue(label: "in.ashwingopalsamy.cadence.bridge-blocking")
     private var reply: String?
 
     init(server: BridgeServer) {
@@ -122,14 +121,10 @@ final class BlockingBridge: @unchecked Sendable {
     func answer(_ line: String) -> String? {
         Task {
             let answer = await server.handle(line: line)
-            lock.lock()
-            reply = answer
-            lock.unlock()
+            queue.sync { reply = answer }
             answered.signal()
         }
         answered.wait()
-        lock.lock()
-        defer { lock.unlock() }
-        return reply
+        return queue.sync { reply }
     }
 }

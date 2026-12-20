@@ -32,10 +32,30 @@ echo "== CadenceLogic"
   -emit-module-path "$OUT/CadenceLogic.swiftmodule" -I "$OUT" -I "$B/Modules" "${MAPS[@]}" \
   $(find Sources/CadenceLogic -name '*.swift') -L "$OUT" -lCadenceCore -o "$OUT/libCadenceLogic.so" -lstdc++ -lm
 
+echo "== CadenceIngest, CadenceMCP and ArgumentParser (for the CLI's own typecheck)"
+"$SWIFTC" -parse-as-library -swift-version 6 -Onone -emit-module -module-name CadenceIngest \
+  -emit-module-path "$OUT/CadenceIngest.swiftmodule" -I "$OUT" -I "$B/Modules" "${MAPS[@]}" \
+  $(find Sources/CadenceIngest -name '*.swift')
+"$SWIFTC" -parse-as-library -swift-version 6 -Onone -emit-module -module-name CadenceMCP \
+  -emit-module-path "$OUT/CadenceMCP.swiftmodule" -I "$OUT" -I "$B/Modules" "${MAPS[@]}" \
+  $(find Sources/CadenceMCP -name '*.swift')
+if [ ! -f "$OUT/ArgumentParser.swiftmodule" ]; then
+  find .build/checkouts/swift-argument-parser/Sources/ArgumentParserToolInfo -name '*.swift' -print0 |
+    xargs -0 "$SWIFTC" -parse-as-library -swift-version 6 -Onone -emit-module \
+      -module-name ArgumentParserToolInfo -emit-module-path "$OUT/ArgumentParserToolInfo.swiftmodule"
+  find .build/checkouts/swift-argument-parser/Sources/ArgumentParser -name '*.swift' -print0 |
+    xargs -0 "$SWIFTC" -parse-as-library -swift-version 6 -Onone -emit-module \
+      -module-name ArgumentParser -emit-module-path "$OUT/ArgumentParser.swiftmodule" -I "$OUT"
+fi
+
 echo "== CadenceBridge"
 "$SWIFTC" -parse-as-library -swift-version 6 -Onone -emit-library -emit-module -module-name CadenceBridge \
   -emit-module-path "$OUT/CadenceBridge.swiftmodule" -I "$OUT" -I "$B/Modules" "${MAPS[@]}" \
   Sources/CadenceBridge/*.swift -L "$OUT" -lCadenceCore -lCadenceLogic -o "$OUT/libCadenceBridge.so" -lstdc++ -lm
+
+echo "== the CLI, typechecked"
+"$SWIFTC" -typecheck -parse-as-library -swift-version 6 -I "$OUT" -I "$B/Modules" "${MAPS[@]}" \
+  Sources/cadence/*.swift
 
 echo "== harness"
 cp Sources/BridgeHarness/main.swift /tmp/harness-src/main.swift

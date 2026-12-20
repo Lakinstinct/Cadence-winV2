@@ -52,8 +52,9 @@ swiftc -parse-as-library -emit-module -swift-version 6 -module-name CadenceLogic
 swiftc -typecheck -parse-as-library -swift-version 6 -I /tmp/cl -I $B/Modules $MAPS Sources/CadenceBridge/*.swift
 ```
 
-`scripts/build-harness.sh` does all of it, including building the three modules as libraries and running the harness, in
-about 40 seconds. It is the check to run before a commit that touches the bridge. The harness is the package's own
+`scripts/build-harness.sh` does all of it, including building the three modules as libraries, typechecking the whole CLI
+target against them, and running the harness, in about 40 seconds. The CLI typecheck is there because the CLI is where the
+async-lock and pipe errors would otherwise first appear on the runner. It is the check to run before a commit that touches the bridge. The harness is the package's own
 `BridgeHarness` target, so CI builds and runs it with `swift run --package-path core BridgeHarness` on both platforms.
 
 `$B` is `.build/x86_64-unknown-linux-gnu/debug` and `$MAPS` is the two `-Xcc -fmodule-map-file=` pairs for `CCadenceShim`
