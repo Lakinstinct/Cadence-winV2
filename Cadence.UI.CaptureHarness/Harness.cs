@@ -134,6 +134,10 @@ internal static class Sheets
         yield return new Sheet("today-populated", Today(), CadenceColor.Canvas.Value(false), 2);
         // The frame with Today in it: the toolbar and the section host, which is what the app opens on.
         yield return new Sheet("window-frame", Frame(), CadenceColor.Canvas.Value(false), 2);
+        // The other layouts Today draws, each from the state that decides it.
+        yield return new Sheet("today-unplanned", TodayFor(Specimen(DayState.NothingLogged, [], 0)), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("today-day-off", TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("today-store-problem", TodayFor(Specimen(DayState.StoreProblem, [], 0)), CadenceColor.Canvas.Value(false), 2);
     }
 
     /// <summary>The window's frame with Today registered, which is the app's own shape.</summary>
@@ -146,32 +150,62 @@ internal static class Sheets
     }
 
     /// <summary>Today with a day in it. The specimen is the Mac's own ACME example, not a production path.</summary>
-    private static FrameworkElement Today()
+    private static FrameworkElement Today() => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true));
+
+    private static FrameworkElement TodayFor(DayStateDto day)
     {
         var view = new TodayView { Width = 720 };
+        view.Show(day);
+        return view;
+    }
+
+    /// <summary>One specimen day. <paramref name="withPlan"/> adds the three tasks and the ring the populated sheet shows.</summary>
+    private static DayStateDto Specimen(DayState state, IReadOnlyList<EntryDto> entries, int sealedThisWeek, bool withPlan = false)
+    {
         var day = new DateOnly(2026, 10, 30);
-        view.Show(new DayStateDto(
+        IReadOnlyList<PlanTaskDto> tasks = withPlan
+            ? new PlanTaskDto[]
+              {
+                  new("01JA0000000000000000000001", day, 1, "Ship the retry budget for the capture path", Origin.SelfReported, TaskStatus.Done),
+                  new("01JA0000000000000000000002", day, 2, "Review the ADR for the pipe", Origin.SelfReported, TaskStatus.Slipped, SlipReason: SlipReason.Blocked),
+                  new("01JA0000000000000000000003", day, 3, "Write the migration note", Origin.Agent, TaskStatus.Open),
+              }
+            : Array.Empty<PlanTaskDto>();
+        var ring = withPlan
+            ? new DayRingDto(3, 1, 1, 0, new[] { TaskStatus.Done, TaskStatus.Slipped, TaskStatus.Open })
+            : new DayRingDto(0, 0, 0, 0, Array.Empty<TaskStatus>());
+        WeekSealsDto? week = sealedThisWeek == 0
+            ? null
+            : new WeekSealsDto(
+                Enumerable.Range(1, sealedThisWeek).Select(i => day.AddDays(-i)).ToArray(),
+                day.AddDays(-4));
+        return new DayStateDto(
             day,
-            DayKind.Workday,
+            state == DayState.Weekend ? DayKind.Weekend : DayKind.Workday,
             null,
             null,
             new DateTimeOffset(2026, 10, 30, 9, 12, 0, TimeSpan.FromHours(5.5)),
             null,
-            [
-                new PlanTaskDto("01JA0000000000000000000001", day, 1, "Ship the retry budget for the capture path", Origin.SelfReported, TaskStatus.Done),
-                new PlanTaskDto("01JA0000000000000000000002", day, 2, "Review the ADR for the pipe", Origin.SelfReported, TaskStatus.Slipped, SlipReason: SlipReason.Blocked),
-                new PlanTaskDto("01JA0000000000000000000003", day, 3, "Write the migration note", Origin.Agent, TaskStatus.Open),
-            ],
-            new DayRingDto(3, 1, 1, 0, [TaskStatus.Done, TaskStatus.Slipped, TaskStatus.Open]),
+            tasks,
+            ring,
             new StreakDto(12, day.AddDays(-1)),
             new DayStoryDto(
-                DayState.InRhythm,
+                state,
                 "steady",
-                "Right in your rhythm.",
+                HeadlineFor(state),
                 "One of three done, and it is not noon yet.",
-                "Log it while it is fresh.")));
-        return view;
+                "Log it while it is fresh."),
+            new DayContextDto(entries, Array.Empty<PresenceSpanDto>(), null, null, Array.Empty<FindingDto>(), null, null, week, 0));
     }
+
+    /// <summary>The hero's headline for a state, as the core writes it.</summary>
+    private static string HeadlineFor(DayState state) => state switch
+    {
+        DayState.NothingLogged => "Nothing yet today.",
+        DayState.Weekend => "A day off.",
+        DayState.StoreProblem => "The store cannot be read.",
+        _ => "Right in your rhythm.",
+    };
 
     /// <summary>Every day state's mark on one bar, at tray size and at four times it, so a stroke can be judged and counted.</summary>
     private static FrameworkElement Marks(MarkDrawing.BarStyle bar)

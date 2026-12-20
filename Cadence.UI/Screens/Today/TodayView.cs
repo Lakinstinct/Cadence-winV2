@@ -36,7 +36,6 @@ public sealed class TodayView : UserControl
             Padding = new Thickness(CadenceSpace.WindowContent),
         };
         _column.Children.Add(_hero);
-        _column.Children.Add(Card(Strings.Plan, _planRows));
     }
 
     /// <summary>Draws the day. Nothing here computes a fact: every string is one the core answered.</summary>
@@ -45,6 +44,7 @@ public sealed class TodayView : UserControl
         ArgumentNullException.ThrowIfNull(day);
         _hero.Children.Clear();
         _planRows.Children.Clear();
+        _column.Children.Clear();
 
         var story = day.Story;
         _hero.Children.Add(Text(CadenceType.Answer, story.Headline, ColorToken.Ink));
@@ -65,17 +65,84 @@ public sealed class TodayView : UserControl
                 ColorToken.Ink3));
         }
 
-        if (day.Tasks.Count == 0)
-        {
-            _planRows.Children.Add(Text(CadenceType.Body, Strings.NoPlan, ColorToken.Ink3));
-            return;
-        }
+        _column.Children.Add(_hero);
 
-        foreach (var task in day.Tasks)
+        // The layout, exactly as the Mac's TodayInput decides it: the state first, then whether the day has anything in it.
+        switch (LayoutOf(day))
         {
-            _planRows.Children.Add(Row(task));
+            case TodayLayout.FirstRun:
+                // The first run has its own screen, which is a later slice. Until then the day says nothing rather than
+                // drawing a card that stands for nothing.
+                break;
+            case TodayLayout.StoreProblem:
+                _column.Children.Add(Note(story.Sentence));
+                break;
+            case TodayLayout.DayOff:
+                _column.Children.Add(Card(Strings.ThisWeek, Text(CadenceType.Body, WeekLine(day), ColorToken.Ink)));
+                break;
+            case TodayLayout.Unplanned:
+                _column.Children.Add(Note(Strings.Unplanned));
+                break;
+            default:
+                _column.Children.Add(Card(Strings.Plan, _planRows));
+                if (day.Tasks.Count == 0)
+                {
+                    _planRows.Children.Add(Text(CadenceType.Body, Strings.NoPlan, ColorToken.Ink3));
+                }
+                else
+                {
+                    foreach (var task in day.Tasks)
+                    {
+                        _planRows.Children.Add(Row(task));
+                    }
+                }
+
+                if (day.Context is { Entries.Count: > 0 } context)
+                {
+                    _column.Children.Add(Card(Strings.FoundToday, EntriesLine(context.Entries)));
+                }
+
+                break;
         }
     }
+
+    /// <summary>
+    /// The Mac's <c>TodayInput.layout</c>: the day's own state decides first, and only a day with nothing in it falls
+    /// through to the unplanned layout.
+    /// </summary>
+    private static TodayLayout LayoutOf(DayStateDto day) => day.Story.State switch
+    {
+        DayState.FirstRun => TodayLayout.FirstRun,
+        DayState.StoreProblem => TodayLayout.StoreProblem,
+        DayState.Leave or DayState.Sick or DayState.Holiday or DayState.Weekend => TodayLayout.DayOff,
+        _ => day.Tasks.Count == 0 && (day.Context?.Entries.Count ?? 0) == 0 ? TodayLayout.Unplanned : TodayLayout.Full,
+    };
+
+    /// <summary>The week card's one line: the sealed workdays the core reported for this week.</summary>
+    private static string WeekLine(DayStateDto day)
+    {
+        if (day.Context?.Week is not { } week) return Strings.NoWeek;
+        return week.Sealed.Count == 1
+            ? "1 sealed workday this week"
+            : $"{week.Sealed.Count} sealed workdays this week";
+    }
+
+    /// <summary>What the day holds: one line per entry, titled as the entry is titled.</summary>
+    private static UIElement EntriesLine(IReadOnlyList<EntryDto> entries)
+    {
+        var stack = new StackPanel { Spacing = CadenceSpace.S4 };
+        foreach (var entry in entries)
+        {
+            stack.Children.Add(Text(CadenceType.Body, entry.Title, ColorToken.Ink));
+        }
+
+        return stack;
+    }
+
+    /// <summary>A line of the app's own words, not a card: a day off, an empty day, a refusal.</summary>
+    private UIElement Note(string text) => Text(CadenceType.Sentence, text, ColorToken.Ink2);
+
+    private enum TodayLayout { FirstRun, StoreProblem, DayOff, Unplanned, Full }
 
     /// <summary>One plan row: its title, and its state in the words the Mac uses for that state.</summary>
     private static UIElement Row(PlanTaskDto task)
@@ -153,6 +220,11 @@ public sealed class TodayView : UserControl
     private static class Strings
     {
         public const string Plan = "PLAN";
+        public const string FoundToday = "FOUND TODAY";
+        public const string ThisWeek = "THIS WEEK";
         public const string NoPlan = "Nothing is planned for today yet.";
+        public const string NoWeek = "No sealed days yet this week.";
+        public const string Unplanned =
+            "Merges, reviews and sessions appear here as they happen.";
     }
 }
