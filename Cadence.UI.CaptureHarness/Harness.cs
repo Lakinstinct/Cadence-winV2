@@ -9,6 +9,7 @@ using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
 using Cadence.UI.Screens;
 using Cadence.UI.Screens.Inbox;
+using Cadence.UI.Screens.Insights;
 using Cadence.UI.Screens.Log;
 using Cadence.UI.Screens.Settings;
 using Cadence.UI.Screens.Today;
@@ -145,6 +146,7 @@ internal static class Sheets
         yield return new Sheet("log-entries", Log(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("inbox-proposals", Inbox(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-general", Settings(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-chapters", Insights(), CadenceColor.Canvas.Value(false), 2);
     }
 
     /// <summary>The Log with a few entries, one per family so every colour is on the sheet.</summary>
@@ -199,6 +201,30 @@ internal static class Sheets
         };
         return new SettingsView(panes, rows) { Width = 820, Height = 520 };
     }
+
+    /// <summary>Insights with three of its nine chapters: the figure, the claim and the table behind it.</summary>
+    private static FrameworkElement Insights()
+    {
+        var day = new DateOnly(2026, 10, 30);
+        var range = new RangeDto(RangeKind.Cycle, day.AddDays(-90), day, "1 Aug to 30 Oct");
+        var view = new InsightsView { Width = 720 };
+        view.Show(new InsightsDto(range,
+        [
+            Chapter(InsightsChapter.Plan, "Plan", "84", "%", "Most of what you plan gets done.",
+                "Usually 78 to 88 percent.", [["Week", "Planned", "Done"], ["42", "5", "4"], ["43", "6", "5"]]),
+            Chapter(InsightsChapter.Streak, "Streak", "12", "days", "Twelve sealed workdays in a row.",
+                "Your best is 19.", [["Week", "Sealed"], ["42", "5"], ["43", "5"]]),
+            Chapter(InsightsChapter.Delivery, "Delivery", "23", "PRs", "Merged work, mostly small.",
+                "Usually 18 to 26 a week.", [["Week", "Merged"], ["42", "11"], ["43", "12"]]),
+        ], false));
+        return view;
+    }
+
+    private static InsightsChapterDto Chapter(
+        InsightsChapter id, string label, string number, string? unit, string claim, string comparison,
+        IReadOnlyList<IReadOnlyList<string>> rows) =>
+        new(id, label, number, unit, claim, comparison, ChartKind.PlanWeeks,
+            new ChartFiguresDto(claim, Array.Empty<string>(), Array.Empty<ChartSeriesDto>()), rows);
 
     /// <summary>The window's frame with Today registered, which is the app's own shape.</summary>
     private static FrameworkElement Frame()

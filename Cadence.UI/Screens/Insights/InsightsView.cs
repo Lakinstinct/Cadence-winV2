@@ -1,0 +1,133 @@
+using Cadence.Contracts;
+using Cadence.DesignSystem.Colour;
+using Cadence.DesignSystem.Geometry;
+using Cadence.DesignSystem.Type;
+using Cadence.UI.Components;
+using Cadence.UI.DesignSystem;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace Cadence.UI.Screens.Insights;
+
+/// <summary>
+/// Insights (the Mac's <c>Window/InsightsSection.swift</c>, <c>Insights/</c> and <c>Charts/</c>): the nine chapters in order,
+/// each with the figure the core computed, the sentence it wrote about it, and the table behind it.
+///
+/// The charts are the next commit and are deliberately not faked here. The Mac draws ten different shapes, and drawing all
+/// nine chapters as one generic bar would be a different kind of untruth from a placeholder: it would look like the chart
+/// the Mac draws. The table is exact today - it is the same rows the chart is drawn from - so this is a real screen with one
+/// of its two views.
+/// </summary>
+public sealed class InsightsView : UserControl
+{
+    private readonly StackPanel _column = new() { Spacing = CadenceSpace.S16 };
+    private readonly TextBlock _range;
+
+    public InsightsView()
+    {
+        _range = CadenceTypeface.Current.Block(CadenceType.Label);
+        _range.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink3);
+        _column.Children.Add(_range);
+        Content = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = _column,
+            Padding = new Thickness(CadenceSpace.WindowContent),
+        };
+    }
+
+    /// <summary>Draws the page. A range with too few workdays says so in the core's own note instead of drawing chapters.</summary>
+    public void Show(InsightsDto insights)
+    {
+        ArgumentNullException.ThrowIfNull(insights);
+        _column.Children.Clear();
+        _range.Text = insights.Range.Label.ToUpperInvariant();
+        _column.Children.Add(_range);
+
+        if (insights.Forming)
+        {
+            _column.Children.Add(Text(CadenceType.Sentence, insights.FormingNote ?? "Not enough workdays yet.", CadenceColor.Ink2));
+            return;
+        }
+
+        foreach (var chapter in insights.Chapters)
+        {
+            _column.Children.Add(Chapter(chapter));
+        }
+    }
+
+    private static CadenceSurface Chapter(InsightsChapterDto chapter)
+    {
+        var stack = new StackPanel { Spacing = CadenceSpace.S8 };
+
+        stack.Children.Add(Text(CadenceType.Label, chapter.Label.ToUpperInvariant(), CadenceColor.Ink3));
+
+        // The figure, its unit beside it, and the claim underneath: the Mac's own order.
+        var figure = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S6 };
+        figure.Children.Add(Text(CadenceType.Numeral, chapter.Number, CadenceColor.Ink));
+        if (!string.IsNullOrEmpty(chapter.Unit))
+        {
+            var unit = Text(CadenceType.NumeralUnit, chapter.Unit, CadenceColor.Ink3);
+            unit.VerticalAlignment = VerticalAlignment.Bottom;
+            unit.Margin = new Thickness(0, 0, 0, CadenceSpace.S6);
+            figure.Children.Add(unit);
+        }
+
+        stack.Children.Add(figure);
+        stack.Children.Add(Text(CadenceType.Claim, chapter.Claim, CadenceColor.Ink));
+        if (!string.IsNullOrEmpty(chapter.Comparison))
+        {
+            stack.Children.Add(Text(CadenceType.Comparison, chapter.Comparison, CadenceColor.Ink3));
+        }
+
+        if (chapter.TableRows.Count > 0)
+        {
+            stack.Children.Add(Table(chapter));
+        }
+
+        return new CadenceSurface
+        {
+            Kind = SurfaceKind.Card,
+            InnerPadding = new Thickness(CadenceSpace.S16),
+            Inner = stack,
+        };
+    }
+
+    /// <summary>The chapter's own table: the header row the core named, then its rows.</summary>
+    private static UIElement Table(InsightsChapterDto chapter)
+    {
+        var grid = new Grid { ColumnSpacing = CadenceSpace.S12, RowSpacing = CadenceSpace.S4 };
+        var columns = chapter.TableRows.Max(row => row.Count);
+        for (var i = 0; i < columns; i++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        }
+
+        for (var r = 0; r < chapter.TableRows.Count; r++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var row = chapter.TableRows[r];
+            for (var c = 0; c < row.Count; c++)
+            {
+                var cell = Text(
+                    r == 0 ? CadenceType.Label : CadenceType.Comparison,
+                    row[c],
+                    r == 0 ? CadenceColor.Ink3 : CadenceColor.Ink);
+                Grid.SetRow(cell, r);
+                Grid.SetColumn(cell, c);
+                grid.Children.Add(cell);
+            }
+        }
+
+        return grid;
+    }
+
+    private static TextBlock Text(TypeToken token, string text, ColorToken colour)
+    {
+        var block = CadenceTypeface.Current.Block(token, text);
+        block.Foreground = CadenceTheme.Current.Brush(colour);
+        block.TextWrapping = TextWrapping.Wrap;
+        return block;
+    }
+}
