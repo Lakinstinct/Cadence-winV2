@@ -141,6 +141,11 @@ internal static class Sheets
         yield return new Sheet("components-dark", Components(), CadenceColor.Canvas.Value(true), 2);
         // The filter chip alone, in its three states: a sheet that fails here names the chip and nothing else.
         yield return new Sheet("components-filter-chip", FilterChips(), CadenceColor.Canvas.Value(false), 2);
+        // The Log's filter bar split into its three parts. All five failing sheets carry the whole bar and the chip sheet
+        // does not, so one of these three is the control that throws inside MeasureOverride.
+        yield return new Sheet("components-log-search", LogBar(search: true, chips: false, clear: false), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("components-log-chips", LogBar(search: false, chips: true, clear: false), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("components-log-clear", LogBar(search: false, chips: false, clear: true), CadenceColor.Canvas.Value(false), 2);
         // Today, populated, from a specimen day: the screen the app opens on. A blank render fails the harness, so this is
         // evidence that the screen draws rather than a claim that it does.
         yield return new Sheet("today-populated", Today(), CadenceColor.Canvas.Value(false), 2);
@@ -201,6 +206,34 @@ internal static class Sheets
                 new DateTimeOffset(2026, 10, 30, 21, 5, 0, TimeSpan.FromHours(5.5)), afterSeal: true));
         }
         return entries;
+    }
+
+    /// <summary>
+    /// The Log's filter bar with only the parts asked for, in the same arrangement the Log uses: a ScrollViewer with
+    /// horizontal scrolling disabled around a StackPanel. Three sheets off this name the control that throws.
+    /// </summary>
+    private static FrameworkElement LogBar(bool search, bool chips, bool clear)
+    {
+        var bar = new StackPanel { Spacing = CadenceSpace.S8 };
+        if (search) bar.Children.Add(new TextBox { PlaceholderText = "Search titles, tickets and notes" });
+        if (chips)
+        {
+            var families = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S8 };
+            foreach (var family in LogFilterState.Families) families.Children.Add(new CadenceFilterChip { Label = family.ToString() });
+            bar.Children.Add(families);
+            var origins = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S8 };
+            foreach (var origin in LogFilterState.Origins) origins.Children.Add(new CadenceFilterChip { Label = origin.ToString() });
+            bar.Children.Add(origins);
+        }
+        if (clear) bar.Children.Add(new CadenceButton { Kind = ButtonKind.Quiet, Label = "Clear filters" });
+        return new ScrollViewer
+        {
+            Width = 720,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = bar,
+            Padding = new Thickness(CadenceSpace.WindowContent),
+        };
     }
 
     /// <summary>The filter chip in its three states, alone, so a render failure is unambiguous.</summary>
