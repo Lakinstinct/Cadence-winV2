@@ -24,8 +24,10 @@ $output = Join-Path $work "Cadence-Setup-$Version.exe"
 Write-Host "== publishing the shell ($Configuration, $Runtime)"
 if (Test-Path $app) { Remove-Item -Recurse -Force $app }
 New-Item -ItemType Directory -Force -Path $app | Out-Null
+# Platform is x64 explicitly: the shell is a WinUI project with a Platforms/x64 configuration, and publishing it without
+# that flag asks for a platform it does not have. The shell's own CI job passes the same two properties.
 dotnet publish (Join-Path $root "Cadence.App/Cadence.App.csproj") `
-    -c $Configuration -r $Runtime --self-contained true -o $app
+    -c $Configuration -p:Platform=x64 -r $Runtime --self-contained true -o $app
 if ($LASTEXITCODE -ne 0) { throw "the shell did not publish" }
 
 $core = Resolve-Path -Path (Join-Path $root $CoreExe) -ErrorAction SilentlyContinue

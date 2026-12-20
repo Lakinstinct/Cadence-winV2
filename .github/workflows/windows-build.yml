@@ -389,30 +389,46 @@ jobs:
           if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { throw "NSIS is not where it should be" }
       - name: Build the installer
         shell: pwsh
+        # The reason is put in an annotation, not left in the log: the log needs repository admin to read. The script's own
+        # output is kept in a file and its last lines travel with the annotation.
         run: |
-          pwsh -File Cadence.Installer/build.ps1 -Version 1.0.0 -CoreExe core-bin/cadence.exe
-          if ($LASTEXITCODE -ne 0) { throw "the installer did not build" }
+          $log = Join-Path $env:RUNNER_TEMP "installer-build.log"
+          pwsh -File Cadence.Installer/build.ps1 -Version 1.0.0 -CoreExe core-bin/cadence.exe *>&1 |
+            Tee-Object -FilePath $log
+          $status = $LASTEXITCODE
+          if ($status -ne 0) {
+            $tail = (Get-Content $log -Tail 20 -ErrorAction SilentlyContinue) -join ' | '
+            $tail = $tail -replace '%', '%25' -replace "`r", '%0D' -replace "`n", '%0A'
+            Write-Host "::error title=The installer did not build::exit $status; $tail"
+            exit 1
+          }
       - name: Install it, launch it, remove it
         shell: pwsh
+        # Every check says why it failed in an annotation, for the same reason as the build step above.
         run: |
+          function Fail($message) {
+            Write-Host "::error title=The installed product did not check out::$message"
+            exit 1
+          }
           $installer = "build/installer/Cadence-Setup-1.0.0.exe"
+          if (-not (Test-Path $installer)) { Fail "the build left no installer at $installer" }
           $dir = Join-Path $env:RUNNER_TEMP "cadence-installed"
           Start-Process -FilePath $installer -ArgumentList '/S', "/D=$dir" -Wait
           $exe = Join-Path $dir "Cadence.exe"
           $core = Join-Path $dir "cadence.exe"
-          if (-not (Test-Path $exe)) { throw "the installer did not put Cadence.exe where it said" }
-          if (-not (Test-Path $core)) { throw "the installer did not put the core beside it" }
+          if (-not (Test-Path $exe)) { Fail "the installer did not put Cadence.exe where it said: $((Get-ChildItem $dir -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 20 | ForEach-Object { $_.Name }) -join ', ')" }
+          if (-not (Test-Path $core)) { Fail "the installer did not put the core beside the shell" }
           Write-Host "installed: $((Get-ChildItem $dir -Recurse -File | Measure-Object -Property Length -Sum).Count) files"
           # The shell's own startup chain, run for real, writing what it found: this is the launch half of the check.
           $report = Join-Path $env:RUNNER_TEMP "installed-diagnostics.txt"
           $env:CADENCE_HOME = Join-Path $env:RUNNER_TEMP "cadence-installed-home"
           Start-Process -FilePath $exe -ArgumentList '--diagnostics', $report -Wait -NoNewWindow
-          if (-not (Test-Path $report)) { throw "the installed shell did not write its diagnostics" }
+          if (-not (Test-Path $report)) { Fail "the installed shell did not write its diagnostics" }
           Get-Content $report | Select-Object -First 12
           # And remove it, keeping the data by answering the way the silent default does.
           Start-Process -FilePath (Join-Path $dir "Uninstall.exe") -ArgumentList '/S' -Wait
           Start-Sleep -Seconds 2
-          if (Test-Path $exe) { throw "the uninstaller left the shell behind" }
+          if (Test-Path $exe) { Fail "the uninstaller left the shell behind" }
           Write-Host "uninstalled cleanly"
       - name: Keep the installer
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
