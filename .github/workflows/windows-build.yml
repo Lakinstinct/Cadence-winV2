@@ -116,7 +116,9 @@ jobs:
         run: |
           out=$(dotnet test Cadence.Tests/Cadence.Tests.csproj -c Release --no-build --logger "console;verbosity=normal" --logger "trx;LogFileName=shell-tests.trx" --results-directory TestResults 2>&1) || {
             echo "$out" | tail -80
-            echo "$out" | grep -E '(Failed |error [A-Z]+[0-9]+|\[FAIL\]|Assert)' | head -20 | while IFS= read -r line; do
+            # Exception and Unhandled are in the pattern because the failure that prompted this step was not a failing
+            # test: the test host died with "Unhandled exception. System.ObjectDisposedException" and matched nothing.
+            echo "$out" | grep -E '(Failed |error [A-Z]+[0-9]+|\[FAIL\]|Assert|Exception|Unhandled)' | head -20 | while IFS= read -r line; do
               safe=$(printf '%s' "$line" | sed 's/%/%25/g')
               echo "::error title=The shell's tests failed::$safe"
             done
@@ -593,8 +595,11 @@ jobs:
             Tee-Object -FilePath $log
           $status = $LASTEXITCODE
           if ($status -ne 0) {
-            $tail = (Get-Content $log -Tail 20 -ErrorAction SilentlyContinue) -join ' | '
-            $tail = $tail -replace '%', '%25' -replace "`r", '%0D' -replace "`n", '%0A'
+            # The lines that say what went wrong, not the last twenty whatever they are: a wall of CsWinRT warnings once
+            # crowded the real error out of this annotation and the cause had to be read from the log by hand.
+            $errors = @(Get-Content $log -ErrorAction SilentlyContinue | Where-Object { $_ -match 'error' } | Select-Object -Last 6)
+            if ($errors.Count -eq 0) { $errors = @(Get-Content $log -Tail 20 -ErrorAction SilentlyContinue) }
+            $tail = ($errors -join ' | ') -replace '%', '%25' -replace "`r", '%0D' -replace "`n", '%0A'
             Write-Host "::error title=The installer did not build::exit $status; $tail"
             exit 1
           }
@@ -611,8 +616,11 @@ jobs:
           # -SkipPublish reuses the shell just published instead of publishing the whole app again.
           pwsh -File Cadence.Installer/build.ps1 -Version 1.0.1 -CoreExe core-bin/cadence.exe -SkipPublish
           if ($LASTEXITCODE -ne 0) {
-            $tail = (Get-Content $log -Tail 20 -ErrorAction SilentlyContinue) -join ' | '
-            Write-Host "::error title=The second version's installer did not build::exit $LASTEXITCODE; $tail"
+            $status = $LASTEXITCODE
+            $errors = @(Get-Content $log -ErrorAction SilentlyContinue | Where-Object { $_ -match 'error' } | Select-Object -Last 6)
+            if ($errors.Count -eq 0) { $errors = @(Get-Content $log -Tail 20 -ErrorAction SilentlyContinue) }
+            $tail = ($errors -join ' | ') -replace '%', '%25' -replace "`r", '%0D' -replace "`n", '%0A'
+            Write-Host "::error title=The second version's installer did not build::exit $status; $tail"
             exit 1
           }
           Get-Item build/installer/Cadence-Setup-1.0.1.exe | ForEach-Object { Write-Host "the second installer is $([math]::Round($_.Length / 1MB, 1)) MB" }
