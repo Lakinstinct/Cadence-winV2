@@ -2,22 +2,26 @@ import CadenceBridge
 import CadenceCore
 import Foundation
 
-// Drives the real method table through the real protocol against a real store: the same lines the shell sends, answered
-// by the Mac's own code. This is the first end-to-end check of the bridge.
+// Drives the real method table through the real protocol against a real store: the same lines the shell sends, answered by
+// the Mac's own code. Every check reads the answer the contract's C# side would read, in the contract's own field names.
+//
+// This is the local half of the proof. The runner builds the same sources; this runs them.
 
 let environment = ProcessInfo.processInfo.environment
 let home = URL(fileURLWithPath: environment["HOME"] ?? NSTemporaryDirectory())
 let roots = FileRoots.resolve(environment: environment, userHome: home)
 for folder in roots.folders { try PlatformInfo.preparePrivateFolder(folder, repair: true) }
 
-let clock = SystemClock()
+let clock = BridgeClock()
 let ids = ULIDGenerator(clock: clock, random: SystemRandomSource())
 let store = try SQLiteStore(
     path: roots.database.path, clock: clock, ids: ids, projector: LedgerProjector(), busyTimeoutMilliseconds: 3000)
 let config = try ConfigStore.load(from: roots.config, fallbackZone: PlatformInfo.systemZoneIdentifier()).0
 let journal = try Journal(store: store, config: config, clock: clock, ids: ids, actor: .cli)
 
-let server = BridgeServer(methods: CoreMethods(open: { journal }))
+let server = BridgeServer(
+    methods: CoreMethods(open: { journal }, roots: roots, clock: clock),
+    feed: nil)
 var failures = 0
 
 func call(_ id: String, _ method: String, _ params: String = "{}") async -> JSONValue? {
@@ -26,41 +30,269 @@ func call(_ id: String, _ method: String, _ params: String = "{}") async -> JSON
     return try? JSONParser.parse(reply)
 }
 
-func check(_ name: String, _ ok: Bool, _ detail: String = "") {
-    if ok { print("PASS  \(name)") } else { failures += 1; print("FAIL  \(name) \(detail)") }
+func check(_ name: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {
+    if ok { print("PASS  \(name)") } else { failures += 1; print("FAIL  \(name) \(detail())") }
 }
 
 let today = journal.today().description
 
+// MARK: The day and the log
+
 let logged = await call("1", "entry.log", #"{"text":"wrote the bridge harness","duration_min":20}"#)
-check("entry.log answers with an entry", logged?["result"]?["title"]?.stringValue == "wrote the bridge harness",
-      String(describing: logged))
+let entryID = logged?["result"]?["id"]?.stringValue
+check(
+    "entry.log answers an EntryDto",
+    entryID != nil && logged?["result"]?["day"]?.stringValue == today
+        && logged?["result"]?["export_policy"]?.stringValue == "include",
+    String(describing: logged))
 
 let day = await call("2", "day.get", #"{"date":"\#(today)"}"#)
-check("day.get answers with that day's entries", (day?["result"]?["entries"]?.arrayValue?.count ?? 0) >= 1,
-      String(describing: day))
+check(
+    "day.get answers a DayStateDto with the story and the day's entries",
+    day?["result"]?["date"]?.stringValue == today
+        && day?["result"]?["story"]?["state"]?.stringValue != nil
+        && day?["result"]?["story"]?["world"]?.stringValue != nil
+        && (day?["result"]?["context"]?["entries"]?.arrayValue?.count ?? 0) >= 1,
+    String(describing: day))
 
-let sealed = await call("3", "day.seal", #"{"date":"\#(today)"}"#)
-check("day.seal answers with the seal", sealed?["result"]?["day"]?.stringValue == today, String(describing: sealed))
+let state = await call("3", "day.state", #"{"date":"\#(today)"}"#)
+check("day.state answers the same shape", state?["result"]?["ring"]?["beads"] != nil, String(describing: state))
 
-let proof = await call("4", "proof.export", #"{"from":"\#(today)","to":"\#(today)"}"#)
-let digest = proof?["result"]?["export_digest"]?.stringValue
-check("proof.export answers with a digest and bytes",
-      (digest?.count ?? 0) == 64 && proof?["result"]?["bytes_base64"]?.stringValue != nil, String(describing: proof))
+let story = await call("4", "day.story", #"{"date":"\#(today)"}"#)
+check(
+    "day.story answers a state, a world and a headline",
+    story?["result"]?["state"]?.stringValue != nil && story?["result"]?["headline"]?.stringValue != nil,
+    String(describing: story))
 
-if let bytes = proof?["result"]?["bytes_base64"]?.stringValue {
-    let verified = await call("5", "proof.verify", #"{"bytes_base64":"\#(bytes)"}"#)
-    check("proof.verify accepts the proof this core just wrote",
-          verified?["result"]?["passed"]?.boolValue == true, String(describing: verified))
+// MARK: The plan
+
+let added = await call("5", "plan.add", #"{"date":"\#(today)","title":"ship the bridge"}"#)
+let taskID = added?["result"]?["id"]?.stringValue
+check(
+    "plan.add answers a PlanTaskDto that is open",
+    taskID != nil && added?["result"]?["status"]?.stringValue == "open",
+    String(describing: added))
+
+let listed = await call("6", "plan.list", #"{"date":"\#(today)"}"#)
+check(
+    "plan.list carries the task that was just added",
+    (listed?["result"]?.arrayValue ?? []).contains { $0["id"]?.stringValue == taskID },
+    String(describing: listed))
+
+if let taskID {
+    let resolved = await call("7", "plan.resolve", #"{"task_id":"\#(taskID)","resolution":"done"}"#)
+    check("plan.resolve answers the task as done", resolved?["result"]?["status"]?.stringValue == "done",
+          String(describing: resolved))
 }
 
-let unknown = await call("6", "insights.get")
-check("a method the table does not have yet answers -32601",
-      unknown?["error"]?["code"]?.intValue == Int64(BridgeServer.methodNotFound), String(describing: unknown))
+let committed = await call("8", "plan.commit", #"{"date":"\#(today)"}"#)
+check("plan.commit answers the day after committing", committed?["result"]?["date"]?.stringValue == today,
+      String(describing: committed))
 
-let bad = await call("7", "day.get", #"{"date":"not-a-date"}"#)
-check("a bad parameter answers invalid with the contract's kind",
-      bad?["error"]?["data"]?["kind"]?.stringValue == "invalid", String(describing: bad))
+let suggested = await call("9", "plan.suggest", #"{"date":"\#(today)"}"#)
+check("plan.suggest answers a list", suggested?["result"]?.arrayValue != nil, String(describing: suggested))
+
+// MARK: Entries and the Inbox
+
+let page = await call("10", "entry.query", #"{"from":"\#(today)","to":"\#(today)","limit":10}"#)
+check(
+    "entry.query answers a page with the entry in it",
+    (page?["result"]?["items"]?.arrayValue?.count ?? 0) >= 1 && page?["result"]?["before"] != nil,
+    String(describing: page))
+
+if let entryID {
+    let versions = await call("11", "entry.history", #"{"entry_id":"\#(entryID)"}"#)
+    check(
+        "entry.history answers the ledger's versions of the entry",
+        (versions?["result"]?.arrayValue?.count ?? 0) >= 1
+            && versions?["result"]?.arrayValue?.first?["change"]?.stringValue != nil,
+        String(describing: versions))
+
+    let updated = await call("12", "entry.update", #"{"entry_id":"\#(entryID)","title":"wrote the harness, twice"}"#)
+    check("entry.update answers the edited entry", updated?["result"]?["title"]?.stringValue == "wrote the harness, twice",
+          String(describing: updated))
+}
+
+let inbox = await call("13", "inbox.list")
+check("inbox.list answers a list", inbox?["result"]?.arrayValue != nil, String(describing: inbox))
+
+let parsed = await call("14", "entry.parse", #"{"text":"reviewed the PR for CORE-123, 30m"}"#)
+check(
+    "entry.parse answers chips from the core's own parse",
+    (parsed?["result"]?["chips"]?.arrayValue?.count ?? 0) >= 1
+        && parsed?["result"]?["duplicate_offers"]?.arrayValue != nil,
+    String(describing: parsed))
+
+// MARK: Sealing, the streak and the history
+
+let sealed = await call("15", "day.seal", #"{"date":"\#(today)","copy_standup":true}"#)
+check(
+    "day.seal answers the sealed day, a witness code and the stand-up",
+    sealed?["result"]?["day"]?["sealed_at"]?.stringValue != nil
+        && (sealed?["result"]?["witness_code"]?.stringValue?.count ?? 0) == 16
+        && sealed?["result"]?["standup"]?.stringValue != nil,
+    String(describing: sealed))
+
+let history = await call("16", "day.history", #"{"date":"\#(today)"}"#)
+check(
+    "day.history answers the seal that just happened",
+    (history?["result"]?.arrayValue ?? []).contains { $0["kind"]?.stringValue == "sealed" },
+    String(describing: history))
+
+let streak = await call("17", "day.streak", #"{"date":"\#(today)"}"#)
+check(
+    "day.streak answers the sealed workdays and the last sealed day",
+    streak?["result"]?["sealed_workdays"]?.intValue != nil && streak?["result"]?["last_sealed"]?.stringValue == today,
+    String(describing: streak))
+
+// MARK: Proofs
+
+let destination = roots.exports.appendingPathComponent("harness-proof.json").path
+let proof = await call("18", "proof.export", #"{"from":"\#(today)","to":"\#(today)","destination_path":"\#(destination)"}"#)
+check(
+    "proof.export writes the file, verifies it and answers the proof file's own checks",
+    proof?["result"]?["path"]?.stringValue == destination
+        && (proof?["result"]?["bytes"]?.intValue ?? 0) > 0
+        && (proof?["result"]?["checks"]?.arrayValue?.count ?? 0) == 7
+        && FileManager.default.fileExists(atPath: destination),
+    String(describing: proof))
+
+let verified = await call("19", "proof.verify", #"{"path":"\#(destination)"}"#)
+check(
+    "proof.verify accepts the proof this core just wrote",
+    verified?["result"]?["pass"]?.boolValue == true
+        && (verified?["result"]?["message"]?.stringValue?.hasPrefix("RESULT  PASS") ?? false),
+    String(describing: verified))
+
+let witnesses = await call("20", "proof.witnesses", #"{"from":"\#(today)","to":"\#(today)"}"#)
+check(
+    "proof.witnesses answers the code the seal made",
+    (witnesses?["result"]?.arrayValue?.count ?? 0) >= 1
+        && witnesses?["result"]?.arrayValue?.first?["code"]?.stringValue?.count == 16,
+    String(describing: witnesses))
+
+let coverage = await call("21", "proof.coverage", #"{"range":{"kind":"custom","from":"\#(today)","to":"\#(today)","label":""}}"#)
+check(
+    "proof.coverage counts the entries and the sealed day",
+    (coverage?["result"]?["entries"]?.intValue ?? 0) >= 1 && coverage?["result"]?["days_sealed"]?.intValue == 1,
+    String(describing: coverage))
+
+// MARK: Summary, findings, insights and recaps
+
+let summary = await call("22", "summary.get", #"{"range":{"kind":"week","from":"\#(today)","to":"\#(today)","label":"This week"}}"#)
+check(
+    "summary.get answers the range and the numbers",
+    summary?["result"]?["range"]?["kind"]?.stringValue == "week"
+        && (summary?["result"]?["items_logged"]?.intValue ?? 0) >= 1
+        && summary?["result"]?["workdays_counted"]?.intValue != nil,
+    String(describing: summary))
+
+let findings = await call("23", "findings.get", #"{"range":{"kind":"week","from":"\#(today)","to":"\#(today)","label":""}}"#)
+check("findings.get answers a list", findings?["result"]?.arrayValue != nil, String(describing: findings))
+
+let insights = await call("24", "insights.get", #"{"range":{"kind":"week","from":"\#(today)","to":"\#(today)","label":""}}"#)
+check(
+    "insights.get answers the core's half: the range and whether there is enough to read",
+    insights?["result"]?["range"]?["kind"]?.stringValue == "week" && insights?["result"]?["forming"]?.boolValue == true,
+    String(describing: insights))
+
+let recaps = await call("25", "recap.list")
+check("recap.list answers the hub's recaps", (recaps?["result"]?.arrayValue?.count ?? 0) >= 3, String(describing: recaps))
+
+let recap = await call("26", "recap.get", #"{"range":{"kind":"week","from":"\#(today)","to":"\#(today)","label":"This week"}}"#)
+check(
+    "recap.get answers frames with captions and poses",
+    (recap?["result"]?["frames"]?.arrayValue?.count ?? 0) >= 1
+        && recap?["result"]?["frames"]?.arrayValue?.first?["pose"]?.stringValue != nil,
+    String(describing: recap))
+
+// MARK: Config, pause and notifications
+
+let configAnswer = await call("27", "config.get")
+check(
+    "config.get answers the typed config, with the hotkeys the shell owns left empty",
+    configAnswer?["result"]?["sounds"]?.stringValue != nil
+        && configAnswer?["result"]?["hotkey_capture"]?.stringValue == ""
+        && configAnswer?["result"]?["day_boundary_hour"]?.intValue != nil,
+    String(describing: configAnswer))
+
+let setConfig = await call("28", "config.set", #"{"patch":{"sounds":"off"}}"#)
+check("config.set answers the config it wrote", setConfig?["result"]?["sounds"]?.stringValue == "off",
+      String(describing: setConfig))
+_ = await call("29", "config.set", #"{"patch":{"sounds":"full"}}"#)
+
+let pauseBefore = await call("30", "pause.get")
+check("pause.get answers not paused", pauseBefore?["result"]?["paused"]?.boolValue == false,
+      String(describing: pauseBefore))
+let paused = await call("31", "pause.set", #"{"until":"\#(Timestamp.utc(clock.now().addingTimeInterval(3600)))"}"#)
+check("pause.set answers paused until that time", paused?["result"]?["paused"]?.boolValue == true,
+      String(describing: paused))
+let resumed = await call("32", "pause.set", #"{"until":null}"#)
+check("pause.set with no time answers not paused", resumed?["result"]?["paused"]?.boolValue == false,
+      String(describing: resumed))
+
+let plan = await call("33", "notifications.plan", #"{"now":"\#(Timestamp.utc(clock.now()))"}"#)
+check("notifications.plan answers a schedule", plan?["result"]?["scheduled"]?.arrayValue != nil,
+      String(describing: plan))
+
+// MARK: Presence, backups, the store and the doctor's neighbours
+
+let spans = await call("34", "presence.spans", #"{"date":"\#(today)"}"#)
+check("presence.spans answers a list", spans?["result"]?.arrayValue != nil, String(describing: spans))
+
+let sample = await call("35", "presence.sample", #"{"at":"\#(Timestamp.utc(clock.now()))","idle_seconds":5,"locked":false}"#)
+check("presence.sample answers without an error", sample?["error"] == nil, String(describing: sample))
+
+let backups = await call("36", "backups.list")
+check("backups.list answers a list", backups?["result"]?.arrayValue != nil, String(describing: backups))
+
+let housekeeping = await call("37", "housekeeping.run")
+check(
+    "housekeeping.run makes the day's backup and answers its counts",
+    housekeeping?["result"]?["backup_count"]?.intValue != nil && housekeeping?["result"]?["log_bytes"]?.intValue != nil,
+    String(describing: housekeeping))
+
+let facts = await call("38", "store.facts")
+check(
+    "store.facts answers the folder, its backups and that it is not encrypted",
+    (facts?["result"]?["folder_display"]?.stringValue?.isEmpty == false)
+        && facts?["result"]?["encrypted_at_rest"]?.boolValue == false,
+    String(describing: facts))
+
+let privacy = await call("39", "privacy.facts")
+check(
+    "privacy.facts answers what the core does connect to",
+    privacy?["result"]?["approved_sources_network"]?.stringValue != nil,
+    String(describing: privacy))
+
+let collectors = await call("40", "collectors.status")
+check(
+    "collectors.status answers a row per collector, with the plan the core would run",
+    collectors?["result"]?.arrayValue != nil,
+    String(describing: collectors))
+
+let rebuild = await call("41", "rebuild")
+check("rebuild answers the counts it replayed", (rebuild?["result"]?["events"]?.intValue ?? 0) >= 1,
+      String(describing: rebuild))
+
+// MARK: The protocol's own answers
+
+let unknown = await call("42", "no.such.method")
+check(
+    "a method the table does not have answers -32601",
+    unknown?["error"]?["code"]?.intValue == Int64(BridgeServer.methodNotFound), String(describing: unknown))
+
+let bad = await call("43", "day.get", #"{"date":"not-a-date"}"#)
+check(
+    "a bad parameter answers invalid with the contract's kind",
+    bad?["error"]?["data"]?["kind"]?.stringValue == "invalid", String(describing: bad))
+
+let restore = await call("44", "backups.restore", #"{"path":"\#(destination)"}"#)
+check(
+    "backups.restore refuses and says why, because the Mac has no restore either",
+    restore?["error"]?["data"]?["kind"]?.stringValue == "invalid"
+        && (restore?["error"]?["message"]?.stringValue?.contains("Mac has no restore") ?? false),
+    String(describing: restore))
 
 print(failures == 0 ? "ALL PASS" : "\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)

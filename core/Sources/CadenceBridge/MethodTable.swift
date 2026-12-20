@@ -216,7 +216,9 @@ public struct CoreMethods: BridgeMethods {
                 guard let entryID = params["entry_id"]?.stringValue, !entryID.isEmpty else {
                     throw CadenceError.validation("entry.history needs an entry id")
                 }
-                return .result(Contract.entryVersions(try journal.history(subject: entryID), entryID: entryID))
+                // An entry's events carry the subject "entry:<id>", which is what the ledger writes (`EventPayload.subject`).
+                return .result(
+                    Contract.entryVersions(try journal.history(subject: "entry:\(entryID)"), entryID: entryID))
 
             case "inbox.list":
                 let journal = try open()
@@ -233,9 +235,9 @@ public struct CoreMethods: BridgeMethods {
                     do {
                         _ = try journal.setStatus(entryID: id, to: status, note: nil, actor: .app)
                         accepted.append(id)
-                    } catch let failure as CadenceError {
+                    } catch {
                         // One refusal does not stop the rest: the shell shows what was taken and what was not, with why.
-                        refused.append((id: id, reason: failure.message))
+                        refused.append((id: id, reason: error.message))
                     }
                 }
                 return .result(Contract.inboxResult(accepted: accepted, refused: refused))
@@ -306,11 +308,7 @@ public struct CoreMethods: BridgeMethods {
                 let journal = try open()
                 try journal.store.rebuild()
                 func count(_ table: String) throws -> Int64 {
-                    do {
-                        return try journal.store.db.first("SELECT COUNT(*) AS n FROM \(table)")?.int("n") ?? 0
-                    } catch {
-                        throw error.cadenceError
-                    }
+                    try journal.store.db.first("SELECT COUNT(*) AS n FROM \(table)")?.int("n") ?? 0
                 }
                 return .result([
                     "events": .int(try journal.store.eventCount()),
@@ -678,9 +676,14 @@ public struct CoreMethods: BridgeMethods {
                 return .result(.array(rows))
 
             case "proof.verify":
-                guard let text = params["bytes_base64"]?.stringValue, let bytes = Data(base64Encoded: text) else {
-                    throw CadenceError.validation("proof.verify needs bytes_base64")
+                // The shell sends the path of the file it wants checked, which is what a person picked in the open dialog.
+                guard let path = params["path"]?.stringValue, !path.isEmpty else {
+                    throw CadenceError.validation("proof.verify needs a path")
                 }
+                guard let data = FileManager.default.contents(atPath: path) else {
+                    throw CadenceError.notFound("there is no file at \(path)")
+                }
+                let bytes = [UInt8](data)
                 let report = ProofVerifier.verify(bytes: [UInt8](bytes))
                 // The file's own check list, so the shell shows what was checked rather than a list this side made up.
                 let checks = (try? JSONParser.parse(String(decoding: bytes, as: UTF8.self)))
@@ -795,14 +798,10 @@ public struct CoreMethods: BridgeMethods {
     /// Tasks dropped in the range, from the projection: the Mac's summary counts slips by reason and does not carry dropped
     /// tasks, and the shell's SummaryDto asks for them.
     private func droppedTasks(_ journal: Journal, _ from: LocalDate, _ to: LocalDate) throws -> Int {
-        do {
-            return Int(
-                try journal.store.db.first(
-                    "SELECT COUNT(*) AS n FROM plan_tasks WHERE status = 'dropped' AND day >= ? AND day <= ?",
-                    [.text(from.description), .text(to.description)])?.int("n") ?? 0)
-        } catch {
-            throw error.cadenceError
-        }
+        let row = try journal.store.db.first(
+            "SELECT COUNT(*) AS n FROM plan_tasks WHERE status = 'dropped' AND day >= ? AND day <= ?",
+            [.text(from.description), .text(to.description)])
+        return Int(row?.int("n") ?? 0)
     }
 
     /// The Mac's own scheduler and runner, built the way the CLI's `openScheduler()` builds them.
@@ -818,11 +817,16 @@ public struct CoreMethods: BridgeMethods {
         return (CollectScheduler(runner: runner, journal: journal, roots: roots, clock: clock), runner)
     }
 
+    /// The running binary's path, which is what a collector's approval digest is built from. The process passes its own
+    /// resolved path; a process that did not gets the same resolution the CLI does.
     private func executable() throws -> String {
-        guard let selfExecutable, !selfExecutable.isEmpty else {
-            throw CadenceError.validation("this core process does not know its own path, so it cannot build a collector plan")
+        if let selfExecutable, !selfExecutable.isEmpty { return selfExecutable }
+        let first = CommandLine.arguments.first ?? "cadence"
+        if PlatformInfo.isAbsolutePath(first) {
+            return URL(fileURLWithPath: first).resolvingSymlinksInPath().path
         }
-        return selfExecutable
+        return URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(first)
+            .resolvingSymlinksInPath().path
     }
 
     /// One collector as the core knows it. The title, what it reads, the sentence under it and its one action are the Mac's

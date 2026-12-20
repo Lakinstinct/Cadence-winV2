@@ -52,6 +52,9 @@ swiftc -parse-as-library -emit-module -swift-version 6 -module-name CadenceLogic
 swiftc -typecheck -parse-as-library -swift-version 6 -I /tmp/cl -I $B/Modules $MAPS Sources/CadenceBridge/*.swift
 ```
 
+`scripts/build-harness.sh` does all of it, including building the three modules as libraries and running the harness, in
+about 40 seconds. It is the check to run before a commit that touches the bridge.
+
 `$B` is `.build/x86_64-unknown-linux-gnu/debug` and `$MAPS` is the two `-Xcc -fmodule-map-file=` pairs for `CCadenceShim`
 and `CSQLite`. Emit the core's module again whenever a file under `Sources/CadenceCore` changes, and the logic module
 whenever `Sources/CadenceLogic` does. This checks the bridge and nothing else: the CLI and the tests are still the runner's.

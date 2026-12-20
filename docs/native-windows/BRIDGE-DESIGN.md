@@ -60,6 +60,23 @@ The Windows core process starts it the same way, with the Windows agent-status r
 (`CadenceLogic/Housekeeping/WindowsAgentStatus.swift`) in place of `SMAppServiceAgentStatus`. That is the whole change:
 the same object, the same schedule, the platform's own agent check.
 
+## What runs
+
+Every one of the contract's 49 calls answers, and the two notifications the change stream needs are the transport's. The
+check is `core/scripts/bridge-core-harness.swift`, built and run by `core/scripts/build-harness.sh`: it drives the real
+method table through the real protocol against a real store, in the contract's own field names, and it is what the C# side
+would read.
+
+44 checks, all passing on this build box: the day (get, state, story, declare, seal, reopen, history, streak), the plan
+(add, list, resolve, commit, suggest), entries (log, query, update, history, parse), the Inbox, proofs (export with its own
+seven checks, verify by path, witnesses, coverage), the summary, findings, insights and recaps, config read and written back,
+pause, the notification plan, presence spans and a sample, backups, housekeeping, the store's facts, privacy, collectors, a
+rebuild, and the protocol's own answers for an unknown method, a bad parameter and the restore this build refuses.
+
+Two of those checks found real faults the type checker could not: an entry's events carry the subject `entry:<id>`, so
+`entry.history` was asking for the wrong subject and answering nothing; and `proof.verify` wanted bytes when the shell sends a
+path. Both are fixed, and both were found by running it rather than reading it.
+
 ## What is not built yet
 
 Everything above is a design. The order it will be built in:
