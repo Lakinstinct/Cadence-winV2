@@ -15,7 +15,7 @@ public struct CoreMethods: BridgeMethods {
     private let roots: FileRoots?
     private let clock: any Clock
 
-    public init(open: @escaping @Sendable () throws -> Journal, roots: FileRoots? = nil, clock: any Clock = SystemClock()) {
+    public init(open: @escaping @Sendable () throws -> Journal, roots: FileRoots? = nil, clock: any Clock = BridgeClock()) {
         self.open = open
         self.roots = roots
         self.clock = clock
@@ -294,10 +294,10 @@ public struct CoreMethods: BridgeMethods {
             case "proof.witnesses":
                 let journal = try open()
                 let range = try dateRange(params)
-                let witnesses = try journal.witnesses(from: range.from, through: range.to)
+                let witnesses = try journal.store.witnesses(from: range.from, through: range.to)
                 // The code's own event is where its time comes from: a witness records the day and the code, not an instant.
                 let rows = try witnesses.map { witness in
-                    Contract.witness(witness, at: try journal.find(witnessCode: witness.code)?.at)
+                    Contract.witness(witness, at: try journal.store.find(witnessCode: witness.code)?.at)
                 }
                 return .result(.array(rows))
 
@@ -442,4 +442,11 @@ public struct CoreMethods: BridgeMethods {
                 }),
         ]
     }
+}
+
+/// The wall clock the bridge uses when its caller does not pass one. The CLI's `SystemClock` is internal to that module,
+/// so the bridge carries the two lines it needs rather than reaching into another target.
+public struct BridgeClock: Clock {
+    public init() {}
+    public func now() -> Date { Date() }
 }

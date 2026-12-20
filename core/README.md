@@ -35,6 +35,27 @@ does not fit in one build window for the whole package. Until that is worked aro
 building on the runner), the CLI is built in pieces across several calls, and anything that needs the built CLI has to
 wait for it.
 
+## Typechecking here without a package build
+
+The package manager will not do a second build in a warm tree on this box, but `swiftc` will typecheck the bridge against
+modules emitted from the tree, in about half a minute. The one flag that matters is `-parse-as-library`: SwiftPM passes it
+for every module, and without it `swiftc` treats the file as top-level code and rejects the Mac's main-actor default
+arguments (`DayClock.swift:244`, `WindowNavigation.swift:43`) that the package build accepts. With it, an emit-module of
+`CadenceCore` and then `CadenceLogic` succeeds, and `swiftc -typecheck` over `Sources/CadenceBridge` runs in a second:
+
+```
+swiftc -parse-as-library -emit-module -swift-version 6 -module-name CadenceCore \
+  -emit-module-path /tmp/cl/CadenceCore.swiftmodule -I $B/Modules $MAPS $(find Sources/CadenceCore -name '*.swift')
+swiftc -parse-as-library -emit-module -swift-version 6 -module-name CadenceLogic \
+  -emit-module-path /tmp/cl/CadenceLogic.swiftmodule -I /tmp/cl -I $B/Modules $MAPS Sources/CadenceLogic/*.swift \
+  Sources/CadenceLogic/Housekeeping/*.swift Sources/CadenceLogic/Presence/*.swift
+swiftc -typecheck -parse-as-library -swift-version 6 -I /tmp/cl -I $B/Modules $MAPS Sources/CadenceBridge/*.swift
+```
+
+`$B` is `.build/x86_64-unknown-linux-gnu/debug` and `$MAPS` is the two `-Xcc -fmodule-map-file=` pairs for `CCadenceShim`
+and `CSQLite`. Emit the core's module again whenever a file under `Sources/CadenceCore` changes, and the logic module
+whenever `Sources/CadenceLogic` does. This checks the bridge and nothing else: the CLI and the tests are still the runner's.
+
 ## Licence
 
 `LICENSE` and `NOTICE` are the upstream project's, carried with the code.
