@@ -31,6 +31,7 @@ A line appears here only when something backs it: a green run, a committed captu
 | Shell | Compiles on Windows, starts, builds its store, log, settings, single-instance guard and bridge, shows its window and stays up | Run [`50547089177`](https://github.com/Lakinstinct/cadence-windows/actions/runs/50547089177), jobs "Portable projects and their tests" and "The native shell", every step green; window `hwnd=0x3008C visible=True` |
 | Shell | No browser control ships beside it | Same run, step "The shell carries no browser control"; `build/NoBrowserPayload.targets` drops the loader the Windows App SDK carries |
 | Core | The Mac's core is in `core/` and its store schema is byte-identical to the Mac's | `docs/native-windows/CORE-PARITY-AUDIT.md`, files compared against `b720f224` |
+| Core on Windows | The whole package builds on Windows, the bridge answers a call there, and the package's own harness passes there | Run [`50566984657`](https://github.com/Lakinstinct/cadence-windows/actions/runs/50566984657), job "The Swift core on Windows": steps "Build the core and the CLI on Windows", "The bridge answers a call on Windows", "Keep the core's binary for the installer" and "The bridge harness on Windows" all green, on `windows-2022` with Swift 6.2 from swift.org's installer. The image is `windows-2022` because `windows-latest` cannot host this compiler: its MSVC 14.52 STL refuses Swift 6.2's clang with `error STL1000: Unexpected compiler version, expected Clang 22 or newer`, which the same run proves in the job "The Swift toolchain on windows-latest" |
 | Proofs | A proof written by this core is accepted by the Mac's own verifier | `docs/native-windows/PROOF-COMPATIBILITY.md`: `tools/verify_proof.py` prints `RESULT PASS`; the file is committed as `docs/native-windows/proof-sample-windows.json` |
 | Proofs | The core makes a proof on the runner, and the Mac's own verifier accepts it there | Run [`50559326563`](https://github.com/Lakinstinct/cadence-windows/actions/runs/50559326563), job "The Swift core and its tests", step "Make a proof with this core and verify it with the Mac's own verifier": the step wrote its proof and the verifier printed `RESULT  PASS: the chain is complete and in order, and every item, seal and witness matches it`. The same job builds the core and the CLI and runs the whole suite before it |
 | Bridge | The core answers the shell's whole contract over the pipe protocol, and pushes store changes on the same connection | Run [`50563898673`](https://github.com/Lakinstinct/cadence-windows/actions/runs/50563898673), job "The Swift core and its tests", step "The bridge harness": 44 checks, `ALL PASS`, driving the real method table through the real protocol against a real store. All 49 calls plus the change stream's two notifications are answered; `docs/native-windows/BRIDGE-DESIGN.md` lists them and names what each one delegates to |
@@ -43,8 +44,11 @@ their status belongs to its own record. The release (item 18) waits on a code-si
 
 ## Building it
 
-The shell needs the .NET 10 SDK and Windows; the WinUI XAML compiler is a Windows executable, so the shell is built on the
-`windows-latest` runner rather than anywhere else.
+The shell needs the .NET 10 SDK and Windows; the WinUI XAML compiler is a Windows executable, so the shell is built on a
+Windows runner rather than anywhere else. The core is built on `windows-2022`, not `windows-latest`: the core compiles C++
+(swift-crypto's BoringSSL), and `windows-latest` carries Visual Studio 18 with the 14.52 MSVC STL, whose `yvals_core.h`
+requires Clang 22 and refuses the clang in Swift 6.2 with `error STL1000`. `windows-2022`'s 14.4x STL has no such
+requirement, and run `50566984657` proves both halves of that.
 
 ```sh
 dotnet build Cadence.Tests/Cadence.Tests.csproj -c Release      # the portable half and its tests
@@ -65,11 +69,14 @@ box hangs, so the CLI is built on the runner instead.
 
 ## CI
 
-`.github/workflows/windows-build.yml` has three jobs: the portable C# projects and their tests on `windows-latest`, the
+`.github/workflows/windows-build.yml` has six jobs: the portable C# projects and their tests on `windows-latest`, the
 native shell on `windows-latest` (build, no browser payload, `--diagnostics --window`, a real launch, the log kept as an
-artifact), and the Swift core on `ubuntu-22.04` (build, the whole suite, then a proof verified by the Mac's own
-`tools/verify_proof.py` at the pinned commit). Every failure writes an `::error::` annotation with its cause, because the
-run log needs repository admin and the annotations do not.
+artifact), the Swift core on `ubuntu-22.04` (build, the whole suite, then a proof verified by the Mac's own
+`tools/verify_proof.py` at the pinned commit), the Swift toolchain on both Windows images (install it, then compile one
+C++ translation unit, which is the pairing the core actually needs), the Swift core on `windows-2022` (build, a real bridge
+call, the binary kept as an artifact, then the harness), and the installer on `windows-latest` (build it, install it
+silently, run the installed shell's own `--diagnostics`, uninstall it). Every failure writes an `::error::` annotation with
+its cause, because the run log needs repository admin and the annotations do not.
 
 ## Licence
 

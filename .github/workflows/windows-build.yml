@@ -366,6 +366,12 @@ jobs:
     steps:
       - name: Check out this branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Bring in the contracts from the ui branch
+        # The shell does not compile without Cadence.Contracts, which is the frontend's and lands on core when the two
+        # halves merge. The first run of this job failed on exactly that, with every contract type "could not be found".
+        run: |
+          git fetch --depth=1 origin ui
+          git checkout FETCH_HEAD -- Cadence.Contracts Cadence.Contracts.Tests
       - name: Set up .NET
         uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
