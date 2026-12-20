@@ -522,7 +522,10 @@ public static class InsightCharts
                 Background = CadenceTheme.Current.Brush(CadenceColor.Track),
                 CornerRadius = new CornerRadius(CadenceRadius.Small),
             });
-            var bar = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
+            // The bar fills the track and its two star columns divide it: share of the width to the fill, the rest to
+            // nothing. It was left-aligned before, which sized it to its own text, so every bar collapsed to a sliver at
+            // the track's left edge.
+            var bar = new Grid();
             bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(share, GridUnitType.Star) });
             bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - share, GridUnitType.Star) });
             var filled = new Border

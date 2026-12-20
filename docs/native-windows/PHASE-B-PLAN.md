@@ -34,6 +34,19 @@ Today first, because every other screen is reached from it and it carries the da
 | B10 | Tempo | `Tempo/` (8) | 49 poses, the hold-still gesture, Reduce Motion | A capture per pose sheet, and the gesture exercised |
 | B11 | The sheets | `CadenceTokenSheet/` (10), `Sheets/` (5) | Plan, wrap-up, sealing, settings sheets, the token sheet | A capture per sheet |
 
+## Where each slice stands, and why its rows say what they say
+
+- **B3 Log** is built as a read view: the entries newest first with their family colour, day and time, and an empty state.
+  None of its seven `UI-PARITY` rows moves, because every one of them names something the view does not draw yet: day groups
+  (it is one flat list), the search field, the filter chips, the empty state that offers Clear filters, the entry detail with
+  version history, the late badge, and the discreet `Task 1` / `Item 1` labels. Those stay `NOT_STARTED` until each is drawn.
+- **B8 Settings** is built as eight read-only panes of facts the core answered. None of its eleven rows moves either: the rows
+  name the editing controls (time chips and Add time, the hotkey recorder, approve and run now, the source sheet, the restore
+  sheet, export and delete) and the panes have none of them. `CORE-UI-123` General and `CORE-UI-132` About are the closest,
+  and still not the row: General shows values where the Mac has toggles, and About has no network line.
+- **B4 Insights** moves eleven rows to `BUILT_UNVERIFIED` (the nine chapters, the forming state and the table twin). The range
+  switch stays `NOT_STARTED`: the page draws the range the core was asked for and has no control to ask for another.
+
 ## The rules each slice keeps
 
 - The screen is added with the data it reads; no placeholder rows and no sample data outside the capture harness's

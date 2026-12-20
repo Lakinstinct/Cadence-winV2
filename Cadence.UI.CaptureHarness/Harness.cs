@@ -236,7 +236,7 @@ internal static class Sheets
             Chapter(InsightsChapter.Delivery, "Delivery", "23", null, "9 of 23 merged PRs were your own idea.",
                 "Same point last month: 19", ChartKind.SplitBar, Split(), [["Ticket", "Merged PRs"], ["Assigned", "14"], ["Self-started", "9"], ["No ticket", "0"]]),
             Chapter(InsightsChapter.Reviews, "Reviews", "17", null, "Reviews given this cycle.", "Same point last month: 15",
-                ChartKind.WeekBars, WeekBars(20, false), [["Week", "Reviews"], ["W42", "4"], ["W43", "5"], ["W44", "3"], ["W45", "5"]]),
+                ChartKind.WeekBars, Reviews(), [["Week", "Reviews"], ["W42", "4"], ["W43", "5"], ["W44", "3"], ["W45", "5"]]),
             Chapter(InsightsChapter.Beyond, "Beyond the plan", "26", null, "Things you did that were never on the plan.",
                 "Same point last month: 22", ChartKind.Strata, Strata(), [["Kind", "Count"], ["Led meetings", "9"], ["Challenged decisions", "6"], ["Mentored", "5"]]),
             Chapter(InsightsChapter.Slipped, "Slipped", "7", null, "All 7 slips were blocked.", "Same point last month: 5",
@@ -264,6 +264,18 @@ internal static class Sheets
             new ChartMarkDto("W44", "67%", 67, "4 of 6", false),
             new ChartMarkDto("W45", "86%", 86, "6 of 7", true),
             new ChartMarkDto("W46", "-", null, null, false),
+        ]);
+
+    /// <summary>Reviews by week: counts on a baseline of the largest, not shares. Its own shape, so the sheet does not
+    /// show plan percentages under a Reviews heading.</summary>
+    private static ChartFiguresDto Reviews() => new(
+        "Reviews given by week.", Scale: 5,
+        Marks:
+        [
+            new ChartMarkDto("W42", "4", 4),
+            new ChartMarkDto("W43", "5", 5),
+            new ChartMarkDto("W44", "3", 3),
+            new ChartMarkDto("W45", "5", 5),
         ]);
 
     private static ChartFiguresDto Road(int current, int paused) => new(
