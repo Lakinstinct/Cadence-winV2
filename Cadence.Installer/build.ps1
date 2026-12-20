@@ -39,7 +39,9 @@ $nativeNeeds = @(
     @{ Name = "vcruntime140.dll"; Source = "vc"; Required = $true },
     @{ Name = "vcruntime140_1.dll"; Source = "vc"; Required = $true },
     @{ Name = "msvcp140.dll"; Source = "vc"; Required = $true },
-    @{ Name = "Microsoft.InternalFrameworkUdk.dll"; Source = "winappsdk"; Required = $true },
+    # Not required: the Windows App SDK package in the NuGet cache does not carry it, and nothing has shown that this app
+    # loads it. Copied if it turns up; the run that proves the app starts is what decides whether it matters.
+    @{ Name = "Microsoft.InternalFrameworkUdk.dll"; Source = "winappsdk"; Required = $false },
     @{ Name = "D3D12Core.dll"; Source = "winappsdk"; Required = $false }
 )
 $vcRedist = $null
