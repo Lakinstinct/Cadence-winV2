@@ -68,6 +68,12 @@ one is filled from the nearest thing the core does have, or comes back null, and
 | `GenAiDayDto.prompts` | null. | The core counts GenAI sessions per day; it does not record a prompt count. `source` is `ledger`. |
 | `DayContextDto.findings` | An empty list. | The Mac's findings are a range projection (`Findings`), not a day one; the day area will answer it when `findings.get` lands, and until then an empty list is what the day has. |
 | `EntryDto.links[].title` | null. | A ledger link is its kind and its URL. A title is what a collector saw, and it is not in the entry. |
+| `ConfigDto.hotkey_capture`, `hotkey_quick_note`, `hotkey_discreet` | Empty strings. | Hotkeys are Windows settings and live in the shell's own `windows.json` (`Cadence.Platform/WindowsSettings.cs`), which the core does not read. The shell fills these three from the file it owns. |
+| `BackupDto.weekly` | True for the newest backup of each week. | The Mac keeps this week's newest backup as the one retention holds beyond the last fourteen days; it does not store a weekly flag, so the flag is that same rule rather than a second copy of the retention numbers. |
+
+`config.set` applies each patch field through the Mac's own `Config.setting(_:to:)`, so the whole config is re-validated as
+the CLI validates it and an invalid patch is refused instead of written; `wrap_times` is the wrap reminders, which are the one
+list the config has for them.
 
 `Journal.note(_:focus:note:onCall:actor:)` is an overload the port adds: the Mac's `day.noted` event carries the focus
 line, the note and the on-call flag, and the Mac's `Journal.note` writes only the flag because the app writes the rest from

@@ -216,6 +216,63 @@ public enum Contract {
         ]
     }
 
+    // MARK: - Config
+
+    /// `ConfigDto`. Every field is the config's own; the three hotkeys come back empty because they are not in the
+    /// Mac's `config.json` at all. They live in the shell's own `windows.json` (`Cadence.Platform/WindowsSettings.cs`),
+    /// which the core does not read, so the shell fills those three from the file it owns.
+    public static func config(_ config: Config) -> JSONValue {
+        [
+            "sounds": .string(config.sounds.rawValue),
+            "reminders": .array(
+                config.reminders.map { item in
+                    Self.reminder(kind: item.kind.rawValue, at: item.at, after: item.after)
+                }),
+            "collectors": .array(
+                config.collectors.map { collector in
+                    Self.collectorJSON(collector)
+                }),
+            "tickets": [
+                "pattern": .string(config.tickets.pattern),
+                "self_initiated": .string(config.tickets.selfInitiated),
+                "title_window": .int(Int64(config.tickets.titleWindow)),
+            ],
+            "day_boundary_hour": .int(Int64(config.dayBoundary.hour)),
+            "day_boundary_minute": .int(Int64(config.dayBoundary.minute)),
+            "notification_titles": .bool(config.privacy.notificationTitles),
+            "wrap_times": .array(
+                config.reminders.filter { $0.kind == .wrap }.compactMap(\.at).sorted().map { .string($0) }),
+            "hotkey_capture": .string(""),
+            "hotkey_quick_note": .string(""),
+            "hotkey_discreet": .string(""),
+        ]
+    }
+
+    /// A reminder as the config's own JSON: kind, at, after.
+    public static func reminder(kind: String, at: String?, after: String?) -> JSONValue {
+        [
+            "kind": .string(kind),
+            "at": at.map { .string($0) } ?? .null,
+            "after": after.map { .string($0) } ?? .null,
+        ]
+    }
+
+    /// A collector as the config declares it.
+    public static func collectorJSON(_ collector: Config.Collector) -> JSONValue {
+        let command: JSONValue = .array((collector.command ?? []).map { .string($0) })
+        let env: JSONValue = .object(collector.env.mapValues { .string($0) })
+        let every: JSONValue = collector.everyMinutes.map { .int(Int64($0)) } ?? .null
+        return [
+            "name": .string(collector.name),
+            "enabled": .bool(collector.enabled),
+            "builtin": collector.builtin.map { .string($0) } ?? .null,
+            "command": command,
+            "env": env,
+            "every_minutes": every,
+            "at": .array(collector.at.map { .string($0) }),
+        ]
+    }
+
     // MARK: - Proofs
 
     /// `ProofExportDto`. The checks are the proof file's own list (`checks` in the file, seven ids), each one the verifier

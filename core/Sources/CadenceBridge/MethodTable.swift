@@ -228,6 +228,60 @@ public struct CoreMethods: BridgeMethods {
                 }
                 return .result(Contract.inboxResult(accepted: accepted, refused: refused))
 
+            // MARK: config
+
+            case "config.get":
+                let journal = try open()
+                return .result(Contract.config(journal.config))
+
+            case "config.set":
+                let journal = try open()
+                let roots = try folder()
+                let patch = params["patch"] ?? .null
+                var config = journal.config
+                let before = config
+                // Each field goes through the Mac's own `setting(_:to:)`, so the whole config is validated the way the
+                // CLI validates it, and a patch that would leave it invalid is refused rather than written.
+                if let sounds = patch["sounds"]?.stringValue { config = try config.setting("sounds", to: sounds) }
+                if let hour = patch["day_boundary_hour"]?.intValue {
+                    config = try config.setting("dayBoundary.hour", to: "\(hour)")
+                }
+                if let minute = patch["day_boundary_minute"]?.intValue {
+                    config = try config.setting("dayBoundary.minute", to: "\(minute)")
+                }
+                if let titles = patch["notification_titles"]?.boolValue {
+                    config = try config.setting("privacy.notificationTitles", to: titles ? "true" : "false")
+                }
+                if let pattern = patch["tickets"]?["pattern"]?.stringValue {
+                    config = try config.setting("tickets.pattern", to: try Self.jsonText(.string(pattern)))
+                }
+                if let selfInitiated = patch["tickets"]?["self_initiated"]?.stringValue {
+                    config = try config.setting("tickets.selfInitiated", to: try Self.jsonText(.string(selfInitiated)))
+                }
+                if let window = patch["tickets"]?["title_window"]?.intValue {
+                    config = try config.setting("tickets.titleWindow", to: "\(window)")
+                }
+                if let reminders = patch["reminders"]?.arrayValue {
+                    config = try config.setting("reminders", to: try Self.jsonText(.array(reminders.map(Self.reminderJSON))))
+                }
+                if let wrap = patch["wrap_times"]?.arrayValue?.compactMap(\.stringValue) {
+                    // The wrap times are the wrap reminders: the config has one list, and the shell edits the times in it.
+                    var reminders: [JSONValue] = config.reminders.filter { $0.kind != .wrap }.map { reminder in
+                        Contract.reminder(kind: reminder.kind.rawValue, at: reminder.at, after: reminder.after)
+                    }
+                    reminders += wrap.map { Contract.reminder(kind: "wrap", at: $0, after: nil) }
+                    config = try config.setting("reminders", to: try Self.jsonText(.array(reminders)))
+                }
+                try ConfigStore.save(config, to: roots.config)
+                // The ticket rules decide how entries are classified, so a change to them is recorded as digests, as the
+                // CLI does (`ConfigCommands.ConfigSet`).
+                if config.tickets.pattern != before.tickets.pattern
+                    || config.tickets.selfInitiated != before.tickets.selfInitiated
+                {
+                    try journal.recordClassifier(actor: .app)
+                }
+                return .result(Contract.config(config))
+
             // MARK: backups and the store
 
             case "backups.list":
@@ -389,6 +443,22 @@ public struct CoreMethods: BridgeMethods {
             if try journal.dayView(date).day.sealedAt != nil { return date }
         }
         return nil
+    }
+
+    /// A reminder as the config's own JSON: kind, at, after.
+    static func reminderJSON(_ reminder: JSONValue) -> JSONValue {
+        Contract.reminder(
+            kind: reminder["kind"]?.stringValue ?? "", at: reminder["at"]?.stringValue,
+            after: reminder["after"]?.stringValue)
+    }
+
+    /// A value as the text `Config.setting(_:to:)` parses.
+    static func jsonText(_ value: JSONValue) throws -> String {
+        do {
+            return try CanonicalJSON.string(value)
+        } catch {
+            throw CadenceError.validation("config: a value could not be written as JSON")
+        }
     }
 
     /// The proof file's own check list: the seven ids the verifier walks.
