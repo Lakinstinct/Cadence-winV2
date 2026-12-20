@@ -131,7 +131,10 @@ import Testing
         #expect(f.changes.wait(for: 1))
         let started = Date()
         let finished = try f.write(100)
-        Thread.sleep(forTimeInterval: 0.6)
+        // Wait for the reload the burst causes, bounded, instead of sleeping a fixed 0.6 s: a fixed sleep measures the
+        // machine, and on a loaded runner the coalescing window landed after it and the test failed with no reload at all.
+        // Five seconds is the safety net; the wait returns the moment the second change arrives.
+        #expect(f.changes.wait(for: 2, timeout: 5))
         let reloads = f.changes.count - 1
         // One window of 200 ms gathers every write that lands inside it.
         let windows = Int((finished.timeIntervalSince(started) / 0.2).rounded(.up)) + 1
