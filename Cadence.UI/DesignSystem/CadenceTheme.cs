@@ -40,8 +40,10 @@ public sealed class CadenceTheme
         TrySubscribe(() => _accessibility.HighContrastChanged += (_, _) => OnChanged(), "high contrast");
     }
 
+    private readonly List<string> _unavailable = [];
+
     /// <summary>What could not be subscribed to, for the diagnostics report. Empty on a machine with every service.</summary>
-    public IReadOnlyList<string> Unavailable { get; } = [];
+    public IReadOnlyList<string> Unavailable => _unavailable;
 
     private void TrySubscribe(Action subscribe, string what)
     {
@@ -51,7 +53,7 @@ public sealed class CadenceTheme
         }
         catch (Exception failure) when (failure is System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
-            Unavailable.Add($"{what}: {failure.GetType().Name} 0x{failure.HResult:X}");
+            _unavailable.Add($"{what}: {failure.GetType().Name} 0x{failure.HResult:X}");
         }
     }
 
