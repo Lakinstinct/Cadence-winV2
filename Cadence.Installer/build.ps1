@@ -30,6 +30,12 @@ dotnet publish (Join-Path $root "Cadence.App/Cadence.App.csproj") `
     -c $Configuration -p:Platform=x64 -r $Runtime --self-contained true -o $app
 if ($LASTEXITCODE -ne 0) { throw "the shell did not publish" }
 
+# The core's binary is checked before anything else is done with the app folder: it is the one input this script cannot
+# make for itself, and finding out late is what turned a wrong path into a confusing error about the core.
+$core = Resolve-Path -Path (Join-Path $root $CoreExe) -ErrorAction SilentlyContinue
+if (-not $core) { throw "the core is not built at $CoreExe; build it on Windows before the installer" }
+
+
 # What a self-contained, unpackaged WinUI app needs beside its exe that dotnet publish does not always bring. The installed
 # shell failed with STATUS_DLL_NOT_FOUND (0xC0000135) with every managed DLL, the Windows App SDK runtime and the XAML runtime
 # present, and these five were the ones missing from the publish: the Visual C++ runtime the CLR links against, the Windows
@@ -61,20 +67,22 @@ foreach ($need in $nativeNeeds) {
         $nativeNotes += "$($need.Name): from the publish"
         continue
     }
-    $roots = if ($need.Source -eq "vc") { @($vcRedist) } else { @($winAppSDK) }
-    $found = $null
-    foreach ($root in $roots) {
-        if (-not $root -or -not (Test-Path $root)) { continue }
-        $found = Get-ChildItem -Path $root -Recurse -Filter $need.Name -ErrorAction SilentlyContinue |
+    # The search roots and the loop variable are named apart from $root on purpose: $root is this repository, and a loop
+    # that reassigns it leaves every path built after the loop pointing at a NuGet package. That is exactly what happened.
+    $searchRoots = if ($need.Source -eq "vc") { @($vcRedist) } else { @($winAppSDK) }
+    $candidate = $null
+    foreach ($searchRoot in $searchRoots) {
+        if (-not $searchRoot -or -not (Test-Path $searchRoot)) { continue }
+        $candidate = Get-ChildItem -Path $searchRoot -Recurse -Filter $need.Name -ErrorAction SilentlyContinue |
             Where-Object { $_.FullName -match "x64" } | Select-Object -First 1
-        if ($found) { break }
+        if ($candidate) { break }
     }
-    if ($found) {
-        Copy-Item $found.FullName $target -Force
-        Write-Host "   $($need.Name): copied from $($found.FullName)"
-        $nativeNotes += "$($need.Name): copied from $($found.FullName)"
+    if ($candidate) {
+        Copy-Item $candidate.FullName $target -Force
+        Write-Host "   $($need.Name): copied from $($candidate.FullName)"
+        $nativeNotes += "$($need.Name): copied from $($candidate.FullName)"
     } elseif ($need.Required) {
-        Write-Host "   $($need.Name): not found under $($roots -join ', ')"
+        Write-Host "   $($need.Name): not found under $($searchRoots -join ', ')"
         $unresolved += $need.Name
     } else {
         Write-Host "   $($need.Name): not found, and not required"
@@ -83,9 +91,6 @@ foreach ($need in $nativeNeeds) {
 if ($unresolved.Count -gt 0) {
     throw "the publish is missing $($unresolved -join ', ') and no source on this machine has them"
 }
-
-$core = Resolve-Path -Path (Join-Path $root $CoreExe) -ErrorAction SilentlyContinue
-if (-not $core) { throw "the core is not built at $CoreExe; build it on Windows before the installer" }
 
 Write-Host "== the licence and the attribution travel with the product"
 foreach ($name in @("LICENSE", "NOTICE")) {
@@ -133,9 +138,9 @@ Write-Host "== NSIS"
 # whose executable is .FullName; reading .Source off a FileInfo is $null, and "& $null" is what made this line fail while
 # NSIS was installed and one step above had already proved it.
 $makensis = $null
-$found = Get-Command makensis -ErrorAction SilentlyContinue | Select-Object -First 1
-if ($found) {
-    $makensis = if ($found.Source) { $found.Source } else { $found.Path }
+$makensisCommand = Get-Command makensis -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($makensisCommand) {
+    $makensis = if ($makensisCommand.Source) { $makensisCommand.Source } else { $makensisCommand.Path }
 }
 if (-not $makensis) {
     $candidate = "C:\Program Files (x86)\NSIS\makensis.exe"
