@@ -248,6 +248,60 @@ public struct CoreMethods: BridgeMethods {
                 let view = try journal.dayView(day)
                 return .result(.array(view.presence.map { Contract.presenceSpan($0, day: day) }))
 
+            case "presence.sample":
+                let roots = try folder()
+                let at = params["at"]?.stringValue.flatMap { Timestamp.parse($0) } ?? clock.now()
+                let idle = params["idle_seconds"]?.intValue ?? 0
+                let locked = params["locked"]?.boolValue ?? false
+                let event: PresenceEvent
+                switch params["session_event"]?.stringValue {
+                case "lock": event = .lock
+                case "unlock": event = .unlock
+                case "suspend": event = .sleep
+                case "resume": event = .wake
+                case "logoff", "shutdown": event = .powerOff
+                case "logon": event = .sessionActive
+                case nil, "": event = .sample(idleSeconds: Double(idle), unlocked: !locked)
+                default:
+                    throw CadenceError.validation("presence.sample: that session event is not one the core records")
+                }
+                // The app's own writer, which keeps the machine between events in `state/`, so a restart carries on from it.
+                let writer = AppWriter(location: .found(roots), clock: clock)
+                switch await writer.recordPresence(event, at: at) {
+                case .success: return .result(.object([:]))
+                case .failure(let failure): throw CadenceError.io(failure.detail)
+                }
+
+            case "presence.import":
+                let journal = try open()
+                let roots = try folder()
+                let dir = params["path"]?.stringValue.map { URL(fileURLWithPath: $0) } ?? roots.spool
+                let since = try date(params, "since")
+                let zone = TimeZone(identifier: journal.config.profile.timezone) ?? .current
+                let now = clock.now()
+                let today = journal.config.dayBoundary.day(of: now, in: zone)
+                let names = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [])
+                    .filter { $0.hasPrefix("presence-") && $0.hasSuffix(".ndjson") }.sorted()
+                var parsed = PresenceSpoolResult(spans: [], dayStarts: 0, malformed: 0)
+                for name in names {
+                    guard let data = FileManager.default.contents(atPath: dir.appendingPathComponent(name).path) else { continue }
+                    let part = PresenceSpoolParser.parse(String(decoding: data, as: UTF8.self))
+                    parsed.spans += part.spans
+                    parsed.dayStarts += part.dayStarts
+                    parsed.malformed += part.malformed
+                }
+                let spans = parsed.spans.filter { span in
+                    (since == nil || span.day >= since!) && span.day <= today && span.end <= now
+                }
+                var written = 0
+                var skipped = 0
+                if !spans.isEmpty {
+                    let result = try journal.backfillPresence(spans: spans, actor: .app)
+                    written = result.written
+                    skipped = result.skipped
+                }
+                return .result(["imported": .int(Int64(written)), "duplicates_skipped": .int(Int64(skipped))])
+
             case "rebuild":
                 let journal = try open()
                 try journal.store.rebuild()
@@ -360,6 +414,30 @@ public struct CoreMethods: BridgeMethods {
                     "run_id": .string(runID ?? ULIDGenerator(clock: clock, random: SystemRandomSource()).next()),
                     "counts": .object(counts),
                     "errors": .array(errors),
+                ])
+
+            case "housekeeping.run":
+                let journal = try open()
+                let roots = try folder()
+                // The Mac's own background job runner, with the platform's agent check, doing one backup pass now.
+                let housekeeping = Housekeeping(
+                    work: AppWriter(location: .found(roots), clock: clock), agent: WindowsAgentStatus(), clock: clock)
+                await housekeeping.run(.backup)
+                let backups = try backups(journal).list()
+                var logs: Int64 = 0
+                if let names = try? FileManager.default.contentsOfDirectory(atPath: roots.logs.path) {
+                    for name in names {
+                        let url = roots.logs.appendingPathComponent(name)
+                        if let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber {
+                            logs += size.int64Value
+                        }
+                    }
+                }
+                let lastSuccess = housekeeping.status.jobs[.backup]?.lastSuccess
+                return .result([
+                    "last_backup": lastSuccess.map { .string(Timestamp.utc($0)) } ?? .null,
+                    "backup_count": .int(Int64(backups.count)),
+                    "log_bytes": .int(logs),
                 ])
 
             case "doctor":
