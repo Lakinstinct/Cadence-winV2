@@ -604,10 +604,19 @@ jobs:
           while ((Test-Path $exe) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
           if (Test-Path $exe) {
             Show-Trace
-            $left = (Get-ChildItem $dir -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 15 | ForEach-Object { $_.Name }) -join ', '
+            # The listing that matters is this one: before the uninstall nothing was running, so anything alive now was
+            # started by the uninstaller, and its start time and parent say which command did it.
             $still = @(Get-Process -Name 'Cadence', 'cadence-core', 'Un_A', 'Un_B' -ErrorAction SilentlyContinue)
-            $names = if ($still) { ($still | ForEach-Object { "$($_.ProcessName)#$($_.Id)" }) -join ', ' } else { 'nothing' }
-            Fail "the uninstaller left the shell behind after 120 seconds; still in the folder: $left; still running: $names"
+            $names = @()
+            foreach ($process in $still) {
+              $parent = try { (Get-CimInstance Win32_Process -Filter "ProcessId=$($process.Id)").ParentProcessId } catch { 'unknown' }
+              $line = "$($process.ProcessName)#$($process.Id) started $($process.StartTime.ToString('HH:mm:ss')) parent $parent"
+              Write-Host "still running: $line"
+              $names += $line
+            }
+            $left = (Get-ChildItem $dir -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 15 | ForEach-Object { $_.Name }) -join ', '
+            $running = if ($names.Count -gt 0) { $names -join '; ' } else { 'nothing' }
+            Fail "the uninstaller left the shell behind after 120 seconds; still running: $running; still in the folder: $left"
           }
           Write-Host "uninstalled cleanly"
           Write-Host "the folder afterwards: $(if (Test-Path $dir) { (Get-ChildItem $dir -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count } else { 'gone' }) files"

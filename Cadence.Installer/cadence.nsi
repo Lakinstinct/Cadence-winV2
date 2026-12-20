@@ -44,6 +44,9 @@ Unicode true
 ; STATUS_DLL_NOT_FOUND. The two names have to differ by more than case.
 !define CORE_EXE "cadence-core.exe"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Cadence"
+; The two Task Scheduler tasks the core registers (`cadence setup startup-task --apply`), by the names it gives them:
+; AgentChecks.label and WindowsStartupTask.watchLabel in core/Sources/CadenceCore.
+!define STARTUP_TASK "in.ashwingopalsamy.cadence.agent"
 
 Name "${APP_NAME} ${APP_VERSION}"
 OutFile "${OUTPUT_FILE}"
@@ -133,9 +136,14 @@ Section "Uninstall"
   SetShellVarContext current
   !insertmacro Trace "uninstalling: removing the startup task"
 
-  ; The startup task first, so nothing is left pointing at a binary that is about to go.
-  ExecWait '"$INSTDIR\${CORE_EXE}" setup startup-task --remove' $0
-  !insertmacro Trace "the startup task removal exited $0"
+  ; The startup task first, so nothing is left pointing at a binary that is about to go - and deleted with schtasks rather
+  ; than by running the app. Asking the core to remove it started cadence-core.exe, which then held its own executable open
+  ; while this section tried to delete it, and the folder could not be removed. Removing a task is a task deletion.
+  ; schtasks answers non-zero when the task is not there, which is not an error here.
+  ExecWait '"$SYSDIR\schtasks.exe" /Delete /TN "${STARTUP_TASK}" /F' $0
+  !insertmacro Trace "the interval task deletion exited $0"
+  ExecWait '"$SYSDIR\schtasks.exe" /Delete /TN "${STARTUP_TASK}.watch" /F' $0
+  !insertmacro Trace "the watch task deletion exited $0"
 
   Delete "$SMPROGRAMS\${APP_NAME}.lnk"
   Delete "$DESKTOP\${APP_NAME}.lnk"
