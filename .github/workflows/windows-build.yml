@@ -419,16 +419,39 @@ jobs:
           }
       - name: Install it, launch it, remove it
         shell: pwsh
-        # Every check says why it failed in an annotation, for the same reason as the build step above.
+        # Every wait is bounded and every check says why it failed in an annotation, for the same reason as the build step
+        # above: an installer or an app that never exits is a result, not a reason to hold the run open.
+        timeout-minutes: 25
         run: |
           function Fail($message) {
             Write-Host "::error title=The installed product did not check out::$message"
             exit 1
           }
+          # Starts a program, waits at most $seconds for it, and hands back its exit code and both streams. A program that
+          # outlives its bound is killed and reported, so the step always ends with a reason.
+          function Run-Bounded($file, $arguments, $seconds, $what) {
+            $start = [Diagnostics.ProcessStartInfo]::new($file)
+            foreach ($argument in $arguments) { $start.ArgumentList.Add($argument) }
+            $start.UseShellExecute = $false
+            $start.RedirectStandardOutput = $true
+            $start.RedirectStandardError = $true
+            $process = [Diagnostics.Process]::Start($start)
+            $out = $process.StandardOutput.ReadToEndAsync()
+            $err = $process.StandardError.ReadToEndAsync()
+            if (-not $process.WaitForExit($seconds * 1000)) {
+              try { $process.Kill($true) } catch {}
+              Fail "$what was still running after $seconds seconds and was killed"
+            }
+            Write-Host "$what exited $($process.ExitCode)"
+            if ($out.Result) { Write-Host $out.Result }
+            if ($err.Result) { Write-Host $err.Result }
+            return $process.ExitCode
+          }
           $installer = "build/installer/Cadence-Setup-1.0.0.exe"
           if (-not (Test-Path $installer)) { Fail "the build left no installer at $installer" }
           $dir = Join-Path $env:RUNNER_TEMP "cadence-installed"
-          Start-Process -FilePath $installer -ArgumentList '/S', "/D=$dir" -Wait
+          $code = Run-Bounded $installer @('/S', "/D=$dir") 900 "the silent install"
+          if ($code -ne 0) { Fail "the installer exited $code" }
           $exe = Join-Path $dir "Cadence.exe"
           $core = Join-Path $dir "cadence.exe"
           if (-not (Test-Path $exe)) { Fail "the installer did not put Cadence.exe where it said: $((Get-ChildItem $dir -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 20 | ForEach-Object { $_.Name }) -join ', ')" }
@@ -437,11 +460,13 @@ jobs:
           # The shell's own startup chain, run for real, writing what it found: this is the launch half of the check.
           $report = Join-Path $env:RUNNER_TEMP "installed-diagnostics.txt"
           $env:CADENCE_HOME = Join-Path $env:RUNNER_TEMP "cadence-installed-home"
-          Start-Process -FilePath $exe -ArgumentList '--diagnostics', $report -Wait -NoNewWindow
+          $code = Run-Bounded $exe @('--diagnostics', $report) 300 "the installed shell's diagnostics"
+          if ($code -ne 0) { Fail "the installed shell's diagnostics exited $code" }
           if (-not (Test-Path $report)) { Fail "the installed shell did not write its diagnostics" }
           Get-Content $report | Select-Object -First 12
           # And remove it, keeping the data by answering the way the silent default does.
-          Start-Process -FilePath (Join-Path $dir "Uninstall.exe") -ArgumentList '/S' -Wait
+          $code = Run-Bounded (Join-Path $dir "Uninstall.exe") @('/S') 600 "the silent uninstall"
+          if ($code -ne 0) { Fail "the uninstaller exited $code" }
           Start-Sleep -Seconds 2
           if (Test-Path $exe) { Fail "the uninstaller left the shell behind" }
           Write-Host "uninstalled cleanly"
