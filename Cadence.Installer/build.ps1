@@ -1,0 +1,87 @@
+# Builds the Cadence for Windows installer.
+#
+#   pwsh -File Cadence.Installer/build.ps1 -Version 1.0.0 -CoreExe core/.build/release/cadence.exe
+#
+# What it does, in order: publishes the shell self-contained (so the machine needs no .NET or Windows App SDK of its own),
+# writes the bill of materials for both halves of the product, asks NSIS to build the installer, and writes the checksum
+# beside it. It does not sign anything: signing takes a certificate this repository never holds, and the build says plainly
+# whether the output is signed rather than implying it is.
+param(
+    [string]$Version = "1.0.0",
+    [string]$CoreExe = "core/.build/release/cadence.exe",
+    [string]$Configuration = "Release",
+    [string]$Runtime = "win-x64",
+    [string]$CertificatePath = "",
+    [string]$CertificatePassword = ""
+)
+
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent $PSScriptRoot
+$work = Join-Path $root "build/installer"
+$app = Join-Path $work "app"
+$output = Join-Path $work "Cadence-Setup-$Version.exe"
+
+Write-Host "== publishing the shell ($Configuration, $Runtime)"
+if (Test-Path $app) { Remove-Item -Recurse -Force $app }
+New-Item -ItemType Directory -Force -Path $app | Out-Null
+dotnet publish (Join-Path $root "Cadence.App/Cadence.App.csproj") `
+    -c $Configuration -r $Runtime --self-contained true -o $app
+if ($LASTEXITCODE -ne 0) { throw "the shell did not publish" }
+
+$core = Resolve-Path -Path (Join-Path $root $CoreExe) -ErrorAction SilentlyContinue
+if (-not $core) { throw "the core is not built at $CoreExe; build it on Windows before the installer" }
+
+Write-Host "== the licence and the attribution travel with the product"
+foreach ($name in @("LICENSE", "NOTICE")) {
+    $from = Join-Path $root $name
+    if (Test-Path $from) { Copy-Item $from (Join-Path $app $name) -Force }
+}
+
+Write-Host "== the bill of materials"
+# Both halves: the shell's NuGet graph and the core's Swift packages, each from its own lock file, plus the toolchain
+# versions that built them. Plain text, generated rather than written, so it cannot drift from what shipped.
+$bom = Join-Path $work "bill-of-materials.txt"
+"# Cadence $Version, built $(Get-Date -Format o)" | Out-File -FilePath $bom -Encoding utf8
+"" | Out-File -FilePath $bom -Encoding utf8 -Append
+"## The shell's packages" | Out-File -FilePath $bom -Encoding utf8 -Append
+dotnet list (Join-Path $root "Cadence.App/Cadence.App.csproj") package --include-transitive |
+    Out-File -FilePath $bom -Encoding utf8 -Append
+"" | Out-File -FilePath $bom -Encoding utf8 -Append
+"## The core's Swift packages" | Out-File -FilePath $bom -Encoding utf8 -Append
+$resolved = Join-Path $root "core/Package.resolved"
+if (Test-Path $resolved) { Get-Content $resolved | Out-File -FilePath $bom -Encoding utf8 -Append }
+"" | Out-File -FilePath $bom -Encoding utf8 -Append
+"## Toolchains" | Out-File -FilePath $bom -Encoding utf8 -Append
+(swift --version 2>&1) | Out-File -FilePath $bom -Encoding utf8 -Append
+(dotnet --version 2>&1) | Out-File -FilePath $bom -Encoding utf8 -Append
+Copy-Item $bom (Join-Path $app "bill-of-materials.txt") -Force
+
+Write-Host "== NSIS"
+$makensis = (Get-Command makensis -ErrorAction SilentlyContinue)
+if (-not $makensis) {
+    $candidate = "C:\Program Files (x86)\NSIS\makensis.exe"
+    if (Test-Path $candidate) { $makensis = Get-Item $candidate } else { throw "NSIS is not installed" }
+}
+& $makensis.Source `
+    "/DAPP_VERSION=$Version" `
+    "/DSOURCE_APP=$app" `
+    "/DSOURCE_CORE=$($core.Path)" `
+    "/DOUTPUT_FILE=$output" `
+    (Join-Path $PSScriptRoot "cadence.nsi")
+if ($LASTEXITCODE -ne 0) { throw "NSIS did not build the installer" }
+
+if ($CertificatePath -ne "") {
+    Write-Host "== signing"
+    # A certificate path and password, never a key in the repository. signtool ships with the Windows SDK the runner has.
+    & signtool sign /f $CertificatePath /p $CertificatePassword /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $output
+    if ($LASTEXITCODE -ne 0) { throw "signing failed" }
+    & signtool verify /pa $output
+    if ($LASTEXITCODE -ne 0) { throw "the signature did not verify" }
+}
+
+$hash = Get-FileHash -Path $output -Algorithm SHA256
+"$($hash.Hash.ToLower())  $(Split-Path -Leaf $output)" | Out-File -FilePath "$output.sha256" -Encoding ascii
+Write-Host "== built $(Split-Path -Leaf $output)"
+Write-Host "   sha256 $($hash.Hash.ToLower())"
+Write-Host "   signed: $([bool]($CertificatePath -ne ''))"
+Get-Item $output | Format-List Name, Length

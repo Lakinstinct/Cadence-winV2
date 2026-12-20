@@ -251,9 +251,10 @@ jobs:
           swift --version
           echo "swift on PATH: $(command -v swift)"
       - name: Build the core and the CLI on Windows
+        # Release, because this binary is what the installer ships.
         shell: bash
         run: |
-          out=$(swift build --package-path core -c debug 2>&1) || {
+          out=$(swift build --package-path core -c release 2>&1) || {
             echo "$out" | tail -40
             echo "::error title=The core did not build on Windows::$(echo "$out" | grep -E 'error:' | head -5 | tr '\n' ' ')"
             exit 1
@@ -266,8 +267,8 @@ jobs:
         run: |
           export CADENCE_HOME="$RUNNER_TEMP/cadence-home-win"
           rm -rf "$CADENCE_HOME"
-          binary="core/.build/debug/cadence.exe"
-          [ -f "$binary" ] || binary="core/.build/debug/cadence"
+          binary="core/.build/release/cadence.exe"
+          [ -f "$binary" ] || binary="core/.build/release/cadence"
           echo "bridge: $binary"
           answer=$(echo '{"jsonrpc":"2.0","id":"1","method":"day.get","params":{}}' | "$binary" bridge 2>"$RUNNER_TEMP/bridge-stderr.txt")
           echo "answer: $answer"
@@ -281,6 +282,12 @@ jobs:
             echo "::error title=The bridge answered without a day::$(echo "$answer" | head -c 300)"
             exit 1
           }
+      - name: Keep the core's binary for the installer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cadence-core-windows
+          path: core/.build/release/cadence.exe
+          if-no-files-found: error
       - name: The bridge harness on Windows
         # The same checks the Linux job runs, on the platform the shell actually calls. It is a package target, so SwiftPM
         # builds it here the way it builds everything else.
@@ -298,6 +305,67 @@ jobs:
             echo "::error title=The bridge harness did not pass on Windows::$(echo "$out" | grep FAIL | head -3 | tr '\n' ' ')"
             exit 1
           }
+
+  installer:
+    name: The installer
+    # Phase 12: the per-user installer, built from the release shell and the release core, installed silently on the runner,
+    # launched, and removed again. Nothing is signed here because no certificate lives in this repository; the build prints
+    # whether it was signed so the artifact can never be mistaken for a signed release.
+    runs-on: windows-latest
+    needs: [core-windows]
+    steps:
+      - name: Check out this branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: '10.0.x'
+          dotnet-quality: 'preview'
+      - name: Take the core's binary
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: cadence-core-windows
+          path: core-bin
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          choco install nsis --no-progress -y
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { throw "NSIS is not where it should be" }
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          pwsh -File Cadence.Installer/build.ps1 -Version 1.0.0 -CoreExe core-bin/cadence.exe
+          if ($LASTEXITCODE -ne 0) { throw "the installer did not build" }
+      - name: Install it, launch it, remove it
+        shell: pwsh
+        run: |
+          $installer = "build/installer/Cadence-Setup-1.0.0.exe"
+          $dir = Join-Path $env:RUNNER_TEMP "cadence-installed"
+          Start-Process -FilePath $installer -ArgumentList '/S', "/D=$dir" -Wait
+          $exe = Join-Path $dir "Cadence.exe"
+          $core = Join-Path $dir "cadence.exe"
+          if (-not (Test-Path $exe)) { throw "the installer did not put Cadence.exe where it said" }
+          if (-not (Test-Path $core)) { throw "the installer did not put the core beside it" }
+          Write-Host "installed: $((Get-ChildItem $dir -Recurse -File | Measure-Object -Property Length -Sum).Count) files"
+          # The shell's own startup chain, run for real, writing what it found: this is the launch half of the check.
+          $report = Join-Path $env:RUNNER_TEMP "installed-diagnostics.txt"
+          $env:CADENCE_HOME = Join-Path $env:RUNNER_TEMP "cadence-installed-home"
+          Start-Process -FilePath $exe -ArgumentList '--diagnostics', $report -Wait -NoNewWindow
+          if (-not (Test-Path $report)) { throw "the installed shell did not write its diagnostics" }
+          Get-Content $report | Select-Object -First 12
+          # And remove it, keeping the data by answering the way the silent default does.
+          Start-Process -FilePath (Join-Path $dir "Uninstall.exe") -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 2
+          if (Test-Path $exe) { throw "the uninstaller left the shell behind" }
+          Write-Host "uninstalled cleanly"
+      - name: Keep the installer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cadence-installer
+          path: |
+            build/installer/Cadence-Setup-1.0.0.exe
+            build/installer/Cadence-Setup-1.0.0.exe.sha256
+            build/installer/bill-of-materials.txt
 
   app:
     name: The native shell

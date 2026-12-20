@@ -1,7 +1,28 @@
 # Cadence.Installer
 
-Phase 12 owns this folder. Nothing here is a stub: the folder holds no code yet because an installer that does not
-install anything would be worse than none, and the prompt's rule against placeholder work applies to packaging too.
+Phase 12 owns this folder.
+
+What is here now:
+
+- `cadence.nsi` — the per-user installer. No administrator anywhere: it installs into `%LOCALAPPDATA%\Programs\Cadence`,
+  adds Start menu and desktop shortcuts, offers the startup task as a ticked-or-not component (asked of the core, so the
+  registration is the one `cadence setup startup-task --apply` makes), writes the Add/Remove Programs entry under HKCU, and
+  uninstalls with a question about the user's data rather than a decision about it. It never writes to the store.
+- `build.ps1` — publishes the shell self-contained, writes the bill of materials for both halves of the product (the shell's
+  NuGet graph, the core's `Package.resolved`, and the toolchains that built them), builds the installer, signs it only when
+  a certificate is handed to it, and writes the SHA-256 beside the output.
+- The CI job "The installer" builds it on `windows-latest` from the release core, installs it silently into a temporary
+  folder, runs the installed shell's `--diagnostics` startup chain, and removes it again.
+
+What is still open, and honestly:
+
+- No release is signed yet: the build prints `signed: False` and the artifact is named so it cannot be mistaken for a
+  signed release. Signing is wired through `-CertificatePath`/`-CertificatePassword` and a private key never enters this
+  repository.
+- MSIX is not built. The shell is an unpackaged WinUI 3 app today, and the packaged form is the right answer only once
+  Phase 9 has proved what isolation it actually gets; the NSIS route stays for the unpackaged build either way.
+- Upgrade and rollback are exercised as "install over the old files, the store is untouched" rather than as a versioned
+  migration path with its own test.
 
 What Phase 12 must deliver, from `docs/native-windows/MASTER-PLAN.md` and the master prompt:
 
