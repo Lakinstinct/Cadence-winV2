@@ -141,8 +141,11 @@ Section "Uninstall"
   Delete "$DESKTOP\${APP_NAME}.lnk"
   Delete "$INSTDIR\Uninstall.exe"
 
-  ; Everything the installer put there, then the folder itself if it is empty.
-  RMDir /r "$INSTDIR"
+  ; Everything the installer put there, then the folder itself if it is empty. /REBOOTOK because the core may still be
+  ; exiting when this runs - the startup-task removal above starts it - and a file that is still mapped cannot be deleted.
+  ; Scheduling it for the next start is the honest answer; leaving it in place for ever is not.
+  Delete /REBOOTOK "$INSTDIR\${CORE_EXE}"
+  RMDir /r /REBOOTOK "$INSTDIR"
 
   DeleteRegKey HKCU "${UNINST_KEY}"
   DeleteRegKey HKCU "Software\${APP_NAME}"

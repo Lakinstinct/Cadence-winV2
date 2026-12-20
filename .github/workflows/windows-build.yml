@@ -579,8 +579,22 @@ jobs:
           if (-not (Test-Path $report)) { Fail "the installed shell did not write its diagnostics" }
           Get-Content $report | Select-Object -First 12
           # And remove it, keeping the data by answering the way the silent default does.
+          # The shell does not start the core: Cadence.CoreBridge only connects to the pipe, and the bridge is created with
+          # no CoreExecutable. The one thing that runs cadence-core.exe in this flow is the uninstaller's own startup-task
+          # command, so whatever is running here was started by the shell's diagnostics or by that command. Start time and
+          # parent say which, and it is stopped before the uninstall so a locked file cannot hide the real result.
           $running = @(Get-Process -Name 'Cadence', 'cadence-core' -ErrorAction SilentlyContinue)
-          Write-Host "before the uninstall, running: $(if ($running) { ($running | ForEach-Object { "$($_.ProcessName)#$($_.Id)" }) -join ', ' } else { 'nothing' })"
+          if ($running) {
+            foreach ($process in $running) {
+              $parent = try { (Get-CimInstance Win32_Process -Filter "ProcessId=$($process.Id)").ParentProcessId } catch { 'unknown' }
+              Write-Host "before the uninstall: $($process.ProcessName)#$($process.Id) started $($process.StartTime.ToString('o')) parent $parent"
+            }
+            $running | Stop-Process -Force -ErrorAction SilentlyContinue
+            foreach ($process in $running) { $null = $process.WaitForExit(10000) }
+            Write-Host "stopped them before the uninstall"
+          } else {
+            Write-Host "before the uninstall: nothing running"
+          }
           $result = Run-Bounded (Join-Path $dir "Uninstall.exe") @('/S') 600 "the silent uninstall"
           if ($result.code -ne 0) { Fail "the uninstaller exited $($result.code): $(Clean $result.err)" }
           # An NSIS uninstaller copies itself into %TEMP% and runs the copy, so the process this step started can exit before

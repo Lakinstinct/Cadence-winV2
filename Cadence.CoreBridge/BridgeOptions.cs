@@ -21,6 +21,13 @@ public sealed record BridgeOptions
     /// The core's executable. When set, the shell starts it if nothing is listening; when null, the shell only connects,
     /// which is what the tests use and what a developer running the core by hand wants.
     /// </summary>
+    /// <remarks>
+    /// Nothing sets this yet, so today the shell never starts the core and owns no process. Whoever sets it takes on the
+    /// lifetime: the started process belongs to the bridge, and <see cref="CoreBridge.DisposeAsync"/> is where it ends, so
+    /// a shell that exits - including the diagnostics run - leaves no core behind. A core that outlives its shell holds its
+    /// own executable open, and an uninstaller then cannot remove it: that is not hypothetical, it is what the installer
+    /// job hit at 13:07 today, with a cadence-core process still running during the uninstall.
+    /// </remarks>
     public string? CoreExecutable { get; init; }
 
     /// <summary>The arguments the shell passes when it starts the core. The pipe name is appended by the shell.</summary>
