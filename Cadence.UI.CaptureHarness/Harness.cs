@@ -8,6 +8,7 @@ using Cadence.DesignSystem.Type;
 using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
 using Cadence.UI.Screens;
+using Cadence.UI.Screens.Inbox;
 using Cadence.UI.Screens.Log;
 using Cadence.UI.Screens.Today;
 using Microsoft.UI.Xaml;
@@ -141,6 +142,7 @@ internal static class Sheets
         yield return new Sheet("today-day-off", TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("today-store-problem", TodayFor(Specimen(DayState.StoreProblem, [], 0)), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("log-entries", Log(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("inbox-proposals", Inbox(), CadenceColor.Canvas.Value(false), 2);
     }
 
     /// <summary>The Log with a few entries, one per family so every colour is on the sheet.</summary>
@@ -161,6 +163,23 @@ internal static class Sheets
     private static EntryDto Entry(string id, DateOnly day, EntryKind kind, Family family, string title, DateTimeOffset? at) =>
         new(id, day, kind, family, title, at, null, 1, null, Array.Empty<LinkDto>(), Array.Empty<string>(),
             Origin.SelfReported, null, null, EntryStatus.Accepted, false, false, ExportPolicy.TitlesAndKeys);
+
+    /// <summary>The Inbox with two proposals: what a collector saw, and why it thought it counted.</summary>
+    private static FrameworkElement Inbox()
+    {
+        var day = new DateOnly(2026, 10, 30);
+        var view = new InboxView { Width = 720 };
+        view.Show(
+        [
+            new InboxItemDto("01JA0000000000000000000021", Family.Delivery, "Merged the retry budget for the capture path",
+                day, new DateTimeOffset(2026, 10, 30, 14, 2, 0, TimeSpan.FromHours(5.5)),
+                "A pull request of yours was merged in acme/ledger.", Origin.Collected),
+            new InboxItemDto("01JA0000000000000000000022", Family.Review, "Reviewed the ADR for the pipe",
+                day, new DateTimeOffset(2026, 10, 30, 11, 40, 0, TimeSpan.FromHours(5.5)),
+                "You approved a review on someone else's change.", Origin.Collected),
+        ]);
+        return view;
+    }
 
     /// <summary>The window's frame with Today registered, which is the app's own shape.</summary>
     private static FrameworkElement Frame()
