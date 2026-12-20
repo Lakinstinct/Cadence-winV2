@@ -14,11 +14,19 @@ public struct CoreMethods: BridgeMethods {
     /// rather than guessing a path.
     private let roots: FileRoots?
     private let clock: any Clock
+    /// The doctor, supplied by the process that owns it. On the Mac the doctor is the CLI's own report
+    /// (`Sources/cadence/AdminCommands.swift`), and this port keeps that layering: the bridge asks the CLI for it instead
+    /// of growing a second doctor, and a process without one says so.
+    private let doctor: (@Sendable () throws -> JSONValue)?
 
-    public init(open: @escaping @Sendable () throws -> Journal, roots: FileRoots? = nil, clock: any Clock = BridgeClock()) {
+    public init(
+        open: @escaping @Sendable () throws -> Journal, roots: FileRoots? = nil, clock: any Clock = BridgeClock(),
+        doctor: (@Sendable () throws -> JSONValue)? = nil
+    ) {
         self.open = open
         self.roots = roots
         self.clock = clock
+        self.doctor = doctor
     }
 
     private func folder() throws -> FileRoots {
@@ -228,6 +236,31 @@ public struct CoreMethods: BridgeMethods {
                 }
                 return .result(Contract.inboxResult(accepted: accepted, refused: refused))
 
+            // MARK: presence and the projections
+
+            case "presence.spans":
+                let journal = try open()
+                let day = try date(params, "date") ?? journal.today()
+                let view = try journal.dayView(day)
+                return .result(.array(view.presence.map { Contract.presenceSpan($0, day: day) }))
+
+            case "rebuild":
+                let journal = try open()
+                try journal.store.rebuild()
+                func count(_ table: String) throws -> Int64 {
+                    do {
+                        return try journal.store.db.first("SELECT COUNT(*) AS n FROM \(table)")?.int("n") ?? 0
+                    } catch {
+                        throw error.cadenceError
+                    }
+                }
+                return .result([
+                    "events": .int(try journal.store.eventCount()),
+                    "entries": .int(try count("entries")),
+                    "tasks": .int(try count("plan_tasks")),
+                    "spans": .int(try count("presence_spans")),
+                ])
+
             // MARK: pause and notifications
 
             case "pause.get":
@@ -257,6 +290,10 @@ public struct CoreMethods: BridgeMethods {
                     reminders: journal.config.reminders, showTitles: journal.config.privacy.notificationTitles,
                     facts: NotificationFacts(state: state))
                 return .result(Contract.notificationPlan(NotificationPlan.scheduled(input)))
+
+            case "doctor":
+                guard let doctor else { throw CadenceError.validation("this core process has no doctor") }
+                return .result(try doctor())
 
             // MARK: config
 

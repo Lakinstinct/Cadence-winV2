@@ -47,8 +47,9 @@ struct DoctorCommand: ParsableCommand {
         var detail: String
     }
 
-    func run() throws {
-        let context = CLIContext.current()
+    /// Every check the doctor runs, in the order it reports them. The command prints them; the bridge answers the shell's
+    /// `doctor` call with the same list, so there is one doctor and not two.
+    static func report(_ context: CLIContext) -> [Check] {
         var checks: [Check] = []
         do {
             try context.prepareFolders(repair: false)
@@ -61,6 +62,21 @@ struct DoctorCommand: ParsableCommand {
         checks.append(Self.configCheck(context))
         checks += Self.integrationChecks(context)
         checks += Self.appLogGuidance()
+        return checks
+    }
+
+    /// The same report as the shell's `DoctorDto`: one row per check, its name as the id.
+    static func reportJSON() throws -> JSONValue {
+        let checks = Self.report(CLIContext.current())
+        let rows: [JSONValue] = checks.map { check in
+            ["id": .string(check.name), "status": .string(check.status.rawValue), "detail": .string(check.detail)]
+        }
+        return ["checks": .array(rows)]
+    }
+
+    func run() throws {
+        let context = CLIContext.current()
+        let checks = Self.report(context)
 
         let failed = checks.contains { $0.status == .fail }
         let human = checks.map { "\($0.status.rawValue.padding(toLength: 4, withPad: " ", startingAt: 0))  \($0.name): \($0.detail)" }
