@@ -6,6 +6,7 @@ using Cadence.DesignSystem.Mark;
 using Cadence.DesignSystem.Type;
 using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
+using Cadence.UI.Screens;
 using Cadence.UI.Screens.Today;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -131,6 +132,17 @@ internal static class Sheets
         // Today, populated, from a specimen day: the screen the app opens on. A blank render fails the harness, so this is
         // evidence that the screen draws rather than a claim that it does.
         yield return new Sheet("today-populated", Today(), CadenceColor.Canvas.Value(false), 2);
+        // The frame with Today in it: the toolbar and the section host, which is what the app opens on.
+        yield return new Sheet("window-frame", Frame(), CadenceColor.Canvas.Value(false), 2);
+    }
+
+    /// <summary>The window's frame with Today registered, which is the app's own shape.</summary>
+    private static FrameworkElement Frame()
+    {
+        var frame = new WindowFrame { Width = 960, Height = 600 };
+        frame.Register("Today", () => Today());
+        frame.Open("Today");
+        return frame;
     }
 
     /// <summary>Today with a day in it. The specimen is the Mac's own ACME example, not a production path.</summary>

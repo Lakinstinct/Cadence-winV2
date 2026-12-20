@@ -1,3 +1,5 @@
+using Cadence.UI.Screens;
+using Cadence.UI.Screens.Today;
 using Microsoft.UI.Xaml;
 using Windows.ApplicationModel.DataTransfer;
 
@@ -18,9 +20,29 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         Title = "Cadence";
         AppWindow.Resize(new Windows.Graphics.SizeInt32(760, 560));
+        if (_shell.IsCoreRunning)
+        {
+            // The core answered, so the window is the app: the frame with the one section that exists, Today.
+            ShowToday();
+            return;
+        }
+
+        // No core: the window says what this build found instead of drawing a day it does not have.
         SubtitleText.Text = "Native Windows shell. No WebView, no browser control, no network code in this process.";
-        FooterText.Text = "Phase 1 shell: the store, the log, the crash report and the bridge to the core. The screens arrive in Phase 3 and Phase 5.";
+        FooterText.Text = "The core is not running, so there is no day to show. The log below says why.";
         Refresh();
+    }
+
+    /// <summary>
+    /// The frame, with Today in it. A section is registered here by the commit that builds it, so the toolbar never offers
+    /// a place to go that leads nowhere.
+    /// </summary>
+    private void ShowToday()
+    {
+        var frame = new WindowFrame();
+        frame.Register("Today", () => new TodaySection(_shell.Bridge));
+        frame.Open("Today");
+        Content = frame;
     }
 
     private void Refresh()

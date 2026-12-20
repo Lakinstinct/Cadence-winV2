@@ -1,0 +1,102 @@
+using Cadence.Contracts;
+using Cadence.DesignSystem.Colour;
+using Cadence.DesignSystem.Geometry;
+using Cadence.DesignSystem.Type;
+using Cadence.UI.Components;
+using Cadence.UI.DesignSystem;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace Cadence.UI.Screens;
+
+/// <summary>
+/// A section that reads something when it opens. The frame calls this once the section is in the tree, so a section never
+/// has to start its own work in a constructor, where a failure would have nowhere to go.
+/// </summary>
+public interface ISection
+{
+    Task LoadAsync();
+}
+
+/// <summary>
+/// The window's frame (the Mac's <c>Window/WindowRoot.swift</c>): a toolbar with one segment per section, and the section
+/// itself below it.
+///
+/// A section is added here by the commit that builds it — <see cref="Register"/> — so the toolbar can never offer a place
+/// to go that leads nowhere. The Mac's toolbar also carries the Inbox count and Settings; those arrive with their own
+/// sections and their own segments.
+/// </summary>
+public sealed class WindowFrame : UserControl
+{
+    private readonly StackPanel _segments = new()
+    {
+        Orientation = Orientation.Horizontal,
+        Spacing = CadenceSpace.S4,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    private readonly ContentControl _host = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+    private readonly Dictionary<string, Func<UIElement>> _sections = [];
+    private readonly Dictionary<string, Button> _buttons = [];
+    private string? _open;
+
+    public WindowFrame()
+    {
+        var toolbar = new Grid { Padding = new Thickness(CadenceSpace.S12, CadenceSpace.S8, CadenceSpace.S12, CadenceSpace.S8) };
+        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(_segments, 0);
+        toolbar.Children.Add(_segments);
+
+        var root = new Grid();
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        Grid.SetRow(toolbar, 0);
+        root.Children.Add(toolbar);
+        Grid.SetRow(_host, 1);
+        root.Children.Add(_host);
+        Content = root;
+    }
+
+    /// <summary>The section that is showing, or null before the first one is opened.</summary>
+    public string? OpenSection => _open;
+
+    /// <summary>Adds a section and its segment. The factory runs the first time the section is opened.</summary>
+    public void Register(string title, Func<UIElement> factory)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(title);
+        ArgumentNullException.ThrowIfNull(factory);
+        if (_sections.ContainsKey(title)) throw new ArgumentException($"the section {title} is already registered", nameof(title));
+        _sections[title] = factory;
+
+        var button = new CadenceButton
+        {
+            Kind = ButtonKind.Quiet,
+            Label = title,
+            Height = CadenceSize.ControlToolbar,
+        };
+        button.Click += (_, _) => Open(title);
+        _buttons[title] = button;
+        _segments.Children.Add(button);
+    }
+
+    /// <summary>Shows a registered section, building it the first time.</summary>
+    public void Open(string title)
+    {
+        if (!_sections.TryGetValue(title, out var factory))
+        {
+            throw new ArgumentException($"no section is registered as {title}", nameof(title));
+        }
+
+        // The section is rebuilt on every open rather than cached: a day's numbers change while the window is open, and a
+        // cached screen is how a stale figure gets shown as a current one.
+        var content = factory();
+        _host.Content = content;
+        if (content is ISection section) _ = section.LoadAsync();
+        _open = title;
+        foreach (var (name, button) in _buttons)
+        {
+            button.IsEnabled = name != title;
+        }
+    }
+}
