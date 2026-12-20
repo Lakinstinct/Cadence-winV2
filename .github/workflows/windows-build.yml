@@ -314,6 +314,22 @@ jobs:
             exit 1
           }
           echo "$out" | tail -3
+      - name: Run the core's tests on Windows
+        # The suite, the ledger vectors and the conformance kit's three digests have only ever run on Linux, and parity
+        # is a claim about the Windows half. So the same tests run here, unfiltered: no skip list, no exclusion by name.
+        # A failure is reported with the test's own name and the first line of its message, because the run's log needs
+        # repository admin to download and the annotation does not.
+        shell: bash
+        run: |
+          out=$(swift test --package-path core 2>&1) || {
+            echo "$out" | tail -80
+            echo "$out" | grep -E '(error:|failed|XCTAssert)' | head -12 | while IFS= read -r line; do
+              safe=$(printf '%s' "$line" | sed 's/%/%25/g')
+              echo "::error title=A core test failed on Windows::$safe"
+            done
+            exit 1
+          }
+          echo "$out" | tail -20
       - name: The core imports no networking symbols
         # Security model S-02: the core is the half that could reach the network, and it must not be able to. dumpbin lists
         # the import table of the release binary; a hit on any of these is a failure, not a warning.
