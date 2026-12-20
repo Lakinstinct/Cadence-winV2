@@ -1,4 +1,4 @@
-Cadence for Windows (working name; repository Cadence-win)
+Cadence for Windows (repository Cadence-winV2)
 Copyright 2026 Lakshan
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
@@ -8,7 +8,7 @@ License, Version 2.0:
   - Cadence  https://github.com/ashwingopalsamy/Cadence
   - Ported from commit b720f224d4eee5b8f86fed16e295df8359684be5 (3 November 2026).
 Files taken from upstream keep their original licence. Files changed for Windows are
-marked in docs/PORTING.md. This project is unofficial and not endorsed by the
+marked in docs/native-windows/CORE-PARITY-AUDIT.md and docs/native-windows/NOTICE-DEVIATIONS.md. This project is unofficial and not endorsed by the
 upstream author.
 
 It depends on the following packages, each under the Apache License, Version 2.0:

@@ -50,7 +50,7 @@ named. **MISSING** means nothing of it exists. **UNPROVEN** means the code exist
 | 8 | First run's six steps, and the doctor | `CadenceUI/FirstRun/` 3 files; `cadence doctor` | no first-run view; `cadence doctor` is the Mac's own file and `AgentChecks.run()` returns six results, proven twice by `core/scripts/doctor-harness.swift` (`DOCTOR.md`) | **PARTIAL** | First run entirely; the doctor is done |
 | 9 | Store, migrations, backups, restore | `Store/`, `Backup/Backups.swift` (14 daily, 8 weekly) | byte-identical schema, migrations and backup code; backup write/list/verify proven by the behaviour harness | **DONE** | Restore refuses, which is what the Mac does too (`SettingsSheets.swift:91`), and is written in `NOTICE-DEVIATIONS.md` |
 | 10 | Ledger, hashing, proofs, the Mac's verifier | `Hashing/`, `C14N/`, `Ledger/`, `Proof/`, `Witness/` | all ported; CI step "Make a proof with this core and verify it with the Mac's own verifier" runs on every push | **DONE** | Nothing at the format level |
-| 11 | `verify_proof.py` byte compatibility | `tools/verify_proof.py`, 147 lines, embedded in every export | byte-identical file; the CI step above verifies with the Mac's copy | **DONE** | The reverse direction (a Mac-made proof verified here) has no fixture yet |
+| 11 | `verify_proof.py` byte compatibility | `tools/verify_proof.py`, 147 lines, embedded in every export | byte-identical file; the CI step above verifies with the Mac's copy; the Mac's 25 proof fixtures are in `core/Tests/Vectors/proofs`, identical to the Mac's by `diff -rq`, and this core accepts the valid ones and rejects every tampered variant | **DONE** | Nothing |
 | 12 | Collectors | `CadenceCore/Collectors/` 9 files | 10 files, plus `Cadence.Collectors/CollectorApproval.cs` | **PARTIAL** | No live collector has run against a real service in CI. The runner, maps and approval exist |
 | 13 | `setup claude-code` and MCP stdio parity | `SetupCommands.swift`, `MCPCommand.swift`, `CadenceMCP/` 7 files | the same files, 7 of 7 | **PARTIAL** | MCP stdio with a real Claude Code client on Windows is untested (the Mac's own open question G-24) |
 | 14 | CLI `--json` | `Sources/cadence/` 24 files | 29 files; 54 of 54 Mac command names, 11 additions documented in `CLI-PARITY.md`; `Output.swift` byte-identical | **DONE** | Nothing |
@@ -60,7 +60,7 @@ named. **MISSING** means nothing of it exists. **UNPROVEN** means the code exist
 | 18 | Signed release, tagged `v1.0`, pinned to a commit | none (source only, no updater, ad-hoc signing) | no tag, no release, no certificate; `build.ps1` prints `signed: False` without `-CertificatePath` | **MISSING** | The certificate, and the decision to package (D-12 defers MSIX until isolation can be proven) |
 | 19 | Apache-2.0 NOTICE | `NOTICE`, `LICENSE` | both present in `core/` | **PARTIAL** | The NOTICE still names the repository "Cadence-win" and points at `docs/PORTING.md`, which does not exist |
 
-**Totals: 6 done, 7 partial, 6 missing** of the nineteen. Every one of the six missing items is in the interface or the
+**Totals: 7 done, 6 partial, 6 missing** of the nineteen. Every one of the six missing items is in the interface or the
 release, none in the engine.
 
 ## Structural gaps the nineteen items do not name
@@ -88,7 +88,6 @@ release, none in the engine.
 | BitLocker state for a standard user | the runner is an administrator | a standard-user machine |
 | The Mac's own rendering and its 736 baselines | CI clones the Mac but cannot render SwiftUI | a Mac-produced capture set, or the baselines taken as the reference they already are |
 | A Mac-produced `cadence.db` | needs a Mac to write one | one fixture file committed, then read here |
-| A Mac-made proof verified here | needs a Mac to make one | one proof fixture committed |
 | MCP stdio with a real Claude Code client | needs the client on Windows | one run on a Windows desktop |
 | A signed release | needs a certificate | the certificate |
 

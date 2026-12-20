@@ -1,5 +1,20 @@
 # Development status
 
+## Where the build actually stands (20 December 2026)
+
+This file is the Phase 0 record and it is kept as written. Read this section first: the phase description below
+describes the tree on 19 December, before any code existed, and it is no longer the state of the repository.
+
+- The Swift core is ported and green. `core/` carries the Mac's `CadenceCore`, `cadence`, `CadenceMCP`,
+  `CadenceIngest`, `tools`, `examples` and `integrations`; `Store/Schema.swift`, `Store/Schema.sql`,
+  `Store/Migrations.swift`, `Sources/cadence/Output.swift` and `tools/verify_proof.py` are byte-identical to the
+  Mac's. Last fully green CI run: 50611533576 on `bda5737`, seven jobs.
+- The interface does not exist yet. There are no screens, no tray, no panel and no first run on either branch.
+  `docs/native-windows/PARITY-GAP-AUDIT.md` is the current measurement: 7 of the nineteen parity items done, 6 partial,
+  6 missing, and every missing one is in the interface or the release.
+- The feature and UI parity rows below are still the Phase 0 counts and are still `NOT_STARTED`. They move only with a
+  capture or a named passing test, as `COMPLETION-SPEC.md` says.
+
 ## Phase
 
 Phase 0: complete repository intelligence.
