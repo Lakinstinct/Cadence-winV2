@@ -53,8 +53,10 @@ public sealed class LogSection : UserControl, ISection
         var filter = _view.Filter;
         var request = new QueryEntriesRequest(
             Guid.NewGuid().ToString("N"), to.AddDays(-DaysBack), to,
-            Families: filter.Family is { } family ? [family] : null,
-            Origins: filter.Origin is { } origin ? [origin] : null,
+            // Written as arrays rather than collection expressions: a conditional whose other branch is null has no
+            // natural type for a collection expression to take.
+            Families: filter.Family is { } family ? new[] { family } : null,
+            Origins: filter.Origin is { } origin ? new[] { origin } : null,
             Search: filter.SearchText);
         var result = await _bridge.QueryEntriesAsync(request);
         if (result is { IsOk: true, Value: { } page })
