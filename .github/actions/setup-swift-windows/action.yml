@@ -1,0 +1,125 @@
+name: Install the Swift toolchain on Windows
+description: >-
+  Installs the swift.org toolchain on a Windows runner with the quiet flags its own installer documents, hands the
+  following steps the PATH and SDKROOT it set, and fails with the installer's log when it does not land. Written here
+  rather than taken from a marketplace action so the flags, the waits and the evidence are this repository's own.
+
+inputs:
+  version:
+    description: The swift.org release directory, e.g. swift-6.2-release.
+    required: false
+    default: swift-6.2-release
+  build:
+    description: The release build tag, e.g. swift-6.2-RELEASE.
+    required: false
+    default: swift-6.2-RELEASE
+
+outputs:
+  swift-version:
+    description: What swift --version printed once the toolchain was in place.
+    value: ${{ steps.install.outputs.swift-version }}
+
+runs:
+  using: composite
+  steps:
+    - name: Download and install the toolchain
+      id: install
+      shell: pwsh
+      # Twenty minutes for the install itself: a Swift Windows toolchain is a few hundred MB spread over several MSIs,
+      # and the previous attempt gave it four and then killed it. The wait is still bounded so a real hang fails with
+      # the installer's own log instead of holding the run open.
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $url = "https://download.swift.org/${{ inputs.version }}/windows10/${{ inputs.build }}/${{ inputs.build }}-windows10.exe"
+        $installer = Join-Path $env:RUNNER_TEMP "swift-installer.exe"
+        $log = Join-Path $env:RUNNER_TEMP "swift-install.log"
+
+        Write-Host "downloading $url"
+        $previous = $ProgressPreference
+        $ProgressPreference = 'SilentlyContinue'
+        try {
+          Invoke-WebRequest -Uri $url -OutFile $installer -TimeoutSec 600
+        } catch {
+          Write-Host "::error title=The Swift installer could not be downloaded::$url : $($_.Exception.Message)"
+          exit 1
+        } finally {
+          $ProgressPreference = $previous
+        }
+        Write-Host ("downloaded {0:N1} MB" -f ((Get-Item $installer).Length / 1MB))
+
+        # The installer is a WiX Burn bundle, so its quiet flags are /install /quiet /norestart and /log. The previous
+        # attempt passed /VERYSILENT, which is Inno Setup's flag and not this installer's: the bundle came up
+        # interactively and sat waiting for a dialog until it was stopped. That, not a slow install, is why it never
+        # exited.
+        $arguments = @('/install', '/quiet', '/norestart', '/log', $log)
+        Write-Host "running $installer $($arguments -join ' ')"
+        $start = [Diagnostics.ProcessStartInfo]::new($installer)
+        foreach ($argument in $arguments) { $start.ArgumentList.Add($argument) }
+        $start.UseShellExecute = $false
+        $process = [Diagnostics.Process]::Start($start)
+        if (-not $process.WaitForExit(1200000)) {
+          Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+          Write-Host "::error title=The Swift installer did not finish in twenty minutes::it was stopped; its log is the installer-logs artifact"
+          if (Test-Path $log) { Get-Content $log -Tail 40 | ForEach-Object { Write-Host $_ } }
+          exit 1
+        }
+        $code = $process.ExitCode
+        Write-Host "installer exited $code"
+        if ($code -ne 0 -and $code -ne 3010) {
+          # 3010 is ERROR_SUCCESS_REBOOT_REQUIRED, which Burn returns when the install worked and wants a restart.
+          Write-Host "::error title=The Swift installer failed::exit code $code, its log is the installer-logs artifact"
+          if (Test-Path $log) { Get-Content $log -Tail 40 | ForEach-Object { Write-Host $_ } }
+          exit 1
+        }
+
+        # The installer writes PATH and SDKROOT at machine level. A step's environment was snapshotted before it ran, so
+        # read them back and hand the directories to the following steps the way the runner expects.
+        $roots = @((Join-Path $env:LOCALAPPDATA 'Programs\Swift'), 'C:\Program Files\Swift')
+        $bins = @()
+        foreach ($root in $roots) {
+          if (Test-Path $root) {
+            Write-Host "toolchain root $root"
+            $bins += Get-ChildItem -Path $root -Recurse -Directory -Filter bin -ErrorAction SilentlyContinue |
+              ForEach-Object { $_.FullName }
+          }
+        }
+        $bins = @($bins | Select-Object -Unique)
+        if ($bins.Count -eq 0) {
+          Write-Host "::error title=The installer left no toolchain::no bin directory under $($roots -join ' or ')"
+          if (Test-Path $log) { Get-Content $log -Tail 40 | ForEach-Object { Write-Host $_ } }
+          exit 1
+        }
+        $bins | ForEach-Object { Write-Host "on PATH from next step: $_"; $_ | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append }
+
+        $sdk = [Environment]::GetEnvironmentVariable('SDKROOT', 'Machine')
+        if (-not $sdk) { $sdk = [Environment]::GetEnvironmentVariable('SDKROOT', 'User') }
+        if ($sdk) {
+          Write-Host "SDKROOT $sdk"
+          "SDKROOT=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        } else {
+          Write-Host "::warning::the installer set no SDKROOT, so the build may not find the Windows SDK"
+        }
+
+        # Prove it runs, here, so a toolchain that installed but cannot start is this step's failure and not a mystery
+        # inside the build.
+        $swift = Get-ChildItem -Path $bins -Filter swift.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $swift) {
+          Write-Host "::error title=The installer left no swift.exe::$($bins -join ', ')"
+          exit 1
+        }
+        $version = & $swift.FullName --version 2>&1 | Out-String
+        Write-Host $version
+        if ($LASTEXITCODE -ne 0 -or $version -notmatch 'Swift version') {
+          Write-Host "::error title=swift.exe would not report its version::$(($version -split "`n")[0..2] -join ' ')"
+          exit 1
+        }
+        "swift-version=$(($version -split "`n")[0].Trim())" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+    - name: Keep the installer log
+      if: failure()
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: installer-logs-${{ github.job }}-${{ strategy.job-index }}
+        path: ${{ runner.temp }}/swift-install*.log*
+        if-no-files-found: warn
+        retention-days: 7

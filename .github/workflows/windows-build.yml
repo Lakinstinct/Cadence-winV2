@@ -188,6 +188,28 @@ jobs:
           echo "$out"
           echo "::notice title=The Mac's verifier accepted this core's proof::$(echo "$out" | grep RESULT | tr '\n' ' ')"
 
+  toolchain:
+    name: The Swift toolchain on ${{ matrix.image }}
+    # Two images, because installing the toolchain is the one step here that has never once worked, and the images differ
+    # in what they carry. This job does nothing but install and print the version, so "does the image matter" costs a few
+    # minutes of runner time instead of a second full build.
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [windows-latest, windows-2022]
+    runs-on: ${{ matrix.image }}
+    steps:
+      - name: Check out this branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Swift for Windows
+        uses: ./.github/actions/setup-swift-windows
+      - name: Say which toolchain this is
+        shell: bash
+        run: |
+          swift --version
+          echo "swift on PATH: $(command -v swift)"
+          echo "SDKROOT: ${SDKROOT:-none}"
+
   core-windows:
     name: The Swift core on Windows
     # Windows, because the shell is C# and the core is Swift, and this is the only place the two meet. It is also the only
@@ -197,54 +219,13 @@ jobs:
       - name: Check out this branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Set up Swift for Windows
-        # WinGet is the way swift.org documents for Windows, and the runner already carries the Visual Studio C++ tools and
-        # the Windows SDK the toolchain needs. If WinGet leaves no toolchain, the fallback is the release installer at a URL
-        # checked by hand: download.swift.org/swift-6.2-release/windows10/swift-6.2-RELEASE/swift-6.2-RELEASE-windows10.exe.
-        # The previous attempt used a setup action whose asset name for this runner did not exist, which is why this step
-        # names its own URLs instead of trusting a pattern.
-        #
-        # Every wait here is bounded. An unbounded WinGet run held run 50561964531 open for 17 minutes on this step with
-        # nothing to show, and a hung job hides every other result in the run: WinGet gets five minutes, the fallback
-        # installer gets four, and the step itself is capped at ten so it either installs Swift or fails fast and says why.
-        timeout-minutes: 10
-        shell: pwsh
-        run: |
-          function Wait-Bounded($process, $seconds, $what) {
-            if (-not $process.WaitForExit($seconds * 1000)) {
-              Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
-              Write-Host "::warning::$what did not finish in $seconds seconds and was stopped"
-              return $false
-            }
-            Write-Host "$what exited with $($process.ExitCode) after $seconds seconds or less"
-            return $true
-          }
-
-          $winget = Start-Process -FilePath "winget" -PassThru -NoNewWindow -ArgumentList @(
-            'install','--id','Swift.Toolchain','-e','--source','winget',
-            '--accept-package-agreements','--accept-source-agreements','--disable-interactivity')
-          $null = Wait-Bounded $winget 300 "WinGet"
-
-          $swift = Get-ChildItem -Path "C:\Program Files\Swift", "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Recurse -Filter swift.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $swift) {
-            Write-Host "WinGet left no toolchain; falling back to the release installer"
-            $url = "https://download.swift.org/swift-6.2-release/windows10/swift-6.2-RELEASE/swift-6.2-RELEASE-windows10.exe"
-            $installer = Join-Path $env:RUNNER_TEMP "swift-installer.exe"
-            try {
-              Invoke-WebRequest -Uri $url -OutFile $installer -TimeoutSec 240
-            } catch {
-              throw "the fallback installer could not be downloaded from $url : $($_.Exception.Message)"
-            }
-            $install = Start-Process -FilePath $installer -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
-            if (-not (Wait-Bounded $install 240 "the fallback installer")) {
-              throw "the fallback installer did not finish in 240 seconds"
-            }
-            $swift = Get-ChildItem -Path "C:\Program Files\Swift" -Recurse -Filter swift.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-          }
-          if (-not $swift) { throw "no swift.exe after WinGet and the fallback installer, so this runner has no Swift toolchain" }
-          Write-Host "swift at $($swift.Directory.FullName)"
-          Get-ChildItem -Path "C:\Program Files\Swift" -Recurse -Directory -Filter bin -ErrorAction SilentlyContinue |
-            ForEach-Object { Add-Content -Path $env:GITHUB_PATH -Value $_.FullName }
-          Add-Content -Path $env:GITHUB_PATH -Value $swift.Directory.FullName
+        # One route, written in this repository rather than taken from a marketplace action: the swift.org installer, run
+        # with the quiet flags a WiX Burn bundle actually takes, given twenty minutes to finish, and the PATH and SDKROOT
+        # it sets handed to the following steps. What came before this was two dead ends: WinGet reported success and
+        # installed nothing, and then the release installer was given Inno Setup's /VERYSILENT, which is not this
+        # installer's flag, so the bundle came up interactively and sat on a dialog until it was stopped.
+        # See .github/actions/setup-swift-windows.
+        uses: ./.github/actions/setup-swift-windows
       - name: Say which toolchain this is
         shell: bash
         run: |
