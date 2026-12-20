@@ -421,7 +421,9 @@ jobs:
           $published = "build/installer/app"
           if (Test-Path $published) {
             Write-Host "the published shell is $((Get-ChildItem $published -Recurse -File).Count) files"
-            Write-Host "   with hostfxr: $(Test-Path (Join-Path $published 'hostfxr.dll')), Windows App SDK runtime: $(Test-Path (Join-Path $published 'Microsoft.WindowsAppRuntime.dll'))"
+            $needed = @('hostfxr.dll', 'vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll',
+              'Microsoft.WindowsAppRuntime.dll', 'Microsoft.InternalFrameworkUdk.dll', 'D3D12Core.dll')
+            Write-Host ("   with: " + (($needed | ForEach-Object { "$_=$(Test-Path (Join-Path $published $_))" }) -join ' '))
           }
           Get-Item build/installer/Cadence-Setup-1.0.0.exe | ForEach-Object { Write-Host "the installer is $([math]::Round($_.Length / 1MB, 1)) MB" }
       - name: Install it, launch it, remove it

@@ -30,6 +30,58 @@ dotnet publish (Join-Path $root "Cadence.App/Cadence.App.csproj") `
     -c $Configuration -p:Platform=x64 -r $Runtime --self-contained true -o $app
 if ($LASTEXITCODE -ne 0) { throw "the shell did not publish" }
 
+# What a self-contained, unpackaged WinUI app needs beside its exe that dotnet publish does not always bring. The installed
+# shell failed with STATUS_DLL_NOT_FOUND (0xC0000135) with every managed DLL, the Windows App SDK runtime and the XAML runtime
+# present, and these five were the ones missing from the publish: the Visual C++ runtime the CLR links against, the Windows
+# App SDK's internal framework DLL, and the D3D12 core the renderer asks for. Each is copied from a documented place, and the
+# log says which place.
+$nativeNeeds = @(
+    @{ Name = "vcruntime140.dll"; Source = "vc"; Required = $true },
+    @{ Name = "vcruntime140_1.dll"; Source = "vc"; Required = $true },
+    @{ Name = "msvcp140.dll"; Source = "vc"; Required = $true },
+    @{ Name = "Microsoft.InternalFrameworkUdk.dll"; Source = "winappsdk"; Required = $true },
+    @{ Name = "D3D12Core.dll"; Source = "winappsdk"; Required = $false }
+)
+$vcRedist = $null
+$vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+if (Test-Path $vswhere) {
+    $vs = & $vswhere -latest -products * -property installationPath
+    if ($vs) { $vcRedist = Join-Path $vs "VC\Redist\MSVC" }
+}
+$winAppSDK = Join-Path $env:USERPROFILE ".nuget\packages\microsoft.windowsappsdk"
+$unresolved = @()
+$nativeNotes = @()
+Write-Host "== the native runtime beside the app"
+foreach ($need in $nativeNeeds) {
+    $target = Join-Path $app $need.Name
+    if (Test-Path $target) {
+        Write-Host "   $($need.Name): already in the publish"
+        $nativeNotes += "$($need.Name): from the publish"
+        continue
+    }
+    $roots = if ($need.Source -eq "vc") { @($vcRedist) } else { @($winAppSDK) }
+    $found = $null
+    foreach ($root in $roots) {
+        if (-not $root -or -not (Test-Path $root)) { continue }
+        $found = Get-ChildItem -Path $root -Recurse -Filter $need.Name -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match "x64" } | Select-Object -First 1
+        if ($found) { break }
+    }
+    if ($found) {
+        Copy-Item $found.FullName $target -Force
+        Write-Host "   $($need.Name): copied from $($found.FullName)"
+        $nativeNotes += "$($need.Name): copied from $($found.FullName)"
+    } elseif ($need.Required) {
+        Write-Host "   $($need.Name): not found under $($roots -join ', ')"
+        $unresolved += $need.Name
+    } else {
+        Write-Host "   $($need.Name): not found, and not required"
+    }
+}
+if ($unresolved.Count -gt 0) {
+    throw "the publish is missing $($unresolved -join ', ') and no source on this machine has them"
+}
+
 $core = Resolve-Path -Path (Join-Path $root $CoreExe) -ErrorAction SilentlyContinue
 if (-not $core) { throw "the core is not built at $CoreExe; build it on Windows before the installer" }
 
@@ -67,6 +119,9 @@ if (Test-Path $swiftVersionFile) {
         Out-File -FilePath $bom -Encoding utf8 -Append
 }
 (dotnet --version 2>&1) | Out-File -FilePath $bom -Encoding utf8 -Append
+"" | Out-File -FilePath $bom -Encoding utf8 -Append
+"## The native runtime beside the app" | Out-File -FilePath $bom -Encoding utf8 -Append
+$nativeNotes | Out-File -FilePath $bom -Encoding utf8 -Append
 Copy-Item $bom (Join-Path $app "bill-of-materials.txt") -Force
 Write-Host "== the bill of materials ends with the toolchains, and says so in the log:"
 Get-Content $bom -Tail 6 | ForEach-Object { Write-Host "   $_" }
