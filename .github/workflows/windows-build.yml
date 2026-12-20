@@ -135,12 +135,28 @@ jobs:
         env:
           CADENCE_BUDGET_SLACK: '2'
         run: |
-          out=$(swift test --package-path core --parallel 2>&1) || {
-            echo "$out" | tail -60
-            echo "::error title=The core's tests failed::$(echo "$out" | grep -E 'error:|\) failed|failed \(' | head -5 | tr '\n' ' ')"
+          # The whole run goes to a file and straight into the job log, so a red run names its own assertion.
+          # Capturing it into a variable and printing the last sixty lines threw away the failing line.
+          log="$RUNNER_TEMP/core-tests.log"
+          set +e
+          swift test --package-path core --parallel 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            echo "::error title=The core's tests failed::$(grep -E '✘ Test .*recorded an issue|✘ Test .*failed after' "$log" | head -5 | tr '\n' ' ')"
+            echo "--- every failing line from the run ---"
+            grep -E '✘ Test .*recorded an issue|✘ Test .*failed after|✘ Suite |✘ Test run with' "$log" || true
             exit 1
-          }
-          echo "$out" | grep -E 'Test run with|passed after' | tail -3
+          fi
+          grep -E 'Test run with|passed after' "$log" | tail -3
+      - name: Keep the core's test log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: core-tests-log
+          path: ${{ runner.temp }}/core-tests.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Make a proof with this core and verify it with the Mac's own verifier
         run: |
           mkdir -p "$CADENCE_HOME"
