@@ -202,19 +202,45 @@ jobs:
         # checked by hand: download.swift.org/swift-6.2-release/windows10/swift-6.2-RELEASE/swift-6.2-RELEASE-windows10.exe.
         # The previous attempt used a setup action whose asset name for this runner did not exist, which is why this step
         # names its own URLs instead of trusting a pattern.
+        #
+        # Every wait here is bounded. An unbounded WinGet run held run 50561964531 open for 17 minutes on this step with
+        # nothing to show, and a hung job hides every other result in the run: WinGet gets five minutes, the fallback
+        # installer gets four, and the step itself is capped at ten so it either installs Swift or fails fast and says why.
+        timeout-minutes: 10
         shell: pwsh
         run: |
-          winget install --id Swift.Toolchain -e --source winget --accept-package-agreements --accept-source-agreements --disable-interactivity
+          function Wait-Bounded($process, $seconds, $what) {
+            if (-not $process.WaitForExit($seconds * 1000)) {
+              Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+              Write-Host "::warning::$what did not finish in $seconds seconds and was stopped"
+              return $false
+            }
+            Write-Host "$what exited with $($process.ExitCode) after $seconds seconds or less"
+            return $true
+          }
+
+          $winget = Start-Process -FilePath "winget" -PassThru -NoNewWindow -ArgumentList @(
+            'install','--id','Swift.Toolchain','-e','--source','winget',
+            '--accept-package-agreements','--accept-source-agreements','--disable-interactivity')
+          $null = Wait-Bounded $winget 300 "WinGet"
+
           $swift = Get-ChildItem -Path "C:\Program Files\Swift", "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Recurse -Filter swift.exe -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $swift) {
             Write-Host "WinGet left no toolchain; falling back to the release installer"
             $url = "https://download.swift.org/swift-6.2-release/windows10/swift-6.2-RELEASE/swift-6.2-RELEASE-windows10.exe"
             $installer = Join-Path $env:RUNNER_TEMP "swift-installer.exe"
-            Invoke-WebRequest -Uri $url -OutFile $installer
-            Start-Process -FilePath $installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+            try {
+              Invoke-WebRequest -Uri $url -OutFile $installer -TimeoutSec 240
+            } catch {
+              throw "the fallback installer could not be downloaded from $url : $($_.Exception.Message)"
+            }
+            $install = Start-Process -FilePath $installer -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
+            if (-not (Wait-Bounded $install 240 "the fallback installer")) {
+              throw "the fallback installer did not finish in 240 seconds"
+            }
             $swift = Get-ChildItem -Path "C:\Program Files\Swift" -Recurse -Filter swift.exe -ErrorAction SilentlyContinue | Select-Object -First 1
           }
-          if (-not $swift) { throw "no swift.exe after installing the toolchain" }
+          if (-not $swift) { throw "no swift.exe after WinGet and the fallback installer, so this runner has no Swift toolchain" }
           Write-Host "swift at $($swift.Directory.FullName)"
           Get-ChildItem -Path "C:\Program Files\Swift" -Recurse -Directory -Filter bin -ErrorAction SilentlyContinue |
             ForEach-Object { Add-Content -Path $env:GITHUB_PATH -Value $_.FullName }
