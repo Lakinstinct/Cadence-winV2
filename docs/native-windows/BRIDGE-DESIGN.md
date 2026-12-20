@@ -63,9 +63,10 @@ the same object, the same schedule, the platform's own agent check.
 ## What runs
 
 Every one of the contract's 49 calls answers, and the two notifications the change stream needs are the transport's. The
-check is `core/scripts/bridge-core-harness.swift`, built and run by `core/scripts/build-harness.sh`: it drives the real
-method table through the real protocol against a real store, in the contract's own field names, and it is what the C# side
-would read.
+check is the package's own `BridgeHarness` target (`core/Sources/BridgeHarness/main.swift`): it drives the real method table
+through the real protocol against a real store, in the contract's own field names, and reads the answer the C# side would
+read. It runs in CI on both platforms, `swift run --package-path core BridgeHarness` in the Linux core job and in the Windows
+core job, and `core/scripts/build-harness.sh` builds and runs it on a box where the package manager will not do a second build.
 
 44 checks, all passing on this build box: the day (get, state, story, declare, seal, reopen, history, streak), the plan
 (add, list, resolve, commit, suggest), entries (log, query, update, history, parse), the Inbox, proofs (export with its own

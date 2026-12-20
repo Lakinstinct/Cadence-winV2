@@ -38,6 +38,12 @@ let core: [Target] = [
     // The protocol the shell speaks: JSON-RPC 2.0 framing, ids, cancellation and the contract's eight failure kinds.
     // The method table that answers each call is built on top of it.
     .target(name: "CadenceBridge", dependencies: ["CadenceCore", "CadenceLogic"]),
+    // The bridge's own proof: it drives the real method table through the real protocol against a real store, and it runs on
+    // both platforms the core builds on. Swift 5 language mode, because its top-level code is the script and Swift 6 makes
+    // top-level state main-actor isolated, which the server's @Sendable closures cannot reach.
+    .executableTarget(
+        name: "BridgeHarness", dependencies: ["CadenceBridge", "CadenceCore", "CadenceLogic"],
+        swiftSettings: [.swiftLanguageMode(.v5)]),
     // The Foundation-only logic of the Mac CadenceUI target (day clock, notification plan, day model, writer, loaders),
     // ported so it builds and is tested on Windows. The SwiftUI and AppKit views stay in CadenceUI on macOS.
     .target(name: "CadenceLogic", dependencies: ["CadenceCore"]),

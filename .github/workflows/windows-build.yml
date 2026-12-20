@@ -152,6 +152,19 @@ jobs:
             exit 1
           fi
           grep -E 'Test run with|passed after' "$log" | tail -3
+      - name: The bridge harness
+        # The contract answered end to end: the real method table, the real protocol, a real store, on a clean machine.
+        run: |
+          out=$(CADENCE_HOME="$RUNNER_TEMP/cadence-harness" swift run --package-path core -c debug BridgeHarness 2>&1) || {
+            echo "$out" | tail -40
+            echo "::error title=The bridge harness did not pass::$(echo "$out" | grep -E 'FAIL' | head -3 | tr '\n' ' ')"
+            exit 1
+          }
+          echo "$out" | tail -6
+          echo "$out" | grep -q "ALL PASS" || {
+            echo "::error title=The bridge harness did not pass::$(echo "$out" | grep FAIL | head -3 | tr '\n' ' ')"
+            exit 1
+          }
       - name: Keep the core's test log
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -174,6 +187,75 @@ jobs:
           }
           echo "$out"
           echo "::notice title=The Mac's verifier accepted this core's proof::$(echo "$out" | grep RESULT | tr '\n' ' ')"
+
+  core-windows:
+    name: The Swift core on Windows
+    # Windows, because the shell is C# and the core is Swift, and this is the only place the two meet. It is also the only
+    # place the bridge's named pipe can be built at all.
+    runs-on: windows-latest
+    steps:
+      - name: Check out this branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Swift for Windows
+        # The community's setup action, pinned by commit like every other action here. It installs the official toolchain
+        # from swift.org; nothing is paid and nothing private is downloaded.
+        uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
+        with:
+          branch: swift-6.2-release
+          tag: swift-6.2-RELEASE
+      - name: Say which toolchain this is
+        shell: bash
+        run: |
+          swift --version
+          echo "swift on PATH: $(command -v swift)"
+      - name: Build the core and the CLI on Windows
+        shell: bash
+        run: |
+          out=$(swift build --package-path core -c debug 2>&1) || {
+            echo "$out" | tail -40
+            echo "::error title=The core did not build on Windows::$(echo "$out" | grep -E 'error:' | head -5 | tr '\n' ' ')"
+            exit 1
+          }
+          echo "$out" | tail -3
+      - name: The bridge answers a call on Windows
+        # One request in, one answer out, through the real process on the real platform. The store is a throwaway home, so
+        # this also proves the core can create its folders and its ledger on Windows.
+        shell: bash
+        run: |
+          export CADENCE_HOME="$RUNNER_TEMP/cadence-home-win"
+          rm -rf "$CADENCE_HOME"
+          binary="core/.build/debug/cadence.exe"
+          [ -f "$binary" ] || binary="core/.build/debug/cadence"
+          echo "bridge: $binary"
+          answer=$(echo '{"jsonrpc":"2.0","id":"1","method":"day.get","params":{}}' | "$binary" bridge 2>"$RUNNER_TEMP/bridge-stderr.txt")
+          echo "answer: $answer"
+          echo "--- stderr ---"
+          tail -5 "$RUNNER_TEMP/bridge-stderr.txt" || true
+          echo "$answer" | grep -q '"result"' || {
+            echo "::error title=The bridge did not answer on Windows::$(echo "$answer" | head -c 300)"
+            exit 1
+          }
+          echo "$answer" | grep -q '"date"' || {
+            echo "::error title=The bridge answered without a day::$(echo "$answer" | head -c 300)"
+            exit 1
+          }
+      - name: The bridge harness on Windows
+        # The same checks the Linux job runs, on the platform the shell actually calls. It is a package target, so SwiftPM
+        # builds it here the way it builds everything else.
+        shell: bash
+        run: |
+          export CADENCE_HOME="$RUNNER_TEMP/cadence-home-win-harness"
+          rm -rf "$CADENCE_HOME"
+          out=$(swift run --package-path core -c debug BridgeHarness 2>&1) || {
+            echo "$out" | tail -40
+            echo "::error title=The bridge harness did not run on Windows::$(echo "$out" | grep -iE 'error|FAIL' | head -3 | tr '\n' ' ')"
+            exit 1
+          }
+          echo "$out" | tail -12
+          echo "$out" | grep -q "ALL PASS" || {
+            echo "::error title=The bridge harness did not pass on Windows::$(echo "$out" | grep FAIL | head -3 | tr '\n' ' ')"
+            exit 1
+          }
 
   app:
     name: The native shell

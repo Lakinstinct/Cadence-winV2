@@ -53,7 +53,8 @@ swiftc -typecheck -parse-as-library -swift-version 6 -I /tmp/cl -I $B/Modules $M
 ```
 
 `scripts/build-harness.sh` does all of it, including building the three modules as libraries and running the harness, in
-about 40 seconds. It is the check to run before a commit that touches the bridge.
+about 40 seconds. It is the check to run before a commit that touches the bridge. The harness is the package's own
+`BridgeHarness` target, so CI builds and runs it with `swift run --package-path core BridgeHarness` on both platforms.
 
 `$B` is `.build/x86_64-unknown-linux-gnu/debug` and `$MAPS` is the two `-Xcc -fmodule-map-file=` pairs for `CCadenceShim`
 and `CSQLite`. Emit the core's module again whenever a file under `Sources/CadenceCore` changes, and the logic module

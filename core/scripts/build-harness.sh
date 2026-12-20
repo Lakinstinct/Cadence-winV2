@@ -38,7 +38,7 @@ echo "== CadenceBridge"
   Sources/CadenceBridge/*.swift -L "$OUT" -lCadenceCore -lCadenceLogic -o "$OUT/libCadenceBridge.so" -lstdc++ -lm
 
 echo "== harness"
-cp scripts/bridge-core-harness.swift /tmp/harness-src/main.swift
+cp Sources/BridgeHarness/main.swift /tmp/harness-src/main.swift
 "$SWIFTC" -swift-version 5 -Onone -I "$OUT" -I "$B/Modules" "${MAPS[@]}" /tmp/harness-src/main.swift \
   -L "$OUT" -lCadenceBridge -lCadenceCore -lCadenceLogic -o /tmp/bridge-harness \
   -Xlinker -rpath -Xlinker "$OUT" -Xlinker --allow-shlib-undefined -lstdc++ -lm
