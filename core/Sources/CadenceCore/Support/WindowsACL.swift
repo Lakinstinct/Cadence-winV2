@@ -105,6 +105,21 @@ extension WindowsACL {
         return AccessControl.posixMode(entries)
     }
 
+    /// A path as `cmd` needs it. A Foundation file URL on Windows reports its path as `/C:/Users/...`, and a leading
+    /// backslash in front of a drive letter makes `cmd` fail with "The system cannot find the path specified" — which
+    /// then reads as "owner unknown" for a file that is plainly there. The `\\?\` prefix is dropped for the same reason:
+    /// `dir` takes it, but the owner column is not printed for it.
+    static func nativePath(_ path: String) -> String {
+        var native = path.replacingOccurrences(of: "/", with: "\\")
+        if native.hasPrefix("\\\\?\\") { native = String(native.dropFirst(4)) }
+        if native.count >= 3, native.hasPrefix("\\") {
+            let drive = native.index(native.startIndex, offsetBy: 2)
+            let letter = native.index(native.startIndex, offsetBy: 1)
+            if native[drive] == ":", native[letter].isLetter { native.removeFirst() }
+        }
+        return native
+    }
+
     /// Whether `path` is owned by the current account (or by Administrators), read from `cmd /c dir /q` (the owner
     /// column), which is much faster than starting PowerShell (about 2 minutes per read on the CI runner, run
     /// 47534115162). Nil when the file's line cannot be found; `lastFailure` says why.
@@ -113,9 +128,10 @@ extension WindowsACL {
     /// Windows an Administrators-owned file reads as not yours. STATUS: WRITTEN, not run on Windows; the line parsing
     /// is tested on Linux, the `dir` call is proven only by CI.
     static func ownedByUser(of path: String) -> Bool? {
+        lastFailure = ""
         let environment = ProcessInfo.processInfo.environment
         let root = PlatformInfo.environmentValue("SystemRoot", in: environment) ?? "C:\\Windows"
-        let native = path.replacingOccurrences(of: "/", with: "\\")
+        let native = Self.nativePath(path)
         let user = PlatformInfo.environmentValue("USERNAME", in: environment) ?? ""
         let domain = PlatformInfo.environmentValue("USERDOMAIN", in: environment) ?? ""
         let process = Process()
@@ -139,7 +155,11 @@ extension WindowsACL {
         guard process.terminationStatus == 0,
             let answer = AccessControl.ownerFromDirLine(text, fileName: name, domain: domain, user: user)
         else {
-            lastFailure = "dir /q owner query ended with status \(process.terminationStatus), \(data.count) bytes, text \(text.debugDescription)"
+            // The whole command and its whole output, because this is read from a CI annotation where there is no log to
+            // open: what the runner actually printed is the only way to fix a parser that did not recognise it.
+            lastFailure = "dir /q /a \(parent.isEmpty ? native : parent) ended with status \(process.terminationStatus), "
+                + "\(data.count) bytes, looking for a line ending in \" \(name)\", USERDOMAIN=\(domain) USERNAME=\(user), "
+                + "text \(text.debugDescription)"
             return nil
         }
         return answer

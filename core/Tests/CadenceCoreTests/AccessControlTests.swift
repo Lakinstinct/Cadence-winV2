@@ -95,6 +95,17 @@ import Testing
         #expect(!AccessControl.ownerIsUser(owner: "RUNNER\\other", user: "RUNNER\\x"))
     }
 
+    /// The path shape `cmd` is given. A Foundation file URL on Windows reports its path as `/C:/...`, and a leading
+    /// backslash in front of a drive letter makes `dir` fail with "The system cannot find the path specified", which read
+    /// as "owner unknown" for a file that was plainly there.
+    @Test func theOwnerQueryGetsThePathShapeCmdExpects() {
+        #expect(WindowsACL.nativePath("/C:/Users/x/f.json") == "C:\\Users\\x\\f.json")
+        #expect(WindowsACL.nativePath("C:\\Users\\x\\f.json") == "C:\\Users\\x\\f.json")
+        #expect(WindowsACL.nativePath("C:/Users/x") == "C:\\Users\\x")
+        #expect(WindowsACL.nativePath("\\\\?\\C:\\Users\\x") == "C:\\Users\\x")
+        #expect(WindowsACL.nativePath("relative\\file") == "relative\\file")
+    }
+
     /// A file the test just wrote is owned by the current account (or Administrators). UNTESTED until CI.
     @Test(.enabled(if: isWindowsPlatform)) func windowsAFileYouWroteIsOwnedByYou() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("own-\(UUID().uuidString)")
@@ -103,8 +114,15 @@ import Testing
         let url = dir.appendingPathComponent("f.json")
         try Data("{}".utf8).write(to: url)
         PlatformFS.$aclFacts.withValue(true) {
-            #expect(WindowsACL.ownedByUser(of: url.path) == true, "\(WindowsACL.lastFailure)")
-            #expect(PlatformFS.facts(url, followSymlinks: false)?.ownedByUser == true)
+            let owned = WindowsACL.ownedByUser(of: url.path)
+            // The reason, recorded as its own issue so it reaches the CI annotation: Swift Testing's message on the
+            // expectation below is not printed with the issue, and this is the only place the runner's own output can be
+            // read from.
+            if owned != true {
+                Issue.record("ownedByUser(\(url.path)) said \(String(describing: owned)); \(WindowsACL.lastFailure)")
+            }
+            #expect(owned == true, "\(WindowsACL.lastFailure)")
+            #expect(PlatformFS.facts(url, followSymlinks: false)?.ownedByUser == true, "\(WindowsACL.lastFailure)")
         }
     }
 
