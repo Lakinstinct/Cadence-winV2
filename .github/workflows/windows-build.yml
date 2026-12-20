@@ -127,6 +127,9 @@ jobs:
           }
           echo "$out" | tail -3
       - name: Run the core's tests
+        # bash, not the container's default sh: the step reads PIPESTATUS to get swift test's own exit code out of
+        # the pipe through tee, and sh has no PIPESTATUS (it fails with "Bad substitution").
+        shell: bash
         # CADENCE_BUDGET_SLACK is the Mac's own switch for this: its BudgetTests assert the spec's read targets on the
         # best of several runs, and double the gates when this is set, because a shared runner is slower than the machine
         # the spec was measured on. No number is changed here, and every measured time is still printed against the
