@@ -53,6 +53,66 @@ def check_lambda_discard(path, lines):
     return problems
 
 
+SHADOWABLE = ("Family", "Origin", "EntryKind", "EntryStatus", "DayKind", "RangeKind", "ChartKind", "RecapKind")
+
+
+def check_primary_constructor_shadowing(path, lines):
+    """A record's primary-constructor parameter shadows the type of the same name inside the record body.
+
+    `record LogFilterState(string Search = "", Family? Family = null)` makes `Family.Delivery` inside that record read the
+    parameter, not the enum, which the compiler reports as CS9105 and CS1061 in the same breath. The check looks only
+    inside the record's own body, because the same name used elsewhere in the file is fine.
+    """
+    problems = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        match = re.search(r"\brecord\s+\w+\s*\(", line)
+        if not match:
+            i += 1
+            continue
+        # The parameter list may span lines; collect until the depth returns to zero.
+        depth = line.count("(") - line.count(")")
+        params = line
+        j = i
+        while depth > 0 and j + 1 < len(lines):
+            j += 1
+            params += " " + lines[j]
+            depth += lines[j].count("(") - lines[j].count(")")
+        shadowed = set()
+        for declared, name in re.findall(r"\b(\w+)\??\s+(\w+)\s*[=,)]", params):
+            if declared == name and declared in SHADOWABLE:
+                shadowed.add(declared)
+        if not shadowed:
+            i = j + 1
+            continue
+        # Walk the body from the declaration to the brace that closes it.
+        depth = 0
+        started = False
+        k = j
+        while k < len(lines):
+            depth += lines[k].count("{") - lines[k].count("}")
+            if "{" in lines[k]:
+                started = True
+            if started and depth <= 0:
+                break
+            for name in shadowed:
+                for found in re.finditer(rf"(?<![.\w])({name})\.", lines[k]):
+                    before = lines[k][: found.start()]
+                    if before.rstrip().endswith("Contracts"):
+                        continue
+                    if re.search(rf"\b{name}\??\s+{name}\b", lines[k]):
+                        continue
+                    problems.append((
+                        path, k + 1,
+                        f"`{name}.` inside a record whose constructor parameter is also named {name} reads the parameter; "
+                        f"write `Contracts.{name}.`",
+                    ))
+            k += 1
+        i = max(j, k) + 1
+    return problems
+
+
 def main():
     problems = []
     for path in cs_files():
@@ -60,6 +120,7 @@ def main():
             lines = handle.read().split("\n")
         problems += check_collection_expression(path, lines)
         problems += check_lambda_discard(path, lines)
+        problems += check_primary_constructor_shadowing(path, lines)
     for path, line, message in problems:
         print(f"{path}:{line}: {message}")
     if problems:
