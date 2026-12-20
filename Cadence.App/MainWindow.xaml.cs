@@ -1,6 +1,7 @@
 using Cadence.UI.Screens;
 using Cadence.UI.Screens.Inbox;
 using Cadence.UI.Screens.Log;
+using Cadence.UI.Screens.Settings;
 using Cadence.UI.Screens.Today;
 using Microsoft.UI.Xaml;
 using Windows.ApplicationModel.DataTransfer;
@@ -45,6 +46,7 @@ public sealed partial class MainWindow : Window
         frame.Register("Today", () => new TodaySection(_shell.Bridge));
         frame.Register("Log", () => new LogSection(_shell.Bridge));
         frame.Register("Inbox", () => new InboxSection(_shell.Bridge));
+        frame.Register("Settings", () => new SettingsSection(_shell.Bridge));
         frame.Open("Today");
         Content = frame;
     }

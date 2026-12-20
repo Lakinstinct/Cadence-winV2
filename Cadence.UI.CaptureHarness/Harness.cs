@@ -10,6 +10,7 @@ using Cadence.UI.DesignSystem;
 using Cadence.UI.Screens;
 using Cadence.UI.Screens.Inbox;
 using Cadence.UI.Screens.Log;
+using Cadence.UI.Screens.Settings;
 using Cadence.UI.Screens.Today;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -143,6 +144,7 @@ internal static class Sheets
         yield return new Sheet("today-store-problem", TodayFor(Specimen(DayState.StoreProblem, [], 0)), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("log-entries", Log(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("inbox-proposals", Inbox(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-general", Settings(), CadenceColor.Canvas.Value(false), 2);
     }
 
     /// <summary>The Log with a few entries, one per family so every colour is on the sheet.</summary>
@@ -179,6 +181,23 @@ internal static class Sheets
                 "You approved a review on someone else's change.", Origin.Collected),
         ]);
         return view;
+    }
+
+    /// <summary>Settings' General pane, with the rows a real config answers.</summary>
+    private static FrameworkElement Settings()
+    {
+        string[] panes = ["General", "Reminders", "Capture", "Sources", "Tickets", "Privacy", "Data", "About"];
+        var rows = new Dictionary<string, IReadOnlyList<(string Label, string Value)>>(StringComparer.Ordinal)
+        {
+            ["General"] =
+            [
+                ("Day starts at", "04:00"),
+                ("Wrap-up reminders", "17:30, 18:00"),
+                ("Notification titles", "Hidden"),
+                ("Sounds", "Subtle"),
+            ],
+        };
+        return new SettingsView(panes, rows) { Width = 820, Height = 520 };
     }
 
     /// <summary>The window's frame with Today registered, which is the app's own shape.</summary>
