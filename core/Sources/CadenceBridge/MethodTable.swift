@@ -9,9 +9,21 @@ import Foundation
 /// on the call instead of a process that cannot serve the next one.
 public struct CoreMethods: BridgeMethods {
     private let open: @Sendable () throws -> Journal
+    /// Where the store and its folders are. The backup and store calls need the folder, not just the ledger, so the
+    /// process that serves the shell passes the roots it resolved at launch. Without them those calls answer `invalid`
+    /// rather than guessing a path.
+    private let roots: FileRoots?
+    private let clock: any Clock
 
-    public init(open: @escaping @Sendable () throws -> Journal) {
+    public init(open: @escaping @Sendable () throws -> Journal, roots: FileRoots? = nil, clock: any Clock = SystemClock()) {
         self.open = open
+        self.roots = roots
+        self.clock = clock
+    }
+
+    private func folder() throws -> FileRoots {
+        guard let roots else { throw CadenceError.validation("this core process has no store folder") }
+        return roots
     }
 
     public func answer(method: String, params: JSONValue, id: String) async -> RPCAnswer {
@@ -216,6 +228,43 @@ public struct CoreMethods: BridgeMethods {
                 }
                 return .result(Contract.inboxResult(accepted: accepted, refused: refused))
 
+            // MARK: backups and the store
+
+            case "backups.list":
+                let journal = try open()
+                let backups = try backups(journal)
+                let files = try backups.list()
+                // A file is the week's weekly one when it is the newest backup of its own week, which is the one the Mac's
+                // retention keeps beyond the last fourteen days.
+                var seenWeeks = Set<LocalDate>()
+                var weekly: [URL: Bool] = [:]
+                for file in files {
+                    let week = Self.weekStart(file.day)
+                    weekly[file.url] = !seenWeeks.contains(week)
+                    seenWeeks.insert(week)
+                }
+                return .result(.array(files.map { Contract.backup($0, weekly: weekly[$0.url] ?? false) }))
+
+            case "store.facts":
+                let journal = try open()
+                let roots = try folder()
+                let files = try backups(journal).list()
+                var seenWeeks = Set<LocalDate>()
+                var weekly: [URL: Bool] = [:]
+                for file in files {
+                    let week = Self.weekStart(file.day)
+                    weekly[file.url] = !seenWeeks.contains(week)
+                    seenWeeks.insert(week)
+                }
+                let attributes = try? FileManager.default.attributesOfItem(atPath: roots.database.path)
+                let bytes = (attributes?[.size] as? NSNumber)?.int64Value
+                return .result(
+                    Contract.storeFacts(
+                        folder: roots.home.path, bytes: bytes,
+                        backups: files.map { Contract.backup($0, weekly: weekly[$0.url] ?? false) },
+                        // The ledger is a SQLite file on this disk with owner-only access, and it is not encrypted.
+                        encrypted: false))
+
             // MARK: proof
 
             case "proof.export":
@@ -223,30 +272,44 @@ public struct CoreMethods: BridgeMethods {
                 guard let from = try date(params, "from"), let to = try date(params, "to") else {
                     throw CadenceError.validation("proof.export needs from and to")
                 }
+                guard from <= to else { throw CadenceError.validation("from: \(from) is after \(to)") }
+                guard to <= journal.today() else { throw CadenceError.validation("to: \(to) is in the future") }
+                guard let destination = params["destination_path"]?.stringValue, !destination.isEmpty else {
+                    throw CadenceError.validation("proof.export needs a destination path")
+                }
                 let profile = journal.config.profile
                 let request = ProofRequest(
                     from: from, to: to, zone: profile.timezone, name: profile.name, role: profile.role,
-                    rules: DayRules(config: journal.config), generatedAt: Date())
+                    rules: DayRules(config: journal.config), generatedAt: clock.now())
                 let proof = try ProofExporter.export(journal.store, request)
-                return .result([
-                    "from": .string(from.description), "to": .string(to.description),
-                    "events": .int(Int64(proof.events)), "items": .int(Int64(proof.items)),
-                    "private_events": .int(Int64(proof.privateEvents)), "witnesses": .int(Int64(proof.witnesses)),
-                    "export_digest": .string(proof.exportDigest),
-                    "bytes_base64": .string(Data(proof.bytes).base64EncodedString()),
-                ])
+                let url = URL(fileURLWithPath: destination)
+                try PrivateFile.save(proof.bytes, to: url)
+                let report = ProofVerifier.verify(bytes: proof.bytes)
+                let summary = "\(from) to \(to): \(proof.events) events, \(proof.items) items, \(proof.witnesses) witness codes"
+                return .result(
+                    Contract.proofExport(
+                        path: url.path, bytes: proof.bytes.count, checks: Self.proofChecks(proof.json),
+                        passed: report.passed, summary: summary))
+
+            case "proof.witnesses":
+                let journal = try open()
+                let range = try dateRange(params)
+                let witnesses = try journal.witnesses(from: range.from, through: range.to)
+                // The code's own event is where its time comes from: a witness records the day and the code, not an instant.
+                let rows = try witnesses.map { witness in
+                    Contract.witness(witness, at: try journal.find(witnessCode: witness.code)?.at)
+                }
+                return .result(.array(rows))
 
             case "proof.verify":
                 guard let text = params["bytes_base64"]?.stringValue, let bytes = Data(base64Encoded: text) else {
                     throw CadenceError.validation("proof.verify needs bytes_base64")
                 }
                 let report = ProofVerifier.verify(bytes: [UInt8](bytes))
-                return .result([
-                    "passed": .bool(report.passed),
-                    "fails": .array(report.fails.map { .string($0) }),
-                    "warns": .array(report.warns.map { .string($0) }),
-                    "lines": .array(report.lines.map { .string($0) }),
-                ])
+                // The file's own check list, so the shell shows what was checked rather than a list this side made up.
+                let checks = (try? JSONParser.parse(String(decoding: bytes, as: UTF8.self)))
+                    .map { Self.proofChecks($0) } ?? []
+                return .result(Contract.proofVerify(report, checks: checks))
 
             default:
                 return .unknownMethod
@@ -326,6 +389,31 @@ public struct CoreMethods: BridgeMethods {
             if try journal.dayView(date).day.sealedAt != nil { return date }
         }
         return nil
+    }
+
+    /// The proof file's own check list: the seven ids the verifier walks.
+    static func proofChecks(_ json: JSONValue) -> [String] {
+        json["checks"]?.arrayValue?.compactMap(\.stringValue) ?? []
+    }
+
+    /// The first day of a backup's week, as the Mac's retention counts weeks.
+    static func weekStart(_ day: LocalDate) -> LocalDate {
+        day.adding(days: -(Weekday.allCases.firstIndex(of: day.weekday) ?? 0))
+    }
+
+    /// The Mac's own backups object, built the way the CLI builds it (`BackupCommands.openBackups`).
+    private func backups(_ journal: Journal) throws -> Backups {
+        let roots = try folder()
+        guard let zone = TimeZone(identifier: journal.config.profile.timezone) else {
+            throw CadenceError.validation("config: profile.timezone is not a time zone")
+        }
+        return Backups(
+            store: journal.store, folder: roots.backups, clock: clock, zone: zone, boundary: journal.config.dayBoundary)
+    }
+
+    /// A from/to pair, defaulting to nothing at either end.
+    private func dateRange(_ params: JSONValue) throws -> (from: LocalDate?, to: LocalDate?) {
+        (try date(params, "from"), try date(params, "to"))
     }
 
     /// The day's plan as the shell lists it: what the morning commit picked, then what is carried in before it is

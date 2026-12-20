@@ -216,6 +216,74 @@ public enum Contract {
         ]
     }
 
+    // MARK: - Proofs
+
+    /// `ProofExportDto`. The checks are the proof file's own list (`checks` in the file, seven ids), each one the verifier
+    /// has just walked; the summary is the Mac's own sentence for the export.
+    public static func proofExport(path: String, bytes: Int, checks: [String], passed: Bool, summary: String) -> JSONValue {
+        [
+            "path": .string(path),
+            "bytes": .int(Int64(bytes)),
+            "checks": .array(checks.map { .object(["id": .string($0), "label": .string($0), "pass": .bool(passed), "detail": .null]) }),
+            "summary": .string(summary),
+        ]
+    }
+
+    /// `ProofVerifyDto`. The verifier's own failures, its own last line as the message, and the file's checks marked with
+    /// the one verdict it gives: `tools/verify_proof.py` reports a single result, not one per check.
+    public static func proofVerify(_ report: ProofReport, checks: [String]) -> JSONValue {
+        let message = report.lines.last(where: { $0.hasPrefix("RESULT") }) ?? (report.passed ? "RESULT  PASS" : "RESULT  FAIL")
+        return [
+            "pass": .bool(report.passed),
+            "checks": .array(
+                checks.map { id in
+                    .object([
+                        "id": .string(id), "label": .string(id), "pass": .bool(report.passed),
+                        "detail": report.lines.first { $0.hasPrefix(Self.proofLinePrefix(id)) }
+                            .map { .string($0) } ?? .null,
+                    ])
+                }),
+            "failures": .array(report.fails.map { .string($0) }),
+            "message": .string(message),
+        ]
+    }
+
+    /// The verifier line that reports a check, when it has one: the file's ids and the verifier's lines do not use the
+    /// same words for every check.
+    static func proofLinePrefix(_ id: String) -> String {
+        switch id {
+        case "sequence", "links", "chain": id
+        case "witnesses": "witness"
+        default: "\u{0}no line"
+        }
+    }
+
+    /// `WitnessDto`.
+    public static func witness(_ witness: Witness, at: String?) -> JSONValue {
+        [
+            "code": .string(witness.code),
+            "day": .string(witness.date.description),
+            "at": at.map { .string($0) } ?? .null,
+            "posted_to": .null,
+        ]
+    }
+
+    /// `BackupDto`. Weekly here means this file is the newest backup of its own week, which is the one the Mac's retention
+    /// keeps beyond the last fourteen days.
+    public static func backup(_ file: BackupFile, weekly: Bool) -> JSONValue {
+        ["path": .string(file.url.path), "day": .string(file.day.description), "bytes": .int(file.bytes), "weekly": .bool(weekly)]
+    }
+
+    /// `StoreFactsDto`.
+    public static func storeFacts(folder: String, bytes: Int64?, backups: [JSONValue], encrypted: Bool) -> JSONValue {
+        [
+            "folder_display": .string(folder),
+            "bytes": bytes.map { .int($0) } ?? .null,
+            "backups": .array(backups),
+            "encrypted_at_rest": .bool(encrypted),
+        ]
+    }
+
     // MARK: - The day's context
 
     static func dayContext(
