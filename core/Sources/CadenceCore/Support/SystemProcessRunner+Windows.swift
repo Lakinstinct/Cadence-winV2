@@ -40,7 +40,14 @@ public struct SystemProcessRunner: ProcessRunner {
         process.standardOutput = outPipe
         process.standardError = errPipe
         let inPipe = request.stdin == nil ? nil : Pipe()
-        process.standardInput = inPipe ?? FileHandle.nullDevice
+        // A child with no stdin still needs a readable handle. `FileHandle.nullDevice` is /dev/null, which does not exist
+        // on Windows, so a child that reads stdin — python's `sys.stdin.buffer.read()`, which is how the tests exercise
+        // this — failed on a broken handle instead of seeing end-of-file. NUL is the Windows equivalent: a readable handle
+        // that is always empty.
+        let nullInput = request.stdin == nil
+            ? (try? FileHandle(forReadingFrom: URL(fileURLWithPath: "NUL"))) ?? FileHandle.nullDevice
+            : nil
+        process.standardInput = inPipe ?? nullInput!
 
         let box = Collected(stdoutLimit: request.stdoutLimit, tailLimit: request.stderrTailLimit)
         let outDone = DispatchSemaphore(value: 0)
@@ -99,6 +106,7 @@ public struct SystemProcessRunner: ProcessRunner {
         _ = errDone.wait(timeout: deadline)
 
         let code = process.terminationStatus
+        try? nullInput?.close()
         let termination: ProcessResult.Termination = timedOut ? .signalled(1) : .exited(code)
         let snapshot = box.snapshot()
         return ProcessResult(

@@ -120,7 +120,11 @@ extension WindowsACL {
         let domain = PlatformInfo.environmentValue("USERDOMAIN", in: environment) ?? ""
         let process = Process()
         process.executableURL = URL(fileURLWithPath: root + "\\System32\\cmd.exe")
-        process.arguments = ["/c", "dir", "/q", "/a", native]
+        // The parent directory, not the file. A directory listing always carries the owner column; asking `dir /q` for a
+        // single file returns a line whose shape depends on the build of cmd, and on the CI runner that form came back
+        // with no owner on it at all, which read as "unknown".
+        let parent = (native as NSString).deletingLastPathComponent
+        process.arguments = ["/c", "dir", "/q", "/a", parent.isEmpty ? native : parent]
         let out = Pipe()
         process.standardOutput = out
         process.standardError = FileHandle.nullDevice

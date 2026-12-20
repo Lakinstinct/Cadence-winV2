@@ -1,0 +1,30 @@
+# Every text file in this repository is checked out with LF, on every platform.
+#
+# Some of the core's own tests read files from the working copy and compare them byte for byte against strings embedded
+# in the code: the Claude Code hook template, the skill, the proof verifier, the schema and the DDL block in the spec.
+# Git's default checkout on Windows rewrites those files to CRLF, so the tests fail on a byte git put there and not on
+# anything the code did. The files are stored with LF already; this only says the working copy keeps them that way.
+* text=auto eol=lf
+
+# Anything that is not text keeps its bytes exactly.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.icns binary
+*.svg text eol=lf
+*.ttf binary
+*.otf binary
+*.caf binary
+*.wav binary
+*.mp3 binary
+*.zip binary
+*.bundle binary
+*.dll binary
+*.exe binary
+*.so binary
+*.dylib binary
+*.pdb binary
+*.sqlite binary
+*.db binary

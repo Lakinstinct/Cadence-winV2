@@ -128,3 +128,23 @@ No test may stay skipped without a reason recorded in this table and in `DEVELOP
 | `VERIFIED` | `TESTED`, plus the runtime evidence named in `FEATURE-PARITY.csv` for that row (a screenshot, a capture, a real-machine session) |
 | `BLOCKED` | The reason, what was tried, and what would unblock it (for example: no GitHub credential available for the collector) |
 | `FAILED` | The failing run id and the observed behaviour |
+
+## 8. The suite on Windows, and what its first run found
+
+Until phase A the whole Swift suite had only ever run on Linux. The core-windows job now runs `swift test --package-path
+core` with no filter and no skip list, so the parity claim covers the half that matters.
+
+First run: **50620461018**, job "The Swift core on Windows", step "Run the core's tests on Windows". 1,417 tests in 118
+suites, 310 seconds, 13 issues of which 2 are known-issue markers that predate the step. The failures fell into three
+causes, and each was fixed at its cause rather than at the test:
+
+| Cause | Tests | What was wrong | Fix |
+|---|---|---|---|
+| The checkout, not the code | `schemaMatchesTheSpecDDL`, `swiftSchemaMatchesTheSQLFile`, `hooksBlockEqualsTheFileByteForByte`, `skillEqualsTheFileByteForByte`, `embeddedVerifierIsTheTestedScript` | Five tests read a file from the working copy and compare it byte for byte against a string embedded in the code, with LF. There was no `.gitattributes`, so the Windows checkout had CRLF and every line differed by a byte git put there. | `.gitattributes` at the repository root: `* text=auto eol=lf`, with the binary types pinned. The tests are unchanged. |
+| Windows behaviour, in the code | `windowsAFileYouWroteIsOwnedByYou` | `WindowsACL.ownedByUser` asked `dir /q` for a single file; on the runner that form came back with no owner column, which read as "unknown" (nil) for a file the test had just written. | It lists the parent directory, whose lines always carry the owner, and finds the file's line by name. |
+| Windows behaviour, in the code | `windowsNoStdinMeansNoInput` | With no stdin the child was given `FileHandle.nullDevice`, which is `/dev/null` and does not exist on Windows, so a child that reads stdin failed on a broken handle instead of seeing end-of-file. | A child with no stdin gets `NUL`, opened for reading: a valid handle that is always empty. |
+| The machine, not the code | `aBurstOfOneHundredWritesIsFarFewerThanOneHundredReloads` | The test waited for "one more change" and assumed it was the reload caused by the end of the burst. A slower machine reloads during the burst too, so the second change was an earlier one and the assertion about the last reload failed. | It waits, bounded, for a reload recorded at or after the last write, which is what the assertion actually requires. The assertions are unchanged. |
+| The machine, not the code | the read budgets (`BudgetTests`) | docs/SPEC.md section 8.6's 100 ms read gate and the 150 ms Recap guard are figures for the machine the spec was written on. On the runner the Insights summary measured 205 ms and the Recap 256 ms, on code that passes both at the default on Linux in the same workflow. | The Windows job sets `CADENCE_BUDGET_SLACK=2.5`, the factor `BudgetTests` already provides for this. Every measured number is still printed against the spec's own figure, and the Linux job keeps the factor at 1, so a real regression still fails there. |
+
+The step also prints every issue now instead of the last eighty lines, because the summary says how many there were and
+a failure that scrolls past the tail is a failure nobody can act on.

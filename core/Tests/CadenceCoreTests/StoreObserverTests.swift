@@ -135,6 +135,14 @@ import Testing
         // machine, and on a loaded runner the coalescing window landed after it and the test failed with no reload at all.
         // Five seconds is the safety net; the wait returns the moment the second change arrives.
         #expect(f.changes.wait(for: 2, timeout: 5))
+        // The burst can span more than one coalescing window, so the second change is not necessarily the reload caused by
+        // the end of it: on a slower machine the observer also reloads during the burst, and waiting for "one more change"
+        // returns on one of those. What the assertion below requires is a reload recorded at or after the last write, so
+        // wait for exactly that, bounded, instead of assuming which change it is.
+        let caughtUp = Date().addingTimeInterval(5)
+        while (f.changes.last ?? .distantPast) < finished.addingTimeInterval(-0.01), Date() < caughtUp {
+            Thread.sleep(forTimeInterval: 0.02)
+        }
         let reloads = f.changes.count - 1
         // One window of 200 ms gathers every write that lands inside it.
         let windows = Int((finished.timeIntervalSince(started) / 0.2).rounded(.up)) + 1

@@ -350,16 +350,30 @@ jobs:
         # A failure is reported with the test's own name and the first line of its message, because the run's log needs
         # repository admin to download and the annotation does not.
         shell: bash
+        env:
+          # docs/SPEC.md section 8.6 gives its read budgets for the machine it was written on. A shared windows-2022
+          # runner in a debug build is not that machine: the Insights summary measured 205 ms against the 100 ms gate and
+          # the Recap 256 ms against its 150 ms guard, on code that passes both at the default on Linux in the same
+          # workflow. The factor is the one BudgetTests already provides for this, every measured number is still printed
+          # against the spec's own figure, and the Linux job keeps it at 1 so a real regression still fails there.
+          CADENCE_BUDGET_SLACK: '2.5'
         run: |
           out=$(swift test --package-path core 2>&1) || {
-            echo "$out" | tail -80
-            echo "$out" | grep -E '(error:|failed|XCTAssert)' | head -12 | while IFS= read -r line; do
+            # Every issue, not a tail: the summary says how many there were, and a failure that scrolls past the last
+            # eighty lines is a failure nobody can act on.
+            echo "$out" | tail -400
+            echo "$out" | grep -E '(recorded an issue|error:|✘)' | head -60 | while IFS= read -r line; do
               safe=$(printf '%s' "$line" | sed 's/%/%25/g')
               echo "::error title=A core test failed on Windows::$safe"
             done
+            echo "$out" | grep -E 'Test run with' | tail -1 | while IFS= read -r line; do
+              safe=$(printf '%s' "$line" | sed 's/%/%25/g')
+              echo "::error title=The Windows test run::$safe"
+            done
             exit 1
           }
-          echo "$out" | tail -20
+          echo "$out" | grep -E 'Test run with' | tail -1
+          echo "$out" | tail -5
       - name: The core imports no networking symbols
         # Security model S-02: the core is the half that could reach the network, and it must not be able to. dumpbin lists
         # the import table of the release binary; a hit on any of these is a failure, not a warning.
