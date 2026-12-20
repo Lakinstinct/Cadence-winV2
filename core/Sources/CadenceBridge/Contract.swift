@@ -163,6 +163,59 @@ public enum Contract {
         ]
     }
 
+    /// `EntryPageDto`. Pages are whole days, so the cursor is the day the next page starts before.
+    public static func entryPage(_ entries: [Entry], before: String?) -> JSONValue {
+        ["items": .array(entries.map(entry)), "before": before.map { .string($0) } ?? .null]
+    }
+
+    /// `EntryVersionDto`. The ledger's own events for one entry, oldest first: each one is a version of it, and the change
+    /// it records is the event type that wrote it.
+    public static func entryVersions(_ events: [Event], entryID: String) -> JSONValue {
+        .array(
+            events.enumerated().map { index, event in
+                [
+                    "entry_id": .string(entryID),
+                    "version": .int(Int64(index + 1)),
+                    "at": .string(event.at),
+                    "actor": .string(event.actor.rawValue),
+                    "change": .string(event.type),
+                ]
+            })
+    }
+
+    /// `InboxItemDto`. The reason a proposal is here is the Mac's own sentence (`EntryCopy.why`), not a new one.
+    public static func inboxItem(_ entry: Entry, why: String) -> JSONValue {
+        [
+            "id": .string(entry.id),
+            "family": .string(entry.family.rawValue),
+            "title": .string(entry.title),
+            "day": .string(entry.day),
+            "occurred_at": entry.occurredAt.map { .string($0) } ?? .null,
+            "why": .string(why),
+            "origin": .string(entry.origin.rawValue),
+        ]
+    }
+
+    /// `InboxResultDto`: what was accepted, and what refused with its reason.
+    public static func inboxResult(accepted: [String], refused: [(id: String, reason: String)]) -> JSONValue {
+        [
+            "accepted": .array(accepted.map { .string($0) }),
+            "refused": .array(refused.map { .object(["id": .string($0.id), "reason": .string($0.reason)]) }),
+        ]
+    }
+
+    /// `PlanSuggestionDto`. The reason is the core's own: `PlanSuggestionItem.reason` is the sentence the Mac's plan sheet
+    /// shows. A suggestion carries no ticket of its own, and it comes from what a source or the person recorded, which is
+    /// the ledger's `collected` origin.
+    public static func planSuggestion(_ item: PlanSuggestionItem) -> JSONValue {
+        [
+            "title": .string(item.title),
+            "reason": .string(item.reason),
+            "ticket": .null,
+            "origin": .string(Origin.collected.rawValue),
+        ]
+    }
+
     // MARK: - The day's context
 
     static func dayContext(

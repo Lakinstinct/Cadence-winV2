@@ -81,12 +81,140 @@ public struct CoreMethods: BridgeMethods {
                 let day = try date(params, "date") ?? journal.today()
                 return .result(Contract.streak(try journal.streak(asOf: day), lastSealed: try lastSealed(journal, day)))
 
+            // MARK: plan
+
+            case "plan.list":
+                let journal = try open()
+                let day = try date(params, "date") ?? journal.today()
+                return .result(.array(try planTasks(journal, day).map(Contract.planTask)))
+
+            case "plan.add":
+                let journal = try open()
+                let day = try date(params, "date") ?? journal.today()
+                guard let title = params["title"]?.stringValue, !title.isEmpty else {
+                    throw CadenceError.validation("plan.add needs a title")
+                }
+                // The Mac's own origin for a task the person typed; a suggestion that is picked is the same task.
+                let origin: PlanOrigin = params["origin"]?.stringValue == Origin.collected.rawValue ? .suggested : .selfReported
+                let task = try journal.planAdd(
+                    title: title, day: day, estimateMin: params["estimate_min"]?.intValue, origin: origin, actor: .app)
+                return .result(Contract.planTask(task))
+
+            case "plan.resolve":
+                let journal = try open()
+                guard let taskID = params["task_id"]?.stringValue, !taskID.isEmpty else {
+                    throw CadenceError.validation("plan.resolve needs a task id")
+                }
+                let reason = params["reason"]?.stringValue
+                let note = params["reason_note"]?.stringValue
+                switch params["resolution"]?.stringValue {
+                case "done", "slipped", "dropped":
+                    let status: TaskStatus =
+                        params["resolution"]?.stringValue == "done"
+                        ? .done : (params["resolution"]?.stringValue == "slipped" ? .slipped : .dropped)
+                    let task = try journal.planResolve(
+                        taskID: taskID, status: status, reason: reason, note: note, links: [], actor: .app)
+                    return .result(Contract.planTask(task))
+                case "moved":
+                    // The Mac's move: the task slips on its own day and a copy joins the next workday, where it is carried.
+                    guard let reason, !reason.isEmpty else {
+                        throw CadenceError.validation("a task that moves needs a reason")
+                    }
+                    let carried = try journal.planMove(taskID: taskID, reason: reason, actor: .app)
+                    return .result(Contract.planTask(carried.task))
+                default:
+                    throw CadenceError.validation("plan.resolve needs a resolution: done, slipped, dropped or moved")
+                }
+
+            case "plan.commit":
+                let journal = try open()
+                let day = try date(params, "date") ?? journal.today()
+                let context = try journal.dayContext(on: day, at: nil)
+                try journal.planCommit(day: day, tasks: context.plan.map(\.id), focus: nil, actor: .app)
+                return .result(try dayStateJSON(journal, day))
+
+            case "plan.suggest":
+                let journal = try open()
+                let day = try date(params, "date") ?? journal.today()
+                let context = try journal.dayContext(on: day, at: nil)
+                return .result(.array(context.suggestions.map(Contract.planSuggestion)))
+
             // MARK: entry
 
             case "entry.log":
                 let journal = try open()
                 let entry = try journal.log(try logRequest(params), actor: .app, origin: .selfReported)
                 return .result(Contract.entry(entry))
+
+            case "entry.query":
+                let journal = try open()
+                guard let from = try date(params, "from"), let to = try date(params, "to") else {
+                    throw CadenceError.validation("entry.query needs from and to")
+                }
+                let query = EntryQuery(
+                    from: from, to: to,
+                    kinds: strings(params, "kinds").compactMap { EntryKind(rawValue: $0) },
+                    families: strings(params, "families").compactMap { Family(rawValue: $0) },
+                    origins: strings(params, "origins").compactMap { Origin(rawValue: $0) },
+                    statuses: [.accepted, .proposed],
+                    search: params["search"]?.stringValue,
+                    cursor: params["cursor"]?.stringValue,
+                    limit: Int(params["limit"]?.intValue ?? 50))
+                let page = try journal.query(query)
+                return .result(Contract.entryPage(page.entries, before: page.next))
+
+            case "entry.update":
+                let journal = try open()
+                guard let entryID = params["entry_id"]?.stringValue, !entryID.isEmpty else {
+                    throw CadenceError.validation("entry.update needs an entry id")
+                }
+                let kind = params["kind"]?.stringValue.flatMap { EntryKind(rawValue: $0) }
+                if params["kind"]?.stringValue != nil, kind == nil {
+                    throw CadenceError.validation("entry.update: \(params["kind"]!.stringValue!) is not an entry kind")
+                }
+                let links = params["links"]?.arrayValue?.compactMap { $0["url"]?.stringValue }.map { Link.inferred(url: $0) }
+                let entry = try journal.entryEdit(
+                    entryID: entryID, title: params["title"]?.stringValue, kind: kind, links: links, actor: .app)
+                return .result(Contract.entry(entry))
+
+            case "entry.status":
+                let journal = try open()
+                guard let entryID = params["entry_id"]?.stringValue, !entryID.isEmpty else {
+                    throw CadenceError.validation("entry.status needs an entry id")
+                }
+                guard let text = params["status"]?.stringValue, let status = EntryStatus(rawValue: text) else {
+                    throw CadenceError.validation("entry.status needs a status")
+                }
+                return .result(Contract.entry(try journal.setStatus(entryID: entryID, to: status, note: nil, actor: .app)))
+
+            case "entry.history":
+                let journal = try open()
+                guard let entryID = params["entry_id"]?.stringValue, !entryID.isEmpty else {
+                    throw CadenceError.validation("entry.history needs an entry id")
+                }
+                return .result(Contract.entryVersions(try journal.history(subject: entryID), entryID: entryID))
+
+            case "inbox.list":
+                let journal = try open()
+                return .result(.array(try journal.inbox().map { Contract.inboxItem($0, why: EntryCopy.why($0)) }))
+
+            case "inbox.accept", "inbox.dismiss":
+                let journal = try open()
+                let status: EntryStatus = method == "inbox.accept" ? .accepted : .dismissed
+                var ids = strings(params, "ids")
+                if method == "inbox.accept", params["all"]?.boolValue == true { ids = try journal.inbox().map(\.id) }
+                var accepted: [String] = []
+                var refused: [(id: String, reason: String)] = []
+                for id in ids {
+                    do {
+                        _ = try journal.setStatus(entryID: id, to: status, note: nil, actor: .app)
+                        accepted.append(id)
+                    } catch let failure as CadenceError {
+                        // One refusal does not stop the rest: the shell shows what was taken and what was not, with why.
+                        refused.append((id: id, reason: failure.message))
+                    }
+                }
+                return .result(Contract.inboxResult(accepted: accepted, refused: refused))
 
             // MARK: proof
 
@@ -198,6 +326,18 @@ public struct CoreMethods: BridgeMethods {
             if try journal.dayView(date).day.sealedAt != nil { return date }
         }
         return nil
+    }
+
+    /// The day's plan as the shell lists it: what the morning commit picked, then what is carried in before it is
+    /// committed. The same set the day state carries, so the two never disagree.
+    private func planTasks(_ journal: Journal, _ day: LocalDate) throws -> [PlanTask] {
+        let context = try journal.dayContext(on: day, at: nil)
+        return context.plan + context.carried
+    }
+
+    /// A list of strings from a parameter that may be absent, null, or an array.
+    private func strings(_ params: JSONValue, _ key: String) -> [String] {
+        params[key]?.arrayValue?.compactMap(\.stringValue) ?? []
     }
 
     private func dayViewJSON(_ view: DayView) -> JSONValue {
