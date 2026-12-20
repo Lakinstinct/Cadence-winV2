@@ -157,8 +157,11 @@ public enum InsightsLoader {
 
 /// One chapter (section 6.5): label, number, claim, comparison, picture and table.
 public struct InsightsChapter: Sendable, Equatable {
+    /// The chapter's name in the contract, which is also the word the shell switches on. It is snake_case because that is
+    /// how the contract spells every enum.
     public enum ID: String, Sendable, CaseIterable {
-        case plan, streak, consistency, delivery, reviews, beyond, slipped, dayShape, ai
+        case plan, streak, consistency, delivery, reviews, beyond, slipped, ai
+        case dayShape = "day_shape"
     }
 
     public enum Chart: Sendable, Equatable {
