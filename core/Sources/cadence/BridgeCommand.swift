@@ -23,6 +23,10 @@ struct BridgeCommand: ParsableCommand {
             answer yet returns -32601 rather than a made-up result. "$/cancel" with an id cancels that request.
             """)
 
+    /// Serve on a named pipe of this name instead of standard input and output. The shell's client is a
+    /// `NamedPipeClientStream` with this name; without the option the bridge is stdio only.
+    @Option(name: .long, help: "Serve on a named pipe of this name instead of stdin and stdout.") var pipe: String?
+
     func run() throws {
         let context = CLIContext.current()
         try context.prepareFolders()
@@ -39,6 +43,20 @@ struct BridgeCommand: ParsableCommand {
             feed: feed)
 
         startHousekeeping(context: context)
+
+        if let pipe, !pipe.isEmpty {
+            #if os(Windows)
+                // The shell connects to this pipe and holds it for the app's lifetime; the answers are the same ones the
+                // stdio loop gives, from the same server.
+                let blocking = BlockingBridge(server: server)
+                let pipeServer = NamedPipeServer(name: pipe) { line in blocking.answer(line) }
+                FileHandle.standardError.write(Data("bridge: serving \(pipeServer.path)\n".utf8))
+                try pipeServer.run()
+                return
+            #else
+                throw CadenceError.validation("a named pipe is a Windows transport; use stdin and stdout here")
+            #endif
+        }
 
         let finished = DispatchSemaphore(value: 0)
         Task {
@@ -87,5 +105,31 @@ final class BridgeWriter: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         FileHandle.standardOutput.write(Data((text + "\n").utf8))
+    }
+}
+
+/// Bridges the pipe's synchronous read loop to the server actor: one line in, one answer out, in order.
+final class BlockingBridge: @unchecked Sendable {
+    private let server: BridgeServer
+    private let answered = DispatchSemaphore(value: 0)
+    private let lock = NSLock()
+    private var reply: String?
+
+    init(server: BridgeServer) {
+        self.server = server
+    }
+
+    func answer(_ line: String) -> String? {
+        Task {
+            let answer = await server.handle(line: line)
+            lock.lock()
+            reply = answer
+            lock.unlock()
+            answered.signal()
+        }
+        answered.wait()
+        lock.lock()
+        defer { lock.unlock() }
+        return reply
     }
 }
