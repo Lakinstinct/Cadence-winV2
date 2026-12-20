@@ -273,6 +273,95 @@ public enum Contract {
         ]
     }
 
+    // MARK: - Summary, findings, insights, recaps
+
+    /// `RangeDto`, echoed back as the shell sent it.
+    public static func range(kind: String, from: LocalDate, to: LocalDate, label: String) -> JSONValue {
+        ["kind": .string(kind), "from": .string(from.description), "to": .string(to.description), "label": .string(label)]
+    }
+
+    /// `SummaryDto`. Every number is the Mac's own `Summary`; the counts of meetings led, decisions challenged, mentoring
+    /// and incidents are the ledger's own kinds, and dropped tasks are counted from the projection because the Mac's summary
+    /// does not carry them.
+    public static func summary(_ summary: Summary, range: JSONValue, dropped: Int) -> JSONValue {
+        let kinds = summary.kindCounts ?? [:]
+        let slips = summary.slipsByReason ?? [:]
+        return [
+            "range": range,
+            "planned": .int(Int64(summary.planTotal ?? 0)),
+            "done": .int(Int64(summary.planDone ?? 0)),
+            "items_logged": .int(Int64(summary.entries ?? 0)),
+            "prs_merged": .int(Int64(summary.mergedPRs ?? 0)),
+            "reviews": .int(Int64(summary.reviews ?? 0)),
+            "meetings_led": .int(Int64(kinds[EntryKind.meetingLed.rawValue] ?? 0)),
+            "decisions_challenged": .int(Int64(kinds[EntryKind.decisionChallenged.rawValue] ?? 0)),
+            "mentored": .int(Int64(kinds[EntryKind.mentoring.rawValue] ?? 0)),
+            "incidents": .int(Int64(kinds[EntryKind.incidentHandled.rawValue] ?? 0)),
+            "slips_reprioritised": .int(Int64(slips["reprioritised"] ?? 0)),
+            "slips_blocked": .int(Int64(slips["blocked"] ?? 0)),
+            "slips_too_big": .int(Int64(slips["too_big"] ?? 0)),
+            "dropped": .int(Int64(dropped)),
+            "gen_ai_sessions": .int(Int64(summary.aiSessions ?? 0)),
+            "workdays_counted": .int(Int64(summary.countedWorkdays)),
+        ]
+    }
+
+    /// `FindingDto`. The sentence is the core's own; the Mac has no caution findings, so none of them is one.
+    public static func finding(_ finding: Finding) -> JSONValue {
+        [
+            "id": .string(finding.kind.rawValue),
+            "text": .string(finding.text),
+            "comparison": .null,
+            "is_caution": .bool(false),
+        ]
+    }
+
+    /// `InsightsDto`, the core's half. The nine chapters, their labels, claims and chart figures are the Mac's Insights
+    /// page, which the shell ports, so the list comes back empty and the reason is in NOTICE-DEVIATIONS.md. Whether there is
+    /// enough to read is the core's own answer: under ten counted workdays the Mac still calls itself learning.
+    public static func insights(range: JSONValue, countedWorkdays: Int) -> JSONValue {
+        [
+            "range": range,
+            "chapters": .array([]),
+            "forming": .bool(countedWorkdays < UsualRange.minimumDays),
+            "forming_note": .null,
+        ]
+    }
+
+    /// `RecapDto`. The frames, their captions, sentences, poses and tiles are the Mac's own recap.
+    public static func recap(_ recap: Recap, kind: String) -> JSONValue {
+        let frames: [JSONValue] = recap.frames.enumerated().map { index, frame in
+            let text = [frame.headline, frame.paragraph].filter { !$0.isEmpty }.joined(separator: " ")
+            let tiles: [JSONValue] = frame.tiles.map { tile in
+                ["label": .string(tile.label), "count": .int(Int64(tile.count)), "family": .null, "outlined": .bool(false)]
+            }
+            return [
+                "index": .int(Int64(index)),
+                "caption": .string(frame.caption),
+                "text": .string(text),
+                "pose": .string(frame.pose.rawValue),
+                "level": frame.level.map { .string(String(format: "%.3f", $0)) } ?? .null,
+                "tiles": .array(tiles),
+            ]
+        }
+        return [
+            "kind": .string(kind),
+            "range": range(kind: kind, from: recap.from, to: recap.to, label: recap.name),
+            "frames": .array(frames),
+        ]
+    }
+
+    /// `RecapRefDto`, one row of the recap hub.
+    public static func recapRef(_ recap: Recap) -> JSONValue {
+        [
+            "id": .string(recap.id),
+            "kind": .string(recap.kind.rawValue),
+            "title": .string(recap.title),
+            "from": .string(recap.from.description),
+            "to": .string(recap.to.description),
+        ]
+    }
+
     // MARK: - Pause and notifications
 
     /// `PauseStateDto`. The pause file holds the time capture resumes, and nothing else.

@@ -440,6 +440,58 @@ public struct CoreMethods: BridgeMethods {
                     "log_bytes": .int(logs),
                 ])
 
+            // MARK: summary, findings, insights and recaps
+
+            case "summary.get":
+                let journal = try open()
+                let range = try rangeParams(params)
+                let summary = try journal.summary(from: range.from, to: range.to, label: range.label)
+                return .result(
+                    Contract.summary(summary, range: Contract.range(kind: range.kind, from: range.from, to: range.to, label: range.label), dropped: try droppedTasks(journal, range.from, range.to)))
+
+            case "findings.get":
+                let journal = try open()
+                let range = try rangeParams(params)
+                let summary = try journal.summary(from: range.from, to: range.to, label: range.label)
+                return .result(.array(summary.findings.map(Contract.finding)))
+
+            case "insights.get":
+                let journal = try open()
+                let range = try rangeParams(params)
+                let summary = try journal.summary(from: range.from, to: range.to, label: range.label)
+                return .result(
+                    Contract.insights(
+                        range: Contract.range(kind: range.kind, from: range.from, to: range.to, label: range.label),
+                        countedWorkdays: summary.countedWorkdays))
+
+            case "recap.get":
+                let journal = try open()
+                let range = try rangeParams(params)
+                let today = journal.today()
+                let recap: Recap?
+                switch range.kind {
+                case "week":
+                    recap = try RecapBuilder.weekly(journal, monday: range.from)
+                case "month":
+                    recap = try RecapBuilder.monthly(journal, from: range.from, to: range.to, today: today)
+                case "cycle":
+                    recap = try RecapBuilder.cycle(journal, today: today)
+                default:
+                    recap = try RecapBuilder.monthly(journal, from: range.from, to: range.to, today: today)
+                }
+                guard let recap else {
+                    throw CadenceError.validation("there is no cycle recap: set a cycle start date first")
+                }
+                return .result(Contract.recap(recap, kind: range.kind))
+
+            case "recap.list":
+                let journal = try open()
+                let hub = try RecapBuilder.hub(journal, today: journal.today(), oneOnOne: nil)
+                var recaps: [Recap] = [hub.weekly, hub.monthly, hub.oneOnOne]
+                if let cycle = hub.cycle { recaps.insert(cycle, at: 2) }
+                recaps += hub.earlier
+                return .result(.array(recaps.map(Contract.recapRef)))
+
             case "doctor":
                 guard let doctor else { throw CadenceError.validation("this core process has no doctor") }
                 return .result(try doctor())
@@ -674,6 +726,28 @@ public struct CoreMethods: BridgeMethods {
             return try CanonicalJSON.string(value)
         } catch {
             throw CadenceError.validation("config: a value could not be written as JSON")
+        }
+    }
+
+    /// The range a summary, a findings list, an insights page or a recap covers, as the shell sent it.
+    private func rangeParams(_ params: JSONValue) throws -> (kind: String, from: LocalDate, to: LocalDate, label: String) {
+        guard let range = params["range"], let fromText = range["from"]?.stringValue,
+            let toText = range["to"]?.stringValue, let from = LocalDate(fromText), let to = LocalDate(toText)
+        else { throw CadenceError.validation("this call needs a range with from and to") }
+        guard from <= to else { throw CadenceError.validation("the range starts after it ends") }
+        return (range["kind"]?.stringValue ?? "custom", from, to, range["label"]?.stringValue ?? "")
+    }
+
+    /// Tasks dropped in the range, from the projection: the Mac's summary counts slips by reason and does not carry dropped
+    /// tasks, and the shell's SummaryDto asks for them.
+    private func droppedTasks(_ journal: Journal, _ from: LocalDate, _ to: LocalDate) throws -> Int {
+        do {
+            return Int(
+                try journal.store.db.first(
+                    "SELECT COUNT(*) AS n FROM plan_tasks WHERE status = 'dropped' AND day >= ? AND day <= ?",
+                    [.text(from.description), .text(to.description)])?.int("n") ?? 0)
+        } catch {
+            throw error.cadenceError
         }
     }
 
