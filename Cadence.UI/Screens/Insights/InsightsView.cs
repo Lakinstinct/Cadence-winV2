@@ -13,10 +13,8 @@ namespace Cadence.UI.Screens.Insights;
 /// Insights (the Mac's <c>Window/InsightsSection.swift</c>, <c>Insights/</c> and <c>Charts/</c>): the nine chapters in order,
 /// each with the figure the core computed, the sentence it wrote about it, and the table behind it.
 ///
-/// The charts are the next commit and are deliberately not faked here. The Mac draws ten different shapes, and drawing all
-/// nine chapters as one generic bar would be a different kind of untruth from a placeholder: it would look like the chart
-/// the Mac draws. The table is exact today - it is the same rows the chart is drawn from - so this is a real screen with one
-/// of its two views.
+/// Each chapter draws the picture the core named in `ChartKind` (see <see cref="InsightCharts"/>) and prints the table twin
+/// under it. A chapter with nothing to draw says why in the core's own note instead of drawing an empty box.
 /// </summary>
 public sealed class InsightsView : UserControl
 {
@@ -79,6 +77,17 @@ public sealed class InsightsView : UserControl
         if (!string.IsNullOrEmpty(chapter.Comparison))
         {
             stack.Children.Add(Text(CadenceType.Comparison, chapter.Comparison, CadenceColor.Ink3));
+        }
+
+        // The picture, then the table twin behind it: the Mac's own order, and the table stays even when there is no
+        // picture, because it carries the same figures the picture would.
+        if (chapter.Chart is { } kind && chapter.Figures is { } figures && InsightCharts.Draw(kind, figures) is { } picture)
+        {
+            stack.Children.Add(picture);
+        }
+        else if (!string.IsNullOrEmpty(chapter.Note))
+        {
+            stack.Children.Add(Text(CadenceType.Comparison, chapter.Note, CadenceColor.Ink3));
         }
 
         if (chapter.TableRows.Count > 0)

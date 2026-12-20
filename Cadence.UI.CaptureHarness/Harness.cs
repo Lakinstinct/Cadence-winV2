@@ -202,7 +202,10 @@ internal static class Sheets
         return new SettingsView(panes, rows) { Width = 820, Height = 520 };
     }
 
-    /// <summary>Insights with three of its nine chapters: the figure, the claim and the table behind it.</summary>
+    /// <summary>
+    /// Insights with all nine chapters and all nine pictures. The figures are the Mac's own specimen shapes, not a
+    /// production read: the harness exists to prove every shape renders, and the capture names each one.
+    /// </summary>
     private static FrameworkElement Insights()
     {
         var day = new DateOnly(2026, 10, 30);
@@ -210,21 +213,117 @@ internal static class Sheets
         var view = new InsightsView { Width = 720 };
         view.Show(new InsightsDto(range,
         [
-            Chapter(InsightsChapter.Plan, "Plan", "84", "%", "Most of what you plan gets done.",
-                "Usually 78 to 88 percent.", [["Week", "Planned", "Done"], ["42", "5", "4"], ["43", "6", "5"]]),
-            Chapter(InsightsChapter.Streak, "Streak", "12", "days", "Twelve sealed workdays in a row.",
-                "Your best is 19.", [["Week", "Sealed"], ["42", "5"], ["43", "5"]]),
-            Chapter(InsightsChapter.Delivery, "Delivery", "23", "PRs", "Merged work, mostly small.",
-                "Usually 18 to 26 a week.", [["Week", "Merged"], ["42", "11"], ["43", "12"]]),
+            Chapter(InsightsChapter.Plan, "Plan", "84", "%", "You finished 21 of the 25 tasks you planned.",
+                "Same point last month: 79%", ChartKind.PlanWeeks, WeekBars(100, true), [["Week", "Done", "Share"], ["W42", "5 of 6", "83%"], ["W43", "6 of 6", "100%"], ["W44", "4 of 6", "67%"], ["W45", "6 of 7", "86%"]], "up"),
+            Chapter(InsightsChapter.Streak, "Streak", "12", null, "Workdays sealed in a row.", "Days off never break it.",
+                ChartKind.StreakRoad, Road(current: 12, paused: 2), [["Streak", "Workdays"], ["Sealed in a row", "12"], ["Milestones passed", "5, 10"], ["Next milestone", "20"]]),
+            Chapter(InsightsChapter.Consistency, "Consistency", "58", "of 61", "Days closed this cycle. 3 are not sealed.",
+                "Same point last month: 54 of 58", ChartKind.ConsistencyCalendar, Calendar(), [["Day", "State"], ["Mon 26 Oct", "Sealed"], ["Tue 27 Oct", "Not sealed"]]),
+            Chapter(InsightsChapter.Delivery, "Delivery", "23", null, "9 of 23 merged PRs were your own idea.",
+                "Same point last month: 19", ChartKind.SplitBar, Split(), [["Ticket", "Merged PRs"], ["Assigned", "14"], ["Self-started", "9"], ["No ticket", "0"]]),
+            Chapter(InsightsChapter.Reviews, "Reviews", "17", null, "Reviews given this cycle.", "Same point last month: 15",
+                ChartKind.WeekBars, WeekBars(20, false), [["Week", "Reviews"], ["W42", "4"], ["W43", "5"], ["W44", "3"], ["W45", "5"]]),
+            Chapter(InsightsChapter.Beyond, "Beyond the plan", "26", null, "Things you did that were never on the plan.",
+                "Same point last month: 22", ChartKind.Strata, Strata(), [["Kind", "Count"], ["Led meetings", "9"], ["Challenged decisions", "6"], ["Mentored", "5"]]),
+            Chapter(InsightsChapter.Slipped, "Slipped", "7", null, "All 7 slips were blocked.", "Same point last month: 5",
+                ChartKind.SlipReasons, Slips(), [["Reason", "Slips"], ["Blocked", "4"], ["Too big", "2"], ["Reprioritised", "1"]]),
+            Chapter(InsightsChapter.DayShape, "Day shape", "09:40", null, "Your usual start and end.",
+                "From workdays only, so days off never move it.", ChartKind.DayShape, DayShape(), [["Day", "Usual start", "Usual end"], ["Mon", "09:40", "18:10"]]),
+            Chapter(InsightsChapter.Ai, "AI", "19", null, "Claude Code sessions, on 12 of 20 workdays.",
+                "7 of your 23 merged PRs were AI-assisted.", ChartKind.CountTiles, Tiles(), [["Count", "Value"], ["Claude Code sessions", "19"]]),
         ], false));
         return view;
     }
 
     private static InsightsChapterDto Chapter(
         InsightsChapter id, string label, string number, string? unit, string claim, string comparison,
-        IReadOnlyList<IReadOnlyList<string>> rows) =>
-        new(id, label, number, unit, claim, comparison, ChartKind.PlanWeeks,
-            new ChartFiguresDto(claim, Array.Empty<string>(), Array.Empty<ChartSeriesDto>()), rows);
+        ChartKind kind, ChartFiguresDto figures, IReadOnlyList<IReadOnlyList<string>> rows, string? trend = null) =>
+        new(id, label, number, unit, claim, comparison, kind, figures, rows, trend, trend == "up");
+
+    private static ChartFiguresDto WeekBars(double scale, bool partial) => new(
+        "Share of plan done by week.", scale: scale,
+        marks:
+        [
+            new ChartMarkDto("W42", "83%", 83, "5 of 6", partial),
+            new ChartMarkDto("W43", "100%", 100, "6 of 6", false),
+            new ChartMarkDto("W44", "67%", 67, "4 of 6", false),
+            new ChartMarkDto("W45", "86%", 86, "6 of 7", true),
+            new ChartMarkDto("W46", "-", null, null, false),
+        ]);
+
+    private static ChartFiguresDto Road(int current, int paused) => new(
+        "12 workdays sealed in a row. Milestones passed: 5 and 10. The next is 20.",
+        scale: 20, current: current, paused: paused,
+        marks: [new ChartMarkDto("5", "5", 5, State: "passed"), new ChartMarkDto("10", "10", 10, State: "passed"), new ChartMarkDto("20", "20", 20, State: "next")]);
+
+    private static ChartFiguresDto Calendar()
+    {
+        var marks = new List<ChartMarkDto>();
+        var monday = new DateOnly(2026, 9, 28);
+        for (var i = 0; i < 25; i++)
+        {
+            var date = monday.AddDays(i);
+            var state = date.DayOfWeek switch
+            {
+                DayOfWeek.Saturday or DayOfWeek.Sunday => "off_weekend",
+                _ when i == 8 => "not_sealed",
+                _ when i == 22 => "open",
+                _ => "sealed",
+            };
+            marks.Add(new ChartMarkDto(date.ToString("yyyy-MM-dd"), State: state));
+        }
+        return new ChartFiguresDto("58 of 61 workdays closed, 1 Aug to 30 Oct.", marks,
+            heads: ["Mon", "Tue", "Wed", "Thu", "Fri"]);
+    }
+
+    private static ChartFiguresDto Split() => new(
+        "23 PRs merged: 14 assigned, 9 self-started, 0 with no ticket.", scale: 23,
+        marks:
+        [
+            new ChartMarkDto("Assigned", "14", 14, Family: Family.Delivery),
+            new ChartMarkDto("Self-started", "9", 9, Family: Family.Initiative),
+        ]);
+
+    private static ChartFiguresDto Strata() => new(
+        "26 beyond the plan: 9 led meetings, 6 challenged decisions, 5 mentored, 4 raised discussions, 2 wrote docs.",
+        marks:
+        [
+            new ChartMarkDto("Led meetings", "9", 9, Family: Family.Leadership),
+            new ChartMarkDto("Challenged decisions", "6", 6, Family: Family.Leadership),
+            new ChartMarkDto("Mentored", "5", 5, Family: Family.Presence),
+            new ChartMarkDto("Raised discussions", "4", 4, Family: Family.Review),
+            new ChartMarkDto("Wrote docs", "2", 2, Family: Family.Ownership),
+        ]);
+
+    private static ChartFiguresDto Slips() => new(
+        "7 slipped: 4 blocked, 2 too big, 1 reprioritised.", scale: 4,
+        marks:
+        [
+            new ChartMarkDto("Blocked", "4", 4),
+            new ChartMarkDto("Too big", "2", 2),
+            new ChartMarkDto("Reprioritised", "1", 1),
+        ]);
+
+    private static ChartFiguresDto DayShape() => new(
+        "Usual first and last activity on workdays: Monday 09:40 to 18:10, and so on.",
+        ticks: ["09:00", "13:00", "19:00"],
+        marks:
+        [
+            new ChartMarkDto("Mon", "09:40", 20, "18:10"),
+            new ChartMarkDto("Tue", "09:20", 20, "18:40"),
+            new ChartMarkDto("Wed", "09:55", 18, "17:30"),
+            new ChartMarkDto("Thu", "09:35", 19, "18:05"),
+            new ChartMarkDto("Fri", "10:05", 14, "16:20"),
+        ]);
+
+    private static ChartFiguresDto Tiles() => new(
+        "Claude Code sessions: 19. Workdays with AI: 12 of 20. Merged PRs AI-assisted: 7 of 23.",
+        marks:
+        [
+            new ChartMarkDto("Claude Code sessions", "19", Family: Family.Ai),
+            new ChartMarkDto("Workdays with AI", "12 of 20", Family: Family.Ai),
+            new ChartMarkDto("Merged PRs AI-assisted", "7 of 23", Family: Family.Ai),
+        ]);
 
     /// <summary>The window's frame with Today registered, which is the app's own shape.</summary>
     private static FrameworkElement Frame()

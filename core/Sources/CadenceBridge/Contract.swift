@@ -405,16 +405,118 @@ public enum Contract {
         ]
     }
 
-    /// `InsightsDto`, the core's half. The nine chapters, their labels, claims and chart figures are the Mac's Insights
-    /// page, which the shell ports, so the list comes back empty and the reason is in NOTICE-DEVIATIONS.md. Whether there is
-    /// enough to read is the core's own answer: under ten counted workdays the Mac still calls itself learning.
-    public static func insights(range: JSONValue, countedWorkdays: Int) -> JSONValue {
+    /// `InsightsDto`. The nine chapters are the Mac's own `InsightsPage`: its labels, numbers, claims, comparisons and
+    /// the figures behind each picture. The pictures are drawn by each window; every figure they print is here, so a
+    /// window that draws nothing still has the table twin and the sentence.
+    public static func insights(_ page: InsightsPage, range: JSONValue) -> JSONValue {
         [
             "range": range,
-            "chapters": .array([]),
-            "forming": .bool(countedWorkdays < UsualRange.minimumDays),
-            "forming_note": .null,
+            "chapters": .array(page.chapters.map { Contract.chapter($0) }),
+            "forming": .bool(page.forming != nil),
+            "forming_note": page.forming.map { _ in .string(String(localized: "Trends appear after three weeks, because two points are not a pattern.")) } ?? .null,
+            "forming_workdays": .int(Int64(page.forming?.workdays ?? 0)),
+            "forming_of": .int(Int64(page.forming?.of ?? InsightsLoader.formingWorkdays)),
         ]
+    }
+
+    /// One `InsightsChapterDto`. A chapter with nothing to draw sends no chart and no figures, and says why in `note`.
+    public static func chapter(_ chapter: InsightsChapter) -> JSONValue {
+        [
+            "id": .string(chapter.id.rawValue),
+            "label": .string(chapter.label),
+            "number": .string(chapter.number),
+            "unit": chapter.unit.map { .string($0) } ?? .null,
+            "claim": .string(chapter.claim),
+            "comparison": chapter.comparison.map { .string($0) } ?? .null,
+            "chart": chapter.chart.map { .string($0.kind) } ?? .null,
+            "figures": chapter.chart.map(figures) ?? .null,
+            "table_rows": .array((chapter.table?.rows ?? []).map { .array($0.map { .string($0) }) }),
+            "trend": chapter.trend.map { .string($0.rawValue) } ?? .null,
+            "trend_up": .bool(chapter.trend == .up),
+            "note": chapter.note.map { .string($0) } ?? .null,
+        ]
+    }
+
+    /// `ChartFiguresDto`: the marks in the order the core computed them, plus the value that fills the plot and the axis.
+    public static func figures(_ chart: InsightsChapter.Chart) -> JSONValue {
+        var out: [String: JSONValue] = ["summary": .string(chart.figures.summary)]
+        func marks(_ list: [[String: JSONValue]]) { out["marks"] = .array(list.map { .object($0) }) }
+        let dates = ChartDates(locale: .current)
+        switch chart {
+        case .weekBars(let f):
+            marks(f.bars.map { bar in
+                [
+                    "label": .string(bar.label), "text": .string(bar.text),
+                    "value": bar.value.map { .int(Int64($0)) } ?? .null,
+                    "detail": bar.detail.map { .string($0) } ?? .null,
+                    "partial": .bool(bar.partial),
+                    "family": f.family.map { .string($0.rawValue) } ?? .null,
+                ]
+            })
+            out["scale"] = .int(Int64(f.scale))
+        case .streak(let f):
+            // The stops are milestones on the road; the run itself is the head, and the view places both from these.
+            marks(f.stops.map { stop in
+                [
+                    "label": .string(String(stop)), "value": .int(Int64(stop)),
+                    "state": .string(stop <= f.current ? "passed" : "next"),
+                ]
+            })
+            out["current"] = .int(Int64(f.current))
+            out["paused"] = .int(Int64(f.paused))
+            out["scale"] = .int(Int64(f.length))
+        case .calendar(let f):
+            marks(f.days.map { day in
+                ["label": .string(day.date.description), "state": .string(stateWord(day.state))]
+            })
+            out["heads"] = .array(f.columns.map { .string(dates.weekdayShortName($0)) })
+        case .split(let f):
+            marks(f.parts.map { part in
+                [
+                    "label": .string(part.label), "text": .string(String(part.count)),
+                    "value": .int(Int64(part.count)), "family": part.family.map { .string($0.rawValue) } ?? .null,
+                ]
+            })
+            out["scale"] = .int(Int64(f.merged))
+        case .strata(let f):
+            marks(f.layers.map { layer in
+                [
+                    "label": .string(layer.label), "text": .string(String(layer.count)),
+                    "value": .int(Int64(layer.count)), "family": .string(layer.family.rawValue),
+                ]
+            })
+        case .slips(let f):
+            marks(f.reasons.map { reason in
+                ["label": .string(reason.label), "text": .string(String(reason.count)), "value": .int(Int64(reason.count))]
+            })
+            out["scale"] = .int(Int64(max(1, f.reasons.first?.count ?? 1)))
+        case .dayShape(let f):
+            marks(f.rows.map { row in
+                [
+                    "label": .string(dates.weekdayShortName(row.weekday)),
+                    "text": row.start.map { .string($0) } ?? .null,
+                    "detail": row.end.map { .string($0) } ?? .null,
+                    "value": row.days.map { .int(Int64($0)) } ?? .null,
+                ]
+            })
+            out["ticks"] = .array(f.ticks.map { .string($0) })
+        case .tiles(let f):
+            marks(f.tiles.map { tile in
+                ["label": .string(tile.label), "text": .string(tile.value), "family": .string(tile.family.rawValue)]
+            })
+        }
+        return .object(out)
+    }
+
+    /// A calendar day's state as the view draws it: one word, and the kind of day off when it is one.
+    static func stateWord(_ state: ConsistencyFigures.State) -> String {
+        switch state {
+        case .sealed: "sealed"
+        case .notSealed: "not_sealed"
+        case .open: "open"
+        case .off(let kind): "off_\(kind.rawValue)"
+        case .beforeLedger: "before_ledger"
+        }
     }
 
     /// `RecapDto`. The frames, their captions, sentences, poses and tiles are the Mac's own recap.

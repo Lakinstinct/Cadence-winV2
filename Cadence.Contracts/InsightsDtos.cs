@@ -33,24 +33,47 @@ public sealed record InsightsChapterDto(
     string? Unit,
     string Claim,
     string Comparison,
-    ChartKind Chart,
-    ChartFiguresDto Figures,
+    ChartKind? Chart,
+    ChartFiguresDto? Figures,
     IReadOnlyList<IReadOnlyList<string>> TableRows,
     string? Trend = null,
     bool TrendUp = false);
 
-/// <summary>The figures a chart draws, plus the sentence it reads as. Every number in the picture is here.</summary>
-public sealed record ChartFiguresDto(string Summary, IReadOnlyList<string> Columns, IReadOnlyList<ChartSeriesDto> Series);
+/// <summary>
+/// The figures a chart draws, plus the sentence it reads as. Every number in the picture is here: the marks in the order
+/// the core computed them, the value that fills the plot, and the axis the day shape spans.
+/// </summary>
+public sealed record ChartFiguresDto(
+    string Summary,
+    IReadOnlyList<ChartMarkDto> Marks,
+    double Scale = 0,
+    int? Current = null,
+    int? Paused = null,
+    IReadOnlyList<string>? Ticks = null,
+    IReadOnlyList<string>? Heads = null);
 
-/// <summary>One series of a chart: a name, a colour family, and its points.</summary>
-public sealed record ChartSeriesDto(string Name, Family? Family, IReadOnlyList<double> Values, IReadOnlyList<string>? Labels = null);
+/// <summary>
+/// One mark of a chart: the bar, cell, layer, tile or row the core drew. <see cref="State"/> is the chart's own word for
+/// a mark that carries one, such as a calendar day's "sealed" or a streak stop's "passed"; a mark with no state is drawn
+/// the ordinary way.
+/// </summary>
+public sealed record ChartMarkDto(
+    string Label,
+    string? Text = null,
+    double? Value = null,
+    string? Detail = null,
+    bool Partial = false,
+    Family? Family = null,
+    string? State = null);
 
 /// <summary>The Insights page: the range, the nine chapters in order, and whether there is enough data yet.</summary>
 public sealed record InsightsDto(
     RangeDto Range,
     IReadOnlyList<InsightsChapterDto> Chapters,
     bool Forming,
-    string? FormingNote = null);
+    string? FormingNote = null,
+    int FormingWorkdays = 0,
+    int FormingOf = 0);
 
 /// <summary>One frame of a recap: a caption, a sentence, a Tempo pose and the tiles it draws.</summary>
 public sealed record RecapFrameDto(

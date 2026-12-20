@@ -501,11 +501,14 @@ public struct CoreMethods: BridgeMethods {
             case "insights.get":
                 let journal = try open()
                 let range = try rangeParams(params)
-                let summary = try journal.summary(from: range.from, to: range.to, label: range.label)
+                // The Mac's own read of a range: the summary, the stretch before it, the weekly series, the day shape,
+                // the calendar's days and the streak, in one snapshot. The page's words are its `InsightsPage`.
+                let figures = try InsightsLoader.load(
+                    journal, range: InsightsRange(word: range.kind) ?? .week, from: range.from, to: range.to, now: clock.now())
+                let page = InsightsPage(figures, showsStreak: true, locale: .current)
                 return .result(
                     Contract.insights(
-                        range: Contract.range(kind: range.kind, from: range.from, to: range.to, label: range.label),
-                        countedWorkdays: summary.countedWorkdays))
+                        page, range: Contract.range(kind: range.kind, from: range.from, to: range.to, label: range.label)))
 
             case "recap.get":
                 let journal = try open()

@@ -194,8 +194,10 @@ check("findings.get answers a list", findings?["result"]?.arrayValue != nil, Str
 
 let insights = await call("24", "insights.get", #"{"range":{"kind":"week","from":"\#(today)","to":"\#(today)","label":""}}"#)
 check(
-    "insights.get answers the core's half: the range and whether there is enough to read",
-    insights?["result"]?["range"]?["kind"]?.stringValue == "week" && insights?["result"]?["forming"]?.boolValue == true,
+    "insights.get answers the range, whether there is enough to read, and a chapter with its figures",
+    insights?["result"]?["range"]?["kind"]?.stringValue == "week" && insights?["result"]?["forming"]?.boolValue == true
+        && (insights?["result"]?["chapters"]?.arrayValue?.first?["chart"]?.stringValue == "streak_road")
+        && (insights?["result"]?["chapters"]?.arrayValue?.first?["figures"]?["marks"]?.arrayValue?.isEmpty == false),
     String(describing: insights))
 
 let recaps = await call("25", "recap.list")
