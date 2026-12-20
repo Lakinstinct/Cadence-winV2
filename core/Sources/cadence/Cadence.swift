@@ -15,7 +15,7 @@ struct Cadence: ParsableCommand {
             VerifyCommand.self, BackupCommand.self, RebuildCommand.self, DoctorCommand.self, ConfigCommand.self, Dev.self,
             Demo.self, PresenceCommand.self, HookCommand.self, SpoolCommand.self,
             CollectorCommand.self, CollectCommand.self, ImportCommand.self, MCPCommand.self, SetupCommand.self,
-            ParseCommand.self, EntryCommand.self, MarkCommand.self, SecretCommand.self,
+            ParseCommand.self, EntryCommand.self, MarkCommand.self, SecretCommand.self, BridgeCommand.self,
         ]
     )
 

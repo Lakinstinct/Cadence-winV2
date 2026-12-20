@@ -45,7 +45,7 @@ let core: [Target] = [
     .executableTarget(
         name: "cadence",
         dependencies: [
-            "CadenceCore", "CadenceIngest", "CadenceMCP",
+            "CadenceCore", "CadenceIngest", "CadenceMCP", "CadenceBridge", "CadenceLogic",
             .product(name: "ArgumentParser", package: "swift-argument-parser"),
         ]
     ),

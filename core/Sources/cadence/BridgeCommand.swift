@@ -1,0 +1,72 @@
+import ArgumentParser
+import CadenceBridge
+import CadenceCore
+import CadenceLogic
+import Foundation
+
+/// `cadence bridge`: the core as a process, serving the contract over a transport the shell owns.
+///
+/// On macOS the core is a library inside the app. On Windows the shell is C# and the core is Swift, so the core runs as
+/// its own process and the contract is the boundary. The same process is where the Mac's in-process work belongs, so
+/// housekeeping starts here: the same object, schedule and jobs the Mac starts at `Sources/CadenceApp/main.swift:253`,
+/// with the Windows agent reader in place of `SMAppServiceAgentStatus`.
+///
+/// Transport: standard input and output, one JSON-RPC object per line. The named-pipe server is the next piece and is not
+/// here yet; a bridge that claimed to serve a pipe it had never opened would be worse than one that says stdio only.
+struct BridgeCommand: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "bridge",
+        abstract: "Serve the contract on stdin and stdout, one JSON-RPC object per line.",
+        discussion: """
+            Each line is a request: {"jsonrpc":"2.0","id":"1","method":"day.get","params":{"date":"2026-12-20"}}.
+            The answer is one line: a result, or an error carrying the contract's kind. A method this build does not
+            answer yet returns -32601 rather than a made-up result. "$/cancel" with an id cancels that request.
+            """)
+
+    func run() throws {
+        let context = CLIContext.current()
+        try context.prepareFolders()
+
+        let server = BridgeServer(
+            methods: CoreMethods(open: { try context.openJournal(actor: .app) }),
+            note: { message in FileHandle.standardError.write(Data("bridge: \(message)\n".utf8)) })
+
+        startHousekeeping(context: context)
+
+        let finished = DispatchSemaphore(value: 0)
+        Task {
+            while let line = readLine(strippingNewline: true, from: .standardInput) {
+                if line.trimmingCharacters(in: .whitespaces).isEmpty { continue }
+                if let answer = await server.handle(line: line) {
+                    FileHandle.standardOutput.write(Data((answer + "\n").utf8))
+                }
+            }
+            finished.signal()
+        }
+        finished.wait()
+    }
+
+    /// Starts the Mac's housekeeping in this process: spool drain, daily backup, agent status and source health, on the
+    /// schedule `HousekeepingSchedule.standard` gives, and once at launch.
+    private func startHousekeeping(context: CLIContext) {
+        let writer = AppWriter(location: .found(context.roots), clock: context.clock)
+        let housekeeping = Housekeeping(work: writer, agent: WindowsAgentStatus(), clock: context.clock)
+        housekeeping.onChange = { status in
+            FileHandle.standardError.write(Data("bridge: housekeeping behind=\(status.behind)\n".utf8))
+        }
+        housekeeping.start()
+    }
+}
+
+/// Reads one line from a handle without Foundation's buffered `readLine`, so the process answers each line as it arrives.
+private func readLine(strippingNewline: Bool, from handle: FileHandle) -> String? {
+    var bytes: [UInt8] = []
+    while true {
+        let chunk = handle.availableData
+        if chunk.isEmpty { return bytes.isEmpty ? nil : String(decoding: bytes, as: UTF8.self) }
+        for byte in chunk {
+            if byte == 0x0A { return String(decoding: bytes, as: UTF8.self) }
+            bytes.append(byte)
+        }
+    }
+}
