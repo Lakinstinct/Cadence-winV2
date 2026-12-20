@@ -35,6 +35,9 @@ let core: [Target] = [
         exclude: ["Store/Schema.sql"]
     ),
     .target(name: "CadenceIngest", dependencies: ["CadenceCore"]),
+    // The protocol the shell speaks: JSON-RPC 2.0 framing, ids, cancellation and the contract's eight failure kinds.
+    // The method table that answers each call is built on top of it.
+    .target(name: "CadenceBridge", dependencies: ["CadenceCore"]),
     // The Foundation-only logic of the Mac CadenceUI target (day clock, notification plan, day model, writer, loaders),
     // ported so it builds and is tested on Windows. The SwiftUI and AppKit views stay in CadenceUI on macOS.
     .target(name: "CadenceLogic", dependencies: ["CadenceCore"]),
