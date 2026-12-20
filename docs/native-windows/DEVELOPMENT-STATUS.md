@@ -14,7 +14,14 @@ describes the tree on 19 December, before any code existed, and it is no longer 
   another branch any more. This is phase A of `PARITY-GAP-AUDIT.md`, and it closed green on run
   [`50631387054`](https://github.com/Lakinstinct/Cadence-winV2/actions/runs/50631387054) at `f4fea8e`: all seven jobs,
   including the Swift core's whole suite run on Windows for the first time.
-- The interface does not exist yet. There are no screens, no tray, no panel and no first run on either branch.
+- Phase B, screen by screen. The window frame, Today (five layouts), Log, Inbox, Settings (eight panes) and Insights are
+  built, and Insights now carries its nine chapters with their nine pictures: the figures and the words come from the core
+  (`core/Sources/CadenceLogic/InsightsModel.swift` and the seven figure files beside it), the drawing from
+  `Cadence.UI/Screens/Insights/Charts.cs`. Green on run
+  [`50668698499`](https://github.com/Lakinstinct/Cadence-winV2/actions/runs/50668698499) at `62ce1b6`: every .NET project
+  built, the Swift suite ran on Windows, and the capture harness rendered every sheet including all nine charts. Proof,
+  Recap, Panel, Tempo and the sheets are still to come.
+- The tray, the panel and the first run do not exist yet.
   `docs/native-windows/PARITY-GAP-AUDIT.md` is the current measurement: 7 of the nineteen parity items done, 6 partial,
   6 missing, and every missing one is in the interface or the release.
 - The feature and UI parity rows below are still the Phase 0 counts and are still `NOT_STARTED`. They move only with a
