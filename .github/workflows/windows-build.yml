@@ -298,6 +298,11 @@ jobs:
       - name: The bridge answers a call on Windows
         # One request in, one answer out, through the real process on the real platform. The store is a throwaway home, so
         # this also proves the core can create its folders and its ledger on Windows.
+        #
+        # Every wait is bounded, because a bridge that blocks on its pipe is a result, not a reason to hold the run open:
+        # run 50566984657 sat here for six minutes with no output. The call gets two minutes, the step gets five, and a
+        # failure prints the bridge's own stderr and the tail of its log rather than just an exit code.
+        timeout-minutes: 5
         shell: bash
         run: |
           export CADENCE_HOME="$RUNNER_TEMP/cadence-home-win"
@@ -305,10 +310,20 @@ jobs:
           binary="core/.build/release/cadence.exe"
           [ -f "$binary" ] || binary="core/.build/release/cadence"
           echo "bridge: $binary"
-          answer=$(echo '{"jsonrpc":"2.0","id":"1","method":"day.get","params":{}}' | "$binary" bridge 2>"$RUNNER_TEMP/bridge-stderr.txt")
+          set +e
+          answer=$(echo '{"jsonrpc":"2.0","id":"1","method":"day.get","params":{}}' | timeout -k 5 120 "$binary" bridge 2>"$RUNNER_TEMP/bridge-stderr.txt")
+          status=$?
+          set -e
           echo "answer: $answer"
+          echo "bridge exit: $status"
           echo "--- stderr ---"
-          tail -5 "$RUNNER_TEMP/bridge-stderr.txt" || true
+          tail -20 "$RUNNER_TEMP/bridge-stderr.txt" || true
+          echo "--- the bridge's own log ---"
+          tail -20 "$CADENCE_HOME/logs/cadence.log" 2>/dev/null || echo "no log at $CADENCE_HOME/logs/cadence.log"
+          if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
+            echo "::error title=The bridge never answered on Windows::it was still running after 120 seconds and was killed"
+            exit 1
+          fi
           echo "$answer" | grep -q '"result"' || {
             echo "::error title=The bridge did not answer on Windows::$(echo "$answer" | head -c 300)"
             exit 1
