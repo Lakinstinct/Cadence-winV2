@@ -273,6 +273,37 @@ public enum Contract {
         ]
     }
 
+    // MARK: - Pause and notifications
+
+    /// `PauseStateDto`. The pause file holds the time capture resumes, and nothing else.
+    public static func pauseState(until: Date?, now: Date) -> JSONValue {
+        let paused = until.map { $0 > now } ?? false
+        return [
+            "paused": .bool(paused),
+            "until": until.map { .string(Timestamp.utc($0)) } ?? .null,
+            "reason": .null,
+        ]
+    }
+
+    /// `NotificationPlanDto`. Each notification is the Mac's own plan for the next week; the category and its buttons are
+    /// the identifiers the shell already uses, lowercased to the contract's spelling.
+    public static func notificationPlan(_ planned: [PlannedNotification]) -> JSONValue {
+        let scheduled: [JSONValue] = planned.compactMap { notification in
+            guard let fireAt = notification.fireAt else { return nil }
+            let actions: [JSONValue] = NotificationAction.actions(for: notification.category).map {
+                JSONValue.string($0.rawValue.lowercased())
+            }
+            return [
+                "category": .string(notification.category.rawValue.lowercased()),
+                "at": .string(Timestamp.utc(fireAt)),
+                "title": .string(notification.title),
+                "body": .string(notification.body),
+                "actions": .array(actions),
+            ]
+        }
+        return ["scheduled": .array(scheduled)]
+    }
+
     // MARK: - Proofs
 
     /// `ProofExportDto`. The checks are the proof file's own list (`checks` in the file, seven ids), each one the verifier

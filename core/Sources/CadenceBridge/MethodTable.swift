@@ -228,6 +228,36 @@ public struct CoreMethods: BridgeMethods {
                 }
                 return .result(Contract.inboxResult(accepted: accepted, refused: refused))
 
+            // MARK: pause and notifications
+
+            case "pause.get":
+                let roots = try folder()
+                return .result(Contract.pauseState(until: CapturePauseFile.pausedUntil(roots: roots, now: clock.now()), now: clock.now()))
+
+            case "pause.set":
+                let roots = try folder()
+                let until = params["until"]?.stringValue.flatMap { Timestamp.parse($0) }
+                try CapturePauseFile.write(until, roots: roots)
+                return .result(Contract.pauseState(until: until, now: clock.now()))
+
+            case "notifications.plan":
+                let journal = try open()
+                let now = params["now"]?.stringValue.flatMap { Timestamp.parse($0) } ?? clock.now()
+                let zone = TimeZone(identifier: journal.config.profile.timezone) ?? .current
+                let state = try state(journal, journal.today())
+                // Leave, holidays and weekends declared workdays, for the days the plan looks ahead.
+                var declared: [LocalDate: DayKind] = [:]
+                var date = journal.today()
+                for _ in 0..<14 {
+                    if let declaration = try journal.declaration(of: date) { declared[date] = declaration.kind }
+                    date = date.adding(days: 1)
+                }
+                let input = NotificationInput(
+                    now: now, zone: zone, rules: DayRules(config: journal.config), declared: declared,
+                    reminders: journal.config.reminders, showTitles: journal.config.privacy.notificationTitles,
+                    facts: NotificationFacts(state: state))
+                return .result(Contract.notificationPlan(NotificationPlan.scheduled(input)))
+
             // MARK: config
 
             case "config.get":
