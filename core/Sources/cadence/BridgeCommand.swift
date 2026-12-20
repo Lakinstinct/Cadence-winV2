@@ -27,11 +27,16 @@ struct BridgeCommand: ParsableCommand {
         let context = CLIContext.current()
         try context.prepareFolders()
 
+        // Two threads write the transport: the request loop with its answers, and the change feed with its notifications.
+        // One writer, so a notification can never land inside a reply.
+        let out = BridgeWriter()
+        let feed = StoreChangeFeed(path: context.roots.database.path, clock: context.clock) { line in out.line(line) }
         let server = BridgeServer(
             methods: CoreMethods(
                 open: { try context.openJournal(actor: .app) }, roots: context.roots, clock: context.clock,
                 doctor: { try DoctorCommand.reportJSON() }, selfExecutable: currentExecutablePath()),
-            note: { message in FileHandle.standardError.write(Data("bridge: \(message)\n".utf8)) })
+            note: { message in FileHandle.standardError.write(Data("bridge: \(message)\n".utf8)) },
+            feed: feed)
 
         startHousekeeping(context: context)
 
@@ -40,7 +45,7 @@ struct BridgeCommand: ParsableCommand {
             while let line = readLine(strippingNewline: true, from: .standardInput) {
                 if line.trimmingCharacters(in: .whitespaces).isEmpty { continue }
                 if let answer = await server.handle(line: line) {
-                    FileHandle.standardOutput.write(Data((answer + "\n").utf8))
+                    out.line(answer)
                 }
             }
             finished.signal()
@@ -70,5 +75,17 @@ private func readLine(strippingNewline: Bool, from handle: FileHandle) -> String
             if byte == 0x0A { return String(decoding: bytes, as: UTF8.self) }
             bytes.append(byte)
         }
+    }
+}
+
+/// The one writer to the transport. A reply and a change notification come from different threads, so the lines are
+/// serialised here rather than by luck.
+final class BridgeWriter: @unchecked Sendable {
+    private let lock = NSLock()
+
+    func line(_ text: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        FileHandle.standardOutput.write(Data((text + "\n").utf8))
     }
 }

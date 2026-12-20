@@ -18,12 +18,19 @@ public actor BridgeServer {
 
     private let methods: any BridgeMethods
     private let note: @Sendable (String) -> Void
+    /// The store's change feed, started when the shell subscribes with `events.watch` and never stopped while the process
+    /// lives: the shell holds one subscription for the app's lifetime.
+    private let feed: (any BridgeChangeFeed)?
     private var cancelled: Set<String> = []
     private var answered: Int = 0
 
-    public init(methods: any BridgeMethods, note: @escaping @Sendable (String) -> Void = { _ in }) {
+    public init(
+        methods: any BridgeMethods, note: @escaping @Sendable (String) -> Void = { _ in },
+        feed: (any BridgeChangeFeed)? = nil
+    ) {
         self.methods = methods
         self.note = note
+        self.feed = feed
     }
 
     /// How many requests have been answered, for the tests and the log line at shutdown.
@@ -56,6 +63,14 @@ public actor BridgeServer {
                 cancelled.insert(target)
                 note("cancelled \(target)")
             }
+            return nil
+        }
+
+        // The shell subscribes to the store's changes once, for the app's lifetime, and then reads the notifications this
+        // process pushes on the same connection.
+        if method == "events.watch" {
+            feed?.start()
+            note("watching the store")
             return nil
         }
 
