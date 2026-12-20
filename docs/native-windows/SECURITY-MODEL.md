@@ -52,7 +52,7 @@ Keystrokes, key counts, pointer movement; app names, window titles, URLs, browse
 | ID | Guarantee | Test that settles it | Status |
 |---|---|---|---|
 | S-01 | The app cannot open a network connection | Packaged build attempts TCP and HTTPS; both fail; the failure is captured | NOT_STARTED |
-| S-02 | The core binary has no networking imports | CI import-table check on `cadence.exe` | NOT_STARTED |
+| S-02 | The core binary has no networking imports | CI import-table check on `cadence.exe` and on the shell's `Cadence.exe` | CHECK IN CI, not yet claimed: both jobs run `dumpbin /imports` and fail on `ws2_32`, `winhttp`, `wininet`, `urlmon`, `mswsock`, `dnsapi`, `httpapi` or `websocket`. The row becomes PASS when a run shows both green, and that run's id goes here. |
 | S-03 | Only the current user can open the IPC pipe | Second local user (or a restricted token) tries to connect; refused | NOT_STARTED |
 | S-04 | The store folder is owner-only | `icacls` readback plus an inherited-ACE test | NOT_STARTED |
 | S-05 | Collectors run only approved commands | Changed argv refused; unchanged approved command runs | NOT_STARTED |

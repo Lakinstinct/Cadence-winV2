@@ -303,6 +303,35 @@ jobs:
             exit 1
           }
           echo "$out" | tail -3
+      - name: The core imports no networking symbols
+        # Security model S-02: the core is the half that could reach the network, and it must not be able to. dumpbin lists
+        # the import table of the release binary; a hit on any of these is a failure, not a warning.
+        shell: pwsh
+        run: |
+          $banned = @('ws2_32', 'winhttp', 'wininet', 'urlmon', 'mswsock', 'dnsapi', 'httpapi', 'websocket', 'winhttp')
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (-not (Test-Path $vswhere)) {
+            Write-Host "::error title=The import check could not run::vswhere is not on this runner"
+            exit 1
+          }
+          $vs = & $vswhere -latest -products * -property installationPath
+          $dumpbin = Get-ChildItem (Join-Path $vs 'VC\Tools\MSVC') -Recurse -Filter dumpbin.exe -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $dumpbin) {
+            Write-Host "::error title=The import check could not run::dumpbin is not in the Visual Studio toolchain"
+            exit 1
+          }
+          $binary = "core/.build/release/cadence.exe"
+          if (-not (Test-Path $binary)) { Write-Host "::error title=The import check could not run::$binary is not there"; exit 1 }
+          $imports = & $dumpbin /nologo /imports $binary | Out-String
+          $hits = @($banned | Where-Object { $imports -match "(?im)^\s+$([regex]::Escape($_))\.dll\s*$" })
+          Write-Host "checked $binary against: $($banned -join ', ')"
+          if ($hits.Count -gt 0) {
+            Write-Host "::error title=The core imports a networking library::$($hits -join ', ')"
+            exit 1
+          }
+          Write-Host "the core imports none of them"
+
       - name: The bridge answers a call on Windows
         # One request in, one answer out, through the real process on the real platform. The store is a throwaway home, so
         # this also proves the core can create its folders and its ledger on Windows.
@@ -758,6 +787,29 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Build the shell for x64
         run: dotnet build Cadence.App/Cadence.App.csproj -c Release -p:Platform=x64 -p:RuntimeIdentifier=win-x64 --nologo
+      - name: The shell imports no networking symbols
+        # Security model S-02 on the other half: the shell must not be able to reach the network either. Same check, same
+        # list, on the binary the shell job just built.
+        shell: pwsh
+        run: |
+          $banned = @('ws2_32', 'winhttp', 'wininet', 'urlmon', 'mswsock', 'dnsapi', 'httpapi', 'websocket')
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (-not (Test-Path $vswhere)) { Write-Host "::error title=The import check could not run::vswhere is not on this runner"; exit 1 }
+          $vs = & $vswhere -latest -products * -property installationPath
+          $dumpbin = Get-ChildItem (Join-Path $vs 'VC\Tools\MSVC') -Recurse -Filter dumpbin.exe -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $dumpbin) { Write-Host "::error title=The import check could not run::dumpbin is not in the Visual Studio toolchain"; exit 1 }
+          $binary = $env:SHELL_EXE
+          if (-not $binary -or -not (Test-Path $binary)) { Write-Host "::error title=The import check could not run::no shell binary at $binary"; exit 1 }
+          $imports = & $dumpbin /nologo /imports $binary | Out-String
+          $hits = @($banned | Where-Object { $imports -match "(?im)^\s+$([regex]::Escape($_))\.dll\s*$" })
+          Write-Host "checked $binary against: $($banned -join ', ')"
+          if ($hits.Count -gt 0) {
+            Write-Host "::error title=The shell imports a networking library::$($hits -join ', ')"
+            exit 1
+          }
+          Write-Host "the shell imports none of them"
+
       - name: The shell carries no browser control
         shell: pwsh
         run: |
