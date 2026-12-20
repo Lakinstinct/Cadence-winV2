@@ -579,11 +579,24 @@ jobs:
           if (-not (Test-Path $report)) { Fail "the installed shell did not write its diagnostics" }
           Get-Content $report | Select-Object -First 12
           # And remove it, keeping the data by answering the way the silent default does.
+          $running = @(Get-Process -Name 'Cadence', 'cadence-core' -ErrorAction SilentlyContinue)
+          Write-Host "before the uninstall, running: $(if ($running) { ($running | ForEach-Object { "$($_.ProcessName)#$($_.Id)" }) -join ', ' } else { 'nothing' })"
           $result = Run-Bounded (Join-Path $dir "Uninstall.exe") @('/S') 600 "the silent uninstall"
           if ($result.code -ne 0) { Fail "the uninstaller exited $($result.code): $(Clean $result.err)" }
-          Start-Sleep -Seconds 2
-          if (Test-Path $exe) { Fail "the uninstaller left the shell behind" }
+          # An NSIS uninstaller copies itself into %TEMP% and runs the copy, so the process this step started can exit before
+          # anything has been removed. Waiting a fixed two seconds tested the clock rather than the uninstall: wait for the
+          # shell to go, bounded, and then say what is left and what is still running.
+          $deadline = (Get-Date).AddSeconds(120)
+          while ((Test-Path $exe) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+          if (Test-Path $exe) {
+            Show-Trace
+            $left = (Get-ChildItem $dir -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 15 | ForEach-Object { $_.Name }) -join ', '
+            $still = @(Get-Process -Name 'Cadence', 'cadence-core', 'Un_A', 'Un_B' -ErrorAction SilentlyContinue)
+            $names = if ($still) { ($still | ForEach-Object { "$($_.ProcessName)#$($_.Id)" }) -join ', ' } else { 'nothing' }
+            Fail "the uninstaller left the shell behind after 120 seconds; still in the folder: $left; still running: $names"
+          }
           Write-Host "uninstalled cleanly"
+          Write-Host "the folder afterwards: $(if (Test-Path $dir) { (Get-ChildItem $dir -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count } else { 'gone' }) files"
       - name: Keep the installed listing and the trace
         # Always, because a failed install is exactly when these two files are worth having.
         if: always()
