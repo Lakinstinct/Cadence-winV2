@@ -241,8 +241,8 @@ internal static class Sheets
         new(id, label, number, unit, claim, comparison, kind, figures, rows, trend, trend == "up");
 
     private static ChartFiguresDto WeekBars(double scale, bool partial) => new(
-        "Share of plan done by week.", scale: scale,
-        marks:
+        "Share of plan done by week.", Scale: scale,
+        Marks:
         [
             new ChartMarkDto("W42", "83%", 83, "5 of 6", partial),
             new ChartMarkDto("W43", "100%", 100, "6 of 6", false),
@@ -253,8 +253,8 @@ internal static class Sheets
 
     private static ChartFiguresDto Road(int current, int paused) => new(
         "12 workdays sealed in a row. Milestones passed: 5 and 10. The next is 20.",
-        scale: 20, current: current, paused: paused,
-        marks: [new ChartMarkDto("5", "5", 5, State: "passed"), new ChartMarkDto("10", "10", 10, State: "passed"), new ChartMarkDto("20", "20", 20, State: "next")]);
+        Scale: 20, Current: current, Paused: paused,
+        Marks: [new ChartMarkDto("5", "5", 5, State: "passed"), new ChartMarkDto("10", "10", 10, State: "passed"), new ChartMarkDto("20", "20", 20, State: "next")]);
 
     private static ChartFiguresDto Calendar()
     {
@@ -273,12 +273,12 @@ internal static class Sheets
             marks.Add(new ChartMarkDto(date.ToString("yyyy-MM-dd"), State: state));
         }
         return new ChartFiguresDto("58 of 61 workdays closed, 1 Aug to 30 Oct.", marks,
-            heads: ["Mon", "Tue", "Wed", "Thu", "Fri"]);
+            Heads: ["Mon", "Tue", "Wed", "Thu", "Fri"]);
     }
 
     private static ChartFiguresDto Split() => new(
-        "23 PRs merged: 14 assigned, 9 self-started, 0 with no ticket.", scale: 23,
-        marks:
+        "23 PRs merged: 14 assigned, 9 self-started, 0 with no ticket.", Scale: 23,
+        Marks:
         [
             new ChartMarkDto("Assigned", "14", 14, Family: Family.Delivery),
             new ChartMarkDto("Self-started", "9", 9, Family: Family.Initiative),
@@ -286,7 +286,7 @@ internal static class Sheets
 
     private static ChartFiguresDto Strata() => new(
         "26 beyond the plan: 9 led meetings, 6 challenged decisions, 5 mentored, 4 raised discussions, 2 wrote docs.",
-        marks:
+        Marks:
         [
             new ChartMarkDto("Led meetings", "9", 9, Family: Family.Leadership),
             new ChartMarkDto("Challenged decisions", "6", 6, Family: Family.Leadership),
@@ -296,8 +296,8 @@ internal static class Sheets
         ]);
 
     private static ChartFiguresDto Slips() => new(
-        "7 slipped: 4 blocked, 2 too big, 1 reprioritised.", scale: 4,
-        marks:
+        "7 slipped: 4 blocked, 2 too big, 1 reprioritised.", Scale: 4,
+        Marks:
         [
             new ChartMarkDto("Blocked", "4", 4),
             new ChartMarkDto("Too big", "2", 2),
@@ -306,8 +306,8 @@ internal static class Sheets
 
     private static ChartFiguresDto DayShape() => new(
         "Usual first and last activity on workdays: Monday 09:40 to 18:10, and so on.",
-        ticks: ["09:00", "13:00", "19:00"],
-        marks:
+        Ticks: ["09:00", "13:00", "19:00"],
+        Marks:
         [
             new ChartMarkDto("Mon", "09:40", 20, "18:10"),
             new ChartMarkDto("Tue", "09:20", 20, "18:40"),
@@ -318,7 +318,7 @@ internal static class Sheets
 
     private static ChartFiguresDto Tiles() => new(
         "Claude Code sessions: 19. Workdays with AI: 12 of 20. Merged PRs AI-assisted: 7 of 23.",
-        marks:
+        Marks:
         [
             new ChartMarkDto("Claude Code sessions", "19", Family: Family.Ai),
             new ChartMarkDto("Workdays with AI", "12 of 20", Family: Family.Ai),

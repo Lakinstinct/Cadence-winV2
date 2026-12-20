@@ -109,18 +109,21 @@ import Testing
         let seen = await until(timeout: .seconds(2)) { model.state?.planned == 2 }
         let shown = ContinuousClock.now
 
+        // Three numbers, because they are three different costs and only one of them is the one the spec budgets. Starting
+        // a process is the runner's cost: the same work measured 1.0 s and then 2.4 s on a shared machine, which is the
+        // spawn moving, not the write. So the spawn is timed, printed and held to a liveness bound, and the budget gates
+        // what the spec claims: once the CLI has exited, the write reaches the model inside one second.
+        let spawn = started.duration(to: cliExited)
+        let write = cliExited.duration(to: shown)
         let total = started.duration(to: shown)
-        let afterExit = cliExited.duration(to: shown)
-        print("T3.5 measured: CLI write to model update \(total.milliseconds) ms (CLI process \(started.duration(to: cliExited).milliseconds) ms, commit to model \(afterExit.milliseconds) ms after the CLI exited)")
+        print("T3.5 measured: spawn \(spawn.milliseconds) ms, write and model update \(write.milliseconds) ms, total \(total.milliseconds) ms")
         #expect(seen)
         #expect(model.state?.tasks.map(\.title) == ["Review the ACME-101 change", "Write the release notes"])
-        // The one-second budget is for the machine the spec was written on, and this measurement is a whole CLI process
-        // start plus a write, which is far more machine-sensitive than an in-process read. It therefore has its own factor
-        // rather than borrowing the read budgets': CADENCE_LATENCY_SLACK, default 1, set to 2 in CI where the runner is
-        // shared. The measured number is printed above whatever the gate allows, so the real figure stays visible.
-        let slack = Double(ProcessInfo.processInfo.environment["CADENCE_LATENCY_SLACK"] ?? "") ?? 1
-        let gate = 1.0 * slack
-        #expect(total < .seconds(gate), "total \(total.milliseconds) ms against a gate of \(Int(gate * 1000)) ms")
+        // The write's budget, with no factor: this is the number the spec states, and slack here would hide a regression.
+        #expect(write < .seconds(1.0), "the write reached the model in \(write.milliseconds) ms against the one-second budget (spawn was \(spawn.milliseconds) ms)")
+        // Spawn is not the budget, but a hung process is still a failure: a liveness bound, far above any real spawn, so it
+        // catches a CLI that never exits rather than a loaded runner.
+        #expect(spawn < .seconds(10), "the CLI process took \(spawn.milliseconds) ms to exit; the write budget does not cover this")
     }
 }
 
