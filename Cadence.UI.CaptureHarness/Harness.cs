@@ -144,6 +144,9 @@ internal static class Sheets
         yield return new Sheet("today-day-off", TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("today-store-problem", TodayFor(Specimen(DayState.StoreProblem, [], 0)), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("log-entries", Log(), CadenceColor.Canvas.Value(false), 2);
+        // The Log narrowed by a chip and a search, and the Log with nothing matching: two different facts, two sentences.
+        yield return new Sheet("log-filtered", Log(new LogFilterState("retry", Family.Delivery)), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("log-nothing-matches", Log(new LogFilterState("zzz")), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("inbox-proposals", Inbox(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-general", Settings(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("insights-chapters", Insights(), CadenceColor.Canvas.Value(false), 2);
@@ -160,19 +163,35 @@ internal static class Sheets
     }
 
     /// <summary>The Log with a few entries, one per family so every colour is on the sheet.</summary>
-    private static FrameworkElement Log()
+    private static FrameworkElement Log(LogFilterState? filter = null)
+    {
+        var view = new LogView { Width = 720 };
+        if (filter is not null) view.ApplyFilter(filter);
+        var entries = LogEntries();
+        view.Show(filter is { IsClear: false } ? entries.Where(e => Matches(e, filter)).ToList() : entries);
+        return view;
+    }
+
+    private static List<EntryDto> LogEntries()
     {
         var day = new DateOnly(2026, 10, 30);
-        var view = new LogView { Width = 720 };
-        view.Show(
+        return
         [
             Entry("01JA0000000000000000000011", day, EntryKind.PrMerged, Family.Delivery, "Merged the retry budget for the capture path", new DateTimeOffset(2026, 10, 30, 14, 2, 0, TimeSpan.FromHours(5.5))),
             Entry("01JA0000000000000000000012", day, EntryKind.ReviewGiven, Family.Review, "Reviewed the ADR for the pipe", new DateTimeOffset(2026, 10, 30, 11, 40, 0, TimeSpan.FromHours(5.5))),
             Entry("01JA0000000000000000000013", day.AddDays(-1), EntryKind.IncidentHandled, Family.Ownership, "On call: paged twice, both resolved", null),
             Entry("01JA0000000000000000000014", day.AddDays(-1), EntryKind.GenaiSession, Family.Ai, "Claude Code session on the migration", new DateTimeOffset(2026, 10, 29, 16, 15, 0, TimeSpan.FromHours(5.5))),
-        ]);
-        return view;
+        ];
     }
+
+    /// <summary>
+    /// Which of the fixed specimens a filtered sheet shows. The core owns what matches; this only picks from the sheet's
+    /// own entries, so a capture never shows an entry that is not there.
+    /// </summary>
+    private static bool Matches(EntryDto entry, LogFilterState filter) =>
+        (filter.Family is not { } family || entry.Family == family)
+        && (filter.Origin is not { } origin || entry.Origin == origin)
+        && (filter.SearchText is not { } text || entry.Title.Contains(text, StringComparison.OrdinalIgnoreCase));
 
     private static EntryDto Entry(string id, DateOnly day, EntryKind kind, Family family, string title, DateTimeOffset? at) =>
         new(id, day, kind, family, title, at, null, 1, null, Array.Empty<LinkDto>(), Array.Empty<string>(),

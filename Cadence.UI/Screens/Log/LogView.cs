@@ -14,19 +14,30 @@ namespace Cadence.UI.Screens.Log;
 /// Log (the Mac's <c>Window/LogSection.swift</c> and <c>Log/</c>): the entries in a range, newest first, one row each with
 /// the family's own colour, its day and the time it happened.
 ///
-/// This first cut reads and draws; the filters, the search field and the edit and link flows arrive with their own
-/// commits, so nothing here is a control that does nothing. What it does not do is say it does something it does not.
+/// The search field and the two chip rows narrow the list by asking the core again, never by filtering what is on screen:
+/// the core owns what matches. The edit and link flows arrive with their own commits, so nothing here is a control that
+/// does nothing.
 /// </summary>
 public sealed class LogView : UserControl
 {
     private readonly StackPanel _column = new() { Spacing = CadenceSpace.S12 };
     private readonly StackPanel _rows = new() { Spacing = CadenceSpace.S4 };
     private readonly TextBlock _count;
+    private readonly TextBox _search = new() { PlaceholderText = "Search titles, tickets and notes" };
+    private readonly List<CadenceFilterChip> _familyChips = [];
+    private readonly List<CadenceFilterChip> _originChips = [];
+    private readonly CadenceButton _clear;
+    private bool _quiet;
 
     public LogView()
     {
         _count = CadenceTypeface.Current.Block(CadenceType.Label);
         _count.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink3);
+
+        _clear = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Clear filters", Visibility = Visibility.Collapsed };
+        _clear.Click += (_, _) => ApplyFilter(new LogFilterState(), notify: true);
+
+        _column.Children.Add(FilterBar());
         _column.Children.Add(_count);
         _column.Children.Add(_rows);
         Content = new ScrollViewer
@@ -38,6 +49,12 @@ public sealed class LogView : UserControl
         };
     }
 
+    /// <summary>The filter the list is showing, and the one the core was asked about.</summary>
+    public LogFilterState Filter { get; private set; } = new();
+
+    /// <summary>Raised when the person changes the filter, so the section can ask the core again.</summary>
+    public event Action<LogFilterState>? FilterChanged;
+
     /// <summary>Draws the entries. Every string is one the core answered; the only words added are the count's.</summary>
     public void Show(IReadOnlyList<EntryDto> entries)
     {
@@ -46,7 +63,18 @@ public sealed class LogView : UserControl
         _count.Text = entries.Count == 1 ? "1 ENTRY" : $"{entries.Count} ENTRIES";
         if (entries.Count == 0)
         {
-            _rows.Children.Add(Text(CadenceType.Body, "Nothing is logged in this range.", CadenceColor.Ink3));
+            // Two different facts, so two different sentences: nothing logged, or nothing matching what was asked for.
+            var filtered = !Filter.IsClear;
+            _rows.Children.Add(Text(
+                CadenceType.Body,
+                filtered ? "Nothing matches." : "Nothing is logged in this range.",
+                CadenceColor.Ink3));
+            if (filtered)
+            {
+                var clear = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Clear filters" };
+                clear.Click += (_, _) => ApplyFilter(new LogFilterState(), notify: true);
+                _rows.Children.Add(clear);
+            }
             return;
         }
 
@@ -55,6 +83,75 @@ public sealed class LogView : UserControl
             _rows.Children.Add(Row(entry));
         }
     }
+
+    /// <summary>
+    /// The search field, the two chip rows and Clear. A chip row picks one value or none: pressing the one that is on turns
+    /// it off, which is the Mac's own behaviour.
+    /// </summary>
+    private UIElement FilterBar()
+    {
+        var bar = new StackPanel { Spacing = CadenceSpace.S8 };
+        _search.TextChanged += (_, _) =>
+        {
+            if (_quiet) return;
+            ApplyFilter(Filter.WithSearch(_search.Text), notify: true);
+        };
+        bar.Children.Add(_search);
+
+        var families = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S8 };
+        foreach (var family in LogFilterState.Families)
+        {
+            var chip = new CadenceFilterChip { Label = family.ToString() };
+            chip.Toggled += (_, on) =>
+            {
+                if (_quiet) return;
+                ApplyFilter(Filter.WithFamily(on ? family : null), notify: true);
+            };
+            _familyChips.Add(chip);
+            families.Children.Add(chip);
+        }
+        bar.Children.Add(families);
+
+        var origins = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S8 };
+        foreach (var origin in LogFilterState.Origins)
+        {
+            var chip = new CadenceFilterChip { Label = OriginName(origin) };
+            chip.Toggled += (_, on) =>
+            {
+                if (_quiet) return;
+                ApplyFilter(Filter.WithOrigin(on ? origin : null), notify: true);
+            };
+            _originChips.Add(chip);
+            origins.Children.Add(chip);
+        }
+        origins.Children.Add(_clear);
+        bar.Children.Add(origins);
+        return bar;
+    }
+
+    /// <summary>
+    /// Sets the filter and paints it. `notify` is false when the caller is drawing a capture or restoring a filter, so the
+    /// controls are set without asking the core again for what it already answered.
+    /// </summary>
+    public void ApplyFilter(LogFilterState filter, bool notify = false)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        Filter = filter;
+        _quiet = true;
+        if (_search.Text != filter.Search) _search.Text = filter.Search;
+        for (var i = 0; i < _familyChips.Count; i++) _familyChips[i].IsOn = LogFilterState.Families[i] == filter.Family;
+        for (var i = 0; i < _originChips.Count; i++) _originChips[i].IsOn = LogFilterState.Origins[i] == filter.Origin;
+        _quiet = false;
+        _clear.Visibility = filter.IsClear ? Visibility.Collapsed : Visibility.Visible;
+        if (notify) FilterChanged?.Invoke(filter);
+    }
+
+    /// <summary>The origin as the chip reads it: "Self-reported", not "SelfReported".</summary>
+    private static string OriginName(Origin origin) => origin switch
+    {
+        Origin.SelfReported => "Self-reported",
+        _ => origin.ToString(),
+    };
 
     private static UIElement Row(EntryDto entry)
     {

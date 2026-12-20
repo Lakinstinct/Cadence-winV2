@@ -31,6 +31,8 @@ public sealed class LogSection : UserControl, ISection
         _notice.Visibility = Visibility.Collapsed;
         _notice.Margin = new Thickness(CadenceSpace.WindowContent, CadenceSpace.S12, CadenceSpace.WindowContent, 0);
 
+        _view.FilterChanged += _ => _ = LoadAsync();
+
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -47,7 +49,13 @@ public sealed class LogSection : UserControl, ISection
     public async Task LoadAsync()
     {
         var to = DateOnly.FromDateTime(DateTime.Now);
-        var request = new QueryEntriesRequest(Guid.NewGuid().ToString("N"), to.AddDays(-DaysBack), to);
+        // The filter becomes the query: the core decides what matches, so the screen and the CLI agree by construction.
+        var filter = _view.Filter;
+        var request = new QueryEntriesRequest(
+            Guid.NewGuid().ToString("N"), to.AddDays(-DaysBack), to,
+            Families: filter.Family is { } family ? [family] : null,
+            Origins: filter.Origin is { } origin ? [origin] : null,
+            Search: filter.SearchText);
         var result = await _bridge.QueryEntriesAsync(request);
         if (result is { IsOk: true, Value: { } page })
         {
