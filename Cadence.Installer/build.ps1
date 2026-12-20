@@ -72,12 +72,21 @@ Write-Host "== the bill of materials ends with the toolchains, and says so in th
 Get-Content $bom -Tail 6 | ForEach-Object { Write-Host "   $_" }
 
 Write-Host "== NSIS"
-$makensis = (Get-Command makensis -ErrorAction SilentlyContinue)
+# One path out of both lookups. Get-Command gives a CommandInfo whose executable is .Source, and Get-Item gives a FileInfo
+# whose executable is .FullName; reading .Source off a FileInfo is $null, and "& $null" is what made this line fail while
+# NSIS was installed and one step above had already proved it.
+$makensis = $null
+$found = Get-Command makensis -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($found) {
+    $makensis = if ($found.Source) { $found.Source } else { $found.Path }
+}
 if (-not $makensis) {
     $candidate = "C:\Program Files (x86)\NSIS\makensis.exe"
-    if (Test-Path $candidate) { $makensis = Get-Item $candidate } else { throw "NSIS is not installed" }
+    if (Test-Path $candidate) { $makensis = $candidate }
 }
-& $makensis.Source `
+if (-not $makensis) { throw "NSIS is not installed: no makensis on PATH and nothing at C:\Program Files (x86)\NSIS" }
+Write-Host "   $makensis"
+& $makensis `
     "/DAPP_VERSION=$Version" `
     "/DSOURCE_APP=$app" `
     "/DSOURCE_CORE=$($core.Path)" `

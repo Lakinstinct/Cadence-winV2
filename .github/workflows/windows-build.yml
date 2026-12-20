@@ -395,7 +395,13 @@ jobs:
         shell: pwsh
         run: |
           choco install nsis --no-progress -y
-          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { throw "NSIS is not where it should be" }
+          $exe = "C:\Program Files (x86)\NSIS\makensis.exe"
+          if (-not (Test-Path $exe)) { throw "NSIS is not where it should be" }
+          # Choco's shim goes on the machine's PATH, which this process already snapshotted, so the directory is handed to
+          # the following steps the way the runner expects. build.ps1 finds it either way, but this is what makes
+          # "makensis" a command rather than only a path.
+          Split-Path -Parent $exe | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          & $exe /VERSION
       - name: Build the installer
         shell: pwsh
         # The reason is put in an annotation, not left in the log: the log needs repository admin to read. The script's own
