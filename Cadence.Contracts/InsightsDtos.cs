@@ -37,7 +37,8 @@ public sealed record InsightsChapterDto(
     ChartFiguresDto? Figures,
     IReadOnlyList<IReadOnlyList<string>> TableRows,
     string? Trend = null,
-    bool TrendUp = false);
+    bool TrendUp = false,
+    string? Note = null);
 
 /// <summary>
 /// The figures a chart draws, plus the sentence it reads as. Every number in the picture is here: the marks in the order

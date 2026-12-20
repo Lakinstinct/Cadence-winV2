@@ -9,6 +9,8 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
 using Windows.UI;
+// `Path` is a shape here and a file path in the BCL; the alias pins it at the top so a later using cannot change it.
+using Path = Microsoft.UI.Xaml.Shapes.Path;
 
 namespace Cadence.UI.Screens.Insights;
 
