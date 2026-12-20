@@ -40,6 +40,33 @@ Does not prove: byte-identical output for a *given* store compared with macOS, b
 same store on both platforms, which needs the cross-platform fixture comparison in item 16. Nor does it cover witness
 codes (this store had none) or private events.
 
+## The reverse direction: the Mac's own fixtures, verified here
+
+`core/scripts/proof-verify-harness.swift` runs this core's `ProofVerifier` over the macOS repository's proof fixtures
+(`Tests/Vectors/proofs`, 25 files at `b720f224`): the two valid proofs must be accepted and each of the 23 tampered ones
+must be rejected.
+
+```
+PASS  valid.json: accepted
+PASS  valid-reopen.json: accepted
+PASS  tampered-drop.json: rejected - event 8: sequence gap or reorder
+PASS  tampered-item-fake.json: rejected - 2026-10-01: item a79f5adaa7e42292 does not cite an entry.created event
+PASS  tampered-item-title.json: rejected - 2026-10-01: item 99b023119a02f072 title does not match its events
+PASS  tampered-payload-redigested.json: rejected - event 5: payload changed after it was recorded
+PASS  tampered-range.json: rejected - 2026-10-01: day is outside the range
+PASS  tampered-sealed-at.json: rejected - 2026-10-01: sealed_at does not match the seal event
+PASS  tampered-sentence.json: rejected - export_digest does not match the file: it was edited after export
+PASS  tampered-witness.json: rejected - witness 0123456789abcdef (2026-10-01) matches no checkpoint for that day
+  ... every one of the 25, no failures
+ALL PASS (25 fixtures)
+```
+
+So both directions hold: a proof this core writes passes the Mac's verifier, and proofs the Mac wrote are accepted here
+while every tampered variant of them is rejected with the reason it was tampered with.
+
+The same 25 fixtures are in `core/Tests/Vectors/proofs`, identical to the Mac's (checked with `diff -rq`), so the ported
+test suite covers this too and the CI core job will report it in its own right.
+
 ## The harness is an addition, and this is its reason
 
 `core/scripts/proof-harness.swift` has no macOS counterpart. The Mac proves the same thing through its CLI, and this
