@@ -365,6 +365,39 @@ jobs:
           set -e
           echo "--- the report ---"
           cat "$RUNNER_TEMP/tempo-comparison.txt" 2>/dev/null || echo "no report was written"
+      - name: Say the report where it can be read
+        if: always()
+        shell: bash
+        run: |
+          # The artifact needs a token and the log needs repository admin, so the one channel that can be read from
+          # outside is an annotation. The whole report goes out as one notice per ground and scale, plus the poses that
+          # were not compared, so nobody has to be told the numbers second-hand.
+          report="$RUNNER_TEMP/tempo-comparison.txt"
+          if [ ! -f "$report" ]; then
+            echo "::warning title=No comparison report::The measurement step wrote no report, so no pose was measured."
+            exit 0
+          fi
+
+          matches=$(grep -c ' matches - ' "$report" || true)
+          differs=$(grep -c ' differs - ' "$report" || true)
+          skipped=$(grep -c 'not compared' "$report" || true)
+          echo "::notice title=Tempo against the Mac's references::${matches} match, ${differs} differ, ${skipped} not comparable"
+
+          say() {
+            local title="$1"
+            local pattern="$2"
+            local lines
+            lines=$(grep -F "$pattern" "$report" | sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"}{print}')
+            if [ -n "$lines" ]; then
+              echo "::notice title=${title}::${lines}"
+            fi
+          }
+
+          say "Tempo light at 1x" " light@1x:"
+          say "Tempo light at 2x" " light@2x:"
+          say "Tempo dark at 1x" " dark@1x:"
+          say "Tempo dark at 2x" " dark@2x:"
+          say "Tempo not compared" "not compared"
       - name: Keep the comparison
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
