@@ -7,7 +7,9 @@ using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.UI.ViewManagement;
 using Windows.UI;
 
 namespace Cadence.UI.Screens.Recap;
@@ -16,11 +18,11 @@ namespace Cadence.UI.Screens.Recap;
 /// The recap story pager (the Mac's <c>Recap/StoryView.swift</c>): full bleed on the frame's deep colour, a progress bar,
 /// the caption, the headline and the paragraph, and the frame's tiles. Back and Next page, and the last frame's button
 /// says Done.
-///
-/// Named as unbuilt rather than implied: the tiles land at once instead of one after another, because the stagger is an
-/// animation and this view has none yet. <see cref="StoryLayout.TileDelay"/> carries the 24 ms step and is tested, but
-/// nothing plays it. The Mac's Reduce Motion draws them at once as well, so this is the Reduce Motion appearance in every
-/// case.
+/// <para>
+/// The tiles land one after another, 24 ms apart and growing from 0.86, as the Mac's do - unless the system has animations
+/// turned off, which is the Windows form of Reduce Motion: then they are all there at once, which is what the Mac draws in
+/// that case too.
+/// </para>
 /// </summary>
 public sealed class StoryView : UserControl
 {
@@ -183,6 +185,7 @@ public sealed class StoryView : UserControl
 
         for (var c = 0; c < columns; c++) _tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
+        var board = new Storyboard();
         var at = 0;
         foreach (var tile in frame.Tiles ?? [])
         {
@@ -204,10 +207,65 @@ public sealed class StoryView : UserControl
                         _ => new Thickness(0),
                     },
                     Opacity = tile.Style == "faint" ? RecapTokens.FaintOpacity : 1,
+                    RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5),
+                    RenderTransform = new ScaleTransform { ScaleX = RecapTokens.TileFrom, ScaleY = RecapTokens.TileFrom },
                 };
+                Landing(board, square, at);
                 Grid.SetColumn(square, at % columns);
                 Grid.SetRow(square, row);
                 _tiles.Children.Add(square);
+            }
+        }
+        board.Begin();
+    }
+
+    /// <summary>
+    /// One tile's landing: it fades in and grows from 0.86, starting 24 ms after the one before it. With animations turned
+    /// off - the Windows form of Reduce Motion - nothing is scheduled and the tiles are simply there, which is what the Mac
+    /// draws in that case.
+    /// </summary>
+    private void Landing(Storyboard board, Border tile, int index)
+    {
+        if (!Animations) return;
+        var delay = StoryLayout.TileDelay(index);
+        var fade = new DoubleAnimation
+        {
+            From = 0,
+            To = tile.Opacity,
+            Duration = new Duration(TimeSpan.FromMilliseconds(360)),
+            BeginTime = delay,
+        };
+        Storyboard.SetTarget(fade, tile);
+        Storyboard.SetTargetProperty(fade, "Opacity");
+        board.Children.Add(fade);
+
+        foreach (var axis in new[] { "ScaleX", "ScaleY" })
+        {
+            var grow = new DoubleAnimation
+            {
+                From = RecapTokens.TileFrom,
+                To = 1,
+                Duration = new Duration(TimeSpan.FromMilliseconds(360)),
+                BeginTime = delay,
+            };
+            Storyboard.SetTarget(grow, tile);
+            Storyboard.SetTargetProperty(grow, $"(UIElement.RenderTransform).(ScaleTransform.{axis})");
+            board.Children.Add(grow);
+        }
+    }
+
+    /// <summary>Whether the system has animations turned on. Reduce Motion turns them off, and the Mac honours it too.</summary>
+    private static bool Animations
+    {
+        get
+        {
+            try
+            {
+                return new UISettings().AnimationsEnabled;
+            }
+            catch
+            {
+                return false;
             }
         }
     }
