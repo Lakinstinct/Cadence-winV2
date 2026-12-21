@@ -218,12 +218,83 @@ public sealed class PathCanvas
         var lastRow = Math.Min(_height - 1, (int)Math.Ceiling(dots.Max(d => d.Y + d.R)));
         if (lastRow < firstRow) return;
         Array.Clear(_coverage, firstRow * _width, ((lastRow - firstRow) + 1) * _width);
+
+        // A stroke is one mark, so its dots are a union rather than a pile of shapes. A pixel takes the strongest dot at
+        // each sub-row instead of their sum, which is what stops a thin stroke's edge coming out as heavy as the number
+        // of dots that reach it. The sub-rows are kept: coverage is measured on them, and dropping them to take a
+        // single strongest value per pixel was measured far worse, because a dot's own four sub-rows are how its
+        // coverage is built in the first place.
+        var shapes = new List<List<(double X, double Y)>>(dots.Count);
         foreach (var (x, y, r) in dots)
         {
             var polygon = DotPolygon(x, y, r);
-            AddCoverage(clip is null ? polygon : ClipToConvex(polygon, [.. clip]), firstRow, lastRow);
+            shapes.Add(clip is null ? polygon : ClipToConvex(polygon, [.. clip]));
         }
+
+        var strongest = new double[SubRows * _width];
+        for (var row = firstRow; row <= lastRow; row++)
+        {
+            Array.Clear(strongest);
+            foreach (var shape in shapes) AddStrongest(shape, row, strongest);
+            for (var x = 0; x < _width; x++)
+            {
+                var total = 0.0;
+                for (var sub = 0; sub < SubRows; sub++) total += strongest[(sub * _width) + x];
+                _coverage[(row * _width) + x] = total / SubRows;
+            }
+        }
+
         Composite(colour, firstRow, lastRow);
+    }
+
+    /// <summary>Keeps, for one row, the strongest coverage each sub-row gives a pixel across the shapes seen so far.</summary>
+    private void AddStrongest(List<(double X, double Y)> points, int row, double[] strongest)
+    {
+        if (points.Count < 3) return;
+        var crossings = new List<(double X, int Direction)>();
+        for (var sub = 0; sub < SubRows; sub++)
+        {
+            var sampleY = row + ((sub + 0.5) / SubRows);
+            crossings.Clear();
+            for (var i = 0; i < points.Count; i++)
+            {
+                var a = points[i];
+                var b = points[(i + 1) % points.Count];
+                if (a.Y == b.Y) continue;
+                var (top, bottom) = a.Y < b.Y ? (a, b) : (b, a);
+                if (sampleY < top.Y || sampleY >= bottom.Y) continue;
+                var t = (sampleY - top.Y) / (bottom.Y - top.Y);
+                crossings.Add((top.X + (t * (bottom.X - top.X)), a.Y < b.Y ? 1 : -1));
+            }
+            if (crossings.Count < 2) continue;
+            crossings.Sort((left, right) => left.X.CompareTo(right.X));
+            var winding = 0;
+            for (var i = 0; i < crossings.Count - 1; i++)
+            {
+                winding += crossings[i].Direction;
+                if (winding == 0) continue;
+                AddStrongestSpan(strongest, sub * _width, crossings[i].X, crossings[i + 1].X);
+            }
+        }
+    }
+
+    /// <summary>Raises one sub-row's coverage where a span covers more of a pixel than anything before it.</summary>
+    private void AddStrongestSpan(double[] strongest, int offset, double from, double to)
+    {
+        if (to <= from) return;
+        var left = Math.Max(0, from);
+        var right = Math.Min(_width, to);
+        if (right <= left) return;
+        var first = (int)Math.Floor(left);
+        var last = (int)Math.Ceiling(right) - 1;
+        for (var x = first; x <= last && x < _width; x++)
+        {
+            if (x < 0) continue;
+            var overlap = Math.Min(right, x + 1) - Math.Max(left, x);
+            if (overlap <= 0) continue;
+            var at = offset + x;
+            if (overlap > strongest[at]) strongest[at] = overlap;
+        }
     }
 
     /// <summary>The sixteen-sided polygon a stroke's dot is made of, in canvas pixels.</summary>

@@ -113,16 +113,15 @@ Four numbers come out of it and they are read together, never one alone.
   mark or a wrong colour would sit there. It is 108 pixels out of 154,479 across the 176 comparisons, and the largest
   single group is under twenty pixels.
 
-**Where it stops.** The residue is sub-pixel coverage: where a curve crosses a pixel boundary, Core Graphics and this
-rasteriser round the coverage differently, and closing that means reproducing a closed renderer's coverage rules bit for
-bit. That is a limit of comparing two renderers, not a defect in the port. The honest position is 0.41 points above the
-floor with the difference on edges, and the place to stop.
+**Where it stops.** At the Mac's own floor. The share is median 1.31 per cent against the floor's 1.31, mean 1.37, and
+the mean channel is 25.7 against 16.7, with 99.9 per cent of what differs on an edge and no comparison improved by any
+shift. In other words the difference between the two renderers is now the same size as the difference the Mac shows
+against its own image resampled.
 
-What is still worth a look, named rather than chased: the three poses that score worst - calendar, meditate and reviewer
-at 3.47, 3.29 and 3.13 per cent - all differ on **thin strokes**, and a thin stroke's antialiased edge is heavier here than
-in the Mac's: on the calendar's tick marks, at the same bounding box and the same green, the Mac's edge pixel is about ten
-per cent covered and this side's is about forty-five. That is a fringe weight, not a position or a shape, and it is the
-one known systematic difference left.
+One named residual is left, and it is small: a thin stroke's antialiased edge is a little lighter here than in the Mac's,
+because a stroke's dots are unioned per sub-row rather than as true area. On the calendar's tick marks the Mac has 92
+green pixels, this side has 82, and before the fringe union it had 125. Closing that last gap means computing the exact
+area of a union of discs instead of sampling it, which is a larger change than the measurement now justifies.
 
 ## Questions raised and settled, so they are not raised twice (continued)
 
@@ -134,10 +133,14 @@ opaque one. It was found by reading a saved render, not by reading a number - th
 white where the Mac's are a 70 per cent white sitting on the blue. Fixed by compositing a stroke once. Differing pixels
 went from 218,298 to 166,620, the share from median 2.20 to 1.73 per cent, and the flat-region pixels from 2,887 to 108.
 
-**A stroke's fringe was thought to need a union, and it does not.** The same reading suggested the fringes of a stroke's
-overlapping dots should take the strongest dot's coverage rather than their sum. It was tried and measured: median share
-5.00 per cent, mean channel 61.6, far worse than the sum's 1.73 and 25.9, because the coverage is accumulated per
-sub-row and a union that ignores that throws away most of every dot. Reverted. Recorded so it is not tried again.
+**A stroke's fringe does need a union, and the first attempt at one was wrong.** Reading the calendar's ticks showed a
+thin stroke's edge four times heavier here than in the Mac's, because a stroke is a run of overlapping dots and their
+fringes were added up where the union should count once. The first attempt took the strongest dot's coverage per pixel
+and measured median 5.00 per cent and mean channel 61.6, far worse than the sum's 1.73 and 25.9: coverage is built out
+of four sub-rows per pixel, and collapsing them to one value throws away most of every dot. The second attempt keeps the
+sub-rows - a pixel takes the strongest dot at each sub-row, and the sub-rows are then summed - and that is the union the
+shape actually needs. Differing pixels fell from 166,620 to 126,853, the share from median 1.73 to 1.31 per cent, and
+calendar's green pixels from 125 to 82 against the Mac's 92.
 
 **conduct was reported as 9.5 points narrower than the Mac's.** It is not, and the number came from a crop. The Mac's
 renderer has no conduct-specific path - it is an ordinary pose row with a baton in the right hand and tiptoe legs - and
