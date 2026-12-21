@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Panel;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
@@ -21,10 +22,9 @@ namespace Cadence.UI.Shell;
 /// icon again.
 /// </para>
 /// <para>
-/// The one place this does not reach the Mac, named rather than glossed: while the panel is open and has never been
-/// clicked, a click in another application does not close it, because the click goes to that application and this window
-/// is never told. Seeing that click would take a global mouse hook. It is not worth a hook over every click on the machine
-/// to close a panel that the next click on the tray icon also closes.
+/// The click that the panel cannot be told about, because it was never activated, is caught by a low-level mouse hook
+/// that lives exactly as long as the panel is open. If Windows refuses the hook the panel still opens, still closes on
+/// Escape, on a click inside it and on the tray icon, and the refusal is written to <see cref="Log"/> rather than lost.
 /// </para>
 /// </summary>
 public sealed class PanelFlyout : Window
@@ -39,6 +39,9 @@ public sealed class PanelFlyout : Window
 
     private readonly FrameworkElement _content;
     private readonly KeyboardAccelerator _escape = new() { Key = Windows.System.VirtualKey.Escape };
+    private readonly DispatcherQueue _queue = DispatcherQueue.GetForCurrentThread();
+    private ClickAwayHook? _hook;
+    private ScreenRect? _anchor;
 
     public PanelFlyout(FrameworkElement content)
     {
@@ -67,7 +70,14 @@ public sealed class PanelFlyout : Window
         content.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
 
         Activated += OnActivated;
+        Closed += (_, _) => RemoveClickAway();
     }
+
+    /// <summary>
+    /// Where the panel's problems are written. The app points this at its own log; until it does, a failure is only known
+    /// to the caller that asked. A refused hook is reported here rather than swallowed.
+    /// </summary>
+    public Action<string> Log { get; set; } = _ => { };
 
     /// <summary>Raised after the panel has been hidden, however it was dismissed.</summary>
     public event Action? Dismissed;
@@ -103,6 +113,7 @@ public sealed class PanelFlyout : Window
         var height = _content.DesiredSize.Height;
 
         var icon = anchor ?? new ScreenRect(work.Right - 24, work.Bottom, 24, 24);
+        _anchor = icon;
         var placed = PanelPlacement.Place(icon, work, PanelMetrics.Width, height, edge);
 
         AppWindow.MoveAndResize(new RectInt32(
@@ -113,11 +124,57 @@ public sealed class PanelFlyout : Window
 
         AppWindow.Show();
         ShowWindow(WinRT.Interop.WindowNative.GetWindowHandle(this), SW_SHOWNOACTIVATE);
+        InstallClickAway();
     }
+
+    /// <summary>
+    /// Watches for the click the panel cannot be told about, because it was never activated. It is installed with the
+    /// panel and removed with it, on every close path, so a machine-wide hook is never left running behind a closed panel.
+    /// </summary>
+    private void InstallClickAway()
+    {
+        RemoveClickAway();
+
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        var installed = ClickAwayHook.TryInstall(
+            (x, y) => !InsideWindow(hwnd, x, y) && !InsideAnchor(x, y),
+            () => _queue.TryEnqueue(Hide),
+            out var hook,
+            out var error);
+
+        if (installed)
+        {
+            _hook = hook;
+            return;
+        }
+
+        Log($"The panel's click-away hook could not be installed ({error}). The panel still closes on Escape, on a click inside it, and on the tray icon.");
+    }
+
+    private void RemoveClickAway()
+    {
+        _hook?.Dispose();
+        _hook = null;
+    }
+
+    /// <summary>Whether a screen point is over the panel's own window.</summary>
+    private static bool InsideWindow(IntPtr hwnd, int x, int y)
+    {
+        if (!GetWindowRect(hwnd, out var rect)) return false;
+        return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
+    }
+
+    /// <summary>
+    /// Whether a screen point is over the tray icon. A click there is the toggle, and dismissing on it would close the
+    /// panel only for the icon's own click to open it again.
+    /// </summary>
+    private bool InsideAnchor(int x, int y) => _anchor is { } anchor
+        && x >= anchor.X && x < anchor.Right && y >= anchor.Y && y < anchor.Bottom;
 
     public void Hide()
     {
         if (!IsOpen) return;
+        RemoveClickAway();
         AppWindow.Hide();
         Dismissed?.Invoke();
     }
@@ -174,4 +231,7 @@ public sealed class PanelFlyout : Window
 
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hwnd, uint command);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
 }
