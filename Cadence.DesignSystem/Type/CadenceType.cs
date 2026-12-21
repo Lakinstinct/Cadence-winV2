@@ -29,6 +29,11 @@ public static class CadenceType
     public static readonly TypeToken PanelSmallStrong = new("panel small strong", Face.Text, 12, 16, 700, 0, "Undo");
     public static readonly TypeToken PanelAction = new("panel action", Face.Text, 14, 20, 700, 0, "Plan your day");
 
+    // The Mac does not make new tokens for these two: PanelType.line is the comparison token and PanelType.field the body
+    // token. They are named here so the panel reads in the Mac's own words, and they are the same objects, not copies.
+    public static readonly TypeToken PanelLine = Comparison;
+    public static readonly TypeToken PanelField = Body;
+
     // Settings and first run (Settings/SettingsStyle.swift:8-36).
     public static readonly TypeToken SettingsNav = new("settings nav", Face.Text, 13, 20, 600, 0, "General");
     public static readonly TypeToken SettingsRow = new("settings row", Face.Text, 14, 20, 500, 0, "Show Tempo");
