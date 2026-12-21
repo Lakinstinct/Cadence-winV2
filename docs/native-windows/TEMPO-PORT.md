@@ -197,6 +197,14 @@ Reduce Motion. `spec.moves` is the flag, and it feeds the elapsed time rather th
 nil, every move returns its resting value, and the pose is exactly the held pose in the reference set. That is the path
 this port has to keep, and it is the one the Mac's own snapshots already exercise.
 
+The pixel format, and one parity assumption that goes with it. The canvas is premultiplied BGRA, eight bits a channel,
+and colour is blended straight in sRGB rather than in linear light. That is what canvas and Core Graphics both do with
+8-bit colour, so it is the right match, but it is an assumption rather than a measurement: the evidence is that a pixel
+96 per cent covered by black on white reads 11, against the 10.2 that sRGB blending predicts, where linear-light
+blending would put it near 68. If a future pose ever disagrees with the Mac only at soft edges, this is the first thing
+to check. The sampling is four sub-rows per row and it stays at four: a steeper edge is under-covered by that, which is
+the 82 against 92 on the calendar's ticks, and raising the count costs real time for eleven per cent on a tick.
+
 What this does and does not prove. The arithmetic is checked against the Swift formula, and the filmstrip shows the result
 is a coherent gesture. **Nothing here proves the timing matches the Mac's, because no Mac rendered one to compare
 against.** "Gesture ported" must not be read six months from now as "gesture verified against the original".
