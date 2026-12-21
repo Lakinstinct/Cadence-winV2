@@ -21,7 +21,7 @@ public sealed class TempoMotion
         Elapsed = elapsed;
     }
 
-    /// <summary>Milliseconds per beat, from the pose.</summary>
+    /// <summary>Seconds per beat, the same unit as <c>TempoSpec.Beat</c>.</summary>
     public double Beat { get; }
 
     /// <summary>Nil when held: every move is at rest.</summary>
@@ -86,11 +86,10 @@ public sealed class TempoMotion
     /// </summary>
     public static (double Rise, double Opacity)? Bubble(double elapsed)
     {
-        if (elapsed < 0 || elapsed >= CadenceTempoTokens.Motion.BubbleRiseMilliseconds * CadenceTempoTokens.Motion.BubbleRises)
-        {
-            return null;
-        }
-        var p = (elapsed / CadenceTempoTokens.Motion.BubbleRiseMilliseconds) % 1.0;
+        // Seconds, like every other time here: the token is in milliseconds and the Mac's own is a TimeInterval.
+        var rise = CadenceTempoTokens.Motion.BubbleRiseMilliseconds / 1000.0;
+        if (elapsed < 0 || elapsed >= rise * CadenceTempoTokens.Motion.BubbleRises) return null;
+        var p = (elapsed / rise) % 1.0;
         return (CubicCurve.EaseIn.Ease(p),
             Keyframes.Value(p, [(0, 0), (0.2, CadenceTempoTokens.Motion.BubbleOpacity), (1, 0)], [CubicCurve.EaseIn]));
     }

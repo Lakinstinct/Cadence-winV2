@@ -15,7 +15,8 @@ namespace Cadence.DesignSystem.Tests;
 /// </summary>
 public sealed class TempoMotionTests
 {
-    private const double Beat = 1600;
+    // Seconds, as TempoSpec.Beat is: a 1600 ms period is a beat of 1.6.
+    private const double Beat = 1.6;
 
     [Fact]
     public void TheCurvesAreThePrototypesOwn()
@@ -99,8 +100,8 @@ public sealed class TempoMotionTests
         var first = TempoMotion.Bubble(0);
         Assert.NotNull(first);
         Assert.Equal(0, first!.Value.Rise, 6);
-        var quarter = TempoMotion.Bubble(CadenceTempoTokens.Motion.BubbleRiseMilliseconds * 0.5);
+        var quarter = TempoMotion.Bubble(CadenceTempoTokens.Motion.BubbleRiseMilliseconds / 1000.0 * 0.5);
         Assert.Equal(0.315356794, quarter!.Value.Rise, 6);
-        Assert.Null(TempoMotion.Bubble(CadenceTempoTokens.Motion.BubbleRiseMilliseconds * CadenceTempoTokens.Motion.BubbleRises));
+        Assert.Null(TempoMotion.Bubble(CadenceTempoTokens.Motion.BubbleRiseMilliseconds / 1000.0 * CadenceTempoTokens.Motion.BubbleRises));
     }
 }
