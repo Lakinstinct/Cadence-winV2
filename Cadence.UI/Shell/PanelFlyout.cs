@@ -66,8 +66,6 @@ public sealed class PanelFlyout : Window
             args.Handled = true;
             Hide();
         };
-        content.KeyboardAccelerators.Add(_escape);
-        content.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
 
         Activated += OnActivated;
         Closed += (_, _) => RemoveClickAway();
@@ -108,9 +106,15 @@ public sealed class PanelFlyout : Window
         var work = WorkArea();
         var edge = EdgeOfTaskbar();
 
+        // The host sets Content to a freshly read panel each time it opens, so the accelerator and the measurement both
+        // follow the content that is there now rather than the one the window was built with.
+        var shown = Content as FrameworkElement ?? _content;
+        if (!shown.KeyboardAccelerators.Contains(_escape)) shown.KeyboardAccelerators.Add(_escape);
+        shown.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+
         // The panel's height is its content's, so it is measured before the window is placed rather than guessed.
-        _content.Measure(new Windows.Foundation.Size(PanelMetrics.Width, double.PositiveInfinity));
-        var height = _content.DesiredSize.Height;
+        shown.Measure(new Windows.Foundation.Size(PanelMetrics.Width, double.PositiveInfinity));
+        var height = shown.DesiredSize.Height;
 
         var icon = anchor ?? new ScreenRect(work.Right - 24, work.Bottom, 24, 24);
         _anchor = icon;

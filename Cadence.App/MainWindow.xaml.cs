@@ -52,6 +52,7 @@ public sealed partial class MainWindow : Window
         frame.Register("Log", () => new LogSection(_shell.Bridge));
         frame.Register("Insights", () => new InsightsSection(_shell.Bridge));
         frame.Register("Recap", () => new RecapSection(_shell.Bridge));
+        frame.Register("Panel", () => new Cadence.UI.Screens.Panel.PanelSection(_shell.Bridge));
         frame.Register("Proof", () => new ProofSection(_shell.Bridge));
         frame.Register("Inbox", () => new InboxSection(_shell.Bridge));
         frame.Register("Settings", () => new SettingsSection(_shell.Bridge));

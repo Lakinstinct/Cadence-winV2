@@ -17,6 +17,9 @@ public partial class App : Application
 {
     private Shell? _shell;
     private Window? _window;
+    private Cadence.UI.Screens.Panel.PanelSection? _panel;
+    private Cadence.UI.Shell.PanelFlyout? _flyout;
+    private Cadence.UI.Shell.TrayIcon? _tray;
 
     public App() => InitializeComponent();
 
@@ -45,6 +48,13 @@ public partial class App : Application
             _window = new MainWindow(_shell);
             _window.Closed += (_, _) =>
             {
+                // The tray icon and the panel's window go with the app: a tray icon left behind is a ghost in the
+                // notification area until the mouse passes over it.
+                _tray?.Dispose();
+                _tray = null;
+                _flyout?.Close();
+                _flyout = null;
+                _panel = null;
                 _shell?.Dispose();
                 _shell = null;
             };
@@ -54,12 +64,72 @@ public partial class App : Application
             var dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
             if (dispatcher is not null)
                 _shell.BringToFrontRequested += () => dispatcher.TryEnqueue(() => _window?.Activate());
+
+            StartPanel();
         }
         catch (Exception failure)
         {
             _shell?.ReportCrash("startup", failure);
             _shell?.Dispose();
             throw;
+        }
+    }
+
+    /// <summary>
+    /// The tray icon and the panel it opens. The panel is read from the core each time it is opened rather than once at
+    /// startup, so it shows the day as it is now; a read that fails leaves the panel closed and says why in the log.
+    /// </summary>
+    private void StartPanel()
+    {
+        if (_shell is null) return;
+
+        _panel = new Cadence.UI.Screens.Panel.PanelSection(_shell.Bridge);
+        _flyout = new Cadence.UI.Shell.PanelFlyout(new Microsoft.UI.Xaml.Controls.StackPanel())
+        {
+            Log = WritePanelLog,
+        };
+
+        _tray = Cadence.UI.Shell.TrayIcon.Stock("Cadence");
+        _tray.Clicked += () => _ = ShowPanelAsync();
+        _tray.OpenRequested += () => _window?.Activate();
+        _tray.QuitRequested += () => _window?.Close();
+    }
+
+    /// <summary>Opens the panel against the tray icon, or closes it when it is already open.</summary>
+    private async Task ShowPanelAsync()
+    {
+        if (_flyout is null || _panel is null) return;
+
+        if (_flyout.IsOpen)
+        {
+            _flyout.Hide();
+            return;
+        }
+
+        try
+        {
+            _flyout.Content = await _panel.RenderAsync();
+        }
+        catch (Exception failure)
+        {
+            WritePanelLog($"The panel could not be built: {failure.Message}");
+            return;
+        }
+
+        _flyout.Show(_tray?.Rect());
+    }
+
+    /// <summary>Where the panel's problems go: the app's own log, so a refused hook is visible rather than lost.</summary>
+    private void WritePanelLog(string message)
+    {
+        if (_shell is null) return;
+        try
+        {
+            File.AppendAllText(_shell.LogPath, $"{DateTimeOffset.Now:O} panel: {message}{Environment.NewLine}");
+        }
+        catch (IOException)
+        {
+            // A log that cannot be written is not a reason to fail the panel.
         }
     }
 
