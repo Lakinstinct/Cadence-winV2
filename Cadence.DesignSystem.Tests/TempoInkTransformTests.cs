@@ -118,8 +118,14 @@ public class TempoInkSubpathTests
         ink.Stroke("M10 50h10M40 50h10", Rgba.FromHex("#000000"), 3, round: true);
 
         // Unit 10 to 20 is canvas x 33.6 to 43.2, unit 40 to 50 is 62.4 to 72, and unit 50 is canvas y 83.5.
-        Assert.Equal(0, At(canvas, 38, 84).R);
-        Assert.Equal(0, At(canvas, 67, 84).R);
+        // The stroke is 3 units wide, which at 0.96 points to the unit is a 2.88 point diameter: it spans y 82.08 to
+        // 84.96, so row 84 is covered from 84 to 84.96, 96 per cent of it. This assertion used to read 0 - fully black - which was the fault rather than the drawing: a stroke is
+        // drawn as overlapping dots and their fringes were added up, so a pixel at the edge of the stroke collected
+        // several partial coverages and came out opaque. The Mac's own coverage rule leaves this pixel at 96 per cent,
+        // which is 255 x 0.04 = 10 against the 11 measured, so a dark grey is the correct reading and black was the
+        // over-coverage.
+        Assert.InRange(At(canvas, 38, 84).R, 1, 25);
+        Assert.InRange(At(canvas, 67, 84).R, 1, 25);
         // Between them: nothing, which is what a gap looks like.
         Assert.Equal(255, At(canvas, 52, 84).R);
     }
