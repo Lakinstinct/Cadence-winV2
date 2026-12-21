@@ -17,6 +17,10 @@ internal static class Program
     {
         var references = args.Length > 0 ? args[0] : "";
         var report = args.Length > 1 ? args[1] : "tempo-comparison.txt";
+        // An optional folder to write what this side drew into, so a person can look at a pose instead of reading a
+        // percentage. Nothing in the measurement depends on it; it is the same render, saved.
+        var dump = args.Length > 2 && args[2].Length > 0 ? args[2] : null;
+        if (dump is not null) Directory.CreateDirectory(dump);
 
         if (string.IsNullOrEmpty(references) || !Directory.Exists(references))
         {
@@ -34,6 +38,12 @@ internal static class Program
                 {
                     var name = $"{Wire(pose.Name)}-{theme}@{scale}x.png";
                     var path = Path.Combine(references, name);
+                    if (dump is not null)
+                    {
+                        var canvas = TempoComparison.Render(TempoSpec.ForPose(pose.Name), background, scale);
+                        using var file = File.Create(Path.Combine(dump, name));
+                        PngWriter.WriteBgra(file, canvas.Width, canvas.Height, canvas.ToBgra());
+                    }
                     if (!File.Exists(path))
                     {
                         results.Add(new TempoComparison.Result(
@@ -111,6 +121,25 @@ internal static class Program
                     + $"{floors[floors.Count / 2]:P2} of pixels differ, mean channel {floorChannels.Average():F1}. That is "
                     + "the difference the same drawing shows when only the sampling has changed, so it is the floor an "
                     + "independent renderer is measured against.");
+        }
+
+        // Both numbers on every run, the frame-origin share and the best-shift share, and the floor beside them. The
+        // aligned figure is the real one, but printing it alone would let a later reader think the check got easier, so
+        // the two are always shown together: when they agree, the frame is aligned and there is nothing to compensate
+        // for. The gap to the Mac's own floor is the number that matters; the percentage on its own says little.
+        var originShares = detailed.Select(d => d.Result.DifferingShare).OrderBy(v => v).ToList();
+        var shiftedShares = detailed.Select(d => d.Detail.ShareAtShift).OrderBy(v => v).ToList();
+        var originMedian = originShares[originShares.Count / 2];
+        var shiftedMedian = shiftedShares[shiftedShares.Count / 2];
+        var floorMedian = floors.Count == 0 ? 0 : floors[floors.Count / 2];
+        lines.Add($"diag differing share at the frame origin: median {originMedian:P2}, mean {originShares.Average():P2}. "
+                + $"At the best whole-pixel shift: median {shiftedMedian:P2}, mean {shiftedShares.Average():P2}, with "
+                + $"{moved.Count} of {detailed.Count} comparisons moved. Both are printed on every run so the aligned figure "
+                + "can never be read as an easier check: they agree when the frame is aligned.");
+        if (floors.Count > 0)
+        {
+            lines.Add($"diag against the Mac's own floor of {floorMedian:P2}, this side is {(shiftedMedian - floorMedian) * 100:F2} "
+                    + "points above it at the aligned reading. That gap, not the percentage, is what is left to close.");
         }
 
         lines.Add("diag the seven that differ most, and where the difference sits:");

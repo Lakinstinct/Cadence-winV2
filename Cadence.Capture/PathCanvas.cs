@@ -52,6 +52,12 @@ public sealed class PathCanvas
         DrawingScale = drawingWidth / CadenceTempoTokens.ViewBoxWidth;
     }
 
+    /// <summary>The canvas's own size in pixels, so a caller can save it without repeating the frame maths.</summary>
+    public int Width => _width;
+
+    /// <summary>The canvas's own height in pixels.</summary>
+    public int Height => _height;
+
     /// <summary>Pixels per point of the sheet, which is the scale factor the reference image was rendered at.</summary>
     public double Scale { get; }
 
