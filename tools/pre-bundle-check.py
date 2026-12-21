@@ -138,7 +138,8 @@ def check_method_shadows_its_type(path, lines):
                 started = True
             if started and depth <= 0:
                 break
-            if k > i and re.search(rf"\b{name}\s*\.", lines[k]):
+            # Only a bare name: `TempoPose.Legs.` inside a method called `Legs` is already qualified and is fine.
+            if k > i and re.search(rf"(?<![.\w]){name}\s*\.", lines[k]):
                 problems.append((
                     path, k + 1,
                     f"`{name}.` inside the method `{name}` reads the method, not the type (CS0119); rename the method, "

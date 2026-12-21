@@ -76,6 +76,12 @@ public sealed class PathCanvas
         Fill(mapped, colour);
     }
 
+    /// <summary>Fills a polygon given already in canvas pixels, which is what a transformed shape is.</summary>
+    public void FillPoints(IReadOnlyList<(double X, double Y)> canvasPoints, Rgba colour) => Fill([.. canvasPoints], colour);
+
+    /// <summary>Pixels per unit of the drawing, which a stroke width has to be scaled by.</summary>
+    public double UnitsToPixels => DrawingScale * Scale;
+
     /// <summary>Fills a circle given in drawing units.</summary>
     public void FillCircle(double cx, double cy, double r, Rgba colour)
     {
@@ -179,12 +185,14 @@ public sealed class PathCanvas
     private void Fill(List<(double X, double Y)> points, Rgba colour)
     {
         if (points.Count < 3) return;
-        Array.Clear(_coverage);
 
         var minY = points.Min(p => p.Y);
         var maxY = points.Max(p => p.Y);
         var firstRow = Math.Max(0, (int)Math.Floor(minY));
         var lastRow = Math.Min(_height - 1, (int)Math.Ceiling(maxY));
+        // Only the rows this shape can touch are cleared and composited: a stroke is hundreds of small shapes, and
+        // clearing the whole sheet for each one would make a pose cost seconds rather than a moment.
+        Array.Clear(_coverage, firstRow * _width, Math.Max(0, ((lastRow - firstRow) + 1) * _width));
         var crossings = new List<(double X, int Direction)>();
 
         for (var row = firstRow; row <= lastRow; row++)
@@ -216,7 +224,69 @@ public sealed class PathCanvas
             }
         }
 
-        Composite(colour);
+        Composite(colour, firstRow, lastRow);
+    }
+
+    /// <summary>Fills a polygon clipped to a convex polygon, both already in canvas pixels.</summary>
+    public void FillConvexClipped(
+        IReadOnlyList<(double X, double Y)> subject, IReadOnlyList<(double X, double Y)> clip, Rgba colour)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+        ArgumentNullException.ThrowIfNull(clip);
+        Fill(ClipToConvex([.. subject], [.. clip]), colour);
+    }
+
+    /// <summary>Fills a path clipped to a convex polygon given in drawing units, as the water is clipped to the glass.</summary>
+    public void FillClipped(IReadOnlyList<TempoSegment> segments, IReadOnlyList<(double X, double Y)> clip, Rgba colour)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        var subject = Flatten(segments);
+        var boundary = clip.Select(p => Map(p.X, p.Y)).ToList();
+        Fill(ClipToConvex(subject, boundary), colour);
+    }
+
+    /// <summary>Sutherland-Hodgman against a convex boundary, which is all a circle approximated by a polygon needs.</summary>
+    private static List<(double X, double Y)> ClipToConvex(List<(double X, double Y)> subject, List<(double X, double Y)> clip)
+    {
+        var output = subject;
+        for (var i = 0; i < clip.Count && output.Count > 0; i++)
+        {
+            var a = clip[i];
+            var b = clip[(i + 1) % clip.Count];
+            var input = output;
+            output = [];
+            for (var j = 0; j < input.Count; j++)
+            {
+                var current = input[j];
+                var previous = input[(j + input.Count - 1) % input.Count];
+                var currentInside = Side(a, b, current) >= 0;
+                var previousInside = Side(a, b, previous) >= 0;
+                if (currentInside)
+                {
+                    if (!previousInside) output.Add(Intersect(previous, current, a, b));
+                    output.Add(current);
+                }
+                else if (previousInside)
+                {
+                    output.Add(Intersect(previous, current, a, b));
+                }
+            }
+        }
+        return output;
+    }
+
+    private static double Side((double X, double Y) a, (double X, double Y) b, (double X, double Y) p) =>
+        ((b.X - a.X) * (p.Y - a.Y)) - ((b.Y - a.Y) * (p.X - a.X));
+
+    private static (double X, double Y) Intersect(
+        (double X, double Y) p1, (double X, double Y) p2, (double X, double Y) a, (double X, double Y) b)
+    {
+        var (x1, y1, x2, y2) = (p1.X, p1.Y, p2.X, p2.Y);
+        var (x3, y3, x4, y4) = (a.X, a.Y, b.X, b.Y);
+        var denominator = ((x1 - x2) * (y3 - y4)) - ((y1 - y2) * (x3 - x4));
+        if (Math.Abs(denominator) < 1e-12) return p2;
+        var t = (((x1 - x3) * (y3 - y4)) - ((y1 - y3) * (x3 - x4))) / denominator;
+        return (x1 + (t * (x2 - x1)), y1 + (t * (y2 - y1)));
     }
 
     /// <summary>Adds one horizontal span's coverage to a row, with a fractional share at each end.</summary>
@@ -240,10 +310,10 @@ public sealed class PathCanvas
     }
 
     /// <summary>Composites the accumulated coverage over the pixels, premultiplied.</summary>
-    private void Composite(Rgba colour)
+    private void Composite(Rgba colour, int firstRow, int lastRow)
     {
         var sourceAlpha = colour.A / 255.0;
-        for (var i = 0; i < _coverage.Length; i++)
+        for (var i = firstRow * _width; i < Math.Min(_coverage.Length, ((lastRow + 1) * _width)); i++)
         {
             var coverage = Math.Min(1, _coverage[i]);
             if (coverage <= 0) continue;
