@@ -199,6 +199,49 @@ public sealed class PathCanvas
         // Only the rows this shape can touch are cleared and composited: a stroke is hundreds of small shapes, and
         // clearing the whole sheet for each one would make a pose cost seconds rather than a moment.
         Array.Clear(_coverage, firstRow * _width, Math.Max(0, ((lastRow - firstRow) + 1) * _width));
+        AddCoverage(points, firstRow, lastRow);
+        Composite(colour, firstRow, lastRow);
+    }
+
+    /// <summary>
+    /// Fills a run of overlapping dots as one mark. A stroke is drawn as dots, and compositing each dot on its own
+    /// makes a translucent stroke come out at the strength of the dots that overlap there rather than the strength its
+    /// colour names: white at 0.7 four dots deep lands at 0.99, and ink at 0.2 four deep lands at 0.59. Their coverage
+    /// is added up here and composited once, so the mark is as strong as it says. An opaque stroke is unchanged, since
+    /// compositing 1.0 four times is still 1.0.
+    /// </summary>
+    public void FillDots(
+        IReadOnlyList<(double X, double Y, double R)> dots, IReadOnlyList<(double X, double Y)>? clip, Rgba colour)
+    {
+        if (dots.Count == 0) return;
+        var firstRow = Math.Max(0, (int)Math.Floor(dots.Min(d => d.Y - d.R)));
+        var lastRow = Math.Min(_height - 1, (int)Math.Ceiling(dots.Max(d => d.Y + d.R)));
+        if (lastRow < firstRow) return;
+        Array.Clear(_coverage, firstRow * _width, ((lastRow - firstRow) + 1) * _width);
+        foreach (var (x, y, r) in dots)
+        {
+            var polygon = DotPolygon(x, y, r);
+            AddCoverage(clip is null ? polygon : ClipToConvex(polygon, [.. clip]), firstRow, lastRow);
+        }
+        Composite(colour, firstRow, lastRow);
+    }
+
+    /// <summary>The sixteen-sided polygon a stroke's dot is made of, in canvas pixels.</summary>
+    public static List<(double X, double Y)> DotPolygon(double x, double y, double radius)
+    {
+        var points = new List<(double, double)>();
+        for (var i = 0; i < 16; i++)
+        {
+            var angle = i * Math.PI * 2 / 16;
+            points.Add((x + (radius * Math.Cos(angle)), y + (radius * Math.Sin(angle))));
+        }
+        return points;
+    }
+
+    /// <summary>Adds a polygon's coverage to the rows it can touch, without clearing or compositing.</summary>
+    private void AddCoverage(List<(double X, double Y)> points, int firstRow, int lastRow)
+    {
+        if (points.Count < 3) return;
         var crossings = new List<(double X, int Direction)>();
 
         for (var row = firstRow; row <= lastRow; row++)
@@ -229,8 +272,6 @@ public sealed class PathCanvas
                 }
             }
         }
-
-        Composite(colour, firstRow, lastRow);
     }
 
     /// <summary>Fills a polygon clipped to a convex polygon, both already in canvas pixels.</summary>

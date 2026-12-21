@@ -147,6 +147,10 @@ public sealed class TempoInk
         var period = (dashOn + dashOff) * _canvas.UnitsToPixels;
         var dashed = on > 0 && period > on;
         var travelled = 0.0;
+        // The whole stroke is one mark. Its dots are collected and filled together, because compositing each dot on its
+        // own makes a translucent stroke come out at the strength of the dots that overlap rather than the strength the
+        // colour names - white at 0.7 four dots deep is 0.99, ink at 0.2 four deep is 0.59.
+        var dots = new List<(double X, double Y, double R)>();
         for (var i = 0; i < points.Count - 1; i++)
         {
             var (x0, y0) = points[i];
@@ -157,11 +161,12 @@ public sealed class TempoInk
             {
                 var t = s / (double)steps;
                 if (dashed && (travelled + (t * distance)) % period >= on) continue;
-                Dot(x0 + (t * (x1 - x0)), y0 + (t * (y1 - y0)), radius, colour, clip);
+                dots.Add((x0 + (t * (x1 - x0)), y0 + (t * (y1 - y0)), radius));
             }
             travelled += distance;
         }
-        if (points.Count == 1) Dot(points[0].X, points[0].Y, radius, colour, clip);
+        if (points.Count == 1) dots.Add((points[0].X, points[0].Y, radius));
+        _canvas.FillDots(dots, clip, colour);
     }
 
     /// <summary>A filled circle in drawing units.</summary>
