@@ -1,6 +1,10 @@
 namespace Cadence.Contracts;
 
-/// <summary>What a range's proof would include, before anything is written.</summary>
+/// <summary>
+/// What a range's proof would include, before anything is written. The numbers from <c>sealed_workdays</c> onwards are the
+/// proof file's own summary, read from a proof the core built in memory: the cards then say what the export will say
+/// rather than a second count made a different way.
+/// </summary>
 public sealed record ProofCoverageDto(
     RangeDto Range,
     int Entries,
@@ -9,15 +13,32 @@ public sealed record ProofCoverageDto(
     int AsHashes,
     int DaysSealed,
     int DaysOpen,
+    int Events,
+    int? SealedWorkdays,
+    int? CountedWorkdays,
+    int? PlanDone,
+    int? Planned,
     IReadOnlyList<ProofPreviewItemDto> Preview);
 
-/// <summary>One entry as the manager would see it, under its export policy.</summary>
+/// <summary>
+/// One item as the file lists it to a manager. The words arrive as the ledger spells them on the wire - a kind is
+/// "pr.merged", a family "ai", an origin "self" - because those are the file's own values; <c>EntryWords</c> turns them
+/// into what a person reads.
+/// </summary>
 public sealed record ProofPreviewItemDto(
     string EntryId,
     string Shown,
-    ExportPolicy Policy,
-    Origin Origin,
-    DateOnly Day);
+    string? Title,
+    string? Ticket,
+    string? Time,
+    string Kind,
+    string Family,
+    string Origin,
+    DateOnly Day)
+{
+    /// <summary>True when the file keeps the title back: notes and digest entries.</summary>
+    public bool Redacted => Title is null;
+}
 
 /// <summary>A witness code the person copied, and where it went.</summary>
 public sealed record WitnessDto(string Code, DateOnly Day, DateTimeOffset At, string? PostedTo = null);
