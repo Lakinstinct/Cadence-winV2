@@ -21,6 +21,14 @@ describes the tree on 19 December, before any code existed, and it is no longer 
   [`50668698499`](https://github.com/Lakinstinct/Cadence-winV2/actions/runs/50668698499) at `62ce1b6`: every .NET project
   built, the Swift suite ran on Windows, and the capture harness rendered every sheet including all nine charts. Proof,
   Recap, Panel, Tempo and the sheets are still to come.
+- The whole tree is green end to end. Run
+  [`50703509965`](https://github.com/Lakinstinct/Cadence-winV2/actions/runs/50703509965) at `3de886e`: all eight jobs -
+  both toolchains, the Swift core's whole suite on Linux, the whole solution built and tested as one tree, the Swift core
+  on Windows, the budget job, the native shell and the installer. It is the first run where the capture harness opened
+  with the control resources merged, so all thirty-seven sheets drew, including the Log's five and both TextBox sheets.
+  Two timing failures were fixed to get here, and `BUDGET-SUITES.md` records why they took different fixes: one was a
+  poll standing in for a publication that had already happened, the other a genuine wait whose budget was too small for a
+  shared runner.
 - The budget suites report and do not gate. Run 50676887275 failed on `withKnownIssue` in `BudgetTests.swift` because the
   code came out *faster* than the known issue and the issue did not reproduce; run 50672329005 passed the same tree. They
   now run in their own `core-budget` job with `continue-on-error`, both blocking core jobs skip them with
