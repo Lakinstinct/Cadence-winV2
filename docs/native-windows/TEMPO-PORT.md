@@ -75,6 +75,21 @@ reference has sixty-five. That unclipped line was the largest single difference 
 differing pixels included flat colour rather than only edges. The dotted surface is also dashed three on, four off with
 round caps, which the rasteriser now draws.
 
+## Questions raised and settled, so they are not raised twice
+
+**The ground shadow looked missing.** It is not. The Mac draws it inside the figure, first, before anything else and
+outside every move: `TempoRenderer.draw` opens with `ink.ellipse(lie ? 46 : 50, 104, lie ? 36 : 28, 3.5, T.shadow)` and
+`shadow` is black at 0.14. This side opens with the same call and the same token. It was reported as a defect from a
+side-by-side whose crops were not matched - ours stopped at the first blank row under the figure and cut the shadow off,
+the Mac's was cropped from the whole frame - and it was disproved by measuring the sheet: 41,747 pixels at exactly the
+colour 14% black makes over a tile, in every row band. Recorded here so nobody chases it again.
+
+**The mouth looked a different shape.** It is not. All six mouth cases were compared character by character with the
+Mac's `face`: the path strings are identical, including the smooth quadratic that closes the grin and the tongue. Rendered
+at the same scale on both sides, the two mouths differ by about one pixel at 1x - ours is a row taller where the grin's
+bottom tapers and the tongue sits about half a unit lower - which is the coverage rule, not a different drawing. What made
+the face read differently was the bar joining the two happy-eye arcs, which the subpath fix removed.
+
 ## The five poses that cannot be compared, and why it is five
 
 The Mac draws letters in five poses, and a letter needs the font the Mac rendered with, which this side does not have
