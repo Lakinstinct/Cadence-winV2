@@ -118,6 +118,12 @@ the mean channel is 25.7 against 16.7, with 99.9 per cent of what differs on an 
 shift. In other words the difference between the two renderers is now the same size as the difference the Mac shows
 against its own image resampled.
 
+The median sitting exactly on the floor and the mean sitting above it are both true and they mean different things, so
+neither is quoted alone. The median says half the comparisons differ on no more pixels than the Mac's own resampling
+does - most poses are at the floor. The mean, 1.37 against 1.31, is pulled up by the few that are not: calendar,
+blanket, friend and scroll. Reading 1.31 on its own would say the whole set matches, which it does not; reading the mean
+on its own would say none of them do, which is also wrong.
+
 One named residual is left, and it is small: a thin stroke's antialiased edge is a little lighter here than in the Mac's,
 because a stroke's dots are unioned per sub-row rather than as true area. On the calendar's tick marks the Mac has 92
 green pixels, this side has 82, and before the fringe union it had 125. Closing that last gap means computing the exact
