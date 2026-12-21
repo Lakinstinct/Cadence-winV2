@@ -16,6 +16,7 @@ public sealed class RecapSection : UserControl, ISection
 {
     private readonly ICadenceBridge _bridge;
     private readonly RecapView _view = new();
+    private readonly Grid _overlay = new() { Visibility = Visibility.Collapsed };
     private readonly TextBlock _notice;
     private DateOnly? _oneOnOne;
 
@@ -35,13 +36,40 @@ public sealed class RecapSection : UserControl, ISection
         root.Children.Add(_notice);
         Grid.SetRow(_view, 1);
         root.Children.Add(_view);
+        // The story pages over the hub rather than replacing it, so closing one lands back where it was opened, with the
+        // hub still holding the answer it already had - no second call to the core to come back to.
+        Grid.SetRow(_overlay, 0);
+        Grid.SetRowSpan(_overlay, 2);
+        root.Children.Add(_overlay);
         Content = root;
+
+        _view.RecapOpened += OpenStory;
 
         _view.OneOnOneChosen += async day =>
         {
             _oneOnOne = day;
             await LoadAsync();
         };
+    }
+
+    /// <summary>Opens a recap's story over the hub. A recap with no frames has nothing to page, so it opens nothing.</summary>
+    public void OpenStory(RecapDto recap)
+    {
+        ArgumentNullException.ThrowIfNull(recap);
+        if (recap.Frames.Count == 0) return;
+
+        var story = new StoryView(recap);
+        story.Closed += CloseStory;
+        _overlay.Children.Clear();
+        _overlay.Children.Add(story);
+        _overlay.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Closes the story and puts the hub back, as it was.</summary>
+    public void CloseStory()
+    {
+        _overlay.Children.Clear();
+        _overlay.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>The hub the core last answered, or null before the first answer.</summary>
