@@ -2,6 +2,7 @@ using Cadence.Contracts;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Tempo;
+using Cadence.DesignSystem.Type;
 using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;

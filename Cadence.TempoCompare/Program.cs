@@ -78,6 +78,33 @@ internal static class Program
             lines.Add($"diag   by ({group.Key.ShiftX},{group.Key.ShiftY}): {group.Count()} comparisons");
         }
 
+        var ourMean = allDiffering == 0 ? 0 : detailed.Sum(d => d.Detail.ChannelSum) / (double)allDiffering;
+        lines.Add($"diag this side: mean channel {ourMean:F1} over every pixel that differs");
+
+        // The Mac against itself, which is the floor any independent renderer is measured against.
+        var floors = new List<double>();
+        var floorChannels = new List<double>();
+        foreach (var pose in TempoPose.All)
+        {
+            foreach (var (theme, _) in TempoComparison.Backgrounds)
+            {
+                var one = Path.Combine(references, $"{Wire(pose.Name)}-{theme}@1x.png");
+                var two = Path.Combine(references, $"{Wire(pose.Name)}-{theme}@2x.png");
+                if (!File.Exists(one) || !File.Exists(two)) continue;
+                var (floorShare, floorChannel) = TempoComparison.SelfFloor(File.ReadAllBytes(one), File.ReadAllBytes(two));
+                floors.Add(floorShare);
+                floorChannels.Add(floorChannel);
+            }
+        }
+        if (floors.Count > 0)
+        {
+            floors.Sort();
+            lines.Add($"diag the Mac against itself, its own 2x image averaged down to 1x, same tolerance: median "
+                    + $"{floors[floors.Count / 2]:P2} of pixels differ, mean channel {floorChannels.Average():F1}. That is "
+                    + "the difference the same drawing shows when only the sampling has changed, so it is the floor an "
+                    + "independent renderer is measured against.");
+        }
+
         lines.Add("diag the seven that differ most, and where the difference sits:");
         foreach (var (result, detail) in detailed.OrderByDescending(d => d.Result.DifferingShare).Take(7))
         {
@@ -86,6 +113,16 @@ internal static class Program
                     + $"box {detail.Left},{detail.Top} to {detail.Right},{detail.Bottom} of {result.Width}x{result.Height}, "
                     + $"edge {onEdges:F0}%, mean channel {detail.MeanChannel:F1}, "
                     + $"best shift ({detail.ShiftX},{detail.ShiftY}) at {detail.ShareAtShift:P2}");
+        }
+
+        foreach (var (result, detail) in detailed.OrderByDescending(d => d.Result.DifferingShare).Take(2))
+        {
+            lines.Add($"diag the heaviest pixels in {result.Pose} {result.Theme}@{result.Scale}x:");
+            foreach (var pixel in detail.Worst)
+            {
+                lines.Add($"diag   at {pixel.X},{pixel.Y}: reference ({pixel.ReferenceR},{pixel.ReferenceG},{pixel.ReferenceB}), "
+                        + $"drawn ({pixel.DrawnR},{pixel.DrawnG},{pixel.DrawnB}), channel {pixel.Channel}");
+            }
         }
 
         lines.Add("");

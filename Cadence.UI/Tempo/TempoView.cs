@@ -2,6 +2,7 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using Cadence.Capture;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Tempo;
+using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;

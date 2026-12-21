@@ -43,7 +43,16 @@ public static class TempoComparison
     /// </summary>
     public sealed record Diagnosis(
         int Left, int Top, int Right, int Bottom, int Differing, int OnEdge,
-        int ShiftX, int ShiftY, double ShareAtShift, double MeanChannel);
+        int ShiftX, int ShiftY, double ShareAtShift, double MeanChannel, long ChannelSum,
+        IReadOnlyList<WorstPixel> Worst);
+
+    /// <summary>
+    /// One pixel, worst first: where it is, what the reference has there and what this side drew. A handful of these
+    /// says more about a difference than any summary - ground where the reference has ink is a boundary in the wrong
+    /// place, a paler version of the same colour is a coverage difference, and a different colour altogether is a
+    /// drawing that disagrees.
+    /// </summary>
+    public sealed record WorstPixel(int X, int Y, int ReferenceR, int ReferenceG, int ReferenceB, int DrawnR, int DrawnG, int DrawnB, int Channel);
 
     /// <summary>One pose's result against one reference.</summary>
     public sealed record Result(
@@ -96,6 +105,7 @@ public static class TempoComparison
         var worst = 0;
         var onEdge = 0;
         var channelSum = 0L;
+        var heaviest = new List<WorstPixel>();
         for (var y = 0; y < height; y++)
         {
             for (var x = 0; x < width; x++)
@@ -106,6 +116,7 @@ public static class TempoComparison
                 channelSum += channel;
                 worst = Math.Max(worst, channel);
                 if (OnAnEdge(reference, x, y)) onEdge++;
+                if (heaviest.Count < 10 || channel > heaviest[^1].Channel) Keep(heaviest, Worst(drawn, width, x, y, reference, channel));
             }
         }
 
@@ -113,7 +124,7 @@ public static class TempoComparison
         var share = total == 0 ? 1 : differing / (double)total;
         var detail = total == 0
             ? null
-            : Diagnose(drawn, width, height, reference, differing, onEdge, share, channelSum);
+            : Diagnose(drawn, width, height, reference, differing, onEdge, share, channelSum, heaviest);
         return new Result(pose.ToString(), theme, scale, true, null, share, worst, width, height, detail);
     }
 
@@ -123,7 +134,7 @@ public static class TempoComparison
     /// </summary>
     private static Diagnosis Diagnose(
         byte[] drawn, int width, int height, PngReader.Image reference,
-        int differing, int onEdge, double share, long channelSum)
+        int differing, int onEdge, double share, long channelSum, IReadOnlyList<WorstPixel> heaviest)
     {
         var (left, top, right, bottom) = (int.MaxValue, int.MaxValue, -1, -1);
         for (var y = 0; y < height; y++)
@@ -163,7 +174,70 @@ public static class TempoComparison
         var mean = differing == 0 ? 0 : channelSum / (double)differing;
         return new Diagnosis(
             left == int.MaxValue ? 0 : left, top == int.MaxValue ? 0 : top, Math.Max(0, right), Math.Max(0, bottom),
-            differing, onEdge, bestX, bestY, bestShare, mean);
+            differing, onEdge, bestX, bestY, bestShare, mean, channelSum, heaviest);
+    }
+
+    /// <summary>One pixel's worth of detail.</summary>
+    private static WorstPixel Worst(byte[] drawn, int width, int x, int y, PngReader.Image reference, int channel)
+    {
+        var (r, g, b, _) = reference.At(x, y);
+        var at = ((y * width) + x) * 4;
+        return new WorstPixel(x, y, r, g, b, drawn[at + 2], drawn[at + 1], drawn[at], channel);
+    }
+
+    /// <summary>Keeps the ten heaviest pixels.</summary>
+    private static void Keep(List<WorstPixel> heaviest, WorstPixel candidate)
+    {
+        heaviest.Add(candidate);
+        heaviest.Sort((left, right) => right.Channel.CompareTo(left.Channel));
+        if (heaviest.Count > 10) heaviest.RemoveAt(10);
+    }
+
+    /// <summary>
+    /// The Mac's reference against itself: its own 2x image averaged down to 1x, measured against its own 1x image with
+    /// the same tolerance. This is the floor any independent renderer is measured against, because it is the difference
+    /// the same drawing shows when nothing but the sampling has changed.
+    /// </summary>
+    public static (double Share, double MeanChannel) SelfFloor(byte[] oneX, byte[] twoX)
+    {
+        var fine = PngReader.Read(twoX);
+        var coarse = PngReader.Read(oneX);
+        var (width, height) = (coarse.Width, coarse.Height);
+        var differing = 0;
+        var channelSum = 0L;
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var (r, g, b, _) = coarse.At(x, y);
+                var (sr, sg, sb) = Average(fine, x, y);
+                var channel = Math.Max(Math.Abs(sr - r), Math.Max(Math.Abs(sg - g), Math.Abs(sb - b)));
+                if (channel <= AllowedChannelDifference) continue;
+                differing++;
+                channelSum += channel;
+            }
+        }
+        var total = width * height;
+        return (total == 0 ? 0 : differing / (double)total, differing == 0 ? 0 : channelSum / (double)differing);
+    }
+
+    /// <summary>The 2x2 block at a 1x pixel, averaged, which is what the same drawing looks like at half the resolution.</summary>
+    private static (int R, int G, int B) Average(PngReader.Image fine, int x, int y)
+    {
+        var (r, g, b) = (0, 0, 0);
+        for (var dy = 0; dy < 2; dy++)
+        {
+            for (var dx = 0; dx < 2; dx++)
+            {
+                var fx = Math.Min(fine.Width - 1, (2 * x) + dx);
+                var fy = Math.Min(fine.Height - 1, (2 * y) + dy);
+                var (fr, fg, fb, _) = fine.At(fx, fy);
+                r += fr;
+                g += fg;
+                b += fb;
+            }
+        }
+        return ((r + 2) / 4, (g + 2) / 4, (b + 2) / 4);
     }
 
     /// <summary>The largest channel difference between this side's pixel and the reference's, both in the same place.</summary>
