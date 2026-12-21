@@ -11,6 +11,7 @@ Each check exists because it cost a CI cycle once:
    inside `record X(Family? Family)` reads the parameter, not the enum. Qualify the type.
 4. A static method named after a type it switches over shadows that type inside its own body, so `Family.Ai` in a method
    called `Family` is CS0119 "is a method, which is not valid in the given context". Name the method `FamilyName`.
+5. A type used without its namespace is CS0103: `Color.FromArgb` needs `using Windows.UI;`, which is not implicit.
 
 Exit code 1 with the file, line and what to do. Run it from the repository root before cutting a bundle.
 """
@@ -144,6 +145,21 @@ def check_method_shadows_its_type(path, lines):
     return problems
 
 
+def check_missing_namespace_for_type(path, lines):
+    """5. A type that lives in a namespace the file does not import reads as CS0103. `Color` is in `Windows.UI`, which is
+    not implicit; run 50714024475 failed the whole solution on exactly that line."""
+    needs = {"Color": "Windows.UI", "SolidColorBrush": "Microsoft.UI.Xaml.Media", "Ellipse": "Microsoft.UI.Xaml.Shapes"}
+    text = "\n".join(lines)
+    problems = []
+    for type_name, namespace in needs.items():
+        # Not preceded by a dot or a word character: `Windows.UI.Color.FromArgb` is already qualified.
+        used = re.search(rf"(?<![.\w])(?:new {type_name}\s*\(|{type_name}\.From)", text)
+        if used and f"using {namespace};" not in text:
+            problems.append((path, text[:used.start()].count("\n") + 1,
+                             f"`{type_name}` needs `using {namespace};`, which this file does not have"))
+    return problems
+
+
 def main():
     problems = []
     for path in cs_files():
@@ -153,6 +169,7 @@ def main():
         problems += check_lambda_discard(path, lines)
         problems += check_primary_constructor_shadowing(path, lines)
         problems += check_method_shadows_its_type(path, lines)
+        problems += check_missing_namespace_for_type(path, lines)
     for path, line, message in problems:
         print(f"{path}:{line}: {message}")
     if problems:

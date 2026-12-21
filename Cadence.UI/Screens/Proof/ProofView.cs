@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Windows.UI;
 
 namespace Cadence.UI.Screens.Proof;
 
@@ -46,6 +47,10 @@ public sealed class ProofView : UserControl
     private readonly TextBlock _sealedFigure;
     private readonly TextBlock _planFigure;
     private readonly CadenceButton _export;
+    private CadenceSurface _coverageCard = null!;
+    private CadenceSurface _managerCard = null!;
+    private CadenceSurface _codesCard = null!;
+    private CadenceSurface _leavesCard = null!;
     private bool _twoColumns = true;
 
     public ProofView()
@@ -89,10 +94,16 @@ public sealed class ProofView : UserControl
         _cards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _cards.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _cards.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        AddCard(Card("Coverage", _coverageBody), 0, 0);
-        AddCard(Card("What your manager sees", _managerBody), 0, 1);
-        AddCard(Card("Codes you copied", _codesBody), 1, 0);
-        AddCard(Card("What leaves this Mac", _leavesBody), 1, 1);
+        // Built once and re-gridded on a width change: a card's body can have only one parent, so rebuilding the cards
+        // would re-parent the same panels and throw.
+        _coverageCard = Card("Coverage", _coverageBody);
+        _managerCard = Card("What your manager sees", _managerBody);
+        _codesCard = Card("Codes you copied", _codesBody);
+        _leavesCard = Card("What leaves this Mac", _leavesBody);
+        AddCard(_coverageCard, 0, 0);
+        AddCard(_managerCard, 0, 1);
+        AddCard(_codesCard, 1, 0);
+        AddCard(_leavesCard, 1, 1);
 
         var column = new StackPanel { Spacing = CadenceSpace.S16 };
         column.Children.Add(headTop);
@@ -387,19 +398,10 @@ public sealed class ProofView : UserControl
         if (two == _twoColumns && _cards.Children.Count == 4) return;
         _twoColumns = two;
         _cards.Children.Clear();
-        if (two)
+        var cards = new[] { _coverageCard, _managerCard, _codesCard, _leavesCard };
+        for (var i = 0; i < cards.Length; i++)
         {
-            AddCard(Card("Coverage", _coverageBody), 0, 0);
-            AddCard(Card("What your manager sees", _managerBody), 0, 1);
-            AddCard(Card("Codes you copied", _codesBody), 1, 0);
-            AddCard(Card("What leaves this Mac", _leavesBody), 1, 1);
-            return;
-        }
-        for (var i = 0; i < 4; i++)
-        {
-            var body = i switch { 0 => _coverageBody, 1 => _managerBody, 2 => _codesBody, _ => _leavesBody };
-            var label = i switch { 0 => "Coverage", 1 => "What your manager sees", 2 => "Codes you copied", _ => "What leaves this Mac" };
-            AddCard(Card(label, body), i, 0);
+            AddCard(cards[i], two ? i / 2 : i, two ? i % 2 : 0);
         }
     }
 

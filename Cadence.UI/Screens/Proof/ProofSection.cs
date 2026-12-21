@@ -91,7 +91,7 @@ public sealed class ProofSection : UserControl, ISection
             _view.ShowOutcome("Exported and checked.", exported.Summary, true, null, false);
             return;
         }
-        _view.ShowOutcome("Nothing you can share was written.", result.Error?.Message ?? "The core did not answer.", false, true, true);
+        _view.ShowOutcome("Nothing you can share was written.", result.Error?.Message ?? "The core did not answer.", false, null, true);
     }
 
     /// <summary>Checks a proof file the person picks, without touching the ledger.</summary>
@@ -111,7 +111,7 @@ public sealed class ProofSection : UserControl, ISection
             _view.ShowOutcome(head, body, checkedFile.Pass, null, false);
             return;
         }
-        _view.ShowOutcome("This file did not pass its check.", result.Error?.Message ?? "The core did not answer.", false, false, false);
+        _view.ShowOutcome("This file did not pass its check.", result.Error?.Message ?? "The core did not answer.", false, null, false);
     }
 
     /// <summary>
