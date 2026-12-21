@@ -201,12 +201,24 @@ public sealed class LogView : UserControl
 
         // The title, and beside it the Mac's after-wrap-up mark: an entry logged after its day was wrapped is a fact about
         // the entry, so it is printed rather than implied.
-        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S6, VerticalAlignment = VerticalAlignment.Center };
+        // A Grid, not a horizontal StackPanel: a StackPanel measures its children with infinite width, so the title never
+        // had a width to trim against and simply overflowed into the clip at 340 - cut mid-word with no ellipsis. With the
+        // title in a star column and the badge in its own auto column, the trimming has something to trim to.
+        var line = new Grid { ColumnSpacing = CadenceSpace.S6, VerticalAlignment = VerticalAlignment.Center };
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var title = Text(CadenceType.Body, entry.Title, CadenceColor.Ink);
         title.VerticalAlignment = VerticalAlignment.Center;
+        title.TextWrapping = TextWrapping.NoWrap;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
+        Grid.SetColumn(title, 0);
         line.Children.Add(title);
-        if (entry.AfterSeal) line.Children.Add(AfterWrapUp());
+        if (entry.AfterSeal)
+        {
+            var badge = AfterWrapUp();
+            Grid.SetColumn(badge, 1);
+            line.Children.Add(badge);
+        }
         Grid.SetColumn(line, 1);
         row.Children.Add(line);
 
