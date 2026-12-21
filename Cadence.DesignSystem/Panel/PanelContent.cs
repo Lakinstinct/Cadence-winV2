@@ -269,7 +269,11 @@ public sealed class PanelContent
                 return "Nothing expected today.";
             case DayState.Sealed:
             case DayState.EditedAfterWrapUp:
-                return $"Sealed at {input.SealedAt ?? "-"}, {items} logged.";
+                // A sealed day with no time to show says so as a sentence. The Mac prints a dash here, and a dash where a
+                // time belongs reads as a fault on a shipped surface rather than as a fact about the day.
+                return input.SealedAt is { } sealedAt
+                    ? $"Sealed at {sealedAt}, {items} logged."
+                    : $"Sealed, {items} logged.";
             default:
                 if (input.StartedAt is { } start) return $"{items} logged since {start}.";
                 return DateLine(input.Date, culture);

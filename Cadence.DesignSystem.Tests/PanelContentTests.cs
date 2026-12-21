@@ -225,6 +225,22 @@ public sealed class PanelContentTests
     }
 
     [Fact]
+    public void ASealedDayWithNoTimeSaysSoWithoutAHoleInTheSentence()
+    {
+        // The Mac prints "Sealed at -, 0 items logged." here. A dash where a time belongs reads as a fault, so the line
+        // drops the clause instead and stays a sentence.
+        var input = Input(DayState.Sealed, planned: 2);
+        var content = new PanelContent(input, Uk);
+
+        Assert.Equal("Sealed, 0 items logged.", content.Line);
+        Assert.DoesNotContain("-", content.Line);
+
+        // With a time, the line is the one the design asks for.
+        input.SealedAt = "18:20";
+        Assert.Equal("Sealed at 18:20, 0 items logged.", new PanelContent(input, Uk).Line);
+    }
+
+    [Fact]
     public void TheNoteAndItsButton()
     {
         // A write that failed is said in the panel's own words, with the sentence's first letter lowered.

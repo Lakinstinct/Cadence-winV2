@@ -837,7 +837,14 @@ internal static class Sheets
     /// <summary>The sealing moment's end state, which needs no animation to be photographed.</summary>
     private static FrameworkElement Sealing() => new Cadence.UI.Screens.Sheets.SealingView(tempo: null, settled: true);
 
-    /// <summary>The recap story's first frame, which is what a person reads before paging.</summary>
+    /// <summary>
+    /// The recap story's first frame, which is what a person reads before paging.
+    /// <para>
+    /// The week number is derived, not chosen: 26 October 2026 is the Monday of ISO week 44, so "Week 44, 26 to 30 Oct" is
+    /// the same week said twice rather than a number that might be wrong. The span is the Mac's own format - no year,
+    /// because the hub's cards have none either.
+    /// </para>
+    /// </summary>
     private static FrameworkElement RecapStory()
     {
         var recap = new RecapDto(
