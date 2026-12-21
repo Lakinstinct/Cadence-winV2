@@ -12,6 +12,9 @@ Each check exists because it cost a CI cycle once:
 4. A static method named after a type it switches over shadows that type inside its own body, so `Family.Ai` in a method
    called `Family` is CS0119 "is a method, which is not valid in the given context". Name the method `FamilyName`.
 5. A type used without its namespace is CS0103: `Color.FromArgb` needs `using Windows.UI;`, which is not implicit.
+   Known limit: this check names three types rather than every type, so it catches the one that bit rather than the whole
+   class. A general version needs the referenced assemblies and comment stripping; until then it is a tripwire, not a
+   compiler.
 
 Exit code 1 with the file, line and what to do. Run it from the repository root before cutting a bundle.
 """

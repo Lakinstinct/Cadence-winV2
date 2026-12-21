@@ -576,7 +576,28 @@ public enum Contract {
         return [
             "kind": .string(kind),
             "range": range(kind: kind, from: recap.from, to: recap.to, label: recap.name),
+            "name": .string(recap.name),
+            "title": .string(recap.title),
+            "span": .string(recap.span),
+            "plan_percent": recap.planPercent.map { .int(Int64($0)) } ?? .null,
+            "plan_line": recap.planLine.map { .string($0) } ?? .null,
+            "note": recap.note.map { .string($0) } ?? .null,
             "frames": .array(frames),
+        ]
+    }
+
+    /// The recap hub: the four cards, the date the 1:1 card counts from, the earlier recaps, and the line under them.
+    /// One answer rather than five calls, because every card is built from the same read of the ledger.
+    public static func recapHub(_ hub: RecapHub) -> JSONValue {
+        [
+            "today": .string(hub.today.description),
+            "weekly": recap(hub.weekly, kind: "week"),
+            "monthly": recap(hub.monthly, kind: "month"),
+            "cycle": hub.cycle.map { recap($0, kind: "cycle") } ?? .null,
+            "one_on_one": recap(hub.oneOnOne, kind: "one_on_one"),
+            "one_on_one_date": .string(hub.oneOnOneDate.description),
+            "earlier": .array(hub.earlier.map { recapRef($0) }),
+            "note": .string(hub.note),
         ]
     }
 

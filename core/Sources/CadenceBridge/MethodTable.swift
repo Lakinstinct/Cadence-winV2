@@ -552,6 +552,11 @@ public struct CoreMethods: BridgeMethods {
                 }
                 return .result(Contract.recap(recap, kind: range.kind))
 
+            case "recap.hub":
+                let journal = try open()
+                let oneOnOne = try date(params, "one_on_one")
+                return .result(Contract.recapHub(try RecapBuilder.hub(journal, today: journal.today(), oneOnOne: oneOnOne)))
+
             case "recap.list":
                 let journal = try open()
                 let hub = try RecapBuilder.hub(journal, today: journal.today(), oneOnOne: nil)

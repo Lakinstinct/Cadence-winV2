@@ -153,8 +153,7 @@ public sealed class ProofView : UserControl
             : "Sealed workdays: -. Done is self-marked.";
 
         // What is included: Core's rules for the file, in the prototype's order. A statement, not a switch.
-        Fill(_coverageBody, [
-            ("This file covers", null),
+        Fill(_inclusion, [
             ("Task and entry titles, ticket keys and links", Count(coverage.WithTitles, "item")),
             ("Notes and digest entries, title kept back", Count(coverage.AsDigests, "item")),
             ("Entries you excluded, hashes only", Count(coverage.AsHashes, "item")),
@@ -204,7 +203,9 @@ public sealed class ProofView : UserControl
         var tone = passed ? CadenceColor.Good : CadenceColor.Warn;
         var stack = new StackPanel { Spacing = CadenceSpace.S4 };
         stack.Children.Add(Block(CadenceType.ProofControl, head, tone));
-        stack.Children.Add(Block(CadenceType.ProofControl, body, tone));
+        var detail = Block(CadenceType.ProofControl, body, tone);
+        detail.TextWrapping = TextWrapping.Wrap;
+        stack.Children.Add(detail);
         if (passed && digest is { Length: >= 16 })
         {
             stack.Children.Add(Block(CadenceType.Figure, $"SHA-256 {digest[..8]} {digest[8..16]}", tone));
@@ -386,6 +387,8 @@ public sealed class ProofView : UserControl
 
     private void AddCard(CadenceSurface card, int row, int column)
     {
+        card.HorizontalAlignment = HorizontalAlignment.Stretch;
+        card.VerticalAlignment = VerticalAlignment.Stretch;
         Grid.SetRow(card, row);
         Grid.SetColumn(card, column);
         _cards.Children.Add(card);
