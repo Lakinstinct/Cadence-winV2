@@ -22,7 +22,7 @@ and this is the record of what is wrong with them.
 | `30e4a92` | Name the word helpers so they stop shadowing the enums, and teach the pre-bundle check that trap | `TRC-CAD0032O` | `TRC-CAD0032Z` |
 
 From 0033 on, every letter is computed with the script before the commit is made. The next free code is
-`TRC-CAD0034` plus the letter the script gives it.
+`TRC-CAD0043` plus the letter the script gives it. `TRC-CAD0041Y` is spent without being in history; see below.
 
 ## Every code in the lane
 
@@ -61,3 +61,31 @@ From 0033 on, every letter is computed with the script before the commit is made
 | `30e4a92` | `TRC-CAD0032O` | no, CAD0032Z | Name the word helpers so they stop shadowing the enums, and teach the  |
 | `ae2dba1` | `TRC-CAD0033G` | yes | Make the proof coverage answer carry the files own numbers |
 | `5cc1795` | `TRC-CAD0034N` | yes | File the trace codes that do not compute, and compute the letter by sc |
+| `65114d0` | `TRC-CAD0035U` | yes | Build Proof: the four cards, the presets, the export and the check |
+| `5f722db` | `TRC-CAD0036B` | yes | Give the Log title a width to trim against, so a narrow row ends in a |
+| `cb55369` | `TRC-CAD0037I` | yes | Compile the Proof cards: name the colour namespace, pass a digest wher |
+| `817a4ac` | `TRC-CAD0038P` | yes | Import the namespace AsTask comes from, before a run has to say so |
+| `d037b3b` | `TRC-CAD0039W` | yes | Record the run that put Proof on a green head |
+| `55f4d66` | `TRC-CAD0040R` | yes | Fix what the two Proof sheets showed: the coverage figure back, and a b |
+| `ac90783` | `TRC-CAD0042F` | yes | Build the Recap hub: four cards on their colour worlds, the earlier lis |
+
+## `TRC-CAD0041Y`: issued and not in history
+
+`TRC-CAD0041Y` was written for the recap bridge, in a commit `a12d7dd` cut on `d037b3b` and split out of `55f4d66`
+after `55f4d66` had already been pushed. `a12d7dd` exists only as a bundle in a working clone. It is not in this
+branch's history and cannot be: `55f4d66` is not its ancestor, and a pushed commit is not rewritten to make room for a
+split that arrived late.
+
+The code is spent and must not be reused for something else. The work it named is on the branch - `Contract.swift` and
+`MethodTable.swift` inside `55f4d66` - so only the code is missing from history, not the change.
+
+## One commit that carries two changes, and why
+
+`55f4d66` is stamped `TRC-CAD0040R` for the Proof sheet fixes, and its message describes only those. Its diff also
+carries the recap bridge: `Contract.swift` +21 and `MethodTable.swift` +5, the `recap.hub` method and the six fields
+`recap` had been dropping. Both changes were swept into one commit with `git add -A`, then split and sent as `dc0959f`
+and `a12d7dd`; by then `55f4d66` was pushed and the split was not a fast-forward, so it could not be applied.
+
+The tree at `55f4d66` is byte-identical to the tree at `a12d7dd` - `git diff --stat 55f4d66 a12d7dd` prints nothing - so
+nothing was lost but the message. This section is the record of it, because history is not rewritten to correct a message
+either.
