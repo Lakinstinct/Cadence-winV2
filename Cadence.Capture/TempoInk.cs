@@ -92,14 +92,24 @@ public sealed class TempoInk
         (_a * first._e) + (_c * first._f) + _e,
         (_b * first._e) + (_d * first._f) + _f);
 
-    /// <summary>Fills SVG path data in one colour.</summary>
-    public void Fill(string path, Rgba colour) => _canvas.FillPoints(Transform(TempoPath.Parse(path)), colour);
+    /// <summary>Fills SVG path data in one colour, one subpath at a time.</summary>
+    public void Fill(string path, Rgba colour)
+    {
+        foreach (var subpath in TransformPaths(TempoPath.Parse(path)))
+        {
+            _canvas.FillPoints(subpath, colour);
+        }
+    }
 
     /// <summary>Fills SVG path data clipped to a convex polygon, as the water is clipped to the inside of the glass.</summary>
     public void FillClipped(string path, IReadOnlyList<(double X, double Y)> clip, Rgba colour)
     {
         ArgumentNullException.ThrowIfNull(clip);
-        _canvas.FillConvexClipped(Transform(TempoPath.Parse(path)), [.. clip.Select(p => Map(p.X, p.Y))], colour);
+        var mapped = clip.Select(p => Map(p.X, p.Y)).ToList();
+        foreach (var subpath in TransformPaths(TempoPath.Parse(path)))
+        {
+            _canvas.FillConvexClipped(subpath, mapped, colour);
+        }
     }
 
     /// <summary>
@@ -111,11 +121,16 @@ public sealed class TempoInk
         string path, Rgba colour, double width, bool round = false, bool join = false,
         IReadOnlyList<(double X, double Y)>? clip = null, double dashOn = 0, double dashOff = 0)
     {
-        var points = Transform(TempoPath.Parse(path));
         // The clip arrives in drawing units, the way the path does, so it goes through the same transform: a clip that
         // stayed in drawing units against dots in canvas pixels would clip in the wrong space entirely.
         var mapped = clip is null ? null : clip.Select(p => Map(p.X, p.Y)).ToList();
-        StrokePoints(points, colour, width, mapped, dashOn, dashOff);
+        // One stroke per subpath. A path with two "M" commands is two marks - two closed eyes, two stripes on a hat, two
+        // lines of stitching - and stroking them as one run joins the end of the first to the start of the second, which
+        // draws a mark the Mac never draws.
+        foreach (var subpath in TransformPaths(TempoPath.Parse(path)))
+        {
+            StrokePoints(subpath, colour, width, mapped, dashOn, dashOff);
+        }
     }
 
     /// <summary>Strokes a run of points already in canvas pixels.</summary>
@@ -241,6 +256,70 @@ public sealed class TempoInk
             return;
         }
         _canvas.FillConvexClipped(points, clip, colour);
+    }
+
+    /// <summary>
+    /// The path as one polyline per subpath, in canvas pixels: every "M" starts a new one. Filling and stroking need this
+    /// because a subpath is a separate mark, and joining them draws lines between marks that were never there.
+    /// </summary>
+    private List<List<(double X, double Y)>> TransformPaths(IReadOnlyList<TempoSegment> segments)
+    {
+        var paths = new List<List<(double X, double Y)>>();
+        List<(double X, double Y)>? points = null;
+        var (currentX, currentY) = (0.0, 0.0);
+        var (startX, startY) = (0.0, 0.0);
+
+        void Add(double x, double y) => points?.Add(Map(x, y));
+
+        foreach (var segment in segments)
+        {
+            switch (segment)
+            {
+                case TempoSegment.Move m:
+                    if (points is { Count: > 0 }) paths.Add(points);
+                    points = [];
+                    (currentX, currentY) = (m.X, m.Y);
+                    (startX, startY) = (m.X, m.Y);
+                    Add(m.X, m.Y);
+                    break;
+                case TempoSegment.Line l:
+                    (currentX, currentY) = (l.X, l.Y);
+                    Add(l.X, l.Y);
+                    break;
+                case TempoSegment.Cubic c:
+                {
+                    const int steps = 16;
+                    for (var i = 1; i <= steps; i++)
+                    {
+                        var t = i / (double)steps;
+                        var u = 1 - t;
+                        Add((u * u * u * currentX) + (3 * u * u * t * c.X1) + (3 * u * t * t * c.X2) + (t * t * t * c.X),
+                            (u * u * u * currentY) + (3 * u * u * t * c.Y1) + (3 * u * t * t * c.Y2) + (t * t * t * c.Y));
+                    }
+                    (currentX, currentY) = (c.X, c.Y);
+                    break;
+                }
+                case TempoSegment.Quad q:
+                {
+                    const int steps = 12;
+                    for (var i = 1; i <= steps; i++)
+                    {
+                        var t = i / (double)steps;
+                        var u = 1 - t;
+                        Add((u * u * currentX) + (2 * u * t * q.X1) + (t * t * q.X),
+                            (u * u * currentY) + (2 * u * t * q.Y1) + (t * t * q.Y));
+                    }
+                    (currentX, currentY) = (q.X, q.Y);
+                    break;
+                }
+                case TempoSegment.Close:
+                    Add(startX, startY);
+                    (currentX, currentY) = (startX, startY);
+                    break;
+            }
+        }
+        if (points is { Count: > 0 }) paths.Add(points);
+        return paths;
     }
 
     private List<(double X, double Y)> Transform(IReadOnlyList<TempoSegment> segments)

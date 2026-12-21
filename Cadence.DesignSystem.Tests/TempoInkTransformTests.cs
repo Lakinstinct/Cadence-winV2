@@ -94,3 +94,45 @@ public class TempoInkTransformTests
         Assert.Equal(24 + (124 * 0.96), ink.Map(0, 112).Y, 6);
     }
 }
+
+/// <summary>
+/// Pins that a path with two subpaths is drawn as two marks. It was not: stroking joined the end of the first subpath to
+/// the start of the second, which drew a line between the two closed eyes of a sleeping pose, a diagonal stripe across a
+/// party hat and a diagonal stitch across a blanket - marks the Mac never draws.
+/// </summary>
+public class TempoInkSubpathTests
+{
+    private static (int R, int G, int B, int A) At(PathCanvas canvas, int x, int y)
+    {
+        var pixels = canvas.ToBgra();
+        var at = ((y * 144) + x) * 4;
+        return (pixels[at + 2], pixels[at + 1], pixels[at], pixels[at + 3]);
+    }
+
+    [Fact]
+    public void A_stroke_with_two_subpaths_leaves_the_gap_between_them_empty()
+    {
+        var canvas = new PathCanvas(144, 168, Rgba.FromHex("#FFFFFF"));
+        var ink = new TempoInk(canvas);
+        // Two horizontal dashes ten units apart, at the same height.
+        ink.Stroke("M10 50h10M40 50h10", Rgba.FromHex("#000000"), 3, round: true);
+
+        // Unit 10 to 20 is canvas x 33.6 to 43.2, unit 40 to 50 is 62.4 to 72, and unit 50 is canvas y 83.5.
+        Assert.Equal(0, At(canvas, 38, 84).R);
+        Assert.Equal(0, At(canvas, 67, 84).R);
+        // Between them: nothing, which is what a gap looks like.
+        Assert.Equal(255, At(canvas, 52, 84).R);
+    }
+
+    [Fact]
+    public void A_fill_with_two_subpaths_fills_two_shapes()
+    {
+        var canvas = new PathCanvas(144, 168, Rgba.FromHex("#FFFFFF"));
+        var ink = new TempoInk(canvas);
+        ink.Fill("M10 40h10v10h-10zM40 40h10v10h-10z", Rgba.FromHex("#000000"));
+
+        Assert.Equal(0, At(canvas, 38, 78).R);
+        Assert.Equal(0, At(canvas, 67, 78).R);
+        Assert.Equal(255, At(canvas, 52, 78).R);
+    }
+}
