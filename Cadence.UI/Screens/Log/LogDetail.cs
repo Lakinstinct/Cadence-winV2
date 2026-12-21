@@ -62,7 +62,7 @@ public sealed class LogDetail : UserControl
         Row("Origin", EntryWords.Origin(entry.Origin));
         if (entry.Ticket is { } ticket) Row("Ticket", ticket.SelfInitiated ? $"{ticket.Key} (self-started)" : ticket.Key);
         if (!string.IsNullOrEmpty(entry.Note)) Row("Note", entry.Note!);
-        Row("Status", entry.Status.ToString());
+        Row("Status", EntryWords.Status(entry.Status));
         if (entry.Links.Count > 0)
         {
             Row("Links", string.Join(", ", entry.Links.Select(l => string.IsNullOrEmpty(l.Title) ? l.Url : l.Title!)));
