@@ -52,17 +52,17 @@ public sealed class LogDetail : UserControl
 
         _title.Text = entry.Title;
         // The words, not the enum's names: "PR merged", "AI", not "PrMerged", "Ai".
-        var family = EntryWords.Family(entry.Family);
-        var kind = EntryWords.Kind(entry.Kind);
+        var family = EntryWords.FamilyName(entry.Family);
+        var kind = EntryWords.KindName(entry.Kind);
         _where.Text = entry.OccurredAt is { } at
             ? $"{entry.Day:ddd d MMM yyyy} at {at:HH:mm} · {family} · {kind}"
             : $"{entry.Day:ddd d MMM yyyy} · {family} · {kind}";
 
         _rows.Children.Clear();
-        Row("Origin", EntryWords.Origin(entry.Origin));
+        Row("Origin", EntryWords.OriginName(entry.Origin));
         if (entry.Ticket is { } ticket) Row("Ticket", ticket.SelfInitiated ? $"{ticket.Key} (self-started)" : ticket.Key);
         if (!string.IsNullOrEmpty(entry.Note)) Row("Note", entry.Note!);
-        Row("Status", EntryWords.Status(entry.Status));
+        Row("Status", EntryWords.StatusName(entry.Status));
         if (entry.Links.Count > 0)
         {
             Row("Links", string.Join(", ", entry.Links.Select(l => string.IsNullOrEmpty(l.Title) ? l.Url : l.Title!)));

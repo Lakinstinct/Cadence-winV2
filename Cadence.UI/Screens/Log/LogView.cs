@@ -123,7 +123,7 @@ public sealed class LogView : UserControl
         var families = new CadenceWrapPanel { Spacing = CadenceSpace.S8 };
         foreach (var family in LogFilterState.Families)
         {
-            var chip = new CadenceFilterChip { Label = EntryWords.Family(family) };
+            var chip = new CadenceFilterChip { Label = EntryWords.FamilyName(family) };
             chip.Toggled += (_, on) =>
             {
                 if (_quiet) return;
@@ -137,7 +137,7 @@ public sealed class LogView : UserControl
         var origins = new CadenceWrapPanel { Spacing = CadenceSpace.S8 };
         foreach (var origin in LogFilterState.Origins)
         {
-            var chip = new CadenceFilterChip { Label = EntryWords.OriginChip(origin) };
+            var chip = new CadenceFilterChip { Label = EntryWords.OriginChipName(origin) };
             chip.Toggled += (_, on) =>
             {
                 if (_quiet) return;

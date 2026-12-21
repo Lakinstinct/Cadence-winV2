@@ -9,6 +9,8 @@ Each check exists because it cost a CI cycle once:
    parameter (CS0029). Name the parameter.
 3. A record's primary-constructor parameter shadows the type of the same name inside the record body, so `Family.Delivery`
    inside `record X(Family? Family)` reads the parameter, not the enum. Qualify the type.
+4. A static method named after a type it switches over shadows that type inside its own body, so `Family.Ai` in a method
+   called `Family` is CS0119 "is a method, which is not valid in the given context". Name the method `FamilyName`.
 
 Exit code 1 with the file, line and what to do. Run it from the repository root before cutting a bundle.
 """
@@ -113,6 +115,35 @@ def check_primary_constructor_shadowing(path, lines):
     return problems
 
 
+def check_method_shadows_its_type(path, lines):
+    """4. A method whose name is also the name of a type it uses shadows that type inside its own body, so every
+    `Family.Ai` in its switch is CS0119 "is a method, which is not valid in the given context". Cost run 50706308249."""
+    problems = []
+    signature = re.compile(r"^\s*(?:public|internal|private|protected)?\s*static\s+[\w<>?\[\], ]+?\s+(\w+)\s*\(")
+    for i, line in enumerate(lines):
+        match = signature.match(line)
+        if not match:
+            continue
+        name = match.group(1)
+        # The body runs to the next line that closes at the same indent as the signature.
+        depth = 0
+        started = False
+        for k in range(i, min(i + 40, len(lines))):
+            depth += lines[k].count("{") - lines[k].count("}")
+            if "{" in lines[k]:
+                started = True
+            if started and depth <= 0:
+                break
+            if k > i and re.search(rf"\b{name}\s*\.", lines[k]):
+                problems.append((
+                    path, k + 1,
+                    f"`{name}.` inside the method `{name}` reads the method, not the type (CS0119); rename the method, "
+                    f"for example to `{name}Name`",
+                ))
+                break
+    return problems
+
+
 def main():
     problems = []
     for path in cs_files():
@@ -121,6 +152,7 @@ def main():
         problems += check_collection_expression(path, lines)
         problems += check_lambda_discard(path, lines)
         problems += check_primary_constructor_shadowing(path, lines)
+        problems += check_method_shadows_its_type(path, lines)
     for path, line, message in problems:
         print(f"{path}:{line}: {message}")
     if problems:
