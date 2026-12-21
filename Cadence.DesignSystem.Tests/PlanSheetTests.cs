@@ -213,3 +213,27 @@ public sealed class SheetLayoutTests
         Assert.Equal(500, SheetType.SealLine.Weight);
     }
 }
+
+/// <summary>The date a sheet puts above its title, from the Mac's <c>SheetDate</c>.</summary>
+public sealed class SheetDateTests
+{
+    private static readonly System.Globalization.CultureInfo Uk = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+
+    [Fact]
+    public void TheKickerIsTheWeekdayTheDayAndTheMonth()
+    {
+        Assert.Equal("Thursday 29 Oct", SheetDate.Kicker(new DateOnly(2026, 10, 29), Uk));
+    }
+
+    [Fact]
+    public void TheWeekdayIsTheWeekdayAlone()
+    {
+        Assert.Equal("Thursday", SheetDate.Weekday(new DateOnly(2026, 10, 29), Uk));
+    }
+
+    [Fact]
+    public void ItIsTheDateItIsGivenAndNotTheDayItRuns()
+    {
+        Assert.Equal("Sunday 1 Mar", SheetDate.Kicker(new DateOnly(2026, 3, 1), Uk));
+    }
+}
