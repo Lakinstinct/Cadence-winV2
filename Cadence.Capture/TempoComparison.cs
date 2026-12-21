@@ -73,7 +73,7 @@ public static class TempoComparison
     }
 
     /// <summary>Draws one pose on one ground at one scale, in the reference's own frame.</summary>
-    public static PathCanvas Render(TempoSpec spec, Rgba background, int scale = 1)
+    public static PathCanvas Render(TempoSpec spec, Rgba background, int scale = 1, double? elapsed = null)
     {
         ArgumentNullException.ThrowIfNull(spec);
         // 96 points wide with 24 points of margin all round, and the padded box rounded up to whole pixels the way the
@@ -81,7 +81,7 @@ public static class TempoComparison
         // margin is 334.08 pixels there. Rounding this side's frame the same way keeps the two comparable instead of
         // leaving one of them a row taller.
         var canvas = new PathCanvas(144 * scale, (int)Math.Ceiling(((CadenceTempoTokens.Size.HeightFor(96)) + 48) * scale), background);
-        TempoRenderer.Draw(canvas, spec);
+        TempoRenderer.Draw(canvas, spec, elapsed);
         return canvas;
     }
 

@@ -1,4 +1,6 @@
 using Cadence.Capture;
+using Cadence.DesignSystem.Colour;
+using Cadence.DesignSystem.Motion;
 using Cadence.DesignSystem.Tempo;
 
 namespace Cadence.TempoCompare;
@@ -21,11 +23,21 @@ internal static class Program
         // percentage. Nothing in the measurement depends on it; it is the same render, saved.
         var dump = args.Length > 2 && args[2].Length > 0 ? args[2] : null;
         if (dump is not null) Directory.CreateDirectory(dump);
+        // An optional pose name writes one filmstrip instead of the comparison: the same pose across one gesture, so a
+        // person can see that the motion is coherent. It proves the gesture is not broken, inverted or a jump; it cannot
+        // prove the timing matches the Mac's, because no Mac rendered a gesture to compare against.
+        var filmstrip = args.Length > 3 && args[3].Length > 0 ? args[3] : null;
 
         if (string.IsNullOrEmpty(references) || !Directory.Exists(references))
         {
             Console.Error.WriteLine($"tempo-compare: no reference folder at '{references}'. Nothing was compared.");
             File.WriteAllLines(report, ["No reference folder was found, so no pose was compared."]);
+            return 0;
+        }
+
+        if (filmstrip is not null)
+        {
+            Filmstrip(filmstrip, TempoComparison.Backgrounds[0].Background, Path.Combine(dump ?? ".", $"filmstrip-{filmstrip}.png"));
             return 0;
         }
 
@@ -176,5 +188,29 @@ internal static class Program
     }
 
     /// <summary>The Mac's file name for a pose: lower case, with the run-together names kept as they are.</summary>
+    /// <summary>One pose across one gesture: the start of a cycle, a quarter, a half, three quarters, and the end.</summary>
+    private static void Filmstrip(string poseName, Rgba background, string output)
+    {
+        var pose = Enum.Parse<TempoPose.PoseName>(poseName, ignoreCase: true);
+        var spec = TempoSpec.ForPose(pose);
+        var cycle = spec.Beat * 2;
+        double?[] times = [0, cycle * 0.25, cycle * 0.5, cycle * 0.75, cycle * CadenceMotion.TempoBeats];
+        const int scale = 2;
+        var frames = times.Select(t => TempoComparison.Render(spec, background, scale, t)).ToList();
+        var (w, h) = (frames[0].Width, frames[0].Height);
+        var strip = new byte[w * frames.Count * h * 4];
+        for (var f = 0; f < frames.Count; f++)
+        {
+            var pixels = frames[f].ToBgra();
+            for (var y = 0; y < h; y++)
+            {
+                Array.Copy(pixels, y * w * 4, strip, ((y * w * frames.Count) + (f * w)) * 4, w * 4);
+            }
+        }
+        using var file = File.Create(output);
+        PngWriter.WriteBgra(file, w * frames.Count, h, strip);
+        Console.WriteLine($"filmstrip: {pose} at {string.Join(", ", times.Select(t => t!.Value.ToString("F3")))} s -> {output}");
+    }
+
     private static string Wire(TempoPose.PoseName name) => name.ToString().ToLowerInvariant();
 }

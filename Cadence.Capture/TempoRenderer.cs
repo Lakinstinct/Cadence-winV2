@@ -20,8 +20,11 @@ public static class TempoRenderer
 
     private static readonly Rgba White = Rgba.FromHex("#FFFFFF");
 
-    /// <summary>Draws one pose onto a canvas that is already the right size and background.</summary>
-    public static void Draw(PathCanvas canvas, TempoSpec spec)
+    /// <summary>
+    /// Draws one pose onto a canvas that is already the right size and background. An elapsed time in seconds puts the
+    /// gesture at that moment; nil, or a spec that does not move, draws the held pose the references show.
+    /// </summary>
+    public static void Draw(PathCanvas canvas, TempoSpec spec, double? elapsed = null)
     {
         ArgumentNullException.ThrowIfNull(canvas);
         ArgumentNullException.ThrowIfNull(spec);
@@ -33,8 +36,20 @@ public static class TempoRenderer
         // The shadow on the ground, outside every move.
         ink.Ellipse(lie ? 46 : 50, 104, lie ? 36 : 28, 3.5, CadenceTempoTokens.Shadow);
 
-        // The gesture's body move, then the tilt, both around the feet. Held, both are at rest.
+        // The gesture's body move, then the tilt, both around the feet. Held, both are at rest - which is the same
+        // path, because a nil elapsed time makes every move return its resting value rather than skipping the move.
+        var motion = new TempoMotion(spec.Beat, spec.Moves ? elapsed : null);
         var body = ink;
+        if (pose.Go?.Body is { } move)
+        {
+            body = body.Around((CadenceTempoTokens.GroundPivotX, CadenceTempoTokens.GroundPivotY), inner => move switch
+            {
+                TempoPose.BodyMove.Breathe => inner.ScaledAbout(motion.Breathe().Width, motion.Breathe().Height),
+                TempoPose.BodyMove.Rock => inner.RotatedAbout(motion.Rock()),
+                TempoPose.BodyMove.Hop => inner.Translated(0, motion.Hop()),
+                _ => inner,
+            });
+        }
         if (pose.Tilt != 0) body = body.Rotated(pose.Tilt, (CadenceTempoTokens.GroundPivotX, CadenceTempoTokens.GroundPivotY));
 
         // Sitting lowers the globe, lying turns it on its side, hopping lifts it.
