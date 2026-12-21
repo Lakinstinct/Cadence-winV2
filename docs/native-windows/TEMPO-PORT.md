@@ -162,6 +162,49 @@ the harness, printed as a diagnosis, before the guess was made.
 **Two earlier geometry claims, party and worried's heights, came from the same kind of crop** and were withdrawn for the
 same reason: the crops stopped at the first blank row and so measured the crop, not the figure.
 
+## What a gesture is, read from the Mac's own motion
+
+A pose is not animated by a timeline of pictures. It is the same held drawing, moved by a transform that is computed from
+an elapsed time, and when there is no elapsed time every move is at rest. That is why the Mac's 196 references are all
+held poses: its snapshot test passes `elapsed: nil`, and its own comment says so - "the held pose is what Tempo shows once
+its gesture has played, or at once under Reduce Motion, so no render catches a gesture halfway."
+
+The clock. A pose carries a `period` in milliseconds per beat. One cycle is two beats, and a gesture runs eight cycles -
+`CadenceMotion.tempoBeats = 8` - so it lasts `period * 16` and then stops. Progress is
+`phase = ((elapsed + offset) / cycle) mod 1`, and it is nil before zero, nil after the eighth cycle, and nil whenever
+elapsed is nil. Nil means at rest, not "no drawing".
+
+The moves, each a set of keyframes read at that phase, every segment eased by its own CSS cubic curve:
+
+| move | keyframes | curve | what it does |
+| --- | --- | --- | --- |
+| swing(amp) | 0 to amp at 0.25, 0 at 0.5, -amp at 0.75, 0 at 1 | sineOut, sineIn, sineOut, sineIn | the arms, one per hand |
+| step(foot) | 0, -3 at 0.25, 0 at 0.5, 0 at 1, phase offset by one beat per foot | easeInOut | each foot lifts in turn |
+| breathe() | width 1 to 1.025 to 1, height 1 to 0.975 to 1 | easeInOut | the glass swells and settles |
+| rock() | 0, +4 degrees at 0.25, -4 at 0.75, 0 at 1 | easeInOut | a sway either side |
+| hop() | 0, -7 at 0.3, 0 at 0.6, 0 at 1 | easeInOut | up and down, then a pause |
+| bubble(t) | rise eased in, opacity 0 to 0.85 at 0.2 to 0 | easeIn | a bubble, six times over, 1.6 s each |
+
+The four timing curves are CSS cubic-beziers solved by bisection to 24 steps: easeInOut is (0.42, 0, 0.58, 1), easeIn is
+(0.42, 0, 1, 1), sineOut is (0.61, 1, 0.88, 1) and sineIn is (0.12, 0, 0.39, 0).
+
+Where it is applied. The shadow is drawn first and is outside every move. The body move - breathe, rock or hop - happens
+about the ground pivot at (50, 100), then the pose's own tilt about the same pivot, then the leg-kind translation: sit and
+cross lower the globe 5, hop raises it 5, lie turns it on its side about the glass centre. The face, the water and the
+props are drawn inside that transform, which is why the whole figure moves together and the shadow does not.
+
+Reduce Motion. `spec.moves` is the flag, and it feeds the elapsed time rather than any drawing: with it false, elapsed is
+nil, every move returns its resting value, and the pose is exactly the held pose in the reference set. That is the path
+this port has to keep, and it is the one the Mac's own snapshots already exercise.
+
+What this does and does not prove. The arithmetic is checked against the Swift formula, and the filmstrip shows the result
+is a coherent gesture. **Nothing here proves the timing matches the Mac's, because no Mac rendered one to compare
+against.** "Gesture ported" must not be read six months from now as "gesture verified against the original".
+
+Which elapsed times matter for a filmstrip: the start of a cycle, a quarter, a half and three quarters through it, and the
+end of the gesture at eight cycles, which is where it must come home to rest. For a pose with a 1600 ms beat that is 0,
+800, 1600, 2400 and 3200 ms, and the last one must be indistinguishable from the held pose.
+
 ## The five poses that cannot be compared, and why it is five
 
 The Mac draws letters in five poses, and a letter needs the font the Mac rendered with, which this side does not have
