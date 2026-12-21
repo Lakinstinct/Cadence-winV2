@@ -177,6 +177,9 @@ internal static class Sheets
         yield return new Sheet("log-after-wrap-up", Log(withLate: true), CadenceColor.Canvas.Value(false), 2);
         // An entry opened: the detail beside the list, with its versions and the actor that made each.
         yield return new Sheet("log-detail", LogWithDetail(), CadenceColor.Canvas.Value(false), 2);
+        // The Log at a width where the chip rows cannot fit on one line, so the wrap has its own capture rather than being
+        // inferred from the detail sheet's column.
+        yield return new Sheet("log-narrow-chips", Log(width: 340), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("inbox-proposals", Inbox(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-general", Settings(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("insights-chapters", Insights(), CadenceColor.Canvas.Value(false), 2);
@@ -193,9 +196,9 @@ internal static class Sheets
     }
 
     /// <summary>The Log with a few entries, one per family so every colour is on the sheet.</summary>
-    private static FrameworkElement Log(LogFilterState? filter = null, bool withLate = false)
+    private static FrameworkElement Log(LogFilterState? filter = null, bool withLate = false, double width = 720)
     {
-        var view = new LogView { Width = 720 };
+        var view = new LogView { Width = width };
         if (filter is not null) view.ApplyFilter(filter);
         var entries = LogEntries(withLate);
         view.Show(filter is { IsClear: false } ? entries.Where(e => Matches(e, filter)).ToList() : entries);

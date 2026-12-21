@@ -83,12 +83,8 @@ public sealed class LogView : UserControl
                 CadenceType.Body,
                 filtered ? "Nothing matches." : "Nothing is logged in this range.",
                 CadenceColor.Ink3));
-            if (filtered)
-            {
-                var clear = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Clear filters" };
-                clear.Click += (_, _) => ApplyFilter(new LogFilterState(), notify: true);
-                _rows.Children.Add(clear);
-            }
+            // Clear lives in the filter bar and only there: two live controls doing the same thing, one above the other,
+            // reads as two different resets.
             return;
         }
 
@@ -112,10 +108,12 @@ public sealed class LogView : UserControl
         };
         bar.Children.Add(_search);
 
-        var families = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S8 };
+        // Both rows wrap: six families and five origins do not fit in a narrow detail column, and a chip that is simply
+        // absent cannot be pressed. The Mac's own bar wraps at the same point.
+        var families = new CadenceWrapPanel { Spacing = CadenceSpace.S8 };
         foreach (var family in LogFilterState.Families)
         {
-            var chip = new CadenceFilterChip { Label = family.ToString() };
+            var chip = new CadenceFilterChip { Label = EntryWords.Family(family) };
             chip.Toggled += (_, on) =>
             {
                 if (_quiet) return;
@@ -126,10 +124,10 @@ public sealed class LogView : UserControl
         }
         bar.Children.Add(families);
 
-        var origins = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S8 };
+        var origins = new CadenceWrapPanel { Spacing = CadenceSpace.S8 };
         foreach (var origin in LogFilterState.Origins)
         {
-            var chip = new CadenceFilterChip { Label = OriginName(origin) };
+            var chip = new CadenceFilterChip { Label = EntryWords.OriginChip(origin) };
             chip.Toggled += (_, on) =>
             {
                 if (_quiet) return;
@@ -159,13 +157,6 @@ public sealed class LogView : UserControl
         _clear.Visibility = filter.IsClear ? Visibility.Collapsed : Visibility.Visible;
         if (notify) FilterChanged?.Invoke(filter);
     }
-
-    /// <summary>The origin as the chip reads it: "Self-reported", not "SelfReported".</summary>
-    private static string OriginName(Origin origin) => origin switch
-    {
-        Origin.SelfReported => "Self-reported",
-        _ => origin.ToString(),
-    };
 
     /// <summary>Raised when a row is opened, so the section can show the entry's detail and its versions.</summary>
     public event Action<EntryDto>? EntrySelected;

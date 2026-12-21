@@ -51,12 +51,15 @@ public sealed class LogDetail : UserControl
         ArgumentNullException.ThrowIfNull(versions);
 
         _title.Text = entry.Title;
+        // The words, not the enum's names: "PR merged", "AI", not "PrMerged", "Ai".
+        var family = EntryWords.Family(entry.Family);
+        var kind = EntryWords.Kind(entry.Kind);
         _where.Text = entry.OccurredAt is { } at
-            ? $"{entry.Day:ddd d MMM yyyy} at {at:HH:mm} · {entry.Family} · {entry.Kind}"
-            : $"{entry.Day:ddd d MMM yyyy} · {entry.Family} · {entry.Kind}";
+            ? $"{entry.Day:ddd d MMM yyyy} at {at:HH:mm} · {family} · {kind}"
+            : $"{entry.Day:ddd d MMM yyyy} · {family} · {kind}";
 
         _rows.Children.Clear();
-        Row("Origin", entry.Origin.ToString());
+        Row("Origin", EntryWords.Origin(entry.Origin));
         if (entry.Ticket is { } ticket) Row("Ticket", ticket.SelfInitiated ? $"{ticket.Key} (self-started)" : ticket.Key);
         if (!string.IsNullOrEmpty(entry.Note)) Row("Note", entry.Note!);
         Row("Status", entry.Status.ToString());
