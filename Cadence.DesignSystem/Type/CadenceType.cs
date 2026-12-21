@@ -34,6 +34,12 @@ public static class CadenceType
     public static readonly TypeToken PanelLine = Comparison;
     public static readonly TypeToken PanelField = Body;
 
+    // PanelType.head is the label token too: "Today's plan" and the count.
+    public static readonly TypeToken PanelHead = Label;
+
+    // PanelType.key is the label token: mono is only for tickets, times and hashes, so keys use the label face.
+    public static readonly TypeToken PanelKey = Label;
+
     // Settings and first run (Settings/SettingsStyle.swift:8-36).
     public static readonly TypeToken SettingsNav = new("settings nav", Face.Text, 13, 20, 600, 0, "General");
     public static readonly TypeToken SettingsRow = new("settings row", Face.Text, 14, 20, 500, 0, "Show Tempo");
