@@ -1,3 +1,4 @@
+using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Sheets;
 using Xunit;
 
@@ -133,5 +134,82 @@ public sealed class PlanSheetTests
 
         // Titles to add: the picked suggestion first, then the typed one.
         Assert.Equal(["Suggested 0", "Write the ADR"], added);
+    }
+}
+
+/// <summary>
+/// The geometry and type every sheet shares, pinned against the Mac's <c>Sheets/SheetParts.swift</c>. One width and one top
+/// edge are the whole point: stepping through a flow must not move the sheet.
+/// </summary>
+public sealed class SheetLayoutTests
+{
+    [Fact]
+    public void OneWidthOnePaddingOneRadius()
+    {
+        Assert.Equal(540, SheetLayout.Width);
+        Assert.Equal(24, SheetLayout.Padding);
+        Assert.Equal(24, SheetLayout.Radius);
+        Assert.Equal(CadenceSize.SheetWidth, SheetLayout.Width);
+        Assert.Equal(CadenceSpace.SheetPadding, SheetLayout.Padding);
+        Assert.Equal(CadenceRadius.Card, SheetLayout.Radius);
+    }
+
+    [Fact]
+    public void TheTopInsetIsTheGridsOwn()
+    {
+        Assert.Equal(CadenceSpace.S48 + CadenceSpace.S24, SheetLayout.TopInset);
+        Assert.Equal(72, SheetLayout.TopInset);
+    }
+
+    [Fact]
+    public void ThePickRowAndItsTick()
+    {
+        Assert.Equal(CadenceSize.FoundRow, SheetLayout.PickRow);
+        Assert.Equal(36, SheetLayout.PickRow);
+        Assert.Equal(CadenceSpace.S20, SheetLayout.Tick);
+        Assert.Equal(CadenceSpace.S2, SheetLayout.TickStroke);
+        Assert.Equal(CadenceSpace.S8, SheetLayout.FamilyDot);
+    }
+
+    [Fact]
+    public void TheStepBarAndItsUnreachedShare()
+    {
+        Assert.Equal(CadenceSpace.S4, SheetLayout.StepBar);
+        Assert.Equal(0.25, SheetLayout.StepOff);
+    }
+
+    [Fact]
+    public void TheTileHeightAndTheAddFieldFill()
+    {
+        Assert.Equal(CadenceSpace.S48, SheetLayout.TileHeight);
+        Assert.Equal(48, SheetLayout.TileHeight);
+        Assert.Equal(0.1, SheetLayout.AddFill);
+    }
+
+    [Fact]
+    public void TheSheetTypeIsTheScalesOwn()
+    {
+        Assert.Equal(14, SheetType.Button.Size);
+        Assert.Equal(20, SheetType.Button.LineHeight);
+        Assert.Equal(700, SheetType.Button.Weight);
+
+        Assert.Equal(13, SheetType.Choice.Size);
+        Assert.Equal(600, SheetType.Choice.Weight);
+
+        Assert.Equal(12, SheetType.Small.Size);
+        Assert.Equal(600, SheetType.Small.Weight);
+
+        Assert.Equal(11, SheetType.Key.Size);
+        Assert.Equal(600, SheetType.Key.Weight);
+
+        Assert.Equal(14, SheetType.Row.Size);
+        Assert.Equal(500, SheetType.Row.Weight);
+
+        Assert.Equal(18, SheetType.TileCount.Size);
+        Assert.Equal(800, SheetType.TileCount.Weight);
+        Assert.Equal(Cadence.DesignSystem.Type.Face.Rounded, SheetType.TileCount.Face);
+
+        Assert.Equal(18, SheetType.SealLine.Size);
+        Assert.Equal(500, SheetType.SealLine.Weight);
     }
 }
