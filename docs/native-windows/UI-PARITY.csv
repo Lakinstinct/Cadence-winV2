@@ -86,12 +86,12 @@ CORE-UI-084,today,Today cards,Log something field,Always on a workday,CadenceUI/
 CORE-UI-085,today,Today band,Rhythm band with usual range,Enough history,CadenceUI/Window/Today/TodayBandView.swift,5.1,Band chart with a table twin,NOT_STARTED,Screenshot plus table values,,core,
 CORE-UI-086,today,Today layout,Compact below 480,Window narrow,CadenceUI/Window/Today/TodayGeometry.swift,6.4,Text wraps and Tempo steps aside,NOT_STARTED,Layout test at 480 and 479,,core,
 CORE-UI-087,today,Today layout,Three designed widths,Window resized,CadenceUI/Window/WindowRoot.swift,4.6,Full 900 and 680 layouts,NOT_STARTED,Screenshot at each width,,core,
-CORE-UI-088,log,Log,Day groups newest first,Entries exist,CadenceUI/Log/LogView.swift,4.6,Grouped list,NOT_STARTED,Screenshot plus ordering assertion,,core,
-CORE-UI-089,log,Log,Search over titles tickets notes,Query typed,CadenceUI/Log/LogModel.swift,4.6,Search field with the same matching,NOT_STARTED,Query automation,,core,
-CORE-UI-090,log,Log,Filter chips by kind and origin,Filter chosen,CadenceUI/Log/LogFilter.swift,4.6,Chips,NOT_STARTED,Filter result counts,,core,
-CORE-UI-091,log,Log,Nothing matches,Filter excludes all,CadenceUI/Log/LogView.swift,4.6,Empty state with Clear filters,NOT_STARTED,UI automation,,core,
-CORE-UI-092,log,Log,Entry detail with version history,Entry opened,CadenceUI/Log/LogDetailCard.swift,4.6,Detail with every version and its actor,NOT_STARTED,History compared to the event list,,core,
-CORE-UI-093,log,Log,After wrap-up mark,Late entry,CadenceUI/Log/AfterWrapUpMark.swift,4.6,Late badge,NOT_STARTED,Screenshot,,core,
+CORE-UI-088,log,Log,Day groups newest first,Entries exist,CadenceUI/Log/LogView.swift,4.6,Grouped list,BUILT_UNVERIFIED,Screenshot plus ordering assertion,,core,Sheet log-entries; the day headings are in this commit and have no capture yet
+CORE-UI-089,log,Log,Search over titles tickets notes,Query typed,CadenceUI/Log/LogModel.swift,4.6,Search field with the same matching,DONE,Query automation,,core,Sheet log-filtered looked at; a search narrows the list and the count follows
+CORE-UI-090,log,Log,Filter chips by kind and origin,Filter chosen,CadenceUI/Log/LogFilter.swift,4.6,Chips,DONE,Filter result counts,,core,Sheet log-filtered looked at; a family chip fills and the list holds one row
+CORE-UI-091,log,Log,Nothing matches,Filter excludes all,CadenceUI/Log/LogView.swift,4.6,Empty state with Clear filters,DONE,UI automation,,core,Sheet log-nothing-matches looked at; the sentence and one Clear in the bar
+CORE-UI-092,log,Log,Entry detail with version history,Entry opened,CadenceUI/Log/LogDetailCard.swift,4.6,Detail with every version and its actor,DONE,History compared to the event list,,core,Sheet log-detail looked at; versions with the actor that made each
+CORE-UI-093,log,Log,After wrap-up mark,Late entry,CadenceUI/Log/AfterWrapUpMark.swift,4.6,Late badge,DONE,Screenshot,,core,Sheet log-after-wrap-up looked at; the badge beside the title
 CORE-UI-094,log,Log,Discreet naming,Discreet mode on,CadenceUI/Log/LogParts.swift,6.7,Task 1 and Item 1 labels,NOT_STARTED,UI automation,,core,
 CORE-UI-095,inbox,Inbox,Empty,Nothing proposed,CadenceUI/Inbox/InboxView.swift,4.6,Nothing to review,NOT_STARTED,Screenshot,,core,
 CORE-UI-096,inbox,Inbox,Proposals with reasons,Proposals exist,CadenceUI/Inbox/InboxView.swift,4.6,Accept Edit Dismiss and Accept all,NOT_STARTED,Status assertion after each,,core,

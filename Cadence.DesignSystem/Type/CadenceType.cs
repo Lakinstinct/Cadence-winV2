@@ -43,6 +43,9 @@ public static class CadenceType
     public static readonly TypeToken FirstRunHeadline = new("first run headline", Face.Rounded, 34, 40, 900, -0.03, "Your log lives here.");
 
     // Proof (Proof/ProofView.swift:36-52).
+    /// <summary>A day heading in the Log: the Mac's ListType.dayHead, rounded 15/20 at 800.</summary>
+    public static readonly TypeToken ListDay = new("list day", Face.Rounded, 15, 20, 800, 0, "Wed 28 Oct");
+
     public static readonly TypeToken ProofControl = new("proof control", Face.Text, 13, 20, 600, 0, "Check a file");
     public static readonly TypeToken ProofPrimary = new("proof primary", Face.Text, 14, 20, 700, 0, "Export and check");
     public static readonly TypeToken ProofOnWorld = new("proof on world", Face.Text, 13, 20, 700, 0, "See approved sources");

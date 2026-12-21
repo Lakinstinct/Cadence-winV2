@@ -1,3 +1,4 @@
+using System.Globalization;
 using Cadence.Contracts;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Geometry;
@@ -88,8 +89,17 @@ public sealed class LogView : UserControl
             return;
         }
 
-        foreach (var entry in entries)
+        // Grouped by day, newest first, as the Mac's Log is: a heading per day, then that day's rows under it. The
+        // grouping is done here from the day the core gave each entry rather than by reading a second time.
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        DateOnly? showing = null;
+        foreach (var entry in entries.OrderByDescending(e => e.Day))
         {
+            if (showing != entry.Day)
+            {
+                _rows.Children.Add(DayHead(entry.Day, today, first: showing is null));
+                showing = entry.Day;
+            }
             _rows.Children.Add(Row(entry));
         }
     }
@@ -156,6 +166,17 @@ public sealed class LogView : UserControl
         _quiet = false;
         _clear.Visibility = filter.IsClear ? Visibility.Collapsed : Visibility.Visible;
         if (notify) FilterChanged?.Invoke(filter);
+    }
+
+    /// <summary>A day heading: "Today", or the date as the locale writes it ("Fri 30 Oct").</summary>
+    private static FrameworkElement DayHead(DateOnly day, DateOnly today, bool first)
+    {
+        var head = Text(
+            CadenceType.ListDay,
+            day == today ? "Today" : day.ToString("ddd d MMM", CultureInfo.CurrentCulture),
+            CadenceColor.Ink);
+        head.Margin = new Thickness(0, first ? 0 : CadenceSpace.S12, 0, CadenceSpace.S4);
+        return head;
     }
 
     /// <summary>Raised when a row is opened, so the section can show the entry's detail and its versions.</summary>
