@@ -1,0 +1,336 @@
+using System.Runtime.InteropServices;
+using Cadence.DesignSystem.Panel;
+
+namespace Cadence.UI.Shell;
+
+/// <summary>
+/// The tray icon and the messages it sends back. WinUI has no tray of its own, so this is the shell's own interop:
+/// a message-only window that receives the icon's callbacks, and <c>Shell_NotifyIcon</c> to put the icon there.
+/// <para>
+/// It lives in this project rather than in the app so that it is compiled on every build, including the ones made on a
+/// machine that cannot run the XAML compiler. The app supplies the icon and decides what a click means.
+/// </para>
+/// <para>
+/// The icon itself: this build has no product icon file yet, so <see cref="Stock"/> uses the Windows application icon and
+/// that is a named gap rather than a hidden one. <see cref="FromFile"/> is the route the product icon takes once it exists.
+/// </para>
+/// </summary>
+public sealed class TrayIcon : IDisposable
+{
+    private const int WM_APP = 0x8000;
+    private const int WM_LBUTTONUP = 0x0202;
+    private const int WM_RBUTTONUP = 0x0205;
+    private const int WM_LBUTTONDBLCLK = 0x0203;
+    private const int WM_CONTEXTMENU = 0x007B;
+
+    private const uint NIM_ADD = 0;
+    private const uint NIM_MODIFY = 1;
+    private const uint NIM_DELETE = 2;
+    private const uint NIF_MESSAGE = 0x01;
+    private const uint NIF_ICON = 0x02;
+    private const uint NIF_TIP = 0x04;
+
+    private const uint IDI_APPLICATION = 32512;
+    private const uint IMAGE_ICON = 1;
+    private const uint LR_LOADFROMFILE = 0x0010;
+    private const uint LR_DEFAULTSIZE = 0x0040;
+
+    private const int MF_STRING = 0;
+    private const uint TPM_RIGHTBUTTON = 0x0002;
+    private const uint TPM_RETURNCMD = 0x0100;
+
+    private const uint SW_SHOWNOACTIVATE = 4;
+
+    private static readonly string ClassName = "Cadence.TrayIcon." + Guid.NewGuid().ToString("N");
+    private static WndProcDelegate? _wndProc;
+
+    private readonly IntPtr _hwnd;
+    private readonly uint _callback = (uint)(WM_APP + 1);
+    private readonly string _tip;
+    private IntPtr _icon;
+    private bool _ownsIcon;
+    private bool _added;
+    private bool _disposed;
+
+    private TrayIcon(IntPtr hwnd, IntPtr icon, bool ownsIcon, string tip)
+    {
+        _hwnd = hwnd;
+        _icon = icon;
+        _ownsIcon = ownsIcon;
+        _tip = tip.Length > 120 ? tip[..120] : tip;
+    }
+
+    /// <summary>The tray icon was clicked with the left button. The host toggles the panel.</summary>
+    public event Action? Clicked;
+
+    /// <summary>The icon's menu asked for the app to come forward.</summary>
+    public event Action? OpenRequested;
+
+    /// <summary>The icon's menu asked the app to quit.</summary>
+    public event Action? QuitRequested;
+
+    /// <summary>A tray icon using the Windows application icon, for a build that has no product icon yet.</summary>
+    public static TrayIcon Stock(string tip) => Create(LoadIcon(IntPtr.Zero, (IntPtr)IDI_APPLICATION), ownsIcon: false, tip);
+
+    /// <summary>A tray icon from an .ico file. The handle is this object's to destroy.</summary>
+    public static TrayIcon FromFile(string path, string tip)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var icon = LoadImage(IntPtr.Zero, path, IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE);
+        if (icon == IntPtr.Zero) throw new InvalidOperationException($"The tray icon could not be loaded from {path}.");
+        return Create(icon, ownsIcon: true, tip);
+    }
+
+    private static TrayIcon Create(IntPtr icon, bool ownsIcon, string tip)
+    {
+        var instance = GetModuleHandle(null);
+        _wndProc ??= WindowProc;
+
+        var windowClass = new WINDOWCLASSEX
+        {
+            cbSize = (uint)Marshal.SizeOf<WINDOWCLASSEX>(),
+            lpfnWndProc = _wndProc,
+            hInstance = instance,
+            lpszClassName = ClassName,
+        };
+
+        if (RegisterClassEx(ref windowClass) == 0)
+        {
+            var error = Marshal.GetLastWin32Error();
+            // 1410 is "class already registered", which happens when a second instance creates an icon in the same process.
+            if (error != 1410) throw new InvalidOperationException($"RegisterClassEx failed with {error}.");
+        }
+
+        // A message-only window: it has no size, is never shown, and exists only to receive the icon's callbacks.
+        var hwnd = CreateWindowEx(0, ClassName, "Cadence", 0, 0, 0, 0, 0, HWND_MESSAGE, IntPtr.Zero, instance, IntPtr.Zero);
+        if (hwnd == IntPtr.Zero) throw new InvalidOperationException($"CreateWindowEx failed with {Marshal.GetLastWin32Error()}.");
+
+        var tray = new TrayIcon(hwnd, icon, ownsIcon, tip);
+        Current = tray;
+        tray.Add();
+        return tray;
+    }
+
+    /// <summary>The live icon, so the window procedure can find the object a message belongs to.</summary>
+    private static TrayIcon? Current { get; set; }
+
+    private void Add()
+    {
+        var data = Data();
+        if (!Shell_NotifyIcon(NIM_ADD, ref data)) throw new InvalidOperationException($"Shell_NotifyIcon(NIM_ADD) failed with {Marshal.GetLastWin32Error()}.");
+        _added = true;
+    }
+
+    private NOTIFYICONDATA Data() => new()
+    {
+        cbSize = Marshal.SizeOf<NOTIFYICONDATA>(),
+        hWnd = _hwnd,
+        uID = 1,
+        uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP,
+        uCallbackMessage = _callback,
+        hIcon = _icon,
+        szTip = _tip,
+        szInfo = string.Empty,
+        szInfoTitle = string.Empty,
+    };
+
+    /// <summary>
+    /// Where the icon is on screen, in screen pixels, or null when the shell will not say (the icon is in the overflow
+    /// area, or the taskbar has been rebuilt). The panel then falls back to the work area's corner.
+    /// </summary>
+    public ScreenRect? Rect()
+    {
+        var identifier = new NOTIFYICONIDENTIFIER
+        {
+            cbSize = (uint)Marshal.SizeOf<NOTIFYICONIDENTIFIER>(),
+            hWnd = _hwnd,
+            uID = 1,
+        };
+
+        var hr = Shell_NotifyIconGetRect(ref identifier, out var rect);
+        if (hr != 0) return null;
+        return new ScreenRect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
+    }
+
+    private static IntPtr WindowProc(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam)
+    {
+        var tray = Current;
+        if (tray is not null && message == tray._callback)
+        {
+            switch ((int)lParam)
+            {
+                case WM_LBUTTONUP:
+                case WM_LBUTTONDBLCLK:
+                    tray.Clicked?.Invoke();
+                    return IntPtr.Zero;
+                case WM_RBUTTONUP:
+                case WM_CONTEXTMENU:
+                    tray.ShowMenu();
+                    return IntPtr.Zero;
+            }
+        }
+
+        return DefWindowProc(hwnd, message, wParam, lParam);
+    }
+
+    /// <summary>The icon's own menu: the two things a tray icon owes the user without the panel being open.</summary>
+    private void ShowMenu()
+    {
+        var menu = CreatePopupMenu();
+        if (menu == IntPtr.Zero) return;
+
+        try
+        {
+            AppendMenu(menu, MF_STRING, 1, "Open Cadence");
+            AppendMenu(menu, MF_STRING, 2, "Quit Cadence");
+            GetCursorPos(out var point);
+
+            // The menu takes the foreground so a click anywhere dismisses it, which is what the shell's own menus do.
+            SetForegroundWindow(_hwnd);
+            var chosen = TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_RETURNCMD, point.x, point.y, 0, _hwnd, IntPtr.Zero);
+            switch (chosen)
+            {
+                case 1: OpenRequested?.Invoke(); break;
+                case 2: QuitRequested?.Invoke(); break;
+            }
+        }
+        finally
+        {
+            DestroyMenu(menu);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+
+        if (_added)
+        {
+            var data = Data();
+            Shell_NotifyIcon(NIM_DELETE, ref data);
+            _added = false;
+        }
+
+        if (_hwnd != IntPtr.Zero) DestroyWindow(_hwnd);
+        if (_ownsIcon && _icon != IntPtr.Zero) DestroyIcon(_icon);
+        _icon = IntPtr.Zero;
+        if (ReferenceEquals(Current, this)) Current = null;
+    }
+
+    // MARK: the shell's own types
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct NOTIFYICONDATA
+    {
+        public int cbSize;
+        public IntPtr hWnd;
+        public uint uID;
+        public uint uFlags;
+        public uint uCallbackMessage;
+        public IntPtr hIcon;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string szTip;
+        public uint dwState;
+        public uint dwStateMask;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string szInfo;
+        public uint uTimeoutOrVersion;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string szInfoTitle;
+        public uint dwInfoFlags;
+        public Guid guidItem;
+        public IntPtr hBalloonIcon;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NOTIFYICONIDENTIFIER
+    {
+        public uint cbSize;
+        public IntPtr hWnd;
+        public uint uID;
+        public Guid guidItem;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int left;
+        public int top;
+        public int right;
+        public int bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int x;
+        public int y;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WINDOWCLASSEX
+    {
+        public uint cbSize;
+        public uint style;
+        public WndProcDelegate lpfnWndProc;
+        public int cbClsExtra;
+        public int cbWndExtra;
+        public IntPtr hInstance;
+        public IntPtr hIcon;
+        public IntPtr hCursor;
+        public IntPtr hbrBackground;
+        public string? lpszMenuName;
+        public string lpszClassName;
+        public IntPtr hIconSm;
+    }
+
+    private delegate IntPtr WndProcDelegate(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+
+    private static readonly IntPtr HWND_MESSAGE = new(-3);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern ushort RegisterClassEx(ref WINDOWCLASSEX windowClass);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateWindowEx(int exStyle, string className, string windowName, int style, int x, int y, int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr DefWindowProc(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr GetModuleHandle(string? name);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool Shell_NotifyIcon(uint message, ref NOTIFYICONDATA data);
+
+    [DllImport("shell32.dll")]
+    private static extern int Shell_NotifyIconGetRect(ref NOTIFYICONIDENTIFIER identifier, out RECT rect);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr LoadImage(IntPtr instance, string name, uint type, int cx, int cy, uint load);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr LoadIcon(IntPtr instance, IntPtr name);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyIcon(IntPtr icon);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr CreatePopupMenu();
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool AppendMenu(IntPtr menu, uint flags, uint id, string text);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyMenu(IntPtr menu);
+
+    [DllImport("user32.dll")]
+    private static extern int TrackPopupMenu(IntPtr menu, uint flags, int x, int y, int reserved, IntPtr hwnd, IntPtr rect);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out POINT point);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hwnd);
+}
