@@ -13,6 +13,7 @@ using Cadence.UI.Screens.Inbox;
 using Cadence.UI.Screens.Insights;
 using Cadence.UI.Screens.Log;
 using Cadence.UI.Screens.Proof;
+using Cadence.UI.Screens.Recap;
 using Cadence.UI.Screens.Settings;
 using Cadence.UI.Screens.Today;
 using Microsoft.UI.Xaml;
@@ -197,7 +198,40 @@ internal static class Sheets
         // Proof: the four cards from a specimen range, and the same cards after an export that passed.
         yield return new Sheet("proof-cards", Proof(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("proof-exported", Proof(withOutcome: true), CadenceColor.Canvas.Value(false), 2);
+        // Recap's hub: four cards on their colour worlds, the earlier list, and the line under them.
+        yield return new Sheet("recap-hub", Recap(), CadenceColor.Canvas.Value(false), 2);
     }
+
+    /// <summary>Recap's hub, built the way the core answers one.</summary>
+    private static FrameworkElement Recap()
+    {
+        var view = new RecapView { Width = 900 };
+        RecapDto Card(RecapKind kind, string name, string title, string span, DateOnly from, DateOnly to, int percent, string note) =>
+            new(kind, new RangeDto(RangeKind.Week, from, to, title), Frames(title), name, title, span, percent, null, note);
+
+        var today = new DateOnly(2026, 10, 30);
+        var hub = new RecapHubDto(
+            today,
+            Card(RecapKind.Weekly, "Week 44", "Week 44, 26 to 30 Oct", "26 to 30 Oct", new DateOnly(2026, 10, 26), today, 79, "Most of your plan got done."),
+            Card(RecapKind.Monthly, "October", "October", "1 to 30 Oct", new DateOnly(2026, 10, 1), today, 71, "October ran ahead of September."),
+            Card(RecapKind.Cycle, "This cycle", "This cycle, 1 Oct to 30 Oct", "1 to 30 Oct", new DateOnly(2026, 10, 1), today, 64, "The cycle is 12 days in."),
+            Card(RecapKind.OneOnOne, "Since my last 1:1", "Since my last 1:1", "16 to 30 Oct", new DateOnly(2026, 10, 16), today, 82, "Two weeks of steady delivery."),
+            new DateOnly(2026, 10, 16),
+            new List<RecapRefDto>
+            {
+                new("week 43", RecapKind.Weekly, "Week 43", new DateOnly(2026, 10, 19), new DateOnly(2026, 10, 23)),
+                new("week 42", RecapKind.Weekly, "Week 42", new DateOnly(2026, 10, 12), new DateOnly(2026, 10, 16)),
+                new("month 9", RecapKind.Monthly, "September", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30)),
+            },
+            "Every recap copies as plain text or Markdown.");
+        view.Show(hub);
+        return view;
+    }
+
+    private static List<RecapFrameDto> Frames(string title) =>
+    [
+        new(0, title, "The week you planned, told back.", "opening"),
+    ];
 
     /// <summary>Proof's four cards, from a range built the way the core answers one.</summary>
     private static FrameworkElement Proof(bool withOutcome = false)

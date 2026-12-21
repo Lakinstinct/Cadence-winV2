@@ -126,6 +126,10 @@ public sealed class CoreBridge : ICadenceBridge, IAsyncDisposable
     public Task<CadenceResult<RecapDto>> GetRecapAsync(RecapRequest request) =>
         CallAsync<RecapDto>("recap.get", request.Id, new { range = request.Range }, CadenceTimeouts.Default, "recap.get");
 
+    public Task<CadenceResult<RecapHubDto>> GetRecapHubAsync(RecapHubRequest request) =>
+        CallAsync<RecapHubDto>(
+            "recap.hub", request.Id, new { one_on_one = request.OneOnOne }, CadenceTimeouts.Default, "recap.hub");
+
     public Task<CadenceResult<IReadOnlyList<RecapRefDto>>> ListRecapsAsync(PlainRequest request) =>
         CallAsync<IReadOnlyList<RecapRefDto>>("recap.list", request.Id, null, CadenceTimeouts.Default, "recap.list");
 

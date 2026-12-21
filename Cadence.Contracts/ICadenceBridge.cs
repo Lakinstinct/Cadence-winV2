@@ -48,6 +48,7 @@ public interface ICadenceBridge
     Task<CadenceResult<IReadOnlyList<FindingDto>>> GetFindingsAsync(RangeRequest request);
     Task<CadenceResult<InsightsDto>> GetInsightsAsync(RangeRequest request);
     Task<CadenceResult<RecapDto>> GetRecapAsync(RecapRequest request);
+    Task<CadenceResult<RecapHubDto>> GetRecapHubAsync(RecapHubRequest request);
     Task<CadenceResult<IReadOnlyList<RecapRefDto>>> ListRecapsAsync(PlainRequest request);
     Task<CadenceResult<ProofCoverageDto>> GetProofCoverageAsync(RangeRequest request);
     Task<CadenceResult<IReadOnlyList<WitnessDto>>> ListWitnessesAsync(RangeRequest request);
@@ -100,6 +101,9 @@ public sealed record InboxAcceptRequest(string Id, IReadOnlyList<string> Ids, bo
 public sealed record InboxDismissRequest(string Id, IReadOnlyList<string> Ids) : CadenceRequest(Id);
 public sealed record RangeRequest(string Id, RangeDto Range) : CadenceRequest(Id);
 public sealed record RecapRequest(string Id, RangeDto Range) : CadenceRequest(Id);
+
+/// <summary>The hub, optionally counting the 1:1 card from a chosen day.</summary>
+public sealed record RecapHubRequest(string Id, DateOnly? OneOnOne = null) : CadenceRequest(Id);
 public sealed record ExportProofRequest(string Id, DateOnly From, DateOnly To, string DestinationPath) : CadenceRequest(Id);
 public sealed record VerifyProofRequest(string Id, string Path) : CadenceRequest(Id);
 public sealed record SetConfigRequest(string Id, ConfigPatchDto Patch) : CadenceRequest(Id);

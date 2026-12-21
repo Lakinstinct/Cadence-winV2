@@ -113,8 +113,8 @@ CORE-UI-111,recap,Recap,Frame 2 plan share,Next,CadenceUI/Recap/Recap.swift,5.5,
 CORE-UI-112,recap,Recap,Frame 3 shipped things,Next,CadenceUI/Recap/Recap.swift,5.5,Story frame,NOT_STARTED,Text comparison,,core,
 CORE-UI-113,recap,Recap,Frame 4 people,Next,CadenceUI/Recap/Recap.swift,5.5,Story frame,NOT_STARTED,Text comparison,,core,
 CORE-UI-114,recap,Recap,Frame 5 AI,Next,CadenceUI/Recap/Recap.swift,5.5,Story frame,NOT_STARTED,Text comparison,,core,
-CORE-UI-115,recap,Recap,Month cycle and since 1:1,Range chosen,CadenceUI/Recap/RecapModel.swift,5.5,Same frames for the range,NOT_STARTED,Text comparison,,core,
-CORE-UI-116,recap,Recap,Earlier recaps,History exists,CadenceUI/Recap/RecapView.swift,5.5,List of earlier recaps,NOT_STARTED,Screenshot,,core,
+CORE-UI-115,recap,Recap,Month cycle and since 1:1,Range chosen,CadenceUI/Recap/RecapModel.swift,5.5,Same frames for the range,BUILT_UNVERIFIED,Text comparison,,core,Built; the month, cycle and 1:1 cards come from the cores hub; no capture yet
+CORE-UI-116,recap,Recap,Earlier recaps,History exists,CadenceUI/Recap/RecapView.swift,5.5,List of earlier recaps,BUILT_UNVERIFIED,Screenshot,,core,Built; the earlier list comes from the cores hub; no capture yet
 CORE-UI-117,proof,Proof,Range presets,Proof opened,CadenceUI/Proof/ProofView.swift,4.6,Preset bar with custom range,BUILT_UNVERIFIED,Export range assertion,,core,Built; the presets are drawn and switch the range; no capture yet
 CORE-UI-118,proof,Proof,Coverage and inclusion,Range chosen,CadenceUI/Proof/ProofView.swift,12.1,What is included under each export policy,BUILT_UNVERIFIED,Counts compared to the exported file,,core,Built; the inclusion rows are the files own counts; no capture yet
 CORE-UI-119,proof,Proof,Manager preview,Range chosen,CadenceUI/Proof/ProofModel.swift,12.1,What your manager sees,BUILT_UNVERIFIED,Screenshot,,core,Built; the preview rows come from the files own redaction; no capture yet

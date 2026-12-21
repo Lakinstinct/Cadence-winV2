@@ -558,7 +558,7 @@ public enum Contract {
     }
 
     /// `RecapDto`. The frames, their captions, sentences, poses and tiles are the Mac's own recap.
-    public static func recap(_ recap: Recap, kind: String) -> JSONValue {
+    public static func recap(_ recap: Recap, kind: String, recapKind: String? = nil) -> JSONValue {
         let frames: [JSONValue] = recap.frames.enumerated().map { index, frame in
             let text = [frame.headline, frame.paragraph].filter { !$0.isEmpty }.joined(separator: " ")
             let tiles: [JSONValue] = frame.tiles.map { tile in
@@ -574,7 +574,9 @@ public enum Contract {
             ]
         }
         return [
-            "kind": .string(kind),
+            // Two vocabularies on purpose: the range's kind is what the range picker speaks ("week"), the recap's is what
+            // the shell's recap type is called ("weekly"). They are different enumerations on the other side.
+            "kind": .string(recapKind ?? kind),
             "range": range(kind: kind, from: recap.from, to: recap.to, label: recap.name),
             "name": .string(recap.name),
             "title": .string(recap.title),
@@ -591,10 +593,10 @@ public enum Contract {
     public static func recapHub(_ hub: RecapHub) -> JSONValue {
         [
             "today": .string(hub.today.description),
-            "weekly": recap(hub.weekly, kind: "week"),
-            "monthly": recap(hub.monthly, kind: "month"),
-            "cycle": hub.cycle.map { recap($0, kind: "cycle") } ?? .null,
-            "one_on_one": recap(hub.oneOnOne, kind: "one_on_one"),
+            "weekly": recap(hub.weekly, kind: "week", recapKind: "weekly"),
+            "monthly": recap(hub.monthly, kind: "month", recapKind: "monthly"),
+            "cycle": hub.cycle.map { recap($0, kind: "cycle", recapKind: "cycle") } ?? .null,
+            "one_on_one": recap(hub.oneOnOne, kind: "custom", recapKind: "one_on_one"),
             "one_on_one_date": .string(hub.oneOnOneDate.description),
             "earlier": .array(hub.earlier.map { recapRef($0) }),
             "note": .string(hub.note),

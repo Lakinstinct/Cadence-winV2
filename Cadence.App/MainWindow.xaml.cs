@@ -3,6 +3,7 @@ using Cadence.UI.Screens.Inbox;
 using Cadence.UI.Screens.Insights;
 using Cadence.UI.Screens.Log;
 using Cadence.UI.Screens.Proof;
+using Cadence.UI.Screens.Recap;
 using Cadence.UI.Screens.Settings;
 using Cadence.UI.Screens.Today;
 using Microsoft.UI.Xaml;
@@ -50,6 +51,7 @@ public sealed partial class MainWindow : Window
         frame.Register("Today", () => new TodaySection(_shell.Bridge));
         frame.Register("Log", () => new LogSection(_shell.Bridge));
         frame.Register("Insights", () => new InsightsSection(_shell.Bridge));
+        frame.Register("Recap", () => new RecapSection(_shell.Bridge));
         frame.Register("Proof", () => new ProofSection(_shell.Bridge));
         frame.Register("Inbox", () => new InboxSection(_shell.Bridge));
         frame.Register("Settings", () => new SettingsSection(_shell.Bridge));

@@ -88,8 +88,31 @@ public sealed record RecapFrameDto(
 /// <summary>One tile of a recap frame: a count and what it counts.</summary>
 public sealed record RecapTileDto(string Label, int Count, Family? Family = null, bool Outlined = false);
 
-/// <summary>A recap, ready to page through.</summary>
-public sealed record RecapDto(RecapKind Kind, RangeDto Range, IReadOnlyList<RecapFrameDto> Frames);
+/// <summary>
+/// A recap, ready to page through. The words after the frames are the ones the hub cards read: the recap's own name and
+/// title, the days in short, the plan-done share, the plan finding's first sentence, and the line that fits its card.
+/// </summary>
+public sealed record RecapDto(
+    RecapKind Kind,
+    RangeDto Range,
+    IReadOnlyList<RecapFrameDto> Frames,
+    string? Name = null,
+    string? Title = null,
+    string? Span = null,
+    int? PlanPercent = null,
+    string? PlanLine = null,
+    string? Note = null);
+
+/// <summary>The recap hub: the four cards, the date the 1:1 card counts from, the earlier recaps, and the line under them.</summary>
+public sealed record RecapHubDto(
+    DateOnly Today,
+    RecapDto Weekly,
+    RecapDto Monthly,
+    RecapDto? Cycle,
+    RecapDto OneOnOne,
+    DateOnly OneOnOneDate,
+    IReadOnlyList<RecapRefDto> Earlier,
+    string Note);
 
 /// <summary>A recap that exists, for the hub's list.</summary>
 public sealed record RecapRefDto(string Id, RecapKind Kind, string Title, DateOnly From, DateOnly To);
