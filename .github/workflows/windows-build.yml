@@ -317,6 +317,49 @@ jobs:
           fi
           exit 0
 
+  tempo-compare:
+    name: Tempo against the Mac's references, reported not gated
+    # The only place a Tempo pose is measured rather than looked at. It draws every pose at the reference's own geometry
+    # and counts the pixels that differ, so a drawing that has drifted says so in numbers. Report only: a pose that differs
+    # is a measurement, not a broken build, so this job never blocks and never touches the sheets.
+    #
+    # The references are the Mac's, at b720f224, read from a clone in a temporary folder. They are not in this repository
+    # and are not copied into it: the clone is made here, used here and thrown away, and nothing in this build depends on
+    # that repository at runtime. It is a public reference, which is why reaching for it here is not the same as our code
+    # depending on it.
+    runs-on: ubuntu-22.04
+    continue-on-error: true
+    steps:
+      - name: Check out this branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Clone the Mac's references at the pinned commit
+        shell: bash
+        run: |
+          git init "$RUNNER_TEMP/cadence-mac"
+          git -C "$RUNNER_TEMP/cadence-mac" remote add origin https://github.com/ashwingopalsamy/Cadence.git
+          git -C "$RUNNER_TEMP/cadence-mac" fetch --depth 1 origin b720f224
+          git -C "$RUNNER_TEMP/cadence-mac" checkout --detach FETCH_HEAD
+          ls "$RUNNER_TEMP/cadence-mac/docs/snapshots/suite/tempo" | wc -l
+      - name: Measure every pose against its reference
+        shell: bash
+        run: |
+          set +e
+          dotnet run --project Cadence.TempoCompare --configuration Release -- \
+            "$RUNNER_TEMP/cadence-mac/docs/snapshots/suite/tempo" "$RUNNER_TEMP/tempo-comparison.txt" 2>&1 | tee "$RUNNER_TEMP/tempo.log"
+          set -e
+          echo "--- the report ---"
+          cat "$RUNNER_TEMP/tempo-comparison.txt" 2>/dev/null || echo "no report was written"
+      - name: Keep the comparison
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tempo-comparison
+          path: ${{ runner.temp }}/tempo-comparison.txt
+
   toolchain:
     name: The Swift toolchain on ${{ matrix.image }}
     # Two images, because installing the toolchain is the one step here that has never once worked, and the images differ
