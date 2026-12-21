@@ -483,11 +483,27 @@ public struct CoreMethods: BridgeMethods {
                     if try journal.dayView(date).day.sealedAt != nil { sealed += 1 } else { open += 1 }
                     date = date.adding(days: 1)
                 }
+                // The file's own summary, built in memory. The cards then say what the export will say instead of a second
+                // opinion counted a different way: sealed workdays, planned done, and the preview under its own redaction all
+                // come out of the same exporter the file comes out of.
+                let profile = journal.config.profile
+                let proof = try ProofExporter.export(
+                    journal.store,
+                    ProofRequest(
+                        from: range.from, to: range.to, zone: profile.timezone, name: profile.name, role: profile.role,
+                        rules: DayRules(config: journal.config), generatedAt: clock.now()))
+                let summary = proof.json["summary"]
+                let sealedValue = summary?["sealed_workdays"]?["value"]?.intValue.map(Int.init)
+                let sealedOf = summary?["sealed_workdays"]?["of"]?.intValue.map(Int.init)
+                let planDone = summary?["plan_done"]?["value"]?.intValue.map(Int.init)
+                let planned = summary?["plan_done"]?["of"]?.intValue.map(Int.init)
                 return .result(
                     Contract.proofCoverage(
                         range: Contract.range(kind: range.kind, from: range.from, to: range.to, label: range.label),
                         entries: entries.count, withTitles: titles, asDigests: digests, asHashes: hashes,
-                        daysSealed: sealed, daysOpen: open))
+                        daysSealed: sealed, daysOpen: open, events: proof.events, sealedWorkdays: sealedValue,
+                        countedWorkdays: sealedOf, planDone: planDone, planned: planned,
+                        preview: Contract.proofPreview(proof.json)))
 
             // MARK: summary, findings, insights and recaps
 

@@ -299,7 +299,8 @@ public enum Contract {
     /// `ProofCoverageDto`, the core's half: how many entries the range has, how each one would travel under its own export
     /// policy, and which of its days are sealed. The preview rows are the proof reader's, which the shell ports.
     public static func proofCoverage(
-        range: JSONValue, entries: Int, withTitles: Int, asDigests: Int, asHashes: Int, daysSealed: Int, daysOpen: Int
+        range: JSONValue, entries: Int, withTitles: Int, asDigests: Int, asHashes: Int, daysSealed: Int, daysOpen: Int,
+        events: Int, sealedWorkdays: Int?, countedWorkdays: Int?, planDone: Int?, planned: Int?, preview: [JSONValue]
     ) -> JSONValue {
         [
             "range": range,
@@ -309,8 +310,45 @@ public enum Contract {
             "as_hashes": .int(Int64(asHashes)),
             "days_sealed": .int(Int64(daysSealed)),
             "days_open": .int(Int64(daysOpen)),
-            "preview": .array([]),
+            "events": .int(Int64(events)),
+            "sealed_workdays": sealedWorkdays.map { .int(Int64($0)) } ?? .null,
+            "counted_workdays": countedWorkdays.map { .int(Int64($0)) } ?? .null,
+            "plan_done": planDone.map { .int(Int64($0)) } ?? .null,
+            "planned": planned.map { .int(Int64($0)) } ?? .null,
+            "preview": .array(preview),
         ]
+    }
+
+    /// The proof's own preview: the latest day in the file that lists items, latest first, at most four, each with the
+    /// title the file gives it and nothing the file keeps back. The Mac's `ProofReader.snapshot` reads the same fields, so
+    /// the two screens show the same redaction.
+    public static func proofPreview(_ file: JSONValue, limit: Int = 4) -> [JSONValue] {
+        let days = file["days"]?.arrayValue ?? []
+        guard let day = days.last(where: { !($0["items"]?.arrayValue ?? []).isEmpty }) else { return [] }
+        let date = day["date"]?.stringValue ?? ""
+        let items = (day["items"]?.arrayValue ?? []).sorted {
+            ($0["occurred_at"]?.stringValue ?? "") > ($1["occurred_at"]?.stringValue ?? "")
+        }
+        return items.prefix(limit).map { item in
+            let redacted = item["redacted"]?.boolValue == true
+            let kind = item["kind"]?.stringValue ?? ""
+            // "2026-10-28T15:12:40+05:30": the file writes local time, so the clock is characters 11 to 15.
+            let time = item["occurred_at"]?.stringValue.flatMap { text -> String? in
+                text.count >= 16 ? String(text.dropFirst(11).prefix(5)) : nil
+            }
+            return [
+                "entry_id": item["ev"] ?? .string(""),
+                "shown": redacted ? .string("\(kind), title hidden") : (item["title"] ?? .string("")),
+                "policy": .string(redacted ? "digest" : "include"),
+                "origin": item["origin"] ?? .string(""),
+                "day": .string(date),
+                "time": time.map(JSONValue.string) ?? .null,
+                "kind": .string(kind),
+                "family": item["family"] ?? .null,
+                "title": redacted ? .null : (item["title"] ?? .null),
+                "ticket": redacted ? .null : (item["ticket"]?["key"] ?? .null),
+            ]
+        }
     }
 
     // MARK: - The capture parser
