@@ -336,20 +336,25 @@ jobs:
         uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: '10.0.x'
-      - name: Clone the Mac's references at the pinned commit
+      - name: Fetch the Mac's references at the pinned commit
         shell: bash
         run: |
-          git init "$RUNNER_TEMP/cadence-mac"
-          git -C "$RUNNER_TEMP/cadence-mac" remote add origin https://github.com/ashwingopalsamy/Cadence.git
-          git -C "$RUNNER_TEMP/cadence-mac" fetch --depth 1 origin b720f224
-          git -C "$RUNNER_TEMP/cadence-mac" checkout --detach FETCH_HEAD
-          ls "$RUNNER_TEMP/cadence-mac/docs/snapshots/suite/tempo" | wc -l
+          # A commit's own tarball rather than a clone: fetching one commit by its id is not something GitHub's git
+          # server promises, and the first attempt at this step failed with exit 128 for exactly that reason. Only the
+          # tempo folder is unpacked, and it is thrown away with the runner.
+          url="https://codeload.github.com/ashwingopalsamy/Cadence/tar.gz/b720f224d4eee5b8f86fed16e295df8359684be5"
+          curl -sSL -o "$RUNNER_TEMP/mac.tar.gz" "$url"
+          mkdir -p "$RUNNER_TEMP/mac"
+          tar -xzf "$RUNNER_TEMP/mac.tar.gz" -C "$RUNNER_TEMP/mac" --strip-components=1 --wildcards '*/docs/snapshots/suite/tempo/*'
+          count=$(ls "$RUNNER_TEMP/mac/docs/snapshots/suite/tempo" | wc -l)
+          echo "references: $count"
+          test "$count" -eq 196 || { echo "::error title=The reference set is not the expected 196 files::$count"; exit 1; }
       - name: Measure every pose against its reference
         shell: bash
         run: |
           set +e
           dotnet run --project Cadence.TempoCompare --configuration Release -- \
-            "$RUNNER_TEMP/cadence-mac/docs/snapshots/suite/tempo" "$RUNNER_TEMP/tempo-comparison.txt" 2>&1 | tee "$RUNNER_TEMP/tempo.log"
+            "$RUNNER_TEMP/mac/docs/snapshots/suite/tempo" "$RUNNER_TEMP/tempo-comparison.txt" 2>&1 | tee "$RUNNER_TEMP/tempo.log"
           set -e
           echo "--- the report ---"
           cat "$RUNNER_TEMP/tempo-comparison.txt" 2>/dev/null || echo "no report was written"
