@@ -29,6 +29,12 @@ describes the tree on 19 December, before any code existed, and it is no longer 
   Two timing failures were fixed to get here, and `BUDGET-SUITES.md` records why they took different fixes: one was a
   poll standing in for a publication that had already happened, the other a genuine wait whose budget was too small for a
   shared runner.
+- Proof is built, and green. Run
+  [`50717274248`](https://github.com/Lakinstinct/Cadence-winV2/actions/runs/50717274248) at `cb55369`: all eight jobs,
+  with `Cadence.UI/Screens/Proof/` in the tree - the four cards, the range presets, the preview under the file's own
+  redaction, the witness codes, Export and check, and Check a file, all reading the core's answers. The six Proof parity
+  rows sit at `BUILT_UNVERIFIED` until someone has looked at the `proof-cards` and `proof-exported` sheets, which is the
+  rule for every row.
 - The budget suites report and do not gate. Run 50676887275 failed on `withKnownIssue` in `BudgetTests.swift` because the
   code came out *faster* than the known issue and the issue did not reproduce; run 50672329005 passed the same tree. They
   now run in their own `core-budget` job with `continue-on-error`, both blocking core jobs skip them with
