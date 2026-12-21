@@ -15,6 +15,8 @@ Each check exists because it cost a CI cycle once:
    Known limit: this check names three types rather than every type, so it catches the one that bit rather than the whole
    class. A general version needs the referenced assemblies and comment stripping; until then it is a tripwire, not a
    compiler.
+6. A static class read as a value: `var m = CadenceTempoTokens.Motion;` is CS0723 at the declaration, CS0119 at the
+   initialiser and CS0176 on every member read through the variable. A static class is a bag of constants, never a value.
 
 Exit code 1 with the file, line and what to do. Run it from the repository root before cutting a bundle.
 """
@@ -164,8 +166,51 @@ def check_missing_namespace_for_type(path, lines):
     return problems
 
 
+def static_class_pairs():
+    """(outer, nested) for every nested `static class` in the tree, which is what a qualified name can resolve to."""
+    pairs = set()
+    for path in cs_files():
+        with open(path, encoding="utf-8-sig") as handle:
+            text = handle.read()
+        depth, stack = 0, {}
+        for m in re.finditer(r"[{}]|\b(class|struct|record|interface|enum)\s+(\w+)", text):
+            token = m.group(0)
+            if token == "{":
+                depth += 1
+            elif token == "}":
+                stack.pop(depth, None)
+                depth -= 1
+            else:
+                kind, name = m.group(1), m.group(2)
+                outer = stack.get(depth)
+                if kind == "class" and re.search(r"\bstatic\s+$", text[max(0, m.start() - 40):m.start()]):
+                    if outer:
+                        pairs.add((outer, name))
+                stack[depth + 1] = name
+    return pairs
+
+
+def check_static_class_used_as_value(path, lines, pairs):
+    """6. A static class read as a value: `var m = CadenceTempoTokens.Motion;` is CS0723 at the declaration, CS0119 at the
+    initialiser and CS0176 on every member read through the variable. Run 50731931735 failed the solution on it. Read the
+    type by name at the point of use instead."""
+    problems = []
+    for i, line in enumerate(lines):
+        if line.lstrip().startswith("//"):
+            continue
+        for m in re.finditer(r"\b(\w+)\.(\w+)\s*(?=[;,\)\]}]|$)", line):
+            outer, inner = m.group(1), m.group(2)
+            if (outer, inner) in pairs:
+                problems.append((
+                    path, i + 1,
+                    f"`{outer}.{inner}` is a static class used as a value (CS0723, CS0119, CS0176); read "
+                    f"`{outer}.{inner}.<member>` where it is used instead"))
+    return problems
+
+
 def main():
     problems = []
+    pairs = static_class_pairs()
     for path in cs_files():
         with open(path, encoding="utf-8-sig") as handle:
             lines = handle.read().split("\n")
@@ -174,6 +219,7 @@ def main():
         problems += check_primary_constructor_shadowing(path, lines)
         problems += check_method_shadows_its_type(path, lines)
         problems += check_missing_namespace_for_type(path, lines)
+        problems += check_static_class_used_as_value(path, lines, pairs)
     for path, line, message in problems:
         print(f"{path}:{line}: {message}")
     if problems:
