@@ -1,5 +1,7 @@
 using Cadence.Contracts;
 using Cadence.DesignSystem.Panel;
+using Cadence.DesignSystem.Sheets;
+using Cadence.UI.Screens.Sheets;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using TaskStatus = Cadence.Contracts.TaskStatus;
@@ -48,6 +50,15 @@ public sealed class PanelSection : UserControl, ISection
     /// <summary>Open Cadence, Insights or Recap was chosen from the footer.</summary>
     public event Action<string>? Opened;
 
+    /// <summary>
+    /// A sheet to show over the panel. The host puts it on screen and removes it when <see cref="SheetClosed"/> fires; the
+    /// panel does not know how a sheet is hosted, which is what lets the same sheet open in the frame and in the tray.
+    /// </summary>
+    public event Action<FrameworkElement>? SheetRequested;
+
+    /// <summary>The sheet the panel opened is finished and should be taken down.</summary>
+    public event Action? SheetClosed;
+
     /// <summary>Reads the day and draws the panel in the frame.</summary>
     public async Task LoadAsync()
     {
@@ -81,6 +92,78 @@ public sealed class PanelSection : UserControl, ISection
 
         var view = new PanelView(content, Handlers());
         return view;
+    }
+
+    /// <summary>
+    /// Opens the surface an action asks for: the plan sheet for planning, the wrap-up for wrapping up. An action whose
+    /// surface is not built yet is only raised, so the host can answer it rather than the button doing nothing quietly.
+    /// </summary>
+    private void Open(PanelAction action)
+    {
+        if (Day is not { } day) return;
+
+        switch (action.Kind)
+        {
+            case PanelActionKind.PlanDay:
+            case PanelActionKind.PlanToday:
+            {
+                var model = new Cadence.DesignSystem.Sheets.PlanSheetModel(
+                    day.Date,
+                    carried: [],
+                    suggested: [],
+                    added: day.Tasks.Select(task => new Cadence.DesignSystem.Sheets.PlanRow(task.Id, Cadence.DesignSystem.Sheets.PlanRowGroup.Added, task.Title, task.Ticket, TaskId: task.Id)).ToList(),
+                    usual: null);
+
+                var sheet = new PlanSheetView(model);
+                sheet.Started += async () =>
+                {
+                    var committed = await _bridge.CommitPlanAsync(new DayRequest(Guid.NewGuid().ToString("N"), day.Date));
+                    if (committed is { IsOk: false }) Issue = committed.Error?.Message ?? "The plan was not saved.";
+                    SheetClosed?.Invoke();
+                    await LoadAsync();
+                };
+                sheet.Later += () => SheetClosed?.Invoke();
+                sheet.DayOffChosen += async state => await DeclareOffAsync(state, day.Date);
+                SheetRequested?.Invoke(sheet);
+                break;
+            }
+
+            case PanelActionKind.WrapUp:
+            {
+                var merged = (day.Context?.Entries ?? [])
+                    .Where(entry => entry.Kind == EntryKind.PrMerged && entry.Ticket is not null)
+                    .Select(entry => entry.Ticket!.Key)
+                    .ToHashSet();
+
+                var flow = new WrapUpFlow(new WrapUpDay(day.Date, day.Date, day.Tasks, day.Context?.Entries.Count ?? 0, merged));
+                var writer = new BridgeWrapUpWriter(_bridge);
+                var sheet = new WrapUpSheetView(flow, writer);
+                sheet.Closed += async () =>
+                {
+                    SheetClosed?.Invoke();
+                    await LoadAsync();
+                };
+                SheetRequested?.Invoke(sheet);
+                break;
+            }
+        }
+    }
+
+    /// <summary>Declares a day off, which is the panel's own Day off menu and the plan sheet's line.</summary>
+    private async Task DeclareOffAsync(DayState state, DateOnly date)
+    {
+        var kind = state switch
+        {
+            DayState.Leave => DayKind.LeavePlanned,
+            DayState.Sick => DayKind.LeaveUnplanned,
+            DayState.Holiday => DayKind.Holiday,
+            _ => DayKind.Weekend,
+        };
+
+        var result = await _bridge.DeclareDayAsync(new DeclareDayRequest(Guid.NewGuid().ToString("N"), date, kind));
+        if (result is { IsOk: false }) Issue = result.Error?.Message ?? "The day off was not saved.";
+        SheetClosed?.Invoke();
+        await LoadAsync();
     }
 
     /// <summary>The day as the panel reads it. Every field is something the core said.</summary>
@@ -149,10 +232,14 @@ public sealed class PanelSection : UserControl, ISection
                 return false;
             }
         },
-        Action = action => ActionChosen?.Invoke(action),
+        Action = action =>
+        {
+            ActionChosen?.Invoke(action);
+            Open(action);
+        },
         Note = button => NoteChosen?.Invoke(button),
         WorkingAfterAll = () => WorkingAfterAllChosen?.Invoke(),
-        DayOff = state => DayOffChosen?.Invoke(state),
+        DayOff = state => { DayOffChosen?.Invoke(state); if (Day is { } day) _ = DeclareOffAsync(state, day.Date); },
         OpenToday = () => Opened?.Invoke("Today"),
         OpenInsights = () => Opened?.Invoke("Insights"),
         OpenRecap = () => Opened?.Invoke("Recap"),
