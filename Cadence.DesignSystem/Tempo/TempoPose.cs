@@ -61,8 +61,14 @@ public sealed record TempoPose
 
     public PoseName Name { get; init; }
     public Moment Where { get; init; }
-    public Arm Left { get; init; }
-    public Arm Right { get; init; }
+    /// <summary>
+    /// The arms. Both always exist: the Mac's pose initialiser takes a left and a right arm with no default, so no pose is
+    /// written without them, and a zero arm is only the value a pose would have if one were ever left out. A default is the
+    /// honest answer here rather than a nullable arm, which would push a "no arm" state into the renderer that the
+    /// prototype's data never has.
+    /// </summary>
+    public Arm Left { get; init; } = new(0, 0);
+    public Arm Right { get; init; } = new(0, 0);
     public Prop? HeldLeft { get; init; }
     public Prop? HeldRight { get; init; }
     public Prop? Head { get; init; }

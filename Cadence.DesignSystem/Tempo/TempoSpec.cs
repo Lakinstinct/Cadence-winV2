@@ -158,9 +158,11 @@ public sealed record TempoSpec
     {
         ArgumentNullException.ThrowIfNull(bubbleDelays);
         if (!Moves) return 0;
-        var m = CadenceTempoTokens.Motion;
+        // Read the type at each use: Motion is a static class, so it cannot be held in a variable.
         var lastBubble = ShowsBubbles && bubbleDelays.Count > 0 ? bubbleDelays.Take(Bubbles).Max() : 0;
-        var rising = ShowsBubbles ? lastBubble + (m.BubbleRiseMilliseconds / 1000 * m.BubbleRises) : 0;
+        var rising = ShowsBubbles
+            ? lastBubble + ((CadenceTempoTokens.Motion.BubbleRiseMilliseconds / 1000) * CadenceTempoTokens.Motion.BubbleRises)
+            : 0;
         return Math.Max(GestureDuration, rising);
     }
 }
