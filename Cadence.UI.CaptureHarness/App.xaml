@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Application
+    x:Class="Cadence.UI.CaptureHarness.HarnessApp"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- The same merge the real app makes at Cadence.App/App.xaml, through the path that works: the XAML
+                     compiler builds the dictionary with the resources it needs already in the lookup. Building it by hand
+                     from a bare Application throws inside XamlControlsResources' own constructor, because it asks for a
+                     Fluent brush that only it can supply. TextBox is the first control here that needs them; Button,
+                     Border, TextBlock, StackPanel and ScrollViewer resolve without. -->
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

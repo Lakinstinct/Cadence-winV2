@@ -46,7 +46,6 @@ public static class Program
             {
                 try
                 {
-                    MergeControlResources();
                     exitCode = await Harness.RunAsync(output);
                 }
                 catch (Exception error)
@@ -58,29 +57,6 @@ public static class Program
             });
         });
         return exitCode;
-    }
-
-    /// <summary>
-    /// Merges the WinUI control resources the real app merges at <c>Cadence.App/App.xaml</c>. A control whose default
-    /// style comes from them cannot resolve it otherwise, and the failure lands on the Add that puts the tree into the
-    /// window rather than on the control; TextBox is the first control in this project that needs them.
-    ///
-    /// Done here, on the dispatcher and after the application exists, rather than in the application's constructor: the
-    /// merge from inside that constructor ended the process before any sheet drew, and this way its failure is caught and
-    /// named like any other.
-    /// </summary>
-    private static void MergeControlResources()
-    {
-        try
-        {
-            Application.Current.Resources.MergedDictionaries.Add(new Microsoft.UI.Xaml.Controls.XamlControlsResources());
-            Console.WriteLine("harness: WinUI control resources merged");
-        }
-        catch (Exception error)
-        {
-            Console.Error.WriteLine($"harness: the control resources did not merge - {error.GetType().Name}: {error.Message}");
-            throw;
-        }
     }
 
     /// <summary>Writes a failure from before the first sheet to the console and beside the captures.</summary>
@@ -98,13 +74,5 @@ public static class Program
             // Nothing left to report to if this fails; say it on the console, which is all that remains.
             Console.Error.WriteLine($"harness: could not write the startup error - {writeFailure.Message}");
         }
-    }
-}
-
-/// <summary>The application object WinUI needs; the harness drives its own window, so nothing is launched here.</summary>
-public sealed class HarnessApp : Application
-{
-    protected override void OnLaunched(LaunchActivatedEventArgs args)
-    {
     }
 }
