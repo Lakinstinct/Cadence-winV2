@@ -19,6 +19,7 @@ public final class DayModel {
     @ObservationIgnored private let queue = DispatchQueue(label: "in.ashwingopalsamy.cadence.day-model", qos: .userInitiated)
     @ObservationIgnored private var reading = false
     @ObservationIgnored private var requestedAgain = false
+    @ObservationIgnored private var current: Task<Void, Never>?
 
     public init(loader: any DayLoading) {
         self.loader = loader
@@ -43,7 +44,22 @@ public final class DayModel {
             return
         }
         reading = true
-        Task { await publish() }
+        current = Task { await publish() }
+    }
+
+    /// Reads the store again and returns once the new state is published.
+    ///
+    /// A caller that must act on the new state should await this rather than poll for it: the read runs on a background
+    /// queue, and on a loaded machine the publication can land long after a poll has given up. The window keeps using
+    /// `reload()`, which never blocks the main thread.
+    public func reloadAndWait() async {
+        if reading {
+            requestedAgain = true
+        } else {
+            reading = true
+            current = Task { await publish() }
+        }
+        await current?.value
     }
 
     private func publish() async {

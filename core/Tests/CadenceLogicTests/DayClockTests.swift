@@ -467,7 +467,10 @@ import Testing
         clock.start()
         clock.follow(model)
         #expect(timer.armedAt == Self.at("2026-09-22T17:30:00+05:30"))  // nothing read yet: no plan prompt
-        model.reload()
-        #expect(await until { timer.armedAt == Self.at("2026-09-22T09:02:00+05:30") })
+        // Await the publication rather than polling for its effect: the read runs on a background queue, and on a loaded
+        // runner the poll could expire minutes before the state landed. The bounded wait after it is only for the clock's
+        // observation callback, which is not part of the model's publication.
+        await model.reloadAndWait()
+        #expect(await until(timeout: .seconds(2)) { timer.armedAt == Self.at("2026-09-22T09:02:00+05:30") })
     }
 }
