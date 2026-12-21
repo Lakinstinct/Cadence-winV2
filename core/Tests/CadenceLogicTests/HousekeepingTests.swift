@@ -100,8 +100,15 @@ import Testing
         var all: [HousekeepingStatus] { lock.withLock { seen } }
     }
 
+    /// Waits for a condition the loops reach on their own.
+    ///
+    /// Thirty seconds, not three: `Housekeeping.start()` sets four detached loops going, and each has to finish its first
+    /// run before it asks the sleeper for its first interval. On a shared runner with the suite running in parallel, the
+    /// cooperative pool can take several seconds to schedule all four, which is what made
+    /// `stopEndsTheLoopsAndTheSignal` fail with three of the four sleeps requested. The condition is genuinely eventual -
+    /// unlike a publication that has already happened - so the wait is the right instrument and only its budget was wrong.
     func eventually(_ condition: @Sendable () -> Bool) async -> Bool {
-        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        let deadline = ContinuousClock.now.advanced(by: .seconds(30))
         while ContinuousClock.now < deadline {
             if condition() { return true }
             try? await Task.sleep(for: .milliseconds(5))

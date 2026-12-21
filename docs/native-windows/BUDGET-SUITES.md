@@ -33,3 +33,16 @@ A budget regression no longer stops the build. It appears as a warning annotatio
 number and the gate, on the run that measured it. That is a real loss of gating, and it is taken deliberately, because a
 gate that fails on identical source is not gating anything. If the budgets are wanted as gates again, the honest route is
 to measure on a machine we control rather than on a shared runner.
+
+## Timing waits in the suite, and what was done about each
+
+Two tests failed on the same night for two different reasons, and they are worth telling apart because the answer differs:
+
+- `DayClockTests.followingTheModelRecomputesWhenItPublishes` failed after 248 seconds against a 15-second wait. The state it
+  was waiting for had already been published; the poll was a proxy for a fact that was true. Raising the wait would only
+  have made a hang slower, so `DayModel.reloadAndWait()` was added and the test awaits the publication instead. A short
+  bounded wait remains for the clock's observation callback, which is not part of the model's publication.
+- `HousekeepingTests.stopEndsTheLoopsAndTheSignal` failed with three of four sleeps requested. There the condition really is
+  eventual: `start()` sets four detached loops going and each must finish its first run before it asks the sleeper for its
+  first interval. The wait was the right instrument and its budget was too small for a shared runner, so it is 30 seconds
+  with the reason in the code. No expectation was weakened; the same condition is asserted.
