@@ -62,6 +62,33 @@ internal static class Program
         lines.AddRange(results.Select(r => r.Line()));
 
         lines.Add("");
+        lines.Add("--- diagnosis ---");
+        var detailed = compared.Where(r => r.Detail is not null).Select(r => (Result: r, Detail: r.Detail!)).ToList();
+        var allDiffering = detailed.Sum(d => d.Detail.Differing);
+        var allEdge = detailed.Sum(d => d.Detail.OnEdge);
+        var edgeShare = allDiffering == 0 ? 0 : 100.0 * allEdge / allDiffering;
+        lines.Add($"diag differing pixels across every comparison: {allDiffering}, of which {allEdge} ({edgeShare:F1}%) "
+                + "sit on an edge in the reference. A share near all of them is antialiasing; a share well below it is "
+                + "colour in the flat parts, which antialiasing cannot explain.");
+
+        var moved = detailed.Where(d => d.Detail.ShiftX != 0 || d.Detail.ShiftY != 0).ToList();
+        lines.Add($"diag comparisons a whole-pixel move would fit better: {moved.Count} of {detailed.Count}");
+        foreach (var group in moved.GroupBy(d => (d.Detail.ShiftX, d.Detail.ShiftY)).OrderByDescending(g => g.Count()).Take(4))
+        {
+            lines.Add($"diag   by ({group.Key.ShiftX},{group.Key.ShiftY}): {group.Count()} comparisons");
+        }
+
+        lines.Add("diag the seven that differ most, and where the difference sits:");
+        foreach (var (result, detail) in detailed.OrderByDescending(d => d.Result.DifferingShare).Take(7))
+        {
+            var onEdges = detail.Differing == 0 ? 0 : 100.0 * detail.OnEdge / detail.Differing;
+            lines.Add($"diag   {result.Pose} {result.Theme}@{result.Scale}x: {result.DifferingShare:P2} differ, "
+                    + $"box {detail.Left},{detail.Top} to {detail.Right},{detail.Bottom} of {result.Width}x{result.Height}, "
+                    + $"edge {onEdges:F0}%, mean channel {detail.MeanChannel:F1}, "
+                    + $"best shift ({detail.ShiftX},{detail.ShiftY}) at {detail.ShareAtShift:P2}");
+        }
+
+        lines.Add("");
         lines.Add("Not compared, and why:");
         foreach (var pose in TempoComparison.TextPoses)
         {

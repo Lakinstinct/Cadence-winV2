@@ -26,6 +26,23 @@ Built so far: tokens, poses, paths, spec, props, renderer (held pose), the compa
 (`Cadence.UI/Tempo/TempoView.cs`, with the app-icon tile), and the pose sheet (`Cadence.UI/Tempo/TempoSheet.cs`, captured
 as `tempo-poses`).
 
+## Transforms, and the bug the first measurement found
+
+Tempo places a pose with a mapping that can be nested: a shift, a turn about a point, a scale about a point, and a change
+of transform anchored at a point (the Mac's `around(_:_:)`). The first measurement found that turn wrong: it composed the
+rotation onto the end of the mapping instead of in the drawing's own space, so every turned pose rotated about the
+drawing's origin rather than about its feet.
+
+The evidence was in the numbers rather than in the drawing. Of the 44 comparable poses, exactly eight carry a tilt, and
+two of those are the text poses that cannot be compared, which leaves six measured poses with a tilt. All six were among
+the seven that differed most. The seventh was the only measured pose whose legs lie down, and lying down is the other
+transform that goes through `around`. Nothing else in the figure goes through either path.
+
+`TempoInk` now composes transforms in the drawing's own space (`Composed`), has `RotatedAbout` and `ScaledAbout` for a
+change inside a frame, and `Around` builds the change in a frame anchored at the point. `TempoInkTransformTests` pins the
+invariants: a turn leaves its own origin still, a quarter turn takes right to down, two quarter turns are a half turn, a
+scale leaves its origin still, and the lying pose's shift lands after its turn.
+
 ## What the gesture still needs
 
 `TempoRenderer.Draw` takes a spec and draws the held pose. The Mac's renderer takes an elapsed time as well, and from it

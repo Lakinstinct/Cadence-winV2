@@ -36,33 +36,61 @@ public sealed class TempoInk
     public TempoInk Translated(double dx, double dy) =>
         new(_canvas, _a, _b, _c, _d, _e + (_a * dx) + (_c * dy), _f + (_b * dx) + (_d * dy));
 
-    /// <summary>The same ink turned by this many degrees about a point in drawing units.</summary>
-    public TempoInk Rotated(double degrees, (double X, double Y) about)
-    {
-        var radians = degrees * Math.PI / 180;
-        var (cos, sin) = (Math.Cos(radians), Math.Sin(radians));
-        // Translate to the origin, rotate, translate back, then compose with what this ink already carries.
-        return Around(about, inner =>
-        {
-            var (a, b, c, d) = ((inner._a * cos) + (inner._c * sin), (inner._b * cos) + (inner._d * sin),
-                                (inner._c * cos) - (inner._a * sin), (inner._d * cos) - (inner._b * sin));
-            return new TempoInk(inner._canvas, a, b, c, d, inner._e, inner._f);
-        });
-    }
+    /// <summary>
+    /// The same ink turned by this many degrees about a point in drawing units, which is the Mac's
+    /// <c>rotated(_:about:)</c>. A point q becomes R(q - p) + p.
+    /// </summary>
+    public TempoInk Rotated(double degrees, (double X, double Y) about) =>
+        Around(about, inner => inner.RotatedAbout(degrees));
 
     /// <summary>The same ink scaled about a point in drawing units.</summary>
     public TempoInk Scaled(double sx, double sy, (double X, double Y) about) =>
-        Around(about, inner => new TempoInk(
-            inner._canvas, inner._a * sx, inner._b * sx, inner._c * sy, inner._d * sy, inner._e, inner._f));
+        Around(about, inner => inner.ScaledAbout(sx, sy));
 
-    /// <summary>Runs a change of transform about a point, then puts the point back.</summary>
+    /// <summary>
+    /// The same ink turned about the origin of its own frame. This is what a change inside <see cref="Around"/> turns
+    /// about, the way a rotation inside the Mac's <c>around(_:_:)</c> turns about the point that frame was moved to.
+    /// </summary>
+    public TempoInk RotatedAbout(double degrees)
+    {
+        if (degrees == 0) return this;
+        var radians = degrees * Math.PI / 180;
+        var (cos, sin) = (Math.Cos(radians), Math.Sin(radians));
+        // The drawing's y runs down, as the view box's does, so a positive turn is clockwise on the screen.
+        return Composed(new TempoInk(_canvas, cos, sin, -sin, cos, 0, 0));
+    }
+
+    /// <summary>The same ink scaled about the origin of its own frame.</summary>
+    public TempoInk ScaledAbout(double sx, double sy) =>
+        Composed(new TempoInk(_canvas, sx, 0, 0, sy, 0, 0));
+
+    /// <summary>
+    /// A change of transform whose own frame has its origin at a point, the way a CSS transform-origin works and the way
+    /// the Mac's <c>around(_:_:)</c> does: the change is built in that frame and then composed onto this ink, so
+    /// <c>Around(p, i =&gt; i.RotatedAbout(6))</c> turns this ink by six degrees about p.
+    ///
+    /// The change is built on a plain ink and the frame's own translation is undone inside it. Building it on this ink and
+    /// undoing the translation afterwards leaves the turn rotating about the drawing's origin instead of about the point,
+    /// which is the mistake this type made until a tilted pose was measured.
+    /// </summary>
     public TempoInk Around((double X, double Y) point, Func<TempoInk, TempoInk> change)
     {
         ArgumentNullException.ThrowIfNull(change);
-        var local = Translated(-point.X, -point.Y);
-        var changed = change(local);
-        return changed.Translated(point.X, point.Y);
+        var framed = new TempoInk(_canvas).Translated(point.X, point.Y)
+            .Composed(change(new TempoInk(_canvas)))
+            .Translated(-point.X, -point.Y);
+        return Composed(framed);
     }
+
+    /// <summary>This ink with another mapping applied first: a point goes through the other one, then through this one.</summary>
+    private TempoInk Composed(TempoInk first) => new(
+        _canvas,
+        (_a * first._a) + (_c * first._b),
+        (_b * first._a) + (_d * first._b),
+        (_a * first._c) + (_c * first._d),
+        (_b * first._c) + (_d * first._d),
+        (_a * first._e) + (_c * first._f) + _e,
+        (_b * first._e) + (_d * first._f) + _f);
 
     /// <summary>Fills SVG path data in one colour.</summary>
     public void Fill(string path, Rgba colour) => _canvas.FillPoints(Transform(TempoPath.Parse(path)), colour);

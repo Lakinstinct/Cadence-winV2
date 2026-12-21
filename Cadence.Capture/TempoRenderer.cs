@@ -42,7 +42,7 @@ public static class TempoRenderer
         {
             case TempoPose.LegsKind.Lie:
                 body = body.Around((CadenceTempoTokens.GlassCenterX, CadenceTempoTokens.GlassCenterY),
-                    inner => inner.Translated(-2, 10).Rotated(-80, (CadenceTempoTokens.GlassCenterX, CadenceTempoTokens.GlassCenterY)));
+                    inner => inner.Translated(-2, 10).RotatedAbout(-80));
                 break;
             case TempoPose.LegsKind.Sit:
             case TempoPose.LegsKind.Cross:

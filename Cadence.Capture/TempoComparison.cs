@@ -37,10 +37,18 @@ public static class TempoComparison
         (TempoPose.PoseName.Carry, "the word on the box it carries"),
     ];
 
+    /// <summary>
+    /// What the difference looks like, so a cause can be named instead of guessed at: where the differing pixels are, how
+    /// many of them sit on an edge in the reference, and whether moving this side by a whole pixel would fit better.
+    /// </summary>
+    public sealed record Diagnosis(
+        int Left, int Top, int Right, int Bottom, int Differing, int OnEdge,
+        int ShiftX, int ShiftY, double ShareAtShift, double MeanChannel);
+
     /// <summary>One pose's result against one reference.</summary>
     public sealed record Result(
         string Pose, string Theme, int Scale, bool Comparable, string? NotComparableBecause,
-        double DifferingShare, int WorstChannelDifference, int Width, int Height)
+        double DifferingShare, int WorstChannelDifference, int Width, int Height, Diagnosis? Detail = null)
     {
         public bool Matches => Comparable && DifferingShare <= AllowedShare;
 
@@ -54,12 +62,15 @@ public static class TempoComparison
         }
     }
 
-    /// <summary>Draws one pose on one ground at one scale, as the reference frame.</summary>
+    /// <summary>Draws one pose on one ground at one scale, in the reference's own frame.</summary>
     public static PathCanvas Render(TempoSpec spec, Rgba background, int scale = 1)
     {
         ArgumentNullException.ThrowIfNull(spec);
-        // 96 points wide with 24 points of margin all round: 144 by 168 at 1x, and the reference's own frame.
-        var canvas = new PathCanvas(144 * scale, 168 * scale, background);
+        // 96 points wide with 24 points of margin all round, and the padded box rounded up to whole pixels the way the
+        // Mac's renderer leaves it: 144 by 168 at 1x, and 288 by 335 at 2x, because 119.04 points of drawing plus 48 of
+        // margin is 334.08 pixels there. Rounding this side's frame the same way keeps the two comparable instead of
+        // leaving one of them a row taller.
+        var canvas = new PathCanvas(144 * scale, (int)Math.Ceiling(((CadenceTempoTokens.Size.HeightFor(96)) + 48) * scale), background);
         TempoRenderer.Draw(canvas, spec);
         return canvas;
     }
@@ -79,26 +90,104 @@ public static class TempoComparison
         var reference = PngReader.Read(referencePng);
         var canvas = Render(TempoSpec.ForPose(pose), background, scale);
         var drawn = canvas.ToBgra();
+        var (width, height) = (reference.Width, reference.Height);
 
         var differing = 0;
         var worst = 0;
-        for (var y = 0; y < reference.Height; y++)
+        var onEdge = 0;
+        var channelSum = 0L;
+        for (var y = 0; y < height; y++)
         {
-            for (var x = 0; x < reference.Width; x++)
+            for (var x = 0; x < width; x++)
             {
-                var (r, g, b, _) = reference.At(x, y);
-                var at = ((y * reference.Width) + x) * 4;
-                // The canvas is premultiplied BGRA over an opaque ground, so its channels are the colour itself.
-                var (dr, dg, db) = (Math.Abs(drawn[at + 2] - r), Math.Abs(drawn[at + 1] - g), Math.Abs(drawn[at] - b));
-                var channel = Math.Max(dr, Math.Max(dg, db));
-                if (channel > AllowedChannelDifference) differing++;
+                var channel = ChannelAt(drawn, width, x, y, reference, x, y);
+                if (channel <= AllowedChannelDifference) continue;
+                differing++;
+                channelSum += channel;
                 worst = Math.Max(worst, channel);
+                if (OnAnEdge(reference, x, y)) onEdge++;
             }
         }
 
-        var total = reference.Width * reference.Height;
-        return new Result(
-            pose.ToString(), theme, scale, true, null, total == 0 ? 1 : differing / (double)total, worst,
-            reference.Width, reference.Height);
+        var total = width * height;
+        var share = total == 0 ? 1 : differing / (double)total;
+        var detail = total == 0
+            ? null
+            : Diagnose(drawn, width, height, reference, differing, onEdge, share, channelSum);
+        return new Result(pose.ToString(), theme, scale, true, null, share, worst, width, height, detail);
+    }
+
+    /// <summary>
+    /// Where the difference sits and what would fit better. A one-pixel shift that shrinks the difference is a frame
+    /// offset; a difference that lies along edges is antialiasing; a difference spread over flat colour is neither.
+    /// </summary>
+    private static Diagnosis Diagnose(
+        byte[] drawn, int width, int height, PngReader.Image reference,
+        int differing, int onEdge, double share, long channelSum)
+    {
+        var (left, top, right, bottom) = (int.MaxValue, int.MaxValue, -1, -1);
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                if (ChannelAt(drawn, width, x, y, reference, x, y) <= AllowedChannelDifference) continue;
+                if (x < left) left = x;
+                if (x > right) right = x;
+                if (y < top) top = y;
+                if (y > bottom) bottom = y;
+            }
+        }
+
+        var (bestX, bestY, bestShare) = (0, 0, share);
+        for (var dy = -2; dy <= 2; dy++)
+        {
+            for (var dx = -2; dx <= 2; dx++)
+            {
+                if (dx == 0 && dy == 0) continue;
+                var moved = 0;
+                var counted = 0;
+                for (var y = Math.Max(0, -dy); y < Math.Min(height, height - dy); y++)
+                {
+                    for (var x = Math.Max(0, -dx); x < Math.Min(width, width - dx); x++)
+                    {
+                        counted++;
+                        if (ChannelAt(drawn, width, x + dx, y + dy, reference, x, y) > AllowedChannelDifference) moved++;
+                    }
+                }
+                if (counted == 0) continue;
+                var movedShare = moved / (double)counted;
+                if (movedShare < bestShare) (bestX, bestY, bestShare) = (dx, dy, movedShare);
+            }
+        }
+
+        var mean = differing == 0 ? 0 : channelSum / (double)differing;
+        return new Diagnosis(
+            left == int.MaxValue ? 0 : left, top == int.MaxValue ? 0 : top, Math.Max(0, right), Math.Max(0, bottom),
+            differing, onEdge, bestX, bestY, bestShare, mean);
+    }
+
+    /// <summary>The largest channel difference between this side's pixel and the reference's, both in the same place.</summary>
+    private static int ChannelAt(byte[] drawn, int width, int x, int y, PngReader.Image reference, int referenceX, int referenceY)
+    {
+        var (r, g, b, _) = reference.At(referenceX, referenceY);
+        var at = ((y * width) + x) * 4;
+        // The canvas is premultiplied BGRA over an opaque ground, so its channels are the colour itself.
+        return Math.Max(Math.Abs(drawn[at + 2] - r), Math.Max(Math.Abs(drawn[at + 1] - g), Math.Abs(drawn[at] - b)));
+    }
+
+    /// <summary>Whether the reference's own pixel sits on an edge: a neighbour differing by more than the tolerance.</summary>
+    private static bool OnAnEdge(PngReader.Image reference, int x, int y)
+    {
+        var (r, g, b, _) = reference.At(x, y);
+        return (x > 0 && Apart(reference, x - 1, y, r, g, b))
+            || (x < reference.Width - 1 && Apart(reference, x + 1, y, r, g, b))
+            || (y > 0 && Apart(reference, x, y - 1, r, g, b))
+            || (y < reference.Height - 1 && Apart(reference, x, y + 1, r, g, b));
+    }
+
+    private static bool Apart(PngReader.Image reference, int x, int y, byte r, byte g, byte b)
+    {
+        var (nr, ng, nb, _) = reference.At(x, y);
+        return Math.Max(Math.Abs(nr - r), Math.Max(Math.Abs(ng - g), Math.Abs(nb - b))) > AllowedChannelDifference;
     }
 }
