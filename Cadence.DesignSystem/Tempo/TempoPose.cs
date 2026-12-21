@@ -95,8 +95,6 @@ public sealed record TempoPose
         return All.FirstOrDefault(p => string.Equals(p.Name.ToString(), wanted, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static readonly Dictionary<PoseName, TempoPose> ByName = All.ToDictionary(p => p.Name);
-
     /// <summary>Every pose, in the prototype's order.</summary>
     public static readonly IReadOnlyList<TempoPose> All =
     [
@@ -187,6 +185,8 @@ public sealed record TempoPose
         DayState.StoreProblem => PoseName.Worried,
         _ => PoseName.Shrug,
     };
+
+    private static readonly Dictionary<PoseName, TempoPose> ByName = All.ToDictionary(p => p.Name);
 
     private static TempoPose Pose(
         PoseName name, Moment moment, Arm l, Arm r, Prop? hl = null, Prop? hr = null, Prop? head = null,
