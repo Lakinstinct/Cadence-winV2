@@ -57,7 +57,8 @@ public static class TempoComparison
     /// <summary>One pose's result against one reference.</summary>
     public sealed record Result(
         string Pose, string Theme, int Scale, bool Comparable, string? NotComparableBecause,
-        double DifferingShare, int WorstChannelDifference, int Width, int Height, Diagnosis? Detail = null)
+        double DifferingShare, int WorstChannelDifference, int Width, int Height, Diagnosis? Detail = null,
+        bool PaddingRowSkipped = false)
     {
         public bool Matches => Comparable && DifferingShare <= AllowedShare;
 
@@ -100,13 +101,18 @@ public static class TempoComparison
         var canvas = Render(TempoSpec.ForPose(pose), background, scale);
         var drawn = canvas.ToBgra();
         var (width, height) = (reference.Width, reference.Height);
+        // The Mac's own snapshot leaves the last row black in all 196 images: its bitmap is a fraction of a point taller
+        // than the drawing, and the row that rounds it up was never painted. That row is padding rather than a drawing,
+        // so it is not compared - and it is named in the report rather than quietly dropped.
+        var padding = LastRowIsPadding(reference);
+        var rows = padding ? height - 1 : height;
 
         var differing = 0;
         var worst = 0;
         var onEdge = 0;
         var channelSum = 0L;
         var heaviest = new List<WorstPixel>();
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < rows; y++)
         {
             for (var x = 0; x < width; x++)
             {
@@ -120,12 +126,12 @@ public static class TempoComparison
             }
         }
 
-        var total = width * height;
+        var total = width * rows;
         var share = total == 0 ? 1 : differing / (double)total;
         var detail = total == 0
             ? null
-            : Diagnose(drawn, width, height, reference, differing, onEdge, share, channelSum, heaviest);
-        return new Result(pose.ToString(), theme, scale, true, null, share, worst, width, height, detail);
+            : Diagnose(drawn, width, rows, reference, differing, onEdge, share, channelSum, heaviest);
+        return new Result(pose.ToString(), theme, scale, true, null, share, worst, width, rows, detail, padding);
     }
 
     /// <summary>
@@ -133,11 +139,11 @@ public static class TempoComparison
     /// offset; a difference that lies along edges is antialiasing; a difference spread over flat colour is neither.
     /// </summary>
     private static Diagnosis Diagnose(
-        byte[] drawn, int width, int height, PngReader.Image reference,
+        byte[] drawn, int width, int rows, PngReader.Image reference,
         int differing, int onEdge, double share, long channelSum, IReadOnlyList<WorstPixel> heaviest)
     {
         var (left, top, right, bottom) = (int.MaxValue, int.MaxValue, -1, -1);
-        for (var y = 0; y < height; y++)
+        for (var y = 0; y < rows; y++)
         {
             for (var x = 0; x < width; x++)
             {
@@ -157,7 +163,7 @@ public static class TempoComparison
                 if (dx == 0 && dy == 0) continue;
                 var moved = 0;
                 var counted = 0;
-                for (var y = Math.Max(0, -dy); y < Math.Min(height, height - dy); y++)
+                for (var y = Math.Max(0, -dy); y < Math.Min(rows, rows - dy); y++)
                 {
                     for (var x = Math.Max(0, -dx); x < Math.Min(width, width - dx); x++)
                     {
@@ -238,6 +244,17 @@ public static class TempoComparison
             }
         }
         return ((r + 2) / 4, (g + 2) / 4, (b + 2) / 4);
+    }
+
+    /// <summary>Whether the reference's last row is entirely black, which is the Mac's bitmap padding and not a drawing.</summary>
+    private static bool LastRowIsPadding(PngReader.Image reference)
+    {
+        for (var x = 0; x < reference.Width; x++)
+        {
+            var (r, g, b, _) = reference.At(x, reference.Height - 1);
+            if (r != 0 || g != 0 || b != 0) return false;
+        }
+        return true;
     }
 
     /// <summary>The largest channel difference between this side's pixel and the reference's, both in the same place.</summary>

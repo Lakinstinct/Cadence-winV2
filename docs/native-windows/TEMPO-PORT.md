@@ -60,6 +60,21 @@ holds 196 PNGs: 49 poses, each in light and dark at 1x and 2x, at 144 by 168 poi
 picture to check against, one for one, which is what item 2 is measured with. The port is done when a rasterised pose
 matches its reference and the mismatch is measured rather than eyeballed.
 
+## Two things the reference set itself carries
+
+The Mac's 196 images are not a perfect measurement surface, and both of their own artefacts are now named in the report
+rather than absorbed into a number.
+
+The last row of every one of the 196 images is pure black. The drawing is 167.04 points tall once the margin is added, so
+the bitmap rounds up to 168 pixels and the row that rounds it up was never painted. That row is padding, not a drawing, so
+it is not compared; it is worth 0.60% of the frame at 1x and 0.30% at 2x, and the report says so on its own line.
+
+And the water. The Mac draws the water's fill and its surface line on ink clipped to the inside of the glass. This side
+clipped the fill and not the line, so the surface ran the whole width of the drawing - ninety-six units of line where the
+reference has sixty-five. That unclipped line was the largest single difference the comparison found, and it is why the
+differing pixels included flat colour rather than only edges. The dotted surface is also dashed three on, four off with
+round caps, which the rasteriser now draws.
+
 ## The five poses that cannot be compared, and why it is five
 
 The Mac draws letters in five poses, and a letter needs the font the Mac rendered with, which this side does not have

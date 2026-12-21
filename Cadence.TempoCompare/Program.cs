@@ -46,6 +46,7 @@ internal static class Program
         }
 
         var compared = results.Where(r => r.Comparable).ToList();
+        var padding = results.Count(r => r.PaddingRowSkipped);
         var matched = compared.Where(r => r.Matches).ToList();
         var notCompared = results.Where(r => !r.Comparable).ToList();
 
@@ -63,6 +64,13 @@ internal static class Program
 
         lines.Add("");
         lines.Add("--- diagnosis ---");
+        if (padding > 0)
+        {
+            lines.Add($"diag {padding} of the comparisons skipped the reference's last row: it is black in every one of the "
+                    + "Mac's 196 images, because its bitmap is a fraction of a point taller than the drawing and the row "
+                    + "that rounds it up was never painted. That row is padding, not a drawing, and skipping it is worth "
+                    + "0.60% of the frame at 1x and 0.30% at 2x.");
+        }
         var detailed = compared.Where(r => r.Detail is not null).Select(r => (Result: r, Detail: r.Detail!)).ToList();
         var allDiffering = detailed.Sum(d => d.Detail.Differing);
         var allEdge = detailed.Sum(d => d.Detail.OnEdge);

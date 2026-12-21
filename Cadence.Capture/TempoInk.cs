@@ -102,20 +102,36 @@ public sealed class TempoInk
         _canvas.FillConvexClipped(Transform(TempoPath.Parse(path)), [.. clip.Select(p => Map(p.X, p.Y))], colour);
     }
 
-    /// <summary>Strokes SVG path data: round dots along the path, which is a round cap and a round join.</summary>
-    public void Stroke(string path, Rgba colour, double width, bool round = false, bool join = false)
+    /// <summary>
+    /// Strokes SVG path data: round dots along the path, which is a round cap and a round join. A clip keeps the stroke
+    /// inside a convex polygon the way the Mac draws the water's surface on ink clipped to the glass, and a dash pattern
+    /// leaves gaps the way the Mac's dotted surface does, both measured in drawing units like the path itself.
+    /// </summary>
+    public void Stroke(
+        string path, Rgba colour, double width, bool round = false, bool join = false,
+        IReadOnlyList<(double X, double Y)>? clip = null, double dashOn = 0, double dashOff = 0)
     {
         var points = Transform(TempoPath.Parse(path));
-        StrokePoints(points, colour, width);
+        // The clip arrives in drawing units, the way the path does, so it goes through the same transform: a clip that
+        // stayed in drawing units against dots in canvas pixels would clip in the wrong space entirely.
+        var mapped = clip is null ? null : clip.Select(p => Map(p.X, p.Y)).ToList();
+        StrokePoints(points, colour, width, mapped, dashOn, dashOff);
     }
 
     /// <summary>Strokes a run of points already in canvas pixels.</summary>
-    public void StrokePoints(IReadOnlyList<(double X, double Y)> points, Rgba colour, double width)
+    public void StrokePoints(
+        IReadOnlyList<(double X, double Y)> points, Rgba colour, double width,
+        IReadOnlyList<(double X, double Y)>? clip = null, double dashOn = 0, double dashOff = 0)
     {
         if (points.Count == 0) return;
         var radius = Math.Max(0.35, width * _canvas.UnitsToPixels / 2);
         // Dots closer together than half a radius read as a line; further apart and the stroke looks beaded.
         var spacing = Math.Max(0.4, radius / 2);
+        // A dash pattern is in drawing units and the points are already in canvas pixels, so it scales with the drawing.
+        var on = dashOn * _canvas.UnitsToPixels;
+        var period = (dashOn + dashOff) * _canvas.UnitsToPixels;
+        var dashed = on > 0 && period > on;
+        var travelled = 0.0;
         for (var i = 0; i < points.Count - 1; i++)
         {
             var (x0, y0) = points[i];
@@ -125,10 +141,12 @@ public sealed class TempoInk
             for (var s = 0; s <= steps; s++)
             {
                 var t = s / (double)steps;
-                Dot(x0 + (t * (x1 - x0)), y0 + (t * (y1 - y0)), radius, colour);
+                if (dashed && (travelled + (t * distance)) % period >= on) continue;
+                Dot(x0 + (t * (x1 - x0)), y0 + (t * (y1 - y0)), radius, colour, clip);
             }
+            travelled += distance;
         }
-        if (points.Count == 1) Dot(points[0].X, points[0].Y, radius, colour);
+        if (points.Count == 1) Dot(points[0].X, points[0].Y, radius, colour, clip);
     }
 
     /// <summary>A filled circle in drawing units.</summary>
@@ -209,7 +227,7 @@ public sealed class TempoInk
     public (double X, double Y) Map(double x, double y) =>
         _canvas.Map((_a * x) + (_c * y) + _e, (_b * x) + (_d * y) + _f);
 
-    private void Dot(double x, double y, double radius, Rgba colour)
+    private void Dot(double x, double y, double radius, Rgba colour, IReadOnlyList<(double X, double Y)>? clip = null)
     {
         var points = new List<(double, double)>();
         for (var i = 0; i < 16; i++)
@@ -217,7 +235,12 @@ public sealed class TempoInk
             var angle = i * Math.PI * 2 / 16;
             points.Add((x + (radius * Math.Cos(angle)), y + (radius * Math.Sin(angle))));
         }
-        _canvas.FillPoints(points, colour);
+        if (clip is null)
+        {
+            _canvas.FillPoints(points, colour);
+            return;
+        }
+        _canvas.FillConvexClipped(points, clip, colour);
     }
 
     private List<(double X, double Y)> Transform(IReadOnlyList<TempoSegment> segments)

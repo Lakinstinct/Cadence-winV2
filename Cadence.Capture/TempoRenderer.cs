@@ -109,8 +109,13 @@ public static class TempoRenderer
             var angle = i * Math.PI * 2 / 96;
             clip.Add((CadenceTempoTokens.GlassCenterX + (ri * Math.Cos(angle)), cy + (ri * Math.Sin(angle))));
         }
+        // The Mac draws both on ink clipped to the inside of the glass, so the surface line stops at the rim instead of
+        // running the whole width of the drawing. Only the fill was clipped here, and that unclipped line was the largest
+        // single difference the comparison found. The dotted surface is dashed three on, four off, with round caps.
+        var dotted = surface == TempoPose.WaterSurface.Dotted;
         ink.FillClipped(top + "V104H2z", clip, CadenceTempoTokens.Coral);
-        ink.Stroke(top, CadenceTempoTokens.WaterSurface, 3);
+        ink.Stroke(top, CadenceTempoTokens.WaterSurface, 3, clip: clip,
+            dashOn: dotted ? 3 : 0, dashOff: dotted ? 4 : 0);
     }
 
     private static void Face(TempoInk ink, TempoPose pose, double cx, double ey)
