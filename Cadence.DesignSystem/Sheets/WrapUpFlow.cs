@@ -191,6 +191,16 @@ public sealed class WrapUpFlow
 
     public string SealLabel => $"Seal {SheetDate.Weekday(Day.Date)}";
 
+    /// <summary>
+    /// Puts the flow at a step without writing anything, for a capture. The Mac has the same door for its specimens, and it
+    /// is the only way to photograph a step that would otherwise need three writes to reach.
+    /// </summary>
+    public void ShowForCapture(WrapUpStep step, string? preview = null)
+    {
+        Step = step;
+        Preview = preview;
+    }
+
     // MARK: tasks
 
     /// <summary>Opens the reason chips for the current task.</summary>

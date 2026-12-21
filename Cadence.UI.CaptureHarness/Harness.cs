@@ -202,6 +202,20 @@ internal static class Sheets
         yield return new Sheet("recap-hub", Recap(), CadenceColor.Canvas.Value(false), 2);
         // Tempo: every pose on one page with its note, and one state at three hours of a day.
         yield return new Sheet("tempo-poses", new Cadence.UI.Tempo.TempoSheet(), CadenceColor.Canvas.Value(false), 2);
+        // The panel in the four shapes it takes, from the same content the tray draws.
+        yield return new Sheet("panel-plan", Panel(DayState.InRhythm, withPlan: true), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("panel-sealed", Panel(DayState.Sealed, withPlan: true), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("panel-store-problem", Panel(DayState.StoreProblem, withPlan: false), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("panel-paused", Panel(DayState.Paused, withPlan: true), CadenceColor.Canvas.Value(false), 2);
+        // The sheets: the morning plan, the wrap-up at three of its steps, and the sealing moment's end state.
+        yield return new Sheet("plan-sheet", PlanSheet(planned: 2), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("plan-sheet-quiet-note", PlanSheet(planned: 9), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("wrapup-task", WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Task), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("wrapup-signals", WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Signals), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("wrapup-ready", WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Ready), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("sealing", Sealing(), ColorWorld.Forest.Bg.Value(false), 2);
+        // The recap story, which had never been captured: its first frame, over the world it is drawn on.
+        yield return new Sheet("recap-story", RecapStory(), CadenceColor.Canvas.Value(false), 2);
     }
 
     /// <summary>Recap's hub, built the way the core answers one.</summary>
@@ -736,3 +750,107 @@ internal static class Sheets
         return stack;
     }
 }
+
+    /// <summary>The panel, from the same content the tray draws, on a ground so the card's own edge is visible.</summary>
+    private static FrameworkElement Panel(DayState state, bool withPlan)
+    {
+        var day = Specimen(state, [], 0, withPlan: withPlan);
+        var input = new Cadence.DesignSystem.Panel.PanelInput
+        {
+            Date = day.Date,
+            Story = day.Story,
+            Plan = day.Tasks,
+            Items = day.Context?.Entries.Count ?? 0,
+            StartedAt = day.StartedAt?.ToLocalTime().ToString("HH:mm"),
+            SealedAt = day.SealedAt?.ToLocalTime().ToString("HH:mm"),
+            PausedUntil = state == DayState.Paused ? "14:30" : null,
+        };
+
+        var view = new Cadence.UI.Screens.Panel.PanelView(new Cadence.DesignSystem.Panel.PanelContent(input));
+        var host = new StackPanel { Padding = new Thickness(CadenceSpace.S24) };
+        host.Children.Add(view);
+        return host;
+    }
+
+    /// <summary>The morning plan sheet, with a carried task, two suggestions and as many added as it is asked for.</summary>
+    private static FrameworkElement PlanSheet(int planned)
+    {
+        var day = new DateOnly(2026, 10, 29);
+        var carried = new List<Cadence.DesignSystem.Sheets.PlanRow>
+        {
+            new("c1", Cadence.DesignSystem.Sheets.PlanRowGroup.Carried, "Draft the replay ADR", "ACME-482913", TaskId: "t1"),
+        };
+        var suggested = new List<Cadence.DesignSystem.Sheets.PlanRow>
+        {
+            new("s1", Cadence.DesignSystem.Sheets.PlanRowGroup.Suggested, "Review the retry budget", Note: "Review requested on GitHub"),
+            new("s2", Cadence.DesignSystem.Sheets.PlanRowGroup.Suggested, "ACME-481207 is still open", Note: "Touched yesterday"),
+        };
+        var added = new List<Cadence.DesignSystem.Sheets.PlanRow>();
+        for (var index = 0; index < planned; index++)
+        {
+            added.Add(new Cadence.DesignSystem.Sheets.PlanRow($"a{index}", Cadence.DesignSystem.Sheets.PlanRowGroup.Added, $"Write the runbook, part {index + 1}", TaskId: $"ta{index}"));
+        }
+
+        var model = new Cadence.DesignSystem.Sheets.PlanSheetModel(
+            day, carried, suggested, added, new Cadence.DesignSystem.Sheets.PlanUsual(3, 5));
+
+        // One suggestion picked, so the picture shows a row that was chosen rather than only the defaults.
+        model.Toggle("s1");
+        return new Cadence.UI.Screens.Sheets.PlanSheetView(model);
+    }
+
+    /// <summary>The wrap-up at one of its steps, from the same flow the product drives.</summary>
+    private static FrameworkElement WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind step)
+    {
+        var day = new DateOnly(2026, 10, 29);
+        var tasks = new List<PlanTaskDto>
+        {
+            new("t1", day, 0, "Draft the replay ADR", Origin.SelfReported, TaskStatus.Done, Ticket: "ACME-482913"),
+            new("t2", day, 1, "Review the retry budget", Origin.Collected, TaskStatus.Open, Ticket: "ACME-481207"),
+            new("t3", day, 2, "Ship the capture fix", Origin.Observed, TaskStatus.Open),
+        };
+
+        var flow = new Cadence.DesignSystem.Sheets.WrapUpFlow(
+            new Cadence.DesignSystem.Sheets.WrapUpDay(day, day, tasks, 9, new HashSet<string> { "ACME-481207" }));
+
+        switch (step)
+        {
+            case Cadence.DesignSystem.Sheets.WrapUpStepKind.Task:
+                break;
+
+            case Cadence.DesignSystem.Sheets.WrapUpStepKind.Signals:
+                flow.ShowForCapture(Cadence.DesignSystem.Sheets.WrapUpStep.Signals);
+                flow.Tap(Cadence.DesignSystem.Sheets.WrapUpSignal.MeetingLed);
+                flow.Tap(Cadence.DesignSystem.Sheets.WrapUpSignal.MeetingLed);
+                flow.SetNote("One decision, two people.", Cadence.DesignSystem.Sheets.WrapUpSignal.Mentored);
+                break;
+
+            default:
+                flow.ShowForCapture(
+                    Cadence.DesignSystem.Sheets.WrapUpStep.Ready,
+                    "Today: drafted the replay ADR and reviewed the retry budget. 9 items logged.");
+                break;
+        }
+
+        return new Cadence.UI.Screens.Sheets.WrapUpSheetView(flow);
+    }
+
+    /// <summary>The sealing moment's end state, which needs no animation to be photographed.</summary>
+    private static FrameworkElement Sealing() => new Cadence.UI.Screens.Sheets.SealingView(tempo: null, settled: true);
+
+    /// <summary>The recap story's first frame, which is what a person reads before paging.</summary>
+    private static FrameworkElement RecapStory()
+    {
+        var recap = new RecapDto(
+            RecapKind.Weekly,
+            new RangeDto(RangeKind.Week, new DateOnly(2026, 10, 26), new DateOnly(2026, 10, 30), "Week 44, 26 to 30 Oct"),
+            Frames("Week 44"),
+            "Week 44",
+            "Week 44, 26 to 30 Oct",
+            "26 to 30 Oct",
+            79,
+            null,
+            "Most of your plan got done.");
+
+        return new Cadence.UI.Screens.Recap.StoryView(recap);
+    }
