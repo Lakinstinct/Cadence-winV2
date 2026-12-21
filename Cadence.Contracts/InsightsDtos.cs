@@ -119,7 +119,9 @@ public sealed record RecapDto(
     string? Span = null,
     int? PlanPercent = null,
     string? PlanLine = null,
-    string? Note = null);
+    string? Note = null,
+    string? PlainText = null,
+    string? Markdown = null);
 
 /// <summary>The recap hub: the four cards, the date the 1:1 card counts from, the earlier recaps, and the line under them.</summary>
 public sealed record RecapHubDto(

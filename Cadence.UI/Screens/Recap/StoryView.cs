@@ -7,6 +7,7 @@ using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.UI;
 
 namespace Cadence.UI.Screens.Recap;
@@ -62,6 +63,7 @@ public sealed class StoryView : UserControl
         _back = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Back", Height = CadenceSize.ControlSecondary };
         _back.Click += (_, _) => Go(-1);
         var copy = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Copy as text", Height = CadenceSize.ControlSecondary };
+        copy.Click += (_, _) => Copy();
         _next = new CadenceButton { Kind = ButtonKind.Primary, Label = "Next", Height = CadenceSize.ControlSecondary };
         _next.Click += (_, _) => Go(1);
 
@@ -96,6 +98,19 @@ public sealed class StoryView : UserControl
 
     /// <summary>Which frame is showing, from zero.</summary>
     public int Index => _index;
+
+    /// <summary>
+    /// Copy as text: the core's own plain text and Markdown on the clipboard together, so each app takes the one it reads.
+    /// Both come from the core rather than being rebuilt from the frames here, which is where a second vocabulary of the
+    /// recap's words would creep in.
+    /// </summary>
+    private void Copy()
+    {
+        var package = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
+        package.SetText(_recap.PlainText ?? "");
+        if (!string.IsNullOrEmpty(_recap.Markdown)) package.SetData("text/markdown", _recap.Markdown);
+        Clipboard.SetContent(package);
+    }
 
     private void Go(int step)
     {

@@ -604,6 +604,10 @@ public enum Contract {
             "plan_percent": recap.planPercent.map { .int(Int64($0)) } ?? .null,
             "plan_line": recap.planLine.map { .string($0) } ?? .null,
             "note": recap.note.map { .string($0) } ?? .null,
+            // Copy as text: the core already writes both, so the shell copies the core's words rather than rebuilding
+            // them from the frames, which is where a second vocabulary would creep in.
+            "plain_text": .string(recap.plainText()),
+            "markdown": .string(recap.markdown()),
             "frames": .array(frames),
         ]
     }
