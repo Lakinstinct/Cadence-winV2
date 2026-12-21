@@ -90,6 +90,69 @@ at the same scale on both sides, the two mouths differ by about one pixel at 1x 
 bottom tapers and the tongue sits about half a unit lower - which is the coverage rule, not a different drawing. What made
 the face read differently was the bar joining the two happy-eye arcs, which the subpath fix removed.
 
+## How the rasteriser was measured, and where it stops
+
+The measurement is `Cadence.TempoCompare`: it draws every pose at the reference's own geometry and ground, at 1x and 2x,
+in both themes, and counts the pixels that differ from the Mac's reference by more than its own snapshot tolerance. It
+never fails a build, because a pose that differs is a measurement rather than a broken test. It runs on the Windows
+runner and it runs on any machine with the .NET SDK in about seven seconds, which matters: the token and the CI round
+trip were never the thing that made this slow, guessing was.
+
+Four numbers come out of it and they are read together, never one alone.
+
+- **The differing share against the Mac's own floor.** The Mac's 196 references can be measured against themselves - its
+  own 2x image averaged down to its 1x - and that is the floor an independent renderer is measured against: median
+  1.31 per cent of pixels, mean channel 16.7. This side sits at median 1.73 per cent and a mean channel of 25.9, which is
+  **0.41 points above the floor**. That gap is the number that matters; a percentage on its own says little.
+- **Where the difference sits.** 99.9 per cent of differing pixels are on an edge in the reference. A difference spread
+  over flat colour would be a drawing that disagrees; a difference on edges is where two renderers round a curve
+  crossing differently.
+- **Whether a whole-pixel move would fit better.** None of the 176 comparisons improves by any shift within two pixels at
+  either scale, so the frame is aligned and the numbers are not measuring an offset.
+- **Differing pixels where the reference is locally flat.** This is the structural test: a missing shape, a misplaced
+  mark or a wrong colour would sit there. It is 108 pixels out of 154,479 across the 176 comparisons, and the largest
+  single group is under twenty pixels.
+
+**Where it stops.** The residue is sub-pixel coverage: where a curve crosses a pixel boundary, Core Graphics and this
+rasteriser round the coverage differently, and closing that means reproducing a closed renderer's coverage rules bit for
+bit. That is a limit of comparing two renderers, not a defect in the port. The honest position is 0.41 points above the
+floor with the difference on edges, and the place to stop.
+
+What is still worth a look, named rather than chased: the three poses that score worst - calendar, meditate and reviewer
+at 3.47, 3.29 and 3.13 per cent - all differ on **thin strokes**, and a thin stroke's antialiased edge is heavier here than
+in the Mac's: on the calendar's tick marks, at the same bounding box and the same green, the Mac's edge pixel is about ten
+per cent covered and this side's is about forty-five. That is a fringe weight, not a position or a shape, and it is the
+one known systematic difference left.
+
+## Questions raised and settled, so they are not raised twice (continued)
+
+**A translucent mark was too strong, in every pose.** A stroke is drawn as dots one radius/2 apart and every dot was
+composited on its own, so wherever dots overlapped the alpha compounded: 1-(1-a)^n. White at 0.7 four dots deep landed at
+0.99 instead of 0.70, and ink at 0.2 four deep at 0.59 instead of 0.20. Opaque marks were unaffected, which is why it hid
+so long: the fault only shows on a translucent mark that overlaps itself, which is every translucent stroke and no
+opaque one. It was found by reading a saved render, not by reading a number - the blanket's quilting lines were solid
+white where the Mac's are a 70 per cent white sitting on the blue. Fixed by compositing a stroke once. Differing pixels
+went from 218,298 to 166,620, the share from median 2.20 to 1.73 per cent, and the flat-region pixels from 2,887 to 108.
+
+**A stroke's fringe was thought to need a union, and it does not.** The same reading suggested the fringes of a stroke's
+overlapping dots should take the strongest dot's coverage rather than their sum. It was tried and measured: median share
+5.00 per cent, mean channel 61.6, far worse than the sum's 1.73 and 25.9, because the coverage is accumulated per
+sub-row and a union that ignores that throws away most of every dot. Reverted. Recorded so it is not tried again.
+
+**conduct was reported as 9.5 points narrower than the Mac's.** It is not, and the number came from a crop. The Mac's
+renderer has no conduct-specific path - it is an ordinary pose row with a baton in the right hand and tiptoe legs - and
+the pose table matches it number for number. Measured, conduct differs on 1.92 to 2.92 per cent of pixels across its four
+comparisons, which is around the suite median and behind blanket, calendar and meditate. Closed as no defect.
+
+**The comparison was reported to be measuring a one-pixel frame offset.** It is not. That claim came from a measurement
+of the UI sheet, where the frame origin is a number guessed from the card's top edge, and the guess was a pixel out. The
+harness's own shift search settles it: 0 of 176 comparisons improve by any shift. The lesson is the same one the crops
+taught - a number taken from an origin that had to be guessed is not a measurement - and the answer here was already in
+the harness, printed as a diagnosis, before the guess was made.
+
+**Two earlier geometry claims, party and worried's heights, came from the same kind of crop** and were withdrawn for the
+same reason: the crops stopped at the first blank row and so measured the crop, not the figure.
+
 ## The five poses that cannot be compared, and why it is five
 
 The Mac draws letters in five poses, and a letter needs the font the Mac rendered with, which this side does not have
