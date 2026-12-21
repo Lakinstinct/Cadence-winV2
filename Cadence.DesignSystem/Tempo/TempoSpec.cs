@@ -32,7 +32,7 @@ public sealed record TempoSpec
     public double Level { get; init; }
     /// <summary>Milliseconds per beat.</summary>
     public int Period { get; init; }
-    public TempoPose.Surface Surface { get; init; }
+    public TempoPose.WaterSurface Surface { get; init; }
     /// <summary>Bubbles rising through the water on a lively day, 0 to 3.</summary>
     public int Bubbles { get; init; }
 
@@ -47,8 +47,8 @@ public sealed record TempoSpec
             Name = name,
             Level = Math.Clamp(level ?? pose.Level, 0, 1),
             Period = pose.Period ?? CadenceTempoTokens.Motion.DefaultPeriod,
-            Surface = pose.Surface ?? TempoPose.Surface.Wave,
-            Bubbles = pose.Surface == TempoPose.Surface.Choppy ? 2 : 0,
+            Surface = pose.Surface ?? TempoPose.WaterSurface.Wave,
+            Bubbles = pose.Surface == TempoPose.WaterSurface.Choppy ? 2 : 0,
         };
     }
 
@@ -121,7 +121,7 @@ public sealed record TempoSpec
             spec = spec with
             {
                 Period = period,
-                Surface = over > 0 ? TempoPose.Surface.Choppy : under > 0 ? TempoPose.Surface.Calm : TempoPose.Surface.Wave,
+                Surface = over > 0 ? TempoPose.WaterSurface.Choppy : under > 0 ? TempoPose.WaterSurface.Calm : TempoPose.WaterSurface.Wave,
                 Bubbles = over > 0 ? Math.Min(p.BubbleCap, over) : 0,
             };
             if (name == TempoPose.PoseName.Walk && over > 0) spec = spec with { Name = TempoPose.PoseName.Brisk };

@@ -58,7 +58,7 @@ public static class TempoProps
                 ink.Rect(x - 2, y - 20, 18, 23, 2.5, P.Board);
                 ink.Rect(x, y - 17, 14, 18, 1, White);
                 ink.Rect(x + 4, y - 21.5, 6, 4, 1.4, P.Clip);
-                foreach (var d in new[] { 0.0, 5, 10 }) ink.Stroke($"M{x + 3} {y - 12 + d}h8", P.Rule, 1.8, round: true);
+                foreach (var d in new[] { 0.0, 5.0, 10.0 }) ink.Stroke($"M{x + 3} {y - 12 + d}h8", P.Rule, 1.8, round: true);
                 break;
             case TempoPose.Prop.Mug:
                 ink.Stroke($"M{x + 4} {y - 6}h3a3 3 0 010 6h-3", P.Blue, 2);
@@ -117,7 +117,7 @@ public static class TempoProps
             {
                 var g = ink.Rotated(-6, at);
                 g.Rect(x - 7, y - 20, 16, 21, 1.6, White);
-                foreach (var d in new[] { 0.0, 4, 8, 12 })
+                foreach (var d in new[] { 0.0, 4.0, 8.0, 12.0 })
                 {
                     g.Stroke($"M{x - 4} {y - 16 + d}h{(d == 12 ? 6 : 10)}", P.Rule, 1.6, round: true);
                 }
@@ -137,7 +137,7 @@ public static class TempoProps
                 ink.Rect(x - 6, y + 6, 12, 5, 1.6, P.Red);
                 break;
             case TempoPose.Prop.Cards:
-                foreach (var (r, colour) in new[] { (-16.0, P.Blue), (0, P.Yellow), (16, P.Green) })
+                foreach (var (r, colour) in new[] { (-16.0, P.Blue), (0.0, P.Yellow), (16.0, P.Green) })
                 {
                     ink.Rotated(r, at).Rect(x - 4, y - 19, 10, 15, 2, colour);
                 }
@@ -148,7 +148,7 @@ public static class TempoProps
                 break;
             case TempoPose.Prop.Chart:
                 ink.Rect(x - 2, y - 20, 20, 18, 2.4, White);
-                foreach (var (dx, dy) in new[] { (2.0, 8.0), (7, 5), (12, 7) })
+                foreach (var (dx, dy) in new[] { (2.0, 8.0), (7.0, 5.0), (12.0, 7.0) })
                 {
                     ink.Circle(x + dx, y - 20 + 18 - dy, 1.8, P.Blue);
                 }

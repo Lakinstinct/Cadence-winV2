@@ -45,16 +45,16 @@ public class TempoPoseTests
         Assert.Equal(-112, hello.Left.Elbow);
         Assert.Equal(150, hello.Right.Shoulder);
         Assert.Equal(520, hello.Period);
-        Assert.Equal(TempoPose.Eyes.Happy, hello.Eyes);
+        Assert.Equal(TempoPose.EyesKind.Happy, hello.Eyes);
 
         var sync = TempoPose.Named(TempoPose.PoseName.Sync);
         Assert.True(sync.Left.Front);
         Assert.Equal(TempoPose.Prop.Hourglass, sync.Front);
-        Assert.Equal(TempoPose.Surface.Dotted, sync.Surface);
+        Assert.Equal(TempoPose.WaterSurface.Dotted, sync.Surface);
 
         var worried = TempoPose.Named(TempoPose.PoseName.Worried);
         Assert.Null(worried.Period);
-        Assert.Equal(TempoPose.Badge.Bang, worried.Badge);
+        Assert.Equal(TempoPose.BadgeKind.Bang, worried.Badge);
     }
 
     [Fact]

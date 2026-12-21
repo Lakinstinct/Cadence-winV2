@@ -28,7 +28,7 @@ public static class TempoRenderer
 
         var ink = new TempoInk(canvas);
         var pose = spec.Pose;
-        var lie = pose.Legs == TempoPose.Legs.Lie;
+        var lie = pose.Legs == TempoPose.LegsKind.Lie;
 
         // The shadow on the ground, outside every move.
         ink.Ellipse(lie ? 46 : 50, 104, lie ? 36 : 28, 3.5, CadenceTempoTokens.Shadow);
@@ -40,15 +40,15 @@ public static class TempoRenderer
         // Sitting lowers the globe, lying turns it on its side, hopping lifts it.
         switch (pose.Legs)
         {
-            case TempoPose.Legs.Lie:
+            case TempoPose.LegsKind.Lie:
                 body = body.Around((CadenceTempoTokens.GlassCenterX, CadenceTempoTokens.GlassCenterY),
                     inner => inner.Translated(-2, 10).Rotated(-80, (CadenceTempoTokens.GlassCenterX, CadenceTempoTokens.GlassCenterY)));
                 break;
-            case TempoPose.Legs.Sit:
-            case TempoPose.Legs.Cross:
+            case TempoPose.LegsKind.Sit:
+            case TempoPose.LegsKind.Cross:
                 body = body.Translated(0, 5);
                 break;
-            case TempoPose.Legs.Hop:
+            case TempoPose.LegsKind.Hop:
                 body = body.Translated(0, -5);
                 break;
         }
@@ -63,7 +63,7 @@ public static class TempoRenderer
         if (pose.Left.Front) Arm(body, -1, pose.Left, pose.HeldLeft);
         if (pose.Right.Front) Arm(body, 1, pose.Right, pose.HeldRight);
 
-        if (pose.Badge is { } badge) Badge(ink, badge);
+        if (pose.Badge is { } badge) BadgeMark(ink, badge);
     }
 
     // ---- Glass, water, face ----------------------------------------------------------------------------------------
@@ -95,10 +95,10 @@ public static class TempoRenderer
         var surface = spec.Surface;
         var top = surface switch
         {
-            TempoPose.Surface.Choppy => $"M2 {y}q6-4.6 12 0" + string.Concat(Enumerable.Repeat("t12 0", 7)),
-            TempoPose.Surface.Calm => $"M2 {y}q12-1.4 24 0t24 0t24 0t24 0",
-            TempoPose.Surface.Still => $"M2 {y}H98",
-            TempoPose.Surface.Dotted => $"M2 {y}q12-2 24 0t24 0t24 0t24 0",
+            TempoPose.WaterSurface.Choppy => $"M2 {y}q6-4.6 12 0" + string.Concat(Enumerable.Repeat("t12 0", 7)),
+            TempoPose.WaterSurface.Calm => $"M2 {y}q12-1.4 24 0t24 0t24 0t24 0",
+            TempoPose.WaterSurface.Still => $"M2 {y}H98",
+            TempoPose.WaterSurface.Dotted => $"M2 {y}q12-2 24 0t24 0t24 0t24 0",
             _ => $"M2 {y}q12-3.2 24 0t24 0t24 0t24 0",
         };
 
@@ -126,36 +126,36 @@ public static class TempoRenderer
             ink.Circle(x + dx + 1, ey + dy - 1.6, 1.1, White);
         }
 
-        if (pose.Eyes != TempoPose.Eyes.Shades)
+        if (pose.Eyes != TempoPose.EyesKind.Shades)
         {
-            var blush = pose.Eyes == TempoPose.Eyes.Droopy ? CadenceTempoTokens.Blush.WithAlpha(0.5) : CadenceTempoTokens.Blush.WithAlpha(0.26);
+            var blush = pose.Eyes == TempoPose.EyesKind.Droopy ? CadenceTempoTokens.Blush.WithAlpha(0.5) : CadenceTempoTokens.Blush.WithAlpha(0.26);
             ink.Ellipse(cx - 17, ey + 7, 4.5, 2.6, blush);
             ink.Ellipse(cx + 17, ey + 7, 4.5, 2.6, blush);
         }
 
         switch (pose.Eyes)
         {
-            case TempoPose.Eyes.Open: Eye(l); Eye(r); break;
-            case TempoPose.Eyes.Wide: Eye(l, big: true); Eye(r, big: true); break;
-            case TempoPose.Eyes.Aside: Eye(l, dx: -3); Eye(r, dx: -3); break;
-            case TempoPose.Eyes.Down: Eye(l, dy: 2.4); Eye(r, dy: 2.4); break;
-            case TempoPose.Eyes.Happy: Line($"M{l - 4} {ey + 1.5}q4-5.5 8 0M{r - 4} {ey + 1.5}q4-5.5 8 0"); break;
-            case TempoPose.Eyes.Calm: Line($"M{l - 3.5} {ey + 1}h7M{r - 3.5} {ey + 1}h7"); break;
-            case TempoPose.Eyes.Closed: Line($"M{l - 4} {ey - 1}q4 4.5 8 0M{r - 4} {ey - 1}q4 4.5 8 0"); break;
-            case TempoPose.Eyes.Droopy:
+            case TempoPose.EyesKind.Open: Eye(l); Eye(r); break;
+            case TempoPose.EyesKind.Wide: Eye(l, big: true); Eye(r, big: true); break;
+            case TempoPose.EyesKind.Aside: Eye(l, dx: -3); Eye(r, dx: -3); break;
+            case TempoPose.EyesKind.Down: Eye(l, dy: 2.4); Eye(r, dy: 2.4); break;
+            case TempoPose.EyesKind.Happy: Line($"M{l - 4} {ey + 1.5}q4-5.5 8 0M{r - 4} {ey + 1.5}q4-5.5 8 0"); break;
+            case TempoPose.EyesKind.Calm: Line($"M{l - 3.5} {ey + 1}h7M{r - 3.5} {ey + 1}h7"); break;
+            case TempoPose.EyesKind.Closed: Line($"M{l - 4} {ey - 1}q4 4.5 8 0M{r - 4} {ey - 1}q4 4.5 8 0"); break;
+            case TempoPose.EyesKind.Droopy:
                 Line($"M{l - 4} {ey}h8M{r - 4} {ey}h8");
                 ink.Fill($"M{l - 3} {ey + 1.5}q3 3.4 6 0zM{r - 3} {ey + 1.5}q3 3.4 6 0z", k);
                 break;
-            case TempoPose.Eyes.One:
+            case TempoPose.EyesKind.One:
                 Line($"M{l - 4} {ey + 1.5}q4-5.5 8 0");
                 Eye(r);
                 break;
-            case TempoPose.Eyes.Worried:
+            case TempoPose.EyesKind.Worried:
                 Eye(l);
                 Eye(r);
                 Line($"M{l - 4} {ey - 7.5}l7.5-2.2M{r + 4} {ey - 7.5}l-7.5-2.2");
                 break;
-            case TempoPose.Eyes.Shades:
+            case TempoPose.EyesKind.Shades:
                 string Lens(double x) => $"M{x - 7} {ey - 4.5}h14v3.5a5 5 0 01-5 5h-4a5 5 0 01-5-5z";
                 ink.Fill(Lens(l) + Lens(r), k);
                 ink.Stroke($"M{l + 7} {ey - 3.5}h{r - l - 14}", k, 2.4);
@@ -165,18 +165,18 @@ public static class TempoRenderer
 
         switch (pose.Mouth)
         {
-            case TempoPose.Mouth.Smile: Line($"M{cx - 5} {my - 1}q5 4.5 10 0"); break;
-            case TempoPose.Mouth.Grin:
+            case TempoPose.MouthKind.Smile: Line($"M{cx - 5} {my - 1}q5 4.5 10 0"); break;
+            case TempoPose.MouthKind.Grin:
                 ink.Fill($"M{cx - 7} {my - 2.5}h14q0 9-7 9t-7-9z", k);
                 ink.Fill($"M{cx - 4} {my + 4.6}q4-3.2 8 0q-1 1.9-4 1.9t-4-1.9z", CadenceTempoTokens.Tongue);
                 break;
-            case TempoPose.Mouth.Yawn:
+            case TempoPose.MouthKind.Yawn:
                 ink.Ellipse(cx, my + 1, 4.2, 5.4, k);
                 ink.Ellipse(cx, my + 3.6, 2.6, 1.8, CadenceTempoTokens.Tongue);
                 break;
-            case TempoPose.Mouth.Rest: Line($"M{cx - 3.5} {my}h7"); break;
-            case TempoPose.Mouth.O: ink.Ellipse(cx, my, 2.4, 2.9, k); break;
-            case TempoPose.Mouth.Worry: Line($"M{cx - 5} {my + 2}q5-4 10 0"); break;
+            case TempoPose.MouthKind.Rest: Line($"M{cx - 3.5} {my}h7"); break;
+            case TempoPose.MouthKind.O: ink.Ellipse(cx, my, 2.4, 2.9, k); break;
+            case TempoPose.MouthKind.Worry: Line($"M{cx - 5} {my + 2}q5-4 10 0"); break;
         }
     }
 
@@ -221,31 +221,31 @@ public static class TempoRenderer
 
         switch (pose.Legs)
         {
-            case TempoPose.Legs.Sit:
+            case TempoPose.LegsKind.Sit:
                 if (!front) return;
                 Foot(31, 100, -24);
                 Foot(69, 100, 24);
                 break;
-            case TempoPose.Legs.Cross:
+            case TempoPose.LegsKind.Cross:
                 if (!front) return;
                 ink.Ellipse(50, 99, 25, 6.4, CadenceTempoTokens.Shade);
                 ink.Ellipse(49, 98, 23, 4.8, CadenceTempoTokens.Coral);
                 break;
-            case TempoPose.Legs.Stride:
+            case TempoPose.LegsKind.Stride:
                 if (front) return;
                 Leg(43, 37, 98);
                 Foot(35, 100, -8);
                 Leg(57, 63, 96);
                 Foot(65, 98, 10);
                 break;
-            case TempoPose.Legs.Tiptoe:
+            case TempoPose.LegsKind.Tiptoe:
                 if (front) return;
                 Leg(44, 43, 101);
                 Leg(56, 57, 101);
                 Foot(42, 102, -18);
                 Foot(58, 102, 18);
                 break;
-            case TempoPose.Legs.Hop:
+            case TempoPose.LegsKind.Hop:
                 if (front) return;
                 Leg(44, 42, 95);
                 Leg(56, 58, 95);
@@ -265,7 +265,7 @@ public static class TempoRenderer
     // ---- Badge -----------------------------------------------------------------------------------------------------
 
     /// <summary>Badges are kept for small signals only: a white disc at the top right carrying a symbol.</summary>
-    private static void Badge(TempoInk ink, TempoPose.Badge kind)
+    private static void BadgeMark(TempoInk ink, TempoPose.BadgeKind kind)
     {
         var (bx, by) = (CadenceTempoTokens.BadgeCenterX, CadenceTempoTokens.BadgeCenterY);
         var k = CadenceTempoTokens.Ink;
@@ -273,7 +273,7 @@ public static class TempoRenderer
         ink.Circle(bx, by, 10, White);
         switch (kind)
         {
-            case TempoPose.Badge.Sun:
+            case TempoPose.BadgeKind.Sun:
                 ink.Circle(bx, by, 3, CadenceTempoTokens.Sun);
                 for (var d = 0.0; d < 360; d += 45)
                 {
@@ -283,30 +283,30 @@ public static class TempoRenderer
                         CadenceTempoTokens.Sun, 1.6, round: true);
                 }
                 break;
-            case TempoPose.Badge.Question: ink.Text("?", bx - 3.9, by + 4.6, 13, k); break;
-            case TempoPose.Badge.Z:
+            case TempoPose.BadgeKind.Question: ink.Text("?", bx - 3.9, by + 4.6, 13, k); break;
+            case TempoPose.BadgeKind.Z:
                 ink.Text("z", bx - 5.2, by + 5, 12, k);
                 ink.Text("z", bx + 1.6, by - 1, 8, k);
                 break;
-            case TempoPose.Badge.Confetti:
+            case TempoPose.BadgeKind.Confetti:
                 ink.Fill($"M{bx - 5} {by + 6}L{bx - 1} {by - 4}L{bx + 3} {by + 2}z", CadenceTempoTokens.Prop.Pink);
                 ink.Circle(bx + 4, by - 4, 1.4, CadenceTempoTokens.Sun);
                 ink.Circle(bx + 5.5, by + 1, 1.2, CadenceTempoTokens.Prop.Blue);
                 ink.Circle(bx + 1, by - 6.5, 1.1, CadenceTempoTokens.Prop.Green);
                 break;
-            case TempoPose.Badge.Pause:
+            case TempoPose.BadgeKind.Pause:
                 ink.Rect(bx - 3.6, by - 4, 2.6, 8, 1.2, k);
                 ink.Rect(bx + 1, by - 4, 2.6, 8, 1.2, k);
                 break;
-            case TempoPose.Badge.Heart:
+            case TempoPose.BadgeKind.Heart:
                 ink.Fill(
                     $"M{bx} {by + 5}c-6-3.6-7.4-7-5.6-9.2c1.6-2 4.2-1.4 5.6.6c1.4-2 4-2.6 5.6-.6c1.8 2.2.4 5.6-5.6 9.2z",
                     CadenceTempoTokens.Blush);
                 break;
-            case TempoPose.Badge.Bubble:
-                foreach (var dx in new[] { -4.0, 0, 4 }) ink.Circle(bx + dx, by, 1.5, k);
+            case TempoPose.BadgeKind.Bubble:
+                foreach (var dx in new[] { -4.0, 0.0, 4.0 }) ink.Circle(bx + dx, by, 1.5, k);
                 break;
-            case TempoPose.Badge.Bang: ink.Text("!", bx - 2.3, by + 5.2, 14, CadenceTempoTokens.Alarm); break;
+            case TempoPose.BadgeKind.Bang: ink.Text("!", bx - 2.3, by + 5.2, 14, CadenceTempoTokens.Alarm); break;
         }
     }
 

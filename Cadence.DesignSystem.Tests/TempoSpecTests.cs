@@ -57,16 +57,16 @@ public class TempoSpecTests
     {
         var brisk = TempoSpec.Compose(DayState.InRhythm, Day(items: 6, low: 2, high: 4), 12);
         Assert.Equal(TempoPose.PoseName.Brisk, brisk.Name);
-        Assert.Equal(TempoPose.Surface.Choppy, brisk.Surface);
+        Assert.Equal(TempoPose.WaterSurface.Choppy, brisk.Surface);
         Assert.Equal(2, brisk.Bubbles); // one per item over, capped at three
         Assert.Equal(480 - (2 * 30), brisk.Period);
 
         var slow = TempoSpec.Compose(DayState.InRhythm, Day(items: 0, low: 2, high: 4), 12);
-        Assert.Equal(TempoPose.Surface.Calm, slow.Surface);
+        Assert.Equal(TempoPose.WaterSurface.Calm, slow.Surface);
         Assert.Equal(1100 + (2 * 80), slow.Period);
 
         var rhythm = TempoSpec.Compose(DayState.InRhythm, Day(items: 3, low: 2, high: 4), 15);
-        Assert.Equal(TempoPose.Surface.Wave, rhythm.Surface);
+        Assert.Equal(TempoPose.WaterSurface.Wave, rhythm.Surface);
         Assert.Equal(650 + (3 * 10), rhythm.Period);
     }
 
@@ -85,7 +85,7 @@ public class TempoSpecTests
     {
         var spec = TempoSpec.Compose(DayState.InRhythm, Day(items: 7, low: null, high: null), 12);
         Assert.Equal(TempoPose.PoseName.Walk, spec.Name);
-        Assert.Equal(TempoPose.Surface.Wave, spec.Surface);
+        Assert.Equal(TempoPose.WaterSurface.Wave, spec.Surface);
         Assert.Equal(650, spec.Period);
     }
 
