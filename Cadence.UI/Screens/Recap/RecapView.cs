@@ -92,7 +92,9 @@ public sealed class RecapView : UserControl
         };
         if (hub.Cycle is { } cycle)
         {
-            cards.Add(Card(cycle, ColorWorld.Teal, $"{cycle.Title ?? "This cycle"}, this cycle", lead: false));
+            // The core's title already says what the recap covers ("This cycle, 1 Oct to 30 Oct"), so the kicker is the
+            // title alone; appending ", this cycle" doubled it.
+            cards.Add(Card(cycle, ColorWorld.Teal, cycle.Title ?? cycle.Name ?? "This cycle", lead: false));
         }
         cards.Add(OneOnOneCard(hub));
 

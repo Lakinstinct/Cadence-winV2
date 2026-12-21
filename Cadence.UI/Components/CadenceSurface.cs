@@ -32,7 +32,10 @@ public class CadenceSurface : ContentControl
     public CadenceSurface()
     {
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        VerticalContentAlignment = VerticalAlignment.Top;
+        // Stretch, not Top: the content of this control is the ground itself, so a Top-aligned ground paints only as tall
+        // as the text inside it. A card in a Grid row then looked shorter than its neighbour even though the card was
+        // stretched. Inside the padding, a card's own content still sits at the top.
+        VerticalContentAlignment = VerticalAlignment.Stretch;
         _root.Children.Add(_border);
         _root.Children.Add(_hairline);
         Content = _root;
