@@ -562,14 +562,34 @@ public enum Contract {
         let frames: [JSONValue] = recap.frames.enumerated().map { index, frame in
             let text = [frame.headline, frame.paragraph].filter { !$0.isEmpty }.joined(separator: " ")
             let tiles: [JSONValue] = frame.tiles.map { tile in
-                ["label": .string(tile.label), "count": .int(Int64(tile.count)), "family": .null, "outlined": .bool(false)]
+                [
+                    "label": .string(tile.label),
+                    "count": .int(Int64(tile.count)),
+                    "style": .string(tileStyle(tile.style)),
+                    "family": .null,
+                    "outlined": .bool(tile.style == .outlined),
+                ]
             }
+            let delivered: [JSONValue] = frame.delivered.map { item in
+                ["title": .string(item.title), "self_started": .bool(item.selfStarted)]
+            }
+            // `text` stays for the hub cards, which read one sentence. The story draws the headline and the paragraph
+            // separately, at 58 and 18 points, so they are sent separately as well as joined: a view that had to split
+            // the join would be guessing where the headline ends.
             return [
                 "index": .int(Int64(index)),
                 "caption": .string(frame.caption),
                 "text": .string(text),
+                "headline": .string(frame.headline),
+                "paragraph": .string(frame.paragraph),
                 "pose": .string(frame.pose.rawValue),
                 "level": frame.level.map { .string(String(format: "%.3f", $0)) } ?? .null,
+                "deep": [
+                    "name": .string(frame.deep.name),
+                    "background": .string(frame.deep.bg.light),
+                    "ink": .string(frame.deep.ink.light),
+                ],
+                "delivered": .array(delivered),
                 "tiles": .array(tiles),
             ]
         }
@@ -586,6 +606,15 @@ public enum Contract {
             "note": recap.note.map { .string($0) } ?? .null,
             "frames": .array(frames),
         ]
+    }
+
+    /// A tile's style on the wire: the thing the frame is about, a second thing beside it, or one of the faint rest.
+    static func tileStyle(_ style: RecapTiles.Style) -> String {
+        switch style {
+        case .solid: "solid"
+        case .outlined: "outlined"
+        case .faint: "faint"
+        }
     }
 
     /// The recap hub: the four cards, the date the 1:1 card counts from, the earlier recaps, and the line under them.

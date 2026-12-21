@@ -76,17 +76,35 @@ public sealed record InsightsDto(
     int FormingWorkdays = 0,
     int FormingOf = 0);
 
-/// <summary>One frame of a recap: a caption, a sentence, a Tempo pose and the tiles it draws.</summary>
+/// <summary>
+/// One frame of a recap: a caption, a headline and a paragraph, a Tempo pose, the ground it sits on and the tiles it
+/// draws. <see cref="Text"/> is the headline and paragraph joined, which is what a hub card reads; the story sets them
+/// separately at 58 and 18 points, so it reads the two fields rather than splitting the join.
+/// </summary>
 public sealed record RecapFrameDto(
     int Index,
     string Caption,
     string Text,
     string Pose,
     double? Level = null,
-    IReadOnlyList<RecapTileDto>? Tiles = null);
+    IReadOnlyList<RecapTileDto>? Tiles = null,
+    string? Headline = null,
+    string? Paragraph = null,
+    RecapDeepDto? Deep = null,
+    IReadOnlyList<RecapDeliveredDto>? Delivered = null);
 
-/// <summary>One tile of a recap frame: a count and what it counts.</summary>
-public sealed record RecapTileDto(string Label, int Count, Family? Family = null, bool Outlined = false);
+/// <summary>A frame's ground and the ink that reads on it. The same in both themes.</summary>
+public sealed record RecapDeepDto(string Name, string Background, string Ink);
+
+/// <summary>A delivered title, and whether it was started before it was planned.</summary>
+public sealed record RecapDeliveredDto(string Title, bool SelfStarted = false);
+
+/// <summary>
+/// One tile of a recap frame: a count and what it counts. <see cref="Style"/> is what the grid draws with - "solid" for
+/// the thing the frame is about, "outlined" for a second thing beside it, "faint" for the rest.
+/// </summary>
+public sealed record RecapTileDto(
+    string Label, int Count, Family? Family = null, bool Outlined = false, string? Style = null);
 
 /// <summary>
 /// A recap, ready to page through. The words after the frames are the ones the hub cards read: the recap's own name and
