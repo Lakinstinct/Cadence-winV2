@@ -34,13 +34,20 @@ jobs:
         uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: '10.0.x'
-      - name: Build the contracts, the design system, the capture library and the preview host
+      - name: Build the contracts, the design system, the capture library, the preview host and the pose comparison
         # The portable half of the interface: no WinUI, so it builds and is tested anywhere.
+        #
+        # The comparison tool is built here, in a job that has nothing to do with the Mac's reference images, because
+        # it is code in the tree and uncompiled code must not read as green. Its own job fetched nothing and then
+        # reported nothing, so a compile error inside it would have been found only after the references had been
+        # downloaded and the run had been spent. Building it here names the error first. This gates the tool's
+        # compilation; it does not gate a pose, which is what the tool's job reports and never fails on.
         run: |
           dotnet build Cadence.Contracts/Cadence.Contracts.csproj -c Release --nologo
           dotnet build Cadence.DesignSystem/Cadence.DesignSystem.csproj -c Release --nologo
           dotnet build Cadence.Capture/Cadence.Capture.csproj -c Release --nologo
           dotnet build Cadence.Preview/Cadence.Preview.csproj -c Release --nologo
+          dotnet build Cadence.TempoCompare/Cadence.TempoCompare.csproj -c Release --nologo
       - name: Build the interface, and the capture harness for x64
         # Cadence.UI is a class library and declares no platform of its own, so it is built as it is: passing -p:Platform=x64
         # to a project with no x64 platform gives MSBuild no OutputPath and fails for a reason that has nothing to do with
