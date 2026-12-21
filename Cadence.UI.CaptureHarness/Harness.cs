@@ -749,7 +749,6 @@ internal static class Sheets
         }
         return stack;
     }
-}
 
     /// <summary>The panel, from the same content the tray draws, on a ground so the card's own edge is visible.</summary>
     private static FrameworkElement Panel(DayState state, bool withPlan)
@@ -854,3 +853,4 @@ internal static class Sheets
 
         return new Cadence.UI.Screens.Recap.StoryView(recap);
     }
+}
