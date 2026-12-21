@@ -115,12 +115,12 @@ CORE-UI-113,recap,Recap,Frame 4 people,Next,CadenceUI/Recap/Recap.swift,5.5,Stor
 CORE-UI-114,recap,Recap,Frame 5 AI,Next,CadenceUI/Recap/Recap.swift,5.5,Story frame,NOT_STARTED,Text comparison,,core,
 CORE-UI-115,recap,Recap,Month cycle and since 1:1,Range chosen,CadenceUI/Recap/RecapModel.swift,5.5,Same frames for the range,NOT_STARTED,Text comparison,,core,
 CORE-UI-116,recap,Recap,Earlier recaps,History exists,CadenceUI/Recap/RecapView.swift,5.5,List of earlier recaps,NOT_STARTED,Screenshot,,core,
-CORE-UI-117,proof,Proof,Range presets,Proof opened,CadenceUI/Proof/ProofView.swift,4.6,Preset bar with custom range,NOT_STARTED,Export range assertion,,core,
-CORE-UI-118,proof,Proof,Coverage and inclusion,Range chosen,CadenceUI/Proof/ProofView.swift,12.1,What is included under each export policy,NOT_STARTED,Counts compared to the exported file,,core,
-CORE-UI-119,proof,Proof,Manager preview,Range chosen,CadenceUI/Proof/ProofModel.swift,12.1,What your manager sees,NOT_STARTED,Screenshot,,core,
-CORE-UI-120,proof,Proof,Export and check,Export pressed,CadenceUI/Proof/ProofView.swift,12.1,Writes the file and verifies it,NOT_STARTED,Python verifier on the written file,,core,
-CORE-UI-121,proof,Proof,Witness codes,Stand-up copied,CadenceUI/Proof/ProofView.swift,12.1,List of witness codes with dates,NOT_STARTED,Compared to witness.checkpoint events,,core,
-CORE-UI-122,proof,Proof,Check a file,File chosen,CadenceUI/Proof/ProofReader.swift,12.1,Verification result with the failing check named,NOT_STARTED,Feed the 23 tampered fixtures,,core,
+CORE-UI-117,proof,Proof,Range presets,Proof opened,CadenceUI/Proof/ProofView.swift,4.6,Preset bar with custom range,BUILT_UNVERIFIED,Export range assertion,,core,Built; the presets are drawn and switch the range; no capture yet
+CORE-UI-118,proof,Proof,Coverage and inclusion,Range chosen,CadenceUI/Proof/ProofView.swift,12.1,What is included under each export policy,BUILT_UNVERIFIED,Counts compared to the exported file,,core,Built; the inclusion rows are the files own counts; no capture yet
+CORE-UI-119,proof,Proof,Manager preview,Range chosen,CadenceUI/Proof/ProofModel.swift,12.1,What your manager sees,BUILT_UNVERIFIED,Screenshot,,core,Built; the preview rows come from the files own redaction; no capture yet
+CORE-UI-120,proof,Proof,Export and check,Export pressed,CadenceUI/Proof/ProofView.swift,12.1,Writes the file and verifies it,BUILT_UNVERIFIED,Python verifier on the written file,,core,Built; export runs through the bridge and the core verifies the file it wrote; no capture yet
+CORE-UI-121,proof,Proof,Witness codes,Stand-up copied,CadenceUI/Proof/ProofView.swift,12.1,List of witness codes with dates,BUILT_UNVERIFIED,Compared to witness.checkpoint events,,core,Built; the codes come from the ledgers witnesses; no capture yet
+CORE-UI-122,proof,Proof,Check a file,File chosen,CadenceUI/Proof/ProofReader.swift,12.1,Verification result with the failing check named,BUILT_UNVERIFIED,Feed the 23 tampered fixtures,,core,Built; Check a file runs the cores verifier on the chosen path; no capture yet
 CORE-UI-123,settings,Settings,General pane,Settings opened,CadenceUI/Settings/SettingsView.swift,4.6,Pane with the same rows,NOT_STARTED,Each row changes config,,core,
 CORE-UI-124,settings,Settings,Reminders pane,Reminders,CadenceUI/Settings/SettingsRows.swift,4.7,Time chips and Add time,NOT_STARTED,Schedule assertion,,core,
 CORE-UI-125,settings,Settings,Capture pane,Capture,CadenceUI/Settings/SettingsRows.swift,4.6,Sound level and hotkey recorder,NOT_STARTED,Config assertion,,core,

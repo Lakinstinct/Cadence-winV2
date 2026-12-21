@@ -2,6 +2,7 @@ using Cadence.UI.Screens;
 using Cadence.UI.Screens.Inbox;
 using Cadence.UI.Screens.Insights;
 using Cadence.UI.Screens.Log;
+using Cadence.UI.Screens.Proof;
 using Cadence.UI.Screens.Settings;
 using Cadence.UI.Screens.Today;
 using Microsoft.UI.Xaml;
@@ -23,6 +24,8 @@ public sealed partial class MainWindow : Window
         _shell = shell ?? throw new ArgumentNullException(nameof(shell));
         InitializeComponent();
         Title = "Cadence";
+        // The proof's file pickers need the window's handle, and the design-system project cannot reach the app to ask.
+        ProofFileDialogs.Window = WinRT.Interop.WindowNative.GetWindowHandle(this);
         AppWindow.Resize(new Windows.Graphics.SizeInt32(760, 560));
         if (_shell.IsCoreRunning)
         {
@@ -47,6 +50,7 @@ public sealed partial class MainWindow : Window
         frame.Register("Today", () => new TodaySection(_shell.Bridge));
         frame.Register("Log", () => new LogSection(_shell.Bridge));
         frame.Register("Insights", () => new InsightsSection(_shell.Bridge));
+        frame.Register("Proof", () => new ProofSection(_shell.Bridge));
         frame.Register("Inbox", () => new InboxSection(_shell.Bridge));
         frame.Register("Settings", () => new SettingsSection(_shell.Bridge));
         frame.Open("Today");

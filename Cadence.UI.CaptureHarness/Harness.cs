@@ -12,6 +12,7 @@ using Cadence.UI.Screens;
 using Cadence.UI.Screens.Inbox;
 using Cadence.UI.Screens.Insights;
 using Cadence.UI.Screens.Log;
+using Cadence.UI.Screens.Proof;
 using Cadence.UI.Screens.Settings;
 using Cadence.UI.Screens.Today;
 using Microsoft.UI.Xaml;
@@ -193,6 +194,41 @@ internal static class Sheets
         yield return new Sheet("insights-slip-reasons", Insights(ChartKind.SlipReasons), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("insights-day-shape", Insights(ChartKind.DayShape), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("insights-count-tiles", Insights(ChartKind.CountTiles), CadenceColor.Canvas.Value(false), 2);
+        // Proof: the four cards from a specimen range, and the same cards after an export that passed.
+        yield return new Sheet("proof-cards", Proof(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("proof-exported", Proof(withOutcome: true), CadenceColor.Canvas.Value(false), 2);
+    }
+
+    /// <summary>Proof's four cards, from a range built the way the core answers one.</summary>
+    private static FrameworkElement Proof(bool withOutcome = false)
+    {
+        var view = new ProofView { Width = 900 };
+        var range = new RangeDto(RangeKind.Month, new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 30), "1 to 30 Oct");
+        var day = new DateOnly(2026, 10, 29);
+        List<ProofPreviewItemDto> preview =
+        [
+            new("01JA0000000000000000000011", "Merged the retry budget for the capture path", "Merged the retry budget for the capture path", "ACME-482913", "14:02", "pr.merged", "delivery", "collected", day),
+            new("01JA0000000000000000000012", "Reviewed the ADR for the pipe", "Reviewed the ADR for the pipe", null, "11:40", "review.given", "review", "self", day),
+            new("01JA0000000000000000000013", "incident.handled, title hidden", null, null, "09:12", "incident.handled", "ownership", "observed", day.AddDays(-1)),
+            new("01JA0000000000000000000014", "Claude Code session on the migration", "Claude Code session on the migration", null, "16:15", "genai.session", "ai", "agent", day.AddDays(-1)),
+        ];
+        var coverage = new ProofCoverageDto(
+            range, 412, 356, 48, 8, 21, 1, 412, 19, 19, 15, 19, preview);
+        List<WitnessDto> witnesses =
+        [
+            new("W7K2QD", new DateOnly(2026, 10, 29), new DateTimeOffset(2026, 10, 29, 17, 40, 0, TimeSpan.FromHours(5.5))),
+            new("M4XB91", new DateOnly(2026, 10, 28), new DateTimeOffset(2026, 10, 28, 18, 2, 0, TimeSpan.FromHours(5.5))),
+        ];
+        view.Show(coverage, witnesses);
+        view.ShowSources(["github"]);
+        if (withOutcome)
+        {
+            view.ShowOutcome(
+                "Exported and checked.",
+                "2026-10-01_2026-10-30.cadence-proof.json, in Proofs. Chain intact, and 2 codes can be checked against your stand-ups.",
+                true, "9f2c41e07ab3d6c1d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b", false);
+        }
+        return view;
     }
 
     /// <summary>The Log with a few entries, one per family so every colour is on the sheet.</summary>
