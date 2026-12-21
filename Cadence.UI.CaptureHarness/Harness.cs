@@ -200,6 +200,8 @@ internal static class Sheets
         yield return new Sheet("proof-exported", Proof(withOutcome: true), CadenceColor.Canvas.Value(false), 2);
         // Recap's hub: four cards on their colour worlds, the earlier list, and the line under them.
         yield return new Sheet("recap-hub", Recap(), CadenceColor.Canvas.Value(false), 2);
+        // Tempo: every pose on one page with its note, and one state at three hours of a day.
+        yield return new Sheet("tempo-poses", new Cadence.UI.Tempo.TempoSheet(), CadenceColor.Canvas.Value(false), 2);
     }
 
     /// <summary>Recap's hub, built the way the core answers one.</summary>

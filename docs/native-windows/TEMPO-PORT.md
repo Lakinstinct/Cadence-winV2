@@ -11,13 +11,28 @@ copies across the way the mark did: geometry and data, not pictures.
 | `TempoPose.swift` | 214 | 49 poses as data: arms, held props, head and front props, legs, eyes, mouth, badge, tilt, one gesture with its period, water level, surface, note | `Cadence.DesignSystem/Tempo/TempoPose.cs` |
 | `TempoPath.swift` | 221 | The body path and the prop shapes, as numbers | `Cadence.DesignSystem/Tempo/TempoPath.cs` |
 | `TempoSpec.swift` | 119 | Which pose a day gets, adapted by the day's numbers: pace, hour, plan progress | `Cadence.DesignSystem/Tempo/TempoSpec.cs` |
-| `TempoProps.swift` | 167 | Drawing the held and worn props | `Cadence.DesignSystem/Tempo/TempoProps.cs` |
-| `TempoRenderer.swift` | 467 | The whole figure: body, props, eyes, mouth, badge, water, bubbles | `Cadence.DesignSystem/Tempo/TempoRenderer.cs` |
+| `TempoProps.swift` | 167 | Drawing the held and worn props | `Cadence.Capture/TempoProps.cs` |
+| `TempoRenderer.swift` | 467 | The whole figure: body, props, eyes, mouth, badge, water, bubbles | `Cadence.Capture/TempoRenderer.cs` |
 | `TempoView.swift` | 122 | The SwiftUI view around the renderer, its size and accessibility | `Cadence.UI/Tempo/TempoView.cs` |
 | `TempoSheet.swift` | 113 | The pose sheet used by the token sheet | `Cadence.UI/Tempo/TempoSheet.cs` |
 
-The first six are pure drawing and data, so they live in `Cadence.DesignSystem` and can be tested and rasterised here.
-Only the last two are WinUI.
+The first four are pure data, so they live in `Cadence.DesignSystem` and can be tested anywhere. The next two draw, and
+they draw through a surface rather than a window, so they live in `Cadence.Capture` beside the rasteriser they paint into:
+`TempoInk` is the Mac's `Ink` and `PathCanvas` is the surface. That is what lets a pose be rendered and measured here,
+with no Windows build, and it is why the view shows the same drawing the measurement measures instead of a second drawing
+of the same character that could drift from it. Only the last two are WinUI.
+
+Built so far: tokens, poses, paths, spec, props, renderer (held pose), the comparison tool and its job, the view
+(`Cadence.UI/Tempo/TempoView.cs`, with the app-icon tile), and the pose sheet (`Cadence.UI/Tempo/TempoSheet.cs`, captured
+as `tempo-poses`).
+
+## What the gesture still needs
+
+`TempoRenderer.Draw` takes a spec and draws the held pose. The Mac's renderer takes an elapsed time as well, and from it
+moves the body, tilts it, sloshes the water and lifts the bubbles; the view then plays that for `PlayDuration` and lets
+the timeline go. None of that is ported, so nothing on this side animates yet and Reduce Motion has nothing to suppress.
+This is the largest remaining piece of Tempo, and it is deliberately after the measurement: the held pose is what the 196
+reference images show, so the static figure is what can be checked against the Mac rather than believed.
 
 ## The diff target
 
@@ -27,6 +42,23 @@ holds 196 PNGs: 49 poses, each in light and dark at 1x and 2x, at 144 by 168 poi
 24-point margin all round and holds it, so no reference catches a gesture halfway. Every pose therefore has a
 picture to check against, one for one, which is what item 2 is measured with. The port is done when a rasterised pose
 matches its reference and the mismatch is measured rather than eyeballed.
+
+## The five poses that cannot be compared, and why it is five
+
+The Mac draws letters in five poses, and a letter needs the font the Mac rendered with, which this side does not have
+(docs/native-windows/FONT-STRATEGY.md). Those five are named as not comparable and the other 44 are measured:
+
+| Pose | The letter | Where the Mac draws it |
+|---|---|---|
+| `learn` | `?` on the badge | `TempoRenderer.swift:275` |
+| `sleep` | `z` twice on the badge | `TempoRenderer.swift:277-278` |
+| `worried` | `!` on the badge | `TempoRenderer.swift:293` |
+| `lookback` | `28` on the page in its hand | `TempoProps.swift:43` |
+| `carry` | `OCT` on the box it carries | `TempoProps.swift:135` |
+
+Those five are the whole of it. The Mac's `Tempo/` folder has six `text(` calls in all - the `?`, the two `z`s, the `!`,
+the `28` and the `OCT` - and they belong to these five poses, so no sixth pose carries a letter. The calendar prop draws
+nine green ticks and no letter at all, which is why `calendar` is measured like any other pose.
 
 ## Order of work
 

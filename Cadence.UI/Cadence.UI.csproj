@@ -23,5 +23,11 @@
   <ItemGroup>
     <ProjectReference Include="../Cadence.Contracts/Cadence.Contracts.csproj" />
     <ProjectReference Include="../Cadence.DesignSystem/Cadence.DesignSystem.csproj" />
+    <!--
+      Tempo's figure is drawn by the renderer in the capture library, which is the same code the pose comparison measures
+      against the Mac's reference images. The view shows what the measurement measures, rather than a second drawing of
+      the same character that can drift from it.
+    -->
+    <ProjectReference Include="../Cadence.Capture/Cadence.Capture.csproj" />
   </ItemGroup>
 </Project>
