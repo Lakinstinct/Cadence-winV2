@@ -27,6 +27,8 @@ passes or it does not.
 | 9 | UI-SET-10 | In Settings, Data, press **Restore** and pick a backup | The restore runs and the day shows the restored log |
 | 10 | UI-SET-09, About | Open Settings, About | App isolation reads what this install actually is, not a guess |
 | 11 | CORE-UI-023, disk | With BitLocker off, open Settings, Privacy | Encrypted at rest says No and says what the file is, rather than a dash |
+| 12 | CORE-UI-026, Tray | Right-click the tray icon and read the menu, then pick each item once | Nine items with the day's next step named, Log something opening the capture bar, Pause capture showing "until a time" and then Resume, Not working today offering Leave, Sick and Holiday, Settings opening the Settings section |
+| 13 | CORE-UI-028 | Turn on Settings, Accessibility, Contrast themes in Windows | The tray mark uses the heavier ring, not the light one |
 
 Anything that fails, note the step number and what you saw; each step names the row it moves, so a failure is a row that stays
 unproven rather than a vague report.

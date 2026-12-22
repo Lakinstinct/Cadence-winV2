@@ -21,6 +21,7 @@ public partial class App : Application
     private Cadence.UI.Shell.PanelFlyout? _flyout;
     private CaptureBarWindow? _capture;
     private Cadence.UI.Shell.TrayIcon? _tray;
+    private Cadence.Contracts.PauseStateDto? _pause;
     private Cadence.UI.Notifications.ReminderSurface? _reminders;
     private readonly Cadence.DesignSystem.Notifications.NotificationSnoozes _snoozes = new();
     private Microsoft.UI.Xaml.DispatcherTimer? _reminderClock;
@@ -115,8 +116,46 @@ public partial class App : Application
 
         _tray = Cadence.UI.Shell.TrayIcon.Stock("Cadence");
         _tray.Clicked += () => _ = ShowPanelAsync();
-        _tray.OpenRequested += () => _window?.Activate();
-        _tray.QuitRequested += () => _window?.Close();
+
+        // The right-click menu is the Mac's nine items, built from the panel's own facts and the core's own pause state, so the
+        // menu and the panel cannot disagree about the day's next step or about whether capture is paused.
+        _tray.Menu = () => Cadence.DesignSystem.Panel.StatusMenu.Items(
+            _panel?.LastContent?.State,
+            _panel?.LastContent?.Action,
+            _panel?.LastContent?.ShowsDayOff ?? false,
+            _pause?.Paused ?? false,
+            Cadence.DesignSystem.Panel.CapturePause.ClockText(
+                Cadence.DesignSystem.Panel.CapturePause.SuggestedEnd(DateTimeOffset.Now)));
+        _tray.Chosen += entry =>
+        {
+            switch (entry.Kind)
+            {
+                case Cadence.DesignSystem.Panel.StatusMenuKind.LogSomething:
+                    _capture?.ShowBar();
+                    break;
+                case Cadence.DesignSystem.Panel.StatusMenuKind.NextStep when entry.Action is { } action:
+                    // The same path the panel's own button takes, so the menu cannot open a different surface for the step.
+                    _ = RunNextStepAsync(action);
+                    break;
+                case Cadence.DesignSystem.Panel.StatusMenuKind.OpenCadence:
+                    _window?.Activate();
+                    break;
+                case Cadence.DesignSystem.Panel.StatusMenuKind.Pause:
+                    _ = SetPauseAsync(Cadence.DesignSystem.Panel.CapturePause.SuggestedEnd(DateTimeOffset.Now));
+                    break;
+                case Cadence.DesignSystem.Panel.StatusMenuKind.Resume:
+                    _ = SetPauseAsync(null);
+                    break;
+                case Cadence.DesignSystem.Panel.StatusMenuKind.Settings:
+                    if (_window is MainWindow window) window.Open("Settings");
+                    break;
+                case Cadence.DesignSystem.Panel.StatusMenuKind.Quit:
+                    _window?.Close();
+                    break;
+            }
+        };
+        _tray.DayOffChosen += (kind, label) => _ = DeclareOffAsync(kind, label);
+        _ = RefreshPauseAsync();
 
         // Reminders: the core plans them, the surface shows them the way this machine can. A reply opens the panel, because the
         // panel is where the plan and the wrap-up are made; a machine without toasts gets the same words as a tray balloon and
@@ -140,6 +179,40 @@ public partial class App : Application
     }
 
     /// <summary>Opens the panel against the tray icon, or closes it when it is already open.</summary>
+    /// <summary>The day's next step, run the way the panel's own button runs it.</summary>
+    private async Task RunNextStepAsync(Cadence.DesignSystem.Panel.PanelAction action)
+    {
+        if (_panel is null) return;
+        if (_panel.LastContent is null) await _panel.RenderAsync();
+        _panel.RunAction(action);
+    }
+
+    /// <summary>Pauses or resumes capture through the core, which owns the pause file, then re-reads what it wrote.</summary>
+    private async Task SetPauseAsync(DateTimeOffset? until)
+    {
+        var result = await _shell!.Bridge.SetPauseStateAsync(
+            new Cadence.Contracts.SetPauseRequest(Guid.NewGuid().ToString("N"), until));
+        if (result is { IsOk: true }) _pause = result.Value;
+        else WriteLogLine($"pause: {result.Error?.Message ?? "the core refused it"}");
+        await RefreshPauseAsync();
+    }
+
+    /// <summary>The pause state as the core holds it. A read that fails leaves the last answer rather than claiming running.</summary>
+    private async Task RefreshPauseAsync()
+    {
+        var result = await _shell!.Bridge.GetPauseStateAsync(
+            new Cadence.Contracts.PlainRequest(Guid.NewGuid().ToString("N")));
+        if (result is { IsOk: true }) _pause = result.Value;
+    }
+
+    /// <summary>Declares a day off from the tray's submenu: sick is a leave day labelled "sick", as the core reads it.</summary>
+    private async Task DeclareOffAsync(Cadence.Contracts.DayKind kind, string? label)
+    {
+        var result = await _shell!.Bridge.DeclareDayAsync(new Cadence.Contracts.DeclareDayRequest(
+            Guid.NewGuid().ToString("N"), DateOnly.FromDateTime(DateTime.Now), kind, label));
+        if (result is { IsOk: false }) WriteLogLine($"day off: {result.Error?.Message ?? "the core refused it"}");
+    }
+
     private async Task ShowPanelAsync()
     {
         if (_flyout is null || _panel is null) return;

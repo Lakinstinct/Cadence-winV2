@@ -20,6 +20,7 @@ namespace Cadence.App;
 public sealed partial class MainWindow : Window
 {
     private readonly Shell _shell;
+    private WindowFrame? _frame;
     private bool _notificationsNoticeDismissed;
 
     public MainWindow(Shell shell)
@@ -68,8 +69,16 @@ public sealed partial class MainWindow : Window
         frame.Register("Inbox", () => new InboxSection(_shell.Bridge));
         frame.Register("Settings", () => new SettingsSection(_shell.Bridge, SettingsFor()));
         frame.Open("Today");
+        _frame = frame;
         ShowNotificationsNotice(frame);
         Content = frame;
+    }
+
+    /// <summary>Opens a section by name, for the tray's menu and anything else outside the toolbar.</summary>
+    public void Open(string section)
+    {
+        _frame?.Open(section);
+        Activate();
     }
 
     /// <summary>

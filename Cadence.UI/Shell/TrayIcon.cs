@@ -1,3 +1,4 @@
+using Cadence.Contracts;
 using System.Runtime.InteropServices;
 using Cadence.DesignSystem.Panel;
 
@@ -39,7 +40,9 @@ public sealed class TrayIcon : IDisposable
     private const uint LR_LOADFROMFILE = 0x0010;
     private const uint LR_DEFAULTSIZE = 0x0040;
 
-    private const int MF_STRING = 0;
+    private const uint MF_STRING = 0;
+    private const uint MF_SEPARATOR = 0x00000800;
+    private const uint MF_POPUP = 0x00000010;
     private const uint TPM_RIGHTBUTTON = 0x0002;
     private const uint TPM_RETURNCMD = 0x0100;
 
@@ -197,26 +200,73 @@ public sealed class TrayIcon : IDisposable
         return DefWindowProc(hwnd, message, wParam, lParam);
     }
 
-    /// <summary>The icon's own menu: the two things a tray icon owes the user without the panel being open.</summary>
+    /// <summary>
+    /// The menu's contents, asked for at the moment it opens so it shows the day as it is rather than as it was. The app
+    /// supplies it from the design system's own <see cref="StatusMenu"/>, so the menu and the panel cannot disagree.
+    /// </summary>
+    public Func<IReadOnlyList<StatusMenuEntry>>? Menu { get; set; }
+
+    /// <summary>Raised with the entry a person picked, except the day-off entries, which come through <see cref="DayOffChosen"/>.</summary>
+    public event Action<StatusMenuEntry>? Chosen;
+
+    /// <summary>Raised when a day off is declared from the submenu: the kind to declare and the label it carries, if any.</summary>
+    public event Action<DayKind, string?>? DayOffChosen;
+
+    /// <summary>
+    /// The icon's own menu, built from the entries the app supplies: the same items, in the same order, with the same gaps as
+    /// the Mac's, including the Not working today submenu.
+    /// </summary>
     private void ShowMenu()
     {
+        var entries = Menu?.Invoke() ?? [];
         var menu = CreatePopupMenu();
-        if (menu == IntPtr.Zero) return;
+        if (menu == IntPtr.Zero || entries.Count == 0) return;
 
         try
         {
-            AppendMenu(menu, MF_STRING, 1, "Open Cadence");
-            AppendMenu(menu, MF_STRING, 2, "Quit Cadence");
+            // Each entry gets an id of its own; the day-off entries get ids past the end of the list so the submenu can be
+            // told apart from the items beside it.
+            var ids = new Dictionary<uint, StatusMenuEntry>();
+            var dayOffs = new Dictionary<uint, (DayKind Kind, string? Label)>();
+            uint next = 1;
+            var submenu = IntPtr.Zero;
+
+            foreach (var entry in entries)
+            {
+                if (entry.Kind == StatusMenuKind.Separator)
+                {
+                    AppendMenu(menu, MF_SEPARATOR, 0, string.Empty);
+                    continue;
+                }
+
+                if (entry.Kind == StatusMenuKind.NotWorkingToday)
+                {
+                    submenu = CreatePopupMenu();
+                    foreach (var (label, kind, dayLabel) in StatusMenu.DaysOff)
+                    {
+                        var id = 1000 + next++;
+                        dayOffs[id] = (kind, dayLabel);
+                        AppendMenu(submenu, MF_STRING, id, label);
+                    }
+
+                    // A popup entry: the submenu's handle goes where the id would.
+                    AppendMenu(menu, MF_STRING | MF_POPUP, (uint)submenu, entry.Title);
+                    continue;
+                }
+
+                var entryId = next++;
+                ids[entryId] = entry;
+                var text = entry.Shortcut is { Length: > 0 } shortcut ? $"{entry.Title}\t{shortcut}" : entry.Title;
+                AppendMenu(menu, MF_STRING, entryId, text);
+            }
+
             GetCursorPos(out var point);
 
             // The menu takes the foreground so a click anywhere dismisses it, which is what the shell's own menus do.
             SetForegroundWindow(_hwnd);
             var chosen = TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_RETURNCMD, point.x, point.y, 0, _hwnd, IntPtr.Zero);
-            switch (chosen)
-            {
-                case 1: OpenRequested?.Invoke(); break;
-                case 2: QuitRequested?.Invoke(); break;
-            }
+            if (ids.TryGetValue((uint)chosen, out var picked)) Chosen?.Invoke(picked);
+            else if (dayOffs.TryGetValue((uint)chosen, out var dayOff)) DayOffChosen?.Invoke(dayOff.Kind, dayOff.Label);
         }
         finally
         {

@@ -50,6 +50,12 @@ public sealed class PanelSection : UserControl, ISection
         Content = _root;
     }
 
+    /// <summary>
+    /// The panel as it was last drawn, so the tray's menu can be built from the same facts the panel shows instead of reading
+    /// the day a second time and possibly disagreeing with it.
+    /// </summary>
+    public PanelContent? LastContent { get; private set; }
+
     /// <summary>The day the panel is drawn from, once the core has answered.</summary>
     public DayStateDto? Day { get; private set; }
 
@@ -125,6 +131,7 @@ public sealed class PanelSection : UserControl, ISection
 
         var input = InputFrom(Day, today);
         var content = new PanelContent(input);
+        LastContent = content;
 
         var view = new PanelView(content, Handlers());
 
@@ -156,10 +163,10 @@ public sealed class PanelSection : UserControl, ISection
         switch (reply.Route)
         {
             case Cadence.DesignSystem.Notifications.NotificationRouteKind.Plan:
-                Open(new PanelAction(PanelActionKind.PlanToday));
+                RunAction(new PanelAction(PanelActionKind.PlanToday));
                 return true;
             case Cadence.DesignSystem.Notifications.NotificationRouteKind.WrapUp:
-                Open(new PanelAction(PanelActionKind.WrapUp));
+                RunAction(new PanelAction(PanelActionKind.WrapUp));
                 return true;
             default:
                 return false;
@@ -170,7 +177,11 @@ public sealed class PanelSection : UserControl, ISection
     /// Opens the surface an action asks for: the plan sheet for planning, the wrap-up for wrapping up. An action whose
     /// surface is not built yet is only raised, so the host can answer it rather than the button doing nothing quietly.
     /// </summary>
-    private void Open(PanelAction action)
+    /// <summary>
+    /// Runs the day's next step: the same path the panel's own button takes, so the tray's menu and the panel cannot open
+    /// different surfaces for the same step.
+    /// </summary>
+    public void RunAction(PanelAction action)
     {
         if (Day is not { } day) return;
 
@@ -311,7 +322,7 @@ public sealed class PanelSection : UserControl, ISection
         Action = action =>
         {
             ActionChosen?.Invoke(action);
-            Open(action);
+            RunAction(action);
         },
         Note = button => NoteChosen?.Invoke(button),
         WorkingAfterAll = () => WorkingAfterAllChosen?.Invoke(),
