@@ -106,9 +106,7 @@ public sealed class SettingsSection : UserControl, ISection
         panes["Sources"] = collectors.Value is { } list
             ? [.. list.Select(x => (x.Title.Length == 0 ? x.Name : x.Title, $"{x.State} · {x.Reads}"))]
             : [("Sources", NotAnswered)];
-        panes["Tickets"] = c is null
-            ? [("Ticket rules", NotAnswered)]
-            : [("Key pattern", c.Tickets.Pattern), ("Self-initiated", c.Tickets.SelfInitiated), ("Title window", c.Tickets.TitleWindow.ToString())];
+        panes["Tickets"] = c is null ? [("Ticket rules", NotAnswered)] : [];
 
         panes["Data"] = store.Value is { } s
             ?
@@ -136,6 +134,7 @@ public sealed class SettingsSection : UserControl, ISection
             [AboutPaneName] = AboutRows(),
             [GeneralPaneName] = GeneralRows(),
             [PrivacyPaneName] = PrivacyRows(c),
+            ["Tickets"] = Cadence.DesignSystem.Settings.TicketPane.Rows(c?.Tickets),
         };
         if (c is not null)
         {

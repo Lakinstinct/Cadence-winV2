@@ -224,6 +224,7 @@ internal static class Sheets
         yield return new Sheet("settings-reminders", SettingsPane("Reminders", ReminderRows()), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-capture", SettingsPane("Capture", CaptureRows()), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-sources", SettingsPane("Sources", SourceRows()), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-tickets", SettingsPane("Tickets", TicketRows()), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-privacy", SettingsPane("Privacy", PrivacyRows()), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-data", SettingsPane("Data", DataRows()), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-about", SettingsPane("About", AboutRows()), CadenceColor.Canvas.Value(false), 2);
@@ -544,6 +545,9 @@ internal static class Sheets
             stateText);
 
     private static IReadOnlyList<SettingsRow> PrivacyRows() => PrivacyPane.Rows(StoreSpecimen(), notificationTitles: false);
+
+    private static IReadOnlyList<SettingsRow> TicketRows() =>
+        Cadence.DesignSystem.Settings.TicketPane.Rows(new TicketRulesDto("^[A-Z]+-[0-9]+$", "^[A-Z]+-0", 80));
 
     private static IReadOnlyList<SettingsRow> DataRows() => DataPane.Rows(StoreSpecimen(), new DateOnly(2026, 12, 22));
 
