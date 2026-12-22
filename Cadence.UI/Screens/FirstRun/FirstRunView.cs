@@ -65,7 +65,7 @@ public sealed class FirstRunView : UserControl
     {
         _facts = facts ?? new FirstRunFacts();
         _flow = flow ?? new FirstRunFlow();
-        _headline = Block(CadenceType.Section, "");
+        _headline = Block(CadenceType.FirstRunHeadline, "");
 
         var card = new Grid
         {
