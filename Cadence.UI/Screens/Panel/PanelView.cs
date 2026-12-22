@@ -52,6 +52,9 @@ public sealed class PanelView : UserControl
     private readonly PanelHandlers _handlers;
     private TextBox? _field;
     private bool _logged;
+    private readonly Dictionary<string, Button> _rows = [];
+    private Button? _more;
+    private PanelFocus? _focus;
 
     private static CadenceTheme Theme => CadenceTheme.Current;
 
@@ -104,6 +107,65 @@ public sealed class PanelView : UserControl
         };
 
         AutomationProperties.SetName(this, "Cadence panel");
+
+        // The panel's row keys are answered here rather than by the field, because they have to work wherever the keyboard
+        // is inside the panel: the field first, then the rows it moves to.
+        AddHandler(KeyDownEvent, new Microsoft.UI.Xaml.Input.KeyEventHandler(OnPanelKeyDown), handledEventsToo: true);
+    }
+
+    /// <summary>
+    /// Up and down move between the log field and the rows the keyboard can reach, Ctrl+Enter runs the day's one action and
+    /// Ctrl+O opens the window. The order and the edges are <see cref="PanelKeys"/>' own, so they are the Mac's and tested.
+    /// </summary>
+    private void OnPanelKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        var control = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control);
+        var controlDown = control.HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+
+        switch (e.Key)
+        {
+            case Windows.System.VirtualKey.Enter when controlDown:
+                if (_content.Action is { } action)
+                {
+                    e.Handled = true;
+                    _handlers.Action(action);
+                }
+
+                return;
+
+            case Windows.System.VirtualKey.O when controlDown:
+                e.Handled = true;
+                _handlers.OpenToday();
+                return;
+
+            case Windows.System.VirtualKey.Down:
+            case Windows.System.VirtualKey.Up:
+                if (MoveFocus(e.Key == Windows.System.VirtualKey.Down ? 1 : -1)) e.Handled = true;
+                return;
+        }
+    }
+
+    /// <summary>Moves the keyboard to where <see cref="PanelKeys"/> says it goes, and puts the focus ring there.</summary>
+    private bool MoveFocus(int step)
+    {
+        var target = PanelKeys.Move(_focus, step, _content);
+        if (target is not { } next || next == _focus) return false;
+
+        _focus = next;
+        switch (next.Kind)
+        {
+            case PanelFocusKind.Log:
+                _field?.Focus(FocusState.Programmatic);
+                return true;
+            case PanelFocusKind.Row when _rows.TryGetValue(next.RowId ?? string.Empty, out var row):
+                row.Focus(FocusState.Programmatic);
+                return true;
+            case PanelFocusKind.More when _more is not null:
+                _more.Focus(FocusState.Programmatic);
+                return true;
+            default:
+                return false;
+        }
     }
 
     /// <summary>Tempo's slot in the header, at 44 points. Null leaves it out until Tempo is wired, as the Mac does.</summary>
@@ -271,6 +333,7 @@ public sealed class PanelView : UserControl
             var button = TextButton(more, CadenceType.PanelSmall, PanelMetrics.Row, CadenceColor.Ink2, fullWidth: true);
             button.HorizontalAlignment = HorizontalAlignment.Stretch;
             button.Click += (_, _) => _handlers.OpenToday();
+            _more = button;
             list.Children.Add(button);
         }
 
@@ -311,15 +374,25 @@ public sealed class PanelView : UserControl
             Child = grid,
         };
 
-        if (interactive)
-        {
-            surface.PointerEntered += (_, _) => surface.Background = Theme.Brush(CadenceColor.Line);
-            surface.PointerExited += (_, _) => surface.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            surface.Tapped += (_, _) => _handlers.Tick(row.Id);
-            AutomationProperties.SetName(surface, $"{row.Title}, {StatusWord(row.Status)}");
-        }
+        if (!interactive) return surface;
 
-        return surface;
+        // A row that can be pressed is a button, so the keyboard reaches it: Space and Enter press it, and it carries the
+        // system's own focus ring rather than one drawn here.
+        var button = new Button
+        {
+            Content = surface,
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        };
+        surface.PointerEntered += (_, _) => surface.Background = Theme.Brush(CadenceColor.Line);
+        surface.PointerExited += (_, _) => surface.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        button.Click += (_, _) => _handlers.Tick(row.Id);
+        _rows[row.Id] = button;
+        AutomationProperties.SetName(button, $"{row.Title}, {StatusWord(row.Status)}");
+        return button;
     }
 
     /// <summary>A task's state as it is said aloud, the same in the panel and in Today.</summary>

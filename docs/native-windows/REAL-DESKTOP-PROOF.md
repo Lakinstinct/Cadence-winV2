@@ -35,5 +35,7 @@ passes or it does not.
 | 16 | CORE-UI-040 | Open the panel, tick an open row, then press **Undo**; tick it again and leave it four seconds | The row dims at once and the count reads Logged, 2 of 3 with Undo beside it; Undo puts the row back open and writes nothing; the second tick writes itself after four seconds, and closing the panel with a tick still waiting writes it too |
 | 17 | CORE-UI-029 to 035 | From the panel press the day's one action in turn: Plan your day, Wrap up, Seal as empty, See last week's recap | The plan sheet opens over the panel at the sheet's own width, the wrap-up opens over it, Seal as empty seals the day and the panel shows it sealed, and See last week's recap opens the window on Recap |
 
+| 18 | CORE-UI-041 | Open the panel and work it from the keyboard only: down through the plan, Space on a row, up back to the field, Ctrl+Enter, Ctrl+O, Esc | Down reaches the first tickable row and walks down to "N more in Today"; Space ticks the focused row; up returns to the log field; Ctrl+Enter runs the day's action; Ctrl+O opens the window on Today; Esc closes the panel; and the focus ring is visible at every stop |
+
 Anything that fails, note the step number and what you saw; each step names the row it moves, so a failure is a row that stays
 unproven rather than a vague report.
