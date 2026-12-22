@@ -48,7 +48,12 @@ refpack=$(ls -d "$dotnetroot"/packs/*/*/ref/net10.0 2>/dev/null | tail -1)
 # is no longer at the path this script used to assume, and a hand-kept list of projections stops covering the app the moment a
 # feature moves to another package. That is the same failure as the hand-kept project list that hid Cadence.Collectors: a list
 # that is right until it is silently wrong.
-winui=$(find "$HOME"/.nuget/packages/microsoft.windowsappsdk* -name Microsoft.WinUI.dll -path '*lib*' 2>/dev/null | sort | tail -1)
+# The WinUI assembly from the version the tree pins, not from whichever copy happens to sort last: the machine carries 1.7 and
+# 2.7.2 side by side, and taking 1.7 imports every type twice (CS1704, CS0433 for AppNotification, which exists in both).
+pinned=$(grep -o '"Microsoft.WindowsAppSDK" Version="[^"]*"' "$root/Cadence.UI/Cadence.UI.csproj" 2>/dev/null | sed 's/.*Version="//; s/"//')
+[ -n "$pinned" ] || pinned="2.7.2"
+winui=$(find "$HOME"/.nuget/packages/microsoft.windowsappsdk.winui/"$pinned" -name Microsoft.WinUI.dll -path '*lib*' 2>/dev/null | sort | tail -1)
+[ -n "$winui" ] || winui=$(find "$HOME"/.nuget/packages/microsoft.windowsappsdk* -name Microsoft.WinUI.dll -path '*lib*' 2>/dev/null | sort -r | head -1)
 sdknet=$(ls "$HOME"/.nuget/packages/microsoft.windows.sdk.net.ref/*/lib/net8.0/Microsoft.Windows.SDK.NET.dll 2>/dev/null | tail -1)
 winrt=$(ls "$HOME"/.nuget/packages/microsoft.windows.sdk.net.ref/*/lib/net8.0/WinRT.Runtime.dll 2>/dev/null | tail -1)
 for f in "$winui" "$sdknet" "$winrt"; do
@@ -56,8 +61,16 @@ for f in "$winui" "$sdknet" "$winrt"; do
 done
 
 # Every projection assembly the SDK ships, from wherever it ships it.
+# One projection per simple name, from the newest package version that carries it. The machine has 1.7 and 2.7.2 restored side by
+# side, and importing both copies of a projection is CS1704 followed by CS0433 on every type they share.
 projections=()
-while IFS= read -r f; do projections+=("$f"); done < <(find "$HOME"/.nuget/packages/microsoft.windowsappsdk* -name '*.Projection.dll' -path '*lib*' 2>/dev/null | sort -u)
+declare -A seen_projection=()
+while IFS= read -r f; do
+    simple=$(basename "$f")
+    [ -n "${seen_projection[$simple]:-}" ] && continue
+    seen_projection[$simple]=1
+    projections+=("$f")
+done < <(find "$HOME"/.nuget/packages/microsoft.windowsappsdk* -name '*.Projection.dll' -path '*lib*' 2>/dev/null | sort -r)
 [ "${#projections[@]}" -gt 0 ] || { echo "no projection assemblies found; restore did not bring them"; exit 1; }
 
 echo "== building the projects that build anywhere"
