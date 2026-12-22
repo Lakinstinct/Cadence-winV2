@@ -21,10 +21,11 @@ public sealed class TodaySection : UserControl, ISection
     private readonly TodayView _view = new();
     private readonly TextBlock _notice;
 
-    public TodaySection(ICadenceBridge bridge, Func<bool>? showStreak = null)
+    public TodaySection(ICadenceBridge bridge, Func<bool>? showStreak = null, Func<bool>? showTempo = null)
     {
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
         _view.ShowStreak = showStreak?.Invoke() ?? true;
+        _view.ShowTempo = showTempo?.Invoke() ?? true;
         _notice = CadenceTypeface.Current.Block(CadenceType.Body);
         _notice.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink2);
         _notice.TextWrapping = TextWrapping.Wrap;

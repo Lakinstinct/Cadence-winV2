@@ -37,4 +37,13 @@ public sealed class TodayWidthTests
         Assert.Equal(400, TodayGeometry.SentenceCapFor(TodayWidth.Wide, 400));
         Assert.Equal(780, TodayGeometry.SentenceCapFor(TodayWidth.Narrow, 780));
     }
+
+    [Fact]
+    public void TempoIs150WideNinetySixNarrowAndGoneWhenCompact()
+    {
+        Assert.Equal(150, TodayGeometry.TempoFor(TodayWidth.Wide));
+        Assert.Equal(96, TodayGeometry.TempoFor(TodayWidth.Narrow));
+        // Zero, not a smaller character: the Mac hides Tempo when compact rather than shrinking it again.
+        Assert.Equal(0, TodayGeometry.TempoFor(TodayWidth.Compact));
+    }
 }

@@ -51,7 +51,10 @@ public sealed partial class MainWindow : Window
     private void ShowApp()
     {
         var frame = new WindowFrame();
-        frame.Register("Today", () => new TodaySection(_shell.Bridge, () => _shell.Settings.EffectivePreferences.ShowStreak));
+        frame.Register("Today", () => new TodaySection(
+            _shell.Bridge,
+            () => _shell.Settings.EffectivePreferences.ShowStreak,
+            () => _shell.Settings.EffectivePreferences.ShowTempo));
         frame.Register("Log", () => new LogSection(_shell.Bridge));
         frame.Register("Insights", () => new InsightsSection(_shell.Bridge));
         frame.Register("Recap", () => new RecapSection(_shell.Bridge));

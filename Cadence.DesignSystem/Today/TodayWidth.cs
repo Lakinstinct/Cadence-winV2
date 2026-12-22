@@ -35,11 +35,25 @@ public static class TodayGeometry
     /// <summary>How wide the day's sentence may run before it wraps.</summary>
     public const double SentenceMaxWidth = 544;
 
+    /// <summary>Tempo's slot in the hero at the wide width (the Mac's <c>tempoWide</c>).</summary>
+    public const double TempoWide = 150;
+
+    /// <summary>Tempo's slot when narrow (the Mac's <c>tempoNarrow</c>).</summary>
+    public const double TempoNarrow = 96;
+
     /// <summary>Which of the three widths a window of this size gets.</summary>
     public static TodayWidth Of(double windowWidth) =>
         windowWidth < CompactWidth ? TodayWidth.Compact
         : windowWidth <= StackWidth ? TodayWidth.Narrow
         : TodayWidth.Wide;
+
+    /// <summary>Tempo's slot for a width. Compact is zero: the character steps aside rather than shrinking further.</summary>
+    public static double TempoFor(TodayWidth width) => width switch
+    {
+        TodayWidth.Wide => TempoWide,
+        TodayWidth.Narrow => TempoNarrow,
+        _ => 0,
+    };
 
     /// <summary>The hero's side inset for a width.</summary>
     public static double SideFor(TodayWidth width) => width == TodayWidth.Compact ? HeroSideCompact : HeroSide;

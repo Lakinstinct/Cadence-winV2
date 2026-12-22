@@ -27,6 +27,12 @@ public sealed class TodayView : UserControl
     /// <summary>Whether the streak is drawn at all, from the General pane's preference. Today asks, it does not decide.</summary>
     public bool ShowStreak { get; set; } = true;
 
+    /// <summary>Whether Tempo is drawn in the hero, from the same preference. The pose is the core's; this only decides.</summary>
+    public bool ShowTempo { get; set; } = true;
+
+    private Image? _tempo;
+    private double _windowWidth;
+
     private readonly StackPanel _column = new() { Spacing = CadenceSpace.S16 };
     private readonly StackPanel _hero = new() { Spacing = CadenceSpace.S4 };
     private readonly StackPanel _planRows = new() { Spacing = CadenceSpace.S8 };
@@ -58,24 +64,44 @@ public sealed class TodayView : UserControl
         _column.Children.Clear();
 
         var story = day.Story;
-        _hero.Children.Add(Text(CadenceType.Answer, story.Headline, CadenceColor.Ink));
+
+        // The Mac's hero puts Tempo at the trailing edge of the day's words (TodayHero.swift), so the two share a row rather
+        // than Tempo sitting under the sentence. The pose is the core's own choice; an empty one draws nothing at all.
+        var heroRow = new Grid { ColumnSpacing = CadenceSpace.S16 };
+        heroRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        heroRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var words = new StackPanel { Spacing = CadenceSpace.S4 };
+        heroRow.Children.Add(words);
+        _tempo = ShowTempo ? TempoView.For(story.Pose, CadenceTheme.Current.IsDark) : null;
+        if (_tempo is not null)
+        {
+            _tempo.VerticalAlignment = VerticalAlignment.Top;
+            Grid.SetColumn(_tempo, 1);
+            heroRow.Children.Add(_tempo);
+        }
+
+        _hero.Children.Add(heroRow);
+
+        words.Children.Add(Text(CadenceType.Answer, story.Headline, CadenceColor.Ink));
         _sentence = Text(CadenceType.Sentence, story.Sentence, CadenceColor.Ink2);
-        _hero.Children.Add(_sentence);
-        _hero.Children.Add(Text(CadenceType.Body, story.Voice, CadenceColor.Ink3));
+        words.Children.Add(_sentence);
+        words.Children.Add(Text(CadenceType.Body, story.Voice, CadenceColor.Ink3));
 
         var ring = day.Ring;
-        _hero.Children.Add(Text(
+        words.Children.Add(Text(
             CadenceType.Label,
             $"{ring.Done} of {ring.Planned} done · {ring.Slipped} slipped · {ring.Dropped} dropped",
             CadenceColor.Ink3));
 
         if (GeneralPane.StreakVisible(ShowStreak, day.Streak) && day.Streak is { } streak)
         {
-            _hero.Children.Add(Text(
+            words.Children.Add(Text(
                 CadenceType.Comparison,
                 streak.SealedWorkdays == 1 ? "1 sealed workday" : $"{streak.SealedWorkdays} sealed workdays",
                 CadenceColor.Ink3));
         }
+
+        ApplyWidth(_windowWidth);
 
         _column.Children.Add(_hero);
 
@@ -235,6 +261,7 @@ public sealed class TodayView : UserControl
     /// </summary>
     private void ApplyWidth(double windowWidth)
     {
+        _windowWidth = windowWidth;
         var width = Cadence.DesignSystem.Today.TodayGeometry.Of(windowWidth);
         var side = Cadence.DesignSystem.Today.TodayGeometry.SideFor(width);
         _hero.Margin = new Thickness(side - CadenceSpace.WindowContent, 0, side - CadenceSpace.WindowContent, 0);
@@ -242,6 +269,15 @@ public sealed class TodayView : UserControl
         if (_sentence is not null)
         {
             _sentence.MaxWidth = Cadence.DesignSystem.Today.TodayGeometry.SentenceCapFor(width, Math.Max(0, windowWidth));
+        }
+
+        if (_tempo is not null)
+        {
+            // The Mac's hero Tempo: 150 wide, 96 when narrow, and gone when compact, where it steps aside for the words.
+            _tempo.Width = Cadence.DesignSystem.Today.TodayGeometry.TempoFor(width);
+            _tempo.Visibility = width == Cadence.DesignSystem.Today.TodayWidth.Compact
+                ? Visibility.Collapsed
+                : Visibility.Visible;
         }
     }
 
