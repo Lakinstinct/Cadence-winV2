@@ -23,9 +23,12 @@ public sealed class LogSection : UserControl, ISection
     private readonly TextBlock _notice;
     private readonly LogDetail _detail;
 
-    public LogSection(ICadenceBridge bridge)
+    public LogSection(ICadenceBridge bridge, Func<bool>? discreet = null)
     {
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
+        // Read once, when the section is built: the frame rebuilds a section on every open, so turning the mode on and coming
+        // back is a fresh build rather than a list that has to remember to redraw itself.
+        Discreet = discreet?.Invoke() ?? false;
         _notice = CadenceTypeface.Current.Block(CadenceType.Body);
         _notice.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink2);
         _notice.TextWrapping = TextWrapping.Wrap;
@@ -38,7 +41,8 @@ public sealed class LogSection : UserControl, ISection
 
         // The list on the left and the open entry's detail on the right, which is the Mac's own arrangement. The detail is
         // only there once an entry is opened: an empty pane would claim the entry was opened and had nothing to say.
-        _detail = new LogDetail { Visibility = Visibility.Collapsed };
+        _detail = new LogDetail { Visibility = Visibility.Collapsed, Discreet = Discreet };
+        _view.Discreet = Discreet;
         _view.EntrySelected += entry => _ = OpenAsync(entry);
 
         var body = new Grid();
@@ -57,6 +61,9 @@ public sealed class LogSection : UserControl, ISection
         root.Children.Add(body);
         Content = root;
     }
+
+    /// <summary>Whether the list and the detail redact: discreet mode, read when the section was built.</summary>
+    public bool Discreet { get; }
 
     /// <summary>The entries showing, once the bridge has answered.</summary>
     public IReadOnlyList<EntryDto> Entries { get; private set; } = [];
@@ -94,6 +101,8 @@ public sealed class LogSection : UserControl, ISection
     private async Task OpenAsync(EntryDto entry)
     {
         _detail.Visibility = Visibility.Visible;
+        // A discreet title counts within its day, so the detail is given the row's own place rather than a zero.
+        _detail.RowIndex = Entries.Where(e => e.Day == entry.Day).OrderByDescending(e => e.OccurredAt).ToList().FindIndex(e => e.Id == entry.Id);
         _detail.Show(entry, []);
         var result = await _bridge.GetEntryHistoryAsync(new EntryRequest(Guid.NewGuid().ToString("N"), entry.Id));
         if (result is { IsOk: true, Value: { } versions })

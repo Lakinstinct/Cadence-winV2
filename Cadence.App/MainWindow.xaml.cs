@@ -58,7 +58,8 @@ public sealed partial class MainWindow : Window
                 _shell.Bridge,
                 () => _shell.Settings.EffectivePreferences.ShowStreak,
                 () => _shell.Settings.EffectivePreferences.ShowTempo,
-                frame.Open);
+                frame.Open,
+                () => _shell.Settings.EffectivePreferences.Discreet);
             // A write that fails is the window's to say: Today asks the frame for its notice row instead of drawing a second
             // banner under the toolbar.
             today.Notice = frame.ShowNotice;
@@ -67,7 +68,7 @@ public sealed partial class MainWindow : Window
             today.SheetClosed += frame.HideSheet;
             return today;
         });
-        frame.Register("Log", () => new LogSection(_shell.Bridge));
+        frame.Register("Log", () => new LogSection(_shell.Bridge, () => _shell.Settings.EffectivePreferences.Discreet));
         frame.Register("Insights", () => new InsightsSection(_shell.Bridge));
         frame.Register("Recap", () => new RecapSection(_shell.Bridge));
         frame.Register("Panel", () => new Cadence.UI.Screens.Panel.PanelSection(
@@ -84,6 +85,13 @@ public sealed partial class MainWindow : Window
         ShowNotificationsNotice(frame);
         Content = frame;
     }
+
+    /// <summary>
+    /// Rebuilds the section that is showing. Discreet mode changes while the window is open - it is the mode you turn on with a
+    /// call starting - so the page on screen has to be redacted now rather than the next time it is opened. Sections are built
+    /// from their factories on every open, so re-opening is the whole rebuild.
+    /// </summary>
+    public void Rerender() => _frame?.Open(_frame.OpenSection ?? "Today");
 
     /// <summary>Opens a section by name, for the tray's menu and anything else outside the toolbar.</summary>
     public void Open(string section)

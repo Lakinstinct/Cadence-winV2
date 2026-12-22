@@ -112,11 +112,23 @@ public partial class App : Application
         };
 
         // The capture shortcuts open the floating bar, which is what the Mac does: the bar takes a line without bringing the
-        // window forward. The tray and the panel stay where they were. Discreet mode has no surface on this side yet, so its
-        // shortcut is registered and does nothing until there is something for it to hide.
+        // window forward. The tray and the panel stay where they were. The discreet shortcut toggles the mode and rebuilds the
+        // window, because the mode is for the moment a call starts, not for the next launch.
         _capture = new CaptureBarWindow(_shell.Bridge, cue => _shell.Sounds.Play(cue));
         _shell.HotkeyPressed += action =>
         {
+            if (action is Cadence.Platform.GlobalHotkeyAction.Discreet)
+            {
+                // The Mac's shortcut is a toggle of the preference, so it survives a relaunch, and the mark follows it: a mode
+                // that hid the titles but left the face in the tray would be half a mode.
+                var on = !_shell.Settings.EffectivePreferences.Discreet;
+                _shell.SavePreferences(_shell.Settings.EffectivePreferences with { Discreet = on });
+                (_window as MainWindow)?.Rerender();
+                if (_markDay is { } marked) ShowMark(marked);
+
+                return;
+            }
+
             if (action is Cadence.Platform.GlobalHotkeyAction.Capture or Cadence.Platform.GlobalHotkeyAction.QuickNote)
             {
                 // The quick-note shortcut opens the same bar with the kind already set to a note, which is the Mac's rule.
@@ -213,6 +225,8 @@ public partial class App : Application
     /// Draws the day's mark in the tray, in the bar the system's theme asks for. A day whose ring has nothing planned counts as
     /// resolved, which is what the Mac's own mark reads for a sealed or an empty day.
     /// </summary>
+    private Cadence.Contracts.DayStateDto? _markDay;
+
     private void ShowMark(Cadence.Contracts.DayStateDto day)
     {
         if (_tray is null) return;
@@ -220,7 +234,11 @@ public partial class App : Application
         var ring = day.Ring;
         var level = ring.Planned > 0 ? (double)ring.Done / ring.Planned : 0;
         var allResolved = ring.Planned == 0 || ring.Done >= ring.Planned;
-        var form = Cadence.DesignSystem.Mark.MarkForm.ForState(day.Story.State, level, allResolved, discreet: false);
+        // Discreet mode takes the mark to its ring-only form, as the Mac's does: the face is the part that says how the day is.
+        // The day the mark was last drawn from, so the mode can be turned on without waiting for the next render.
+        _markDay = day;
+        var form = Cadence.DesignSystem.Mark.MarkForm.ForState(
+            day.Story.State, level, allResolved, discreet: _shell.Settings.EffectivePreferences.Discreet);
         _markHeadline = day.Story.Headline;
 
         var state = day.Story.State.ToString();

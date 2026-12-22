@@ -221,6 +221,7 @@ public sealed class SettingsSection : UserControl, ISection
             else if (row.Key == "showStreak") SavePreferences(preferences => preferences with { ShowStreak = isOn });
             else if (row.Key == "showTempo") SavePreferences(preferences => preferences with { ShowTempo = isOn });
             else if (row.Key == "agentSound") SavePreferences(preferences => preferences with { AgentSound = isOn });
+            else if (row.Key == "discreet") SavePreferences(preferences => preferences with { Discreet = isOn });
             else if (row.Key == "notificationTitles") _ = SetNotificationTitlesAsync(isOn);
         },
     };

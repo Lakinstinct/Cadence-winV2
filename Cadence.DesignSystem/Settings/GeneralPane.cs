@@ -54,6 +54,14 @@ public static class GeneralPane
                 "The agent's own sound, on top of the level. Off until you ask for it.",
                 snapshot.AgentSound,
                 true),
+            // The Mac's Discreet mode, which this build now honours on Today, the Log, the detail and the mark. The shortcut is
+            // in the detail line because a mode you cannot turn on while a call is starting is a mode you will not use.
+            new SettingsToggleRow(
+                "discreet",
+                "Discreet mode",
+                "Hides titles and Tempo, for screen sharing. Press Ctrl+Alt+D to turn it on or off.",
+                snapshot.Discreet,
+                true),
             new SettingsLevelRow(snapshot.Sounds),
             new SettingsHintRow(
                 "Sound plays for all six of the Mac's moments: a captured line that is saved, a plan that is committed, the "
@@ -64,9 +72,6 @@ public static class GeneralPane
             // foot of the pane says what this build offers instead.
             // At the very foot: a sentence about a setting that does not exist here is a footnote. In the middle of the list it
             // read as a caption for the row above it.
-            new SettingsHintRow(
-                "Discreet mode is a Mac setting: it hides titles and Tempo for screen sharing, toggled by its shortcut. This "
-                    + "build has no discreet mode yet, so the setting is not offered."),
             new SettingsHintRow(
                 "The tray shows the day's mark and nothing else: the Mac's option to show the count beside its menu-bar icon is "
                     + "not ported, so no row offers it."),

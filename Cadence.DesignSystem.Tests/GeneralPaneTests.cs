@@ -51,32 +51,40 @@ public sealed class GeneralPaneTests
     {
         var rows = GeneralPane.Rows(Snapshot());
 
-        // Two hints after the four switches, and no row carrying the keys of the settings that have no surface here.
+        // Two hints, and no row carrying the keys of the settings that have no surface here.
         //
-        // This expectation changed on 22 December, deliberately: the agent-sound row used to be a sentence saying nothing on
-        // this side played a sound for an agent's entry. That stopped being true when the panel started playing the cue on
-        // the read that sees a new agent entry, so the row became a switch that changes what the app does. Discreet mode and
-        // the level picker are still sentences, because neither has a surface here yet.
-        // Three hints on 23 December: the tray's count option joined discreet mode and the level picker as a thing this build
-        // does not offer, said in a sentence rather than offered as a control that does nothing.
-        Assert.Equal(3, rows.Count(row => row is SettingsHintRow));
+        // This expectation changed twice, each time deliberately and for the same reason: a sentence became a switch when the
+        // build grew something the setting changes. On 22 December it was the agent sound, once the panel played the cue. On
+        // 23 December it was discreet mode, once Today, the Log, the detail and the mark honoured it - the pane said "this build
+        // has no discreet mode yet", which stopped being true, so the sentence is gone and the switch is here.
+        Assert.Equal(2, rows.Count(row => row is SettingsHintRow));
         // The sound level is a row of choices now, not a sentence about the Mac's.
         var level = Assert.IsType<SettingsLevelRow>(rows.Single(row => row is SettingsLevelRow));
         Assert.Equal(Snapshot().Sounds, level.Selected);
-        Assert.DoesNotContain(rows, row => row.Id is "toggle.discreet");
         Assert.Contains(rows, row => row is SettingsToggleRow toggle && toggle.Key == "agentSound" && toggle.Enabled);
-        Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Discreet mode is a Mac setting", StringComparison.Ordinal));
         Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Sound plays for all six of the Mac's moments", StringComparison.Ordinal));
+        Assert.DoesNotContain(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Discreet mode is a Mac setting", StringComparison.Ordinal));
 
-        // The sentences about what this build does not offer sit at the foot of the pane, after the rows they explain. On 23
-        // December the tray's count option became the third of them, so the check is now "both sentences come after the level
-        // row and the last row is one of them" rather than "the discreet sentence is last".
+        // The sentences about what this build does not offer sit at the foot of the pane, after the rows they explain.
         var list = rows.ToList();
         var levelRow = list.FindIndex(row => row is SettingsLevelRow);
-        var discreet = list.FindIndex(row => row is SettingsHintRow hint && hint.Text.StartsWith("Discreet mode is a Mac setting", StringComparison.Ordinal));
         var tray = list.FindIndex(row => row is SettingsHintRow hint && hint.Text.StartsWith("The tray shows the day's mark", StringComparison.Ordinal));
-        Assert.True(discreet > levelRow && tray > levelRow, $"the sentences are at {discreet} and {tray}, the level row at {levelRow}");
+        Assert.True(tray > levelRow, $"the tray's sentence is at {tray}, the level row at {levelRow}");
         Assert.True(list[^1] is SettingsHintRow, "the pane ends with a sentence, not a control");
+    }
+
+    [Fact]
+    public void DiscreetModeIsASwitchNowThatTheSurfacesHonourIt()
+    {
+        var on = Assert.IsType<SettingsToggleRow>(GeneralPane.Rows(Snapshot(discreet: true)).Single(row => row is SettingsToggleRow toggle && toggle.Key == "discreet"));
+        Assert.Equal("Discreet mode", on.Title);
+        Assert.True(on.IsOn);
+        Assert.True(on.Enabled);
+        // The shortcut is in the detail line: a mode you cannot turn on while a call is starting is a mode nobody uses.
+        Assert.Contains("Ctrl+Alt+D", on.Detail, StringComparison.Ordinal);
+
+        var off = Assert.IsType<SettingsToggleRow>(GeneralPane.Rows(Snapshot(discreet: false)).Single(row => row is SettingsToggleRow toggle && toggle.Key == "discreet"));
+        Assert.False(off.IsOn);
     }
 
     [Fact]

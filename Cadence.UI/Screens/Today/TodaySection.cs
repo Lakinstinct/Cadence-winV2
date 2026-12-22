@@ -28,11 +28,15 @@ public sealed class TodaySection : UserControl, ISection
     private Action<string>? _openSection;
 
     public TodaySection(
-        ICadenceBridge bridge, Func<bool>? showStreak = null, Func<bool>? showTempo = null, Action<string>? openSection = null)
+        ICadenceBridge bridge, Func<bool>? showStreak = null, Func<bool>? showTempo = null, Action<string>? openSection = null,
+        Func<bool>? discreet = null)
     {
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
         _view.ShowStreak = showStreak?.Invoke() ?? true;
         _view.ShowTempo = showTempo?.Invoke() ?? true;
+        // Read once, when the section is built: the frame rebuilds a section on every open, so a mode that changes while the
+        // window is open reaches the page the next time it is opened rather than never.
+        _view.Discreet = discreet?.Invoke() ?? false;
 
         // Today's own field saves through the same call the panel uses, and its found card leads to the Log rather than to a
         // second list. Both are the host's, so this section stays a reader of the bridge and a drawer of the day.
