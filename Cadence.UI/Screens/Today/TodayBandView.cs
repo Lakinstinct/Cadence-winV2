@@ -67,17 +67,15 @@ public sealed class TodayBandView : Canvas
             Children.Add(label);
         }
 
-        var points = _band.History.Count + (_band.Today is null ? 1 : 0);
-        var step = points > 1 ? (width - BandScale.Inset) / (points - 1) : 0;
-
+        var slots = BandScale.Slots(_band);
         for (var i = 0; i < _band.History.Count; i++)
         {
             var point = _band.History[i];
-            AddDot(i * step, _scale.Y(point.Items), filled: point.Inside, strong, ink);
+            AddDot(BandScale.X(i, slots, width), _scale.Y(point.Items), filled: point.Inside, strong, ink);
         }
 
         // Today: filled when it has a count, a hollow ring when nothing is logged yet, so a day in progress never reads as zero.
-        var last = _band.History.Count * step;
+        var last = BandScale.X(slots - 1, slots, width);
         if (_band.Today is { } today) AddDot(last, _scale.Y(today), filled: true, strong, ink);
         else AddDot(last, _scale.Y(0), filled: false, strong, ink);
 

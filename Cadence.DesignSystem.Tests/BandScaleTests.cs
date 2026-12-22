@@ -48,4 +48,17 @@ public sealed class BandScaleTests
         var busy = new BandScale(Band(30));
         Assert.True(busy.ShowsTick(12));
     }
+
+    [Fact]
+    public void TodayHasItsOwnSlotSoItsMarkStaysInsideTheBand()
+    {
+        // Eight counted days and today is nine slots; today sits on the last one, at the band's own width less its inset.
+        var band = Band(1, 2, 3, 4, 5, 6, 7, 8);
+        Assert.Equal(9, BandScale.Slots(band));
+        Assert.Equal(0, BandScale.X(0, 9, 600));
+        Assert.Equal(592, BandScale.X(8, 9, 600));
+        // And with nothing logged today the slot is still there, which is why the placeholder lands in the same place.
+        Assert.Equal(9, BandScale.Slots(band with { Today = null }));
+        Assert.Equal(592, BandScale.X(8, 9, 600));
+    }
 }

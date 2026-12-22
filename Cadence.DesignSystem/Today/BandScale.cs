@@ -58,6 +58,25 @@ public sealed class BandScale
         return height - Inset - (((items - _bottom) / span) * usable);
     }
 
+    /// <summary>
+    /// Where a slot sits across a band of this width. There is always a slot for today, whether or not it has a count yet, so a
+    /// band of n counted days has n + 1 slots and today's mark is the last of them. Today used to be placed one step past the
+    /// last slot when it had a count, which put it off the end of the band.
+    /// </summary>
+    public static double X(int index, int slots, double width)
+    {
+        if (slots <= 1) return 0;
+        var usable = Math.Max(0, width - Inset);
+        return index * (usable / (slots - 1));
+    }
+
+    /// <summary>How many slots a band has: one per counted workday, plus today.</summary>
+    public static int Slots(TodayBandDto band)
+    {
+        ArgumentNullException.ThrowIfNull(band);
+        return band.History.Count + 1;
+    }
+
     /// <summary>Whether a tick is inside the band's range, so a tick is never drawn above the top or below the floor.</summary>
     public bool ShowsTick(int items) => items <= _top && items >= _bottom;
 }
