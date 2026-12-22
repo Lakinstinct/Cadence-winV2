@@ -51,12 +51,21 @@ public sealed class GeneralPaneTests
     {
         var rows = GeneralPane.Rows(Snapshot());
 
-        // Three hints after the two switches, and no toggle or value row carrying their keys.
-        Assert.Equal(3, rows.Count(row => row is SettingsHintRow));
+        // Four hints after the two switches, and no toggle or value row carrying their keys.
+        Assert.Equal(4, rows.Count(row => row is SettingsHintRow));
         Assert.DoesNotContain(rows, row => row.Id is "toggle.showTempo" or "toggle.agentSound" or "toggle.discreet");
         Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Show Tempo is a Mac setting", StringComparison.Ordinal));
         Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Sound when an agent logs work", StringComparison.Ordinal));
         Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Discreet mode is a Mac setting", StringComparison.Ordinal));
+        Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("The sound level is a Mac setting", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheTrayIconIsStatedTheWayTheMacStatesItsMenuBarIcon()
+    {
+        var row = Assert.IsType<SettingsValueRow>(GeneralPane.Rows(Snapshot())[^1]);
+        Assert.Equal("value.trayIcon", row.Id);
+        Assert.Equal("Icon only", row.Value);
     }
 
     [Fact]

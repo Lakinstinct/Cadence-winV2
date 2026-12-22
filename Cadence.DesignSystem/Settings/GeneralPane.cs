@@ -50,6 +50,10 @@ public static class GeneralPane
             new SettingsHintRow(
                 "Discreet mode is a Mac setting: it hides titles and Tempo for screen sharing, toggled by its shortcut. This "
                     + "build has no discreet mode yet, so the setting is not offered."),
+            new SettingsHintRow(
+                "The sound level is a Mac setting too - off, subtle or full, played by the app. Nothing on this side plays a "
+                    + "sound yet, so the picker is not offered."),
+            new SettingsValueRow("trayIcon", "Tray icon", null, "Icon only"),
         ];
     }
 
