@@ -40,6 +40,27 @@ public sealed class WindowFrame : UserControl
     };
 
     private readonly ContentControl _host = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+
+    /// <summary>
+    /// Keeps the scroll bar's column free on every section. Zero while Windows auto-hides scroll bars, which is the default and
+    /// takes no room at all; the bar's own width once it is told to always show.
+    /// </summary>
+    private void ReserveGutter()
+    {
+        var autoHide = true;
+        try
+        {
+            autoHide = new Windows.UI.ViewManagement.UISettings().AutoHideScrollBars;
+        }
+        catch (Exception)
+        {
+            // No settings surface in this context: the platform default is to hide them, which reserves nothing.
+        }
+
+        var scale = XamlRoot?.RasterizationScale ?? 1;
+        var gutter = Cadence.DesignSystem.Geometry.ScrollGutter.Width(autoHide, scale);
+        _host.Padding = new Thickness(0, 0, gutter, 0);
+    }
     private readonly ContentControl _notice = new()
     {
         HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -106,6 +127,11 @@ public sealed class WindowFrame : UserControl
         root.Children.Add(_notice);
         Grid.SetRow(_host, 2);
         root.Children.Add(_host);
+
+        // The scroll bar's column is reserved here rather than inside each section, so a section that scrolls and one that does
+        // not end at the same content edge (WindowRoot.swift:147-155). It is read again on load because the display's scale and
+        // the person's scroll bar setting are both known only once the window is on a screen.
+        Loaded += (_, _) => ReserveGutter();
 
         // The sheet layer: a scrim over the whole window and the sheet itself centred on it. A sheet belongs to the window, not
         // to a section, so a section asks the frame to show one and the frame is what puts it above everything.
