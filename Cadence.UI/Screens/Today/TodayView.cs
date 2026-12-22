@@ -10,6 +10,7 @@ using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace Cadence.UI.Screens.Today;
 
@@ -32,8 +33,24 @@ public sealed class TodayView : UserControl
     /// <summary>Whether Tempo is drawn in the hero, from the same preference. The pose is the core's; this only decides.</summary>
     public bool ShowTempo { get; set; } = true;
 
+    /// <summary>
+    /// Whether the page scrolls. A window scrolls; a capture does not, because a scroller measured without a height reports
+    /// the height it was given rather than the height of what it holds, and a sheet taller than its own ink is a sheet that
+    /// is hard to judge.
+    /// </summary>
+    public bool Scrolls
+    {
+        get => _scroller.VerticalScrollBarVisibility != ScrollBarVisibility.Disabled;
+        set
+        {
+            _scroller.VerticalScrollBarVisibility = value ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+            _scroller.VerticalAlignment = value ? VerticalAlignment.Stretch : VerticalAlignment.Top;
+        }
+    }
+
     private Image? _tempo;
     private double _windowWidth;
+    private readonly ScrollViewer _scroller;
 
     private readonly StackPanel _column = new() { Spacing = CadenceSpace.S16 };
     private readonly StackPanel _hero = new() { Spacing = CadenceSpace.S4 };
@@ -47,17 +64,27 @@ public sealed class TodayView : UserControl
         // than choosing one at build time.
         SizeChanged += (_, size) => ApplyWidth(size.NewSize.Width);
 
-        Content = new ScrollViewer
+        _scroller = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Content = _column,
             Padding = new Thickness(CadenceSpace.WindowContent),
         };
+        Content = _scroller;
         _column.Children.Add(_hero);
     }
 
     /// <summary>Draws the day. Nothing here computes a fact: every string is one the core answered.</summary>
+    /// <summary>
+    /// Saves a line typed into Today's own field. The host answers it, because the write is the bridge's and this view only
+    /// draws; a null answer means it landed.
+    /// </summary>
+    public Func<string, Task<string?>>? Save { get; set; }
+
+    /// <summary>Opens the Log, which is what the found card's "See everything" asks for.</summary>
+    public Action? OpenLog { get; set; }
+
     public void Show(DayStateDto day)
     {
         ArgumentNullException.ThrowIfNull(day);
@@ -128,7 +155,8 @@ public sealed class TodayView : UserControl
                 // drawing a card that stands for nothing.
                 break;
             case TodayLayout.StoreProblem:
-                _column.Children.Add(Note(story.Sentence));
+                // The hero already says what went wrong in the day's own sentence; a second copy under it was one sentence
+                // drawn twice, which reads as two problems.
                 break;
             case TodayLayout.DayOff:
                 _column.Children.Add(Card(Strings.ThisWeek, Text(CadenceType.Body, WeekLine(day), CadenceColor.Ink)));
@@ -176,8 +204,12 @@ public sealed class TodayView : UserControl
 
                 if (day.Context is { Entries.Count: > 0 } context)
                 {
-                    _column.Children.Add(Card(Strings.FoundToday, EntriesLine(context.Entries)));
+                    _column.Children.Add(Card(Strings.FoundToday, FoundRows(context.Entries)));
                 }
+
+                // Log something: one line and the hotkey that also opens it. The Mac's Today has the same field, and it saves
+                // through the same path the panel does rather than a second one.
+                _column.Children.Add(Card(Strings.LogSomething, LogField()));
 
                 break;
         }
@@ -205,6 +237,126 @@ public sealed class TodayView : UserControl
     }
 
     /// <summary>What the day holds: one line per entry, titled as the entry is titled.</summary>
+    /// <summary>
+    /// The found card's rows: up to five, each with its family's own dot, its time in a column of its own, its title and its
+    /// ticket when it has one, then the way to the whole list. The dot is never the only sign of a family: the row's own
+    /// words carry the rest.
+    /// </summary>
+    private UIElement FoundRows(IReadOnlyList<EntryDto> entries)
+    {
+        var stack = new StackPanel { Spacing = CadenceSpace.S4 };
+        foreach (var entry in entries.Take(5))
+        {
+            var row = new Grid { ColumnSpacing = CadenceSpace.S8, Height = Cadence.DesignSystem.Geometry.CadenceSize.FoundRow };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var dot = new Microsoft.UI.Xaml.Shapes.Ellipse
+            {
+                Width = Cadence.DesignSystem.Geometry.CadenceSpace.S8,
+                Height = Cadence.DesignSystem.Geometry.CadenceSpace.S8,
+                Fill = CadenceTheme.Current.Brush(CadenceColor.Family(FamilyOf(entry.Family))),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            Grid.SetColumn(dot, 0);
+            row.Children.Add(dot);
+
+            var time = Text(CadenceType.Body, entry.OccurredAt?.ToLocalTime().ToString("HH:mm") ?? string.Empty, CadenceColor.Ink2);
+            time.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(time, 1);
+            row.Children.Add(time);
+
+            var title = Text(CadenceType.Body, entry.Title, CadenceColor.Ink);
+            title.VerticalAlignment = VerticalAlignment.Center;
+            title.TextTrimming = TextTrimming.CharacterEllipsis;
+            Grid.SetColumn(title, 2);
+            row.Children.Add(title);
+
+            if (entry.Ticket is { } ticket)
+            {
+                var chip = Text(CadenceType.Body, ticket.Key, CadenceColor.Ink2);
+                chip.VerticalAlignment = VerticalAlignment.Center;
+                Grid.SetColumn(chip, 3);
+                row.Children.Add(chip);
+            }
+
+            stack.Children.Add(row);
+        }
+
+        if (entries.Count > 5)
+        {
+            var see = new Button
+            {
+                Content = Strings.SeeEverything,
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Left,
+            };
+            see.Click += (_, _) => OpenLog?.Invoke();
+            stack.Children.Add(see);
+        }
+
+        return stack;
+    }
+
+    /// <summary>The contract's family as the design system's own work family, so a row's dot and its word agree.</summary>
+    private static Cadence.DesignSystem.Colour.WorkFamily FamilyOf(Family family) => family switch
+    {
+        Family.Review => Cadence.DesignSystem.Colour.WorkFamily.Review,
+        Family.Initiative => Cadence.DesignSystem.Colour.WorkFamily.Initiative,
+        Family.Ownership => Cadence.DesignSystem.Colour.WorkFamily.Ownership,
+        Family.Leadership => Cadence.DesignSystem.Colour.WorkFamily.Leadership,
+        Family.Ai => Cadence.DesignSystem.Colour.WorkFamily.Ai,
+        Family.Presence => Cadence.DesignSystem.Colour.WorkFamily.Presence,
+        _ => Cadence.DesignSystem.Colour.WorkFamily.Delivery,
+    };
+
+    /// <summary>
+    /// The log field: one line, the hotkey that opens the bar, and Enter to save it. A failed save keeps the line and says why
+    /// underneath, which is the panel's own rule.
+    /// </summary>
+    private UIElement LogField()
+    {
+        var stack = new StackPanel { Spacing = CadenceSpace.S4 };
+        var field = new TextBox
+        {
+            PlaceholderText = "Log something",
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(0),
+            FontFamily = new FontFamily(CadenceTypeface.Current.FamilyFor(Face.Text)),
+            FontSize = CadenceType.Body.Size,
+        };
+        var message = Text(CadenceType.Body, string.Empty, CadenceColor.Ink3);
+        message.Visibility = Visibility.Collapsed;
+
+        field.KeyDown += async (_, args) =>
+        {
+            if (args.Key != Windows.System.VirtualKey.Enter) return;
+            args.Handled = true;
+            var line = field.Text;
+            if (string.IsNullOrWhiteSpace(line) || Save is null) return;
+
+            var failure = await Save(line);
+            if (failure is null)
+            {
+                if (field.Text == line) field.Text = string.Empty;
+                message.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            message.Text = failure;
+            message.Visibility = Visibility.Visible;
+        };
+
+        stack.Children.Add(field);
+        stack.Children.Add(message);
+        return stack;
+    }
+
     private static UIElement EntriesLine(IReadOnlyList<EntryDto> entries)
     {
         var stack = new StackPanel { Spacing = CadenceSpace.S4 };
@@ -394,6 +546,8 @@ public sealed class TodayView : UserControl
     {
         public const string Plan = "PLAN";
         public const string FoundToday = "FOUND TODAY";
+        public const string LogSomething = "LOG SOMETHING";
+        public const string SeeEverything = "See everything";
         public const string Metrics = "TODAY";
         public const string ThisWeek = "THIS WEEK";
         public const string NoPlan = "Nothing is planned for today yet.";

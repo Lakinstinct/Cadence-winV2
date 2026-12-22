@@ -21,11 +21,24 @@ public sealed class TodaySection : UserControl, ISection
     private readonly TodayView _view = new();
     private readonly TextBlock _notice;
 
-    public TodaySection(ICadenceBridge bridge, Func<bool>? showStreak = null, Func<bool>? showTempo = null)
+    public TodaySection(
+        ICadenceBridge bridge, Func<bool>? showStreak = null, Func<bool>? showTempo = null, Action<string>? openSection = null)
     {
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
         _view.ShowStreak = showStreak?.Invoke() ?? true;
         _view.ShowTempo = showTempo?.Invoke() ?? true;
+
+        // Today's own field saves through the same call the panel uses, and its found card leads to the Log rather than to a
+        // second list. Both are the host's, so this section stays a reader of the bridge and a drawer of the day.
+        _view.Save = async text =>
+        {
+            var result = await _bridge.LogEntryAsync(
+                new CaptureRequestDto(Guid.NewGuid().ToString("N"), text, Day: DateOnly.FromDateTime(DateTime.Now)));
+            if (result is { IsOk: false }) return result.Error?.Message ?? "The line was not saved.";
+            await LoadAsync();
+            return null;
+        };
+        _view.OpenLog = () => openSection?.Invoke("Log");
         _notice = CadenceTypeface.Current.Block(CadenceType.Body);
         _notice.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink2);
         _notice.TextWrapping = TextWrapping.Wrap;

@@ -864,7 +864,8 @@ internal static class Sheets
 
     private static FrameworkElement TodayFor(DayStateDto day)
     {
-        var view = new TodayView { Width = 720 };
+        // A capture does not scroll: the sheet is the page's own height, the same rule for every state.
+        var view = new TodayView { Width = 720, Scrolls = false };
         view.Show(day);
         return view;
     }
@@ -886,7 +887,20 @@ internal static class Sheets
     private static bool HasPlan(DayState state) => state is
         DayState.InRhythm or DayState.MoreThanUsual or DayState.FewerThanUsual or DayState.Planned or DayState.PlanSettled
         or DayState.WrapUpDue or DayState.Sealed or DayState.EditedAfterWrapUp or DayState.Paused or DayState.SourceBehind
-        or DayState.OnCall or DayState.ClosedUnsealed or DayState.YesterdayOpen or DayState.NothingLogged;
+        or DayState.OnCall;
+
+    /// <summary>
+    /// How a state's specimen ring reads: the counts a sheet shows must agree with the sentence above them, or the sheet
+    /// contradicts itself and proves nothing.
+    /// </summary>
+    private static (int Done, int Slipped, int Dropped) RingFor(DayState state) => state switch
+    {
+        DayState.InRhythm or DayState.MoreThanUsual or DayState.FewerThanUsual => (1, 0, 0),
+        DayState.Planned or DayState.PlanSettled => (0, 0, 0),
+        DayState.WrapUpDue or DayState.Paused or DayState.SourceBehind or DayState.OnCall => (2, 0, 0),
+        DayState.Sealed or DayState.EditedAfterWrapUp => (3, 0, 0),
+        _ => (0, 0, 0),
+    };
 
     /// <summary>One specimen day. <paramref name="withPlan"/> adds the three tasks and the ring the populated sheet shows.</summary>
     private static DayStateDto Specimen(DayState state, IReadOnlyList<EntryDto> entries, int sealedThisWeek, bool withPlan = false)
@@ -900,8 +914,9 @@ internal static class Sheets
                   new("01JA0000000000000000000003", day, 3, "Write the migration note", Origin.Agent, TaskStatus.Open),
               }
             : Array.Empty<PlanTaskDto>();
+        var counts = RingFor(state);
         var ring = withPlan
-            ? new DayRingDto(3, 1, 1, 0, new[] { TaskStatus.Done, TaskStatus.Slipped, TaskStatus.Open })
+            ? new DayRingDto(3, counts.Done, counts.Slipped, counts.Dropped, new[] { TaskStatus.Done, TaskStatus.Slipped, TaskStatus.Open })
             : new DayRingDto(0, 0, 0, 0, Array.Empty<TaskStatus>());
         WeekSealsDto? week = sealedThisWeek == 0
             ? null
@@ -922,12 +937,12 @@ internal static class Sheets
                 state,
                 "steady",
                 HeadlineFor(state),
-                "One of three done, and it is not noon yet.",
-                "Log it while it is fresh."),
+                SentenceFor(state),
+                VoiceFor(state)),
             new DayContextDto(entries, Array.Empty<PresenceSpanDto>(), null, null, Array.Empty<FindingDto>(), null, null, week, 0))
         {
             // The four metric cards as the core sends them, so the capture shows what the wide layout puts beside the plan.
-            Band = state is DayState.Weekend or DayState.StoreProblem ? null : BandSpecimen(day),
+            Band = state is DayState.Weekend or DayState.StoreProblem ? null : BandSpecimen(day, entries.Count),
             Metrics = state is DayState.Weekend or DayState.StoreProblem
                 ? []
                 :
@@ -952,7 +967,7 @@ internal static class Sheets
     /// A rhythm band as the core would send it: eight counted workdays before today and today's own count, against a usual day
     /// of four to nine. The numbers are specimens, and they are the only numbers in this file that are.
     /// </summary>
-    private static TodayBandDto BandSpecimen(DateOnly day)
+    private static TodayBandDto BandSpecimen(DateOnly day, int todayItems)
     {
         int[] items = [5, 7, 4, 9, 3, 6, 8, 5];
         var history = new List<BandPointDto>();
@@ -962,10 +977,16 @@ internal static class Sheets
             history.Add(new BandPointDto(date, items[i], 4, 9, items[i] >= 4 && items[i] <= 9));
         }
 
+        // Today's own count is the day's, and null when nothing is logged: a day with nothing on it has no mark on the band
+        // rather than a mark at zero, which is what the Mac's optional count means.
+        var voice = todayItems == 0
+            ? "Nothing logged yet today. A usual day is 4 to 9, and usually 3 to 7 by 13:32."
+            : $"{todayItems} items logged today. A usual day is 4 to 9, and usually 3 to 7 by 13:32.";
+
         return new TodayBandDto(
             history,
             day,
-            6,
+            todayItems == 0 ? null : todayItems,
             4,
             9,
             3,
@@ -973,10 +994,52 @@ internal static class Sheets
             false,
             "13:32",
             null,
-            "Six items logged today. A usual day is 4 to 9, and usually 3 to 7 by 13:32.",
+            voice,
             "Usual day: 4 to 9. Usual by 13:32: 3 to 7. Hollow dots were outside the usual.",
             []);
     }
+
+    /// <summary>
+    /// The hero's sentence for a state. The core writes this per state; the specimen must not say the same thing on a day off
+    /// as on a planned day, because then the sheet contradicts its own counts.
+    /// </summary>
+    private static string SentenceFor(DayState state) => state switch
+    {
+        DayState.FirstRun => "Nothing has been read yet, so there is nothing to show.",
+        DayState.FirstSync => "Reading today for the first time.",
+        DayState.Learning => "Five more workdays and the usual range will be yours.",
+        DayState.Morning => "Nothing planned yet, and nothing logged.",
+        DayState.Planned => "Three planned. None started.",
+        DayState.InRhythm => "One of three done, and it is not noon yet.",
+        DayState.MoreThanUsual => "More than a usual day, and it is not noon yet.",
+        DayState.FewerThanUsual => "Quieter than usual so far.",
+        DayState.PlanSettled => "All three planned, none resolved.",
+        DayState.WrapUpDue => "Two of three done, and the day is nearly over.",
+        DayState.Sealed => "Three done and the day is sealed.",
+        DayState.EditedAfterWrapUp => "Sealed at 18:12, and edited since.",
+        DayState.YesterdayOpen => "Yesterday was never sealed.",
+        DayState.ClosedUnsealed => "Yesterday closed without a seal.",
+        DayState.OnCall => "On call today, so the day is a lower bound.",
+        DayState.Leave => "Nothing is expected today.",
+        DayState.Sick => "Nothing is expected today.",
+        DayState.Holiday => "Nothing is expected today.",
+        DayState.Weekend => "Nothing is expected today.",
+        DayState.Paused => "Capture is paused, so this is what was already logged.",
+        DayState.SourceBehind => "GitHub last synced at 13:40, so every count is a lower bound.",
+        DayState.NothingLogged => "Nothing logged today.",
+        DayState.StoreProblem => "Nothing can be saved until this is fixed.",
+        _ => "One of three done, and it is not noon yet.",
+    };
+
+    /// <summary>The hero's voice line for a state, which is the core's own words.</summary>
+    private static string VoiceFor(DayState state) => state switch
+    {
+        DayState.Weekend or DayState.Leave or DayState.Sick or DayState.Holiday => "Enjoy the day.",
+        DayState.StoreProblem => "Open Cadence to fix it.",
+        DayState.Paused => "Resume from the panel.",
+        DayState.NothingLogged => "Log it while it is fresh.",
+        _ => "Log it while it is fresh.",
+    };
 
     /// <summary>The hero's headline for a state, as the core writes it.</summary>
     private static string HeadlineFor(DayState state) => state switch

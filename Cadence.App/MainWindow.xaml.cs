@@ -55,7 +55,8 @@ public sealed partial class MainWindow : Window
         frame.Register("Today", () => new TodaySection(
             _shell.Bridge,
             () => _shell.Settings.EffectivePreferences.ShowStreak,
-            () => _shell.Settings.EffectivePreferences.ShowTempo));
+            () => _shell.Settings.EffectivePreferences.ShowTempo,
+            frame.Open));
         frame.Register("Log", () => new LogSection(_shell.Bridge));
         frame.Register("Insights", () => new InsightsSection(_shell.Bridge));
         frame.Register("Recap", () => new RecapSection(_shell.Bridge));
