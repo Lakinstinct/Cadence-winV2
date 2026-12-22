@@ -79,12 +79,24 @@ public sealed class TodayBandView : Canvas
             AddDot(BandScale.X(i, slots, width), _scale.Y(point.Items), filled: point.Inside, strong, ink);
         }
 
+        // The floor gets a line of its own. The lowest tick is 4 and the floor is 2.5, so without this the band's plot area ran
+        // on for about twenty points below the last gridline with nothing drawn in it, and a mark down there read as detached
+        // from the band rather than resting in it.
+        var floor = _scale.Y(_scale.Range.Bottom);
+        Children.Add(new Line
+        {
+            X1 = 0, X2 = width, Y1 = floor, Y2 = floor,
+            Stroke = ink,
+            StrokeThickness = 1,
+            Opacity = 0.25,
+        });
+
         // Today: filled when it has a count, a hollow ring when nothing is logged yet, so a day in progress never reads as zero.
-        // The pending ring sits on the band's own floor rather than at a count of zero: zero is below the floor, and a Canvas
-        // does not clip, so it used to hang under the band in empty space.
+        // The pending ring rests on that floor line, its own bottom edge on it, so it sits in the band instead of hanging below
+        // whatever was drawn last.
         var last = BandScale.X(slots - 1, slots, width);
         if (_band.Today is { } today) AddDot(last, _scale.Y(today), filled: true, strong, ink);
-        else AddDot(last, Math.Min(_scale.Y(0), _scale.Y(_scale.Range.Bottom)), filled: false, strong, ink);
+        else AddDot(last, floor - (DotSize / 2), filled: false, strong, ink);
 
         // The usual range as a bracket at the trailing edge, from the low to the high of the usual day.
         var top = _scale.Y(_band.UsualHigh);
@@ -101,9 +113,12 @@ public sealed class TodayBandView : Canvas
         Children.Add(bracket);
     }
 
+    /// <summary>A dot's diameter: what the band keeps clear at each end, and what the pending ring rests on the floor by.</summary>
+    private const double DotSize = 7;
+
     private void AddDot(double x, double y, bool filled, Brush strong, Brush ink)
     {
-        const double size = 7;
+        const double size = DotSize;
         var dot = new Ellipse
         {
             Width = size,

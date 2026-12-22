@@ -106,7 +106,10 @@ public sealed class CaptureBarWindow : Window
     {
         var today = DateOnly.FromDateTime(DateTime.Now);
         var page = await bridge.QueryEntriesAsync(
-            new QueryEntriesRequest(Guid.NewGuid().ToString("N"), today, today, Origins: [Origin.SelfReported], Limit: 50));
+            // A concrete list rather than a collection expression: the WinRT source generator cannot name a type for one here,
+            // and refuses under trimming and AOT (CsWinRT1032).
+            new QueryEntriesRequest(
+                Guid.NewGuid().ToString("N"), today, today, Origins: new List<Origin> { Origin.SelfReported }, Limit: 50));
         if (page is not { IsOk: true, Value: { } entries }) return null;
 
         return entries.Items
