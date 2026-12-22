@@ -60,6 +60,12 @@ public sealed class CadenceTheme
     /// <summary>Raised when the system's theme, contrast or transparency setting changes.</summary>
     public event EventHandler? Changed;
 
+    /// <summary>
+    /// Forces the palette for a capture, or leaves it null to follow the system, which is what the app does. The harness cannot
+    /// change the machine's theme, so without this a dark sheet could not exist at all and dark was built and never looked at.
+    /// </summary>
+    public bool? ForcedDark { get; set; }
+
     public bool IsDark { get; private set; }
 
     /// <summary>True under a Windows contrast theme. The palette stays; strokes thicken and hairlines strengthen.</summary>
@@ -89,7 +95,7 @@ public sealed class CadenceTheme
         var foreground = _settings.GetColorValue(UIColorType.Foreground);
         // A dark theme's foreground is light. This is the one place the system's own colour decides anything, and only
         // which way round the palette goes.
-        IsDark = foreground.R + foreground.G + foreground.B > 3 * 128;
+        IsDark = ForcedDark ?? foreground.R + foreground.G + foreground.B > 3 * 128;
         try
         {
             IncreaseContrast = _accessibility.HighContrast;

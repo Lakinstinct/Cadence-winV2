@@ -50,6 +50,11 @@ internal static class Harness
             try
             {
                 host.Children.Clear();
+
+                // The palette the sheet is drawn in. A dark sheet is the same code with the other set of token values, which is the
+                // only way dark can be looked at on a machine that is not set to it.
+                CadenceTheme.Current.ForcedDark = sheet.Dark ? true : null;
+                CadenceTheme.Current.Refresh();
                 host.Background = new SolidColorBrush(CadenceTheme.ToColour(sheet.Background));
                 host.Children.Add(sheet.Root);
 
@@ -77,6 +82,9 @@ internal static class Harness
                 var path = Path.Combine(output, name + ".png");
                 var (width, height, pixels) = await Capture(sheet.Root, path, scale);
                 var check = PixelCheck.Check(width, height, pixels);
+                CadenceTheme.Current.ForcedDark = null;
+                CadenceTheme.Current.Refresh();
+
                 var line = $"{name}: {width}x{height} at {scale:0.##}x, {check.DistinctColours} colours, " +
                            $"{check.InkFraction:P1} drawn, {(check.Passed ? "drawn" : "FAILED")}" +
                            (check.Reason is null ? "" : $" - {check.Reason}");
@@ -94,6 +102,8 @@ internal static class Harness
                 Console.Error.WriteLine(error.ToString());
                 exceptions.Add($"=== {name} ===");
                 exceptions.Add(error.ToString());
+                CadenceTheme.Current.ForcedDark = null;
+                CadenceTheme.Current.Refresh();
                 var line = $"{name}: FAILED - {error.GetType().Name}: {error.Message}";
                 verdict.Add(line);
                 Console.Error.WriteLine(line);
@@ -157,7 +167,7 @@ internal static class Harness
 }
 
 /// <summary>One picture to draw: its name, what to draw, the ground it is drawn on, and how many pixels per point.</summary>
-internal sealed record Sheet(string Name, FrameworkElement Root, Rgba Background, double Scale);
+internal sealed record Sheet(string Name, FrameworkElement Root, Rgba Background, double Scale, bool Dark = false);
 
 internal static class Sheets
 {
@@ -258,6 +268,19 @@ internal static class Sheets
         yield return new Sheet("inbox-proposals", Inbox(), CadenceColor.Canvas.Value(false), 2);
         // The inbox with nothing waiting: two lines in the Mac's own words rather than a blank page.
         yield return new Sheet("inbox-empty", Inbox(empty: true), CadenceColor.Canvas.Value(false), 2);
+
+        // The two empty states the frontend agent built, drawn at both scales and in both themes: at 200 percent the 40-point
+        // vertical padding and the wrap of the hint line are what can be judged, and a dark sheet is the only way dark is
+        // ever looked at. Eight pictures rather than six, because leaving one of the four combinations out is how a gap
+        // becomes "probably fine".
+        foreach (var dark in new[] { false, true })
+        {
+            var theme = dark ? "dark" : "light";
+            yield return new Sheet($"empty-log-{theme}-100", Log(empty: true), dark ? CadenceColor.Canvas.Value(true) : CadenceColor.Canvas.Value(false), 1, dark);
+            yield return new Sheet($"empty-log-{theme}-200", Log(empty: true), dark ? CadenceColor.Canvas.Value(true) : CadenceColor.Canvas.Value(false), 2, dark);
+            yield return new Sheet($"empty-inbox-{theme}-100", Inbox(empty: true), dark ? CadenceColor.Canvas.Value(true) : CadenceColor.Canvas.Value(false), 1, dark);
+            yield return new Sheet($"empty-inbox-{theme}-200", Inbox(empty: true), dark ? CadenceColor.Canvas.Value(true) : CadenceColor.Canvas.Value(false), 2, dark);
+        }
         // Settings, one sheet per pane: a pane is what a person judges, and the whole window at once is too small to see
         // whether a chip lines up with its row. A sheet that draws nothing fails the run, so a picture here is evidence
         // that the pane draws rather than a claim that it does.
@@ -467,11 +490,11 @@ internal static class Sheets
     }
 
     /// <summary>The Log with a few entries, one per family so every colour is on the sheet.</summary>
-    private static FrameworkElement Log(LogFilterState? filter = null, bool withLate = false, double width = 720)
+    private static FrameworkElement Log(LogFilterState? filter = null, bool withLate = false, double width = 720, bool empty = false)
     {
         var view = new LogView { Width = width };
         if (filter is not null) view.ApplyFilter(filter);
-        var entries = LogEntries(withLate);
+        var entries = empty ? [] : LogEntries(withLate);
         view.Show(filter is { IsClear: false } ? entries.Where(e => Matches(e, filter)).ToList() : entries);
         return view;
     }
