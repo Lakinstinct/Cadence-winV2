@@ -15,11 +15,13 @@ namespace Cadence.UI.Screens.Settings;
 /// on the right.
 ///
 /// Every row is a fact the core answered — a boundary time, a hotkey, a collector's last run, the folder, the backup count.
-/// The editing controls arrive with their own commits; what is here reads, and reads only what was answered.
+/// Every pane that has editing controls now writes through the bridge and reads the answer back: the switches in General, the
+/// wrap-time chips in Reminders, the recorders in Capture, the backup buttons in Data and the approvals in Sources. The panes
+/// without controls are Privacy and Tickets, which read what the core answered.
 /// </summary>
 public sealed class SettingsView : UserControl
 {
-    private readonly StackPanel _nav = new() { Spacing = CadenceSpace.S2, Width = 168 };
+    private readonly StackPanel _nav = new() { Spacing = CadenceSpace.S2, Width = SettingsMetrics.NavWidth };
     private readonly StackPanel _rows = new() { Spacing = CadenceSpace.S8 };
     private readonly TextBlock _heading;
     private readonly Dictionary<string, Button> _navButtons = [];
@@ -40,7 +42,15 @@ public sealed class SettingsView : UserControl
             _nav.Children.Add(button);
         }
 
-        var body = new StackPanel { Spacing = CadenceSpace.S12, Margin = new Thickness(CadenceSpace.S24, 0, 0, 0) };
+        var body = new StackPanel
+        {
+            Spacing = CadenceSpace.S12,
+            Margin = new Thickness(CadenceSpace.S24, 0, 0, 0),
+            // The Mac's body cap: a wide window gets more margin, not longer lines. The pane sits at the left of its column,
+            // where the Mac puts it, rather than floating in the middle.
+            MaxWidth = SettingsMetrics.BodyMaxWidth,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
         body.Children.Add(_heading);
         body.Children.Add(_rows);
 
