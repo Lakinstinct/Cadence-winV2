@@ -43,5 +43,8 @@ passes or it does not.
 
 | 21 | CORE-UI-120, 121, 122 | Open Proof, press **Copy codes** and paste somewhere; then press **Export and check** and pick a file; then press **Check a file** and pick that same file | The clipboard holds the codes, one a line, as day and code; the export writes a file and the page shows what the core's verifier said about it; checking the same file passes without changing the ledger |
 
+| 22 | Packaging, signing | On a clean Windows machine with a browser that has never seen this file, download the unsigned installer and run it | Record the exact wording of the download warning and of the SmartScreen dialog, and whether the publisher line says "Unknown publisher". The installer is not signed, so the record is of what an unsigned build shows; the signed comparison needs a certificate this repository does not hold, and is step 23 |
+| 23 | Packaging, signing | With a certificate in hand, sign the installer with `build.ps1 -CertificatePath`, then repeat step 22 on another clean machine | The publisher line names the certificate's subject, `signtool verify /pa` passes, and the record says whether SmartScreen still held it behind "More info". Whether it does is Microsoft's decision at the time, not something this repository can assert |
+
 Anything that fails, note the step number and what you saw; each step names the row it moves, so a failure is a row that stays
 unproven rather than a vague report.

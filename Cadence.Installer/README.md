@@ -36,6 +36,45 @@ What is still open, and honestly:
 - Upgrade and rollback are exercised as "install over the old files, the store is untouched" rather than as a versioned
   migration path with its own test.
 
+## What a signing certificate changes, and what the unsigned installer warns about
+
+Asked for on 22 December, and worth writing down because "we will sign it later" hides a real difference in what a person
+sees. Two separate things are often spoken of as one: what a signature *is*, and what SmartScreen *decides*.
+
+What the signature changes, mechanically:
+
+- The installer is Authenticode-signed with `signtool sign /fd SHA256 /tr <timestamp>` (already wired in `build.ps1` when
+  `-CertificatePath` is passed). Windows then reads the publisher from the certificate's subject and shows that name, not
+  "Unknown publisher", in the UAC/SmartScreen dialog and in the file's Properties, Digital Signatures tab.
+- `signtool verify /pa` passes, which is the check `build.ps1` already runs after signing: a tampered or truncated file fails
+  it, so the signature is also an integrity check over the bytes the person downloaded.
+- Timestamping (`/tr` against a public TSA) keeps the signature valid after the certificate expires, so an installer built
+  today still verifies in two years. Without it, signing is a lease that runs out.
+- It changes nothing else: the install is per-user, needs no administrator, and writes the same files either way. A signature
+  is not a permission and not a sandbox.
+
+What it does *not* guarantee: SmartScreen reputation. An unsigned binary downloaded from the internet triggers
+"Windows protected your PC - Microsoft Defender SmartScreen prevented an unrecognized app from starting", with the publisher
+line reading "Unknown publisher". Signing replaces that publisher line with the real name, but reputation is per certificate
+and per binary and builds up with downloads; a brand-new signed binary can still be held behind "More info, Run anyway".
+Microsoft's own policy on how reputation accrues has changed more than once (EV certificates used to carry immediate
+reputation; since 2023 Microsoft treats OV and EV the same for this), so the only honest way to state what a given build shows
+is to run it on a clean machine and record the wording. That is step 22 of `docs/native-windows/REAL-DESKTOP-PROOF.md`.
+
+The uninstaller is a separate file: NSIS writes `Uninstall.exe` at install time, so it is not covered by the installer's
+signature unless the installer signs it during installation, which needs the private key on the person's machine. A per-user
+app should not do that. The consequence, stated plainly: removing Cadence can show an unknown-publisher prompt even when the
+installer was signed.
+
+What the unsigned installer shows today, in the order a person meets it:
+
+1. In a browser, a download warning: Chrome and Edge both warn about a file that is not commonly downloaded, naming the file
+   and offering Keep/Discard. The wording changes between browser versions.
+2. On first run, SmartScreen: "Windows protected your PC", publisher "Unknown publisher", with "More info" revealing
+   "Run anyway".
+3. In the file's Properties there is no Digital Signatures tab, and the Add/Remove Programs entry carries no publisher.
+4. The install itself is unaffected: no administrator prompt, no UAC, and everything the README above describes still works.
+
 What Phase 12 must deliver, from `docs/native-windows/MASTER-PLAN.md` and the master prompt:
 
 - an MSIX package where it is compatible, and a native EXE installer where it is not (NSIS is the named route);
