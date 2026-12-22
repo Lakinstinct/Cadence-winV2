@@ -125,6 +125,30 @@ public sealed class PanelSection : UserControl, ISection
     }
 
     /// <summary>
+    /// Opens the surface a notification's reply asks for, for the day that notification was about. The sheet for a day is built
+    /// from the day the panel has read, so a reply for another day says so instead of opening today's sheet under a different
+    /// day's name - which would be the worst kind of wrong, since it looks right.
+    /// </summary>
+    public bool OpenFor(Cadence.DesignSystem.Notifications.NotificationReply reply)
+    {
+        ArgumentNullException.ThrowIfNull(reply);
+        if (Day is not { } day) return false;
+        if (reply.Day is { } asked && asked != day.Date) return false;
+
+        switch (reply.Route)
+        {
+            case Cadence.DesignSystem.Notifications.NotificationRouteKind.Plan:
+                Open(new PanelAction(PanelActionKind.PlanToday));
+                return true;
+            case Cadence.DesignSystem.Notifications.NotificationRouteKind.WrapUp:
+                Open(new PanelAction(PanelActionKind.WrapUp));
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
     /// Opens the surface an action asks for: the plan sheet for planning, the wrap-up for wrapping up. An action whose
     /// surface is not built yet is only raised, so the host can answer it rather than the button doing nothing quietly.
     /// </summary>

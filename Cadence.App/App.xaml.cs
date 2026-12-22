@@ -114,11 +114,7 @@ public partial class App : Application
         // Settings says so.
         _reminders = new Cadence.UI.Notifications.ReminderSurface(_shell.Notifications, WritePanelLog);
         _reminders.BalloonRequested += (title, body) => _tray?.Balloon(title, body);
-        _reminders.Replied += reply =>
-        {
-            WritePanelLog($"reminder reply: {reply.Route} {reply.Day} snooze={reply.Snooze} skip={reply.SkipToday}");
-            _ = ShowPanelAsync();
-        };
+        _reminders.Replied += reply => _ = ShowReplyAsync(reply);
         _ = SyncRemindersAsync();
     }
 
@@ -144,6 +140,22 @@ public partial class App : Application
         }
 
         _flyout.Show(_tray?.Rect());
+    }
+
+    /// <summary>
+    /// A notification's reply: open the panel if it is not already up, then the sheet the reply asked for - the day's plan or
+    /// its wrap-up. A reply for a day the panel has not read is logged rather than answered with today's sheet, because a sheet
+    /// under the wrong day's name looks right and is not.
+    /// </summary>
+    private async Task ShowReplyAsync(Cadence.DesignSystem.Notifications.NotificationReply reply)
+    {
+        if (_panel is null) return;
+        if (_flyout?.IsOpen != true) await ShowPanelAsync();
+
+        if (_panel.OpenFor(reply)) return;
+        WritePanelLog(
+            $"reminder reply: no sheet for {reply.Route} on {reply.Day?.ToString("yyyy-MM-dd") ?? "no day"}; "
+            + $"the panel has {_panel.Day?.Date.ToString("yyyy-MM-dd") ?? "no day"}");
     }
 
     /// <summary>
