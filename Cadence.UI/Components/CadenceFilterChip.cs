@@ -3,6 +3,7 @@ using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Type;
 using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
@@ -66,7 +67,13 @@ public sealed class CadenceFilterChip : Button
     public string Label
     {
         get => _label.Text;
-        set => _label.Text = value;
+        set
+        {
+            _label.Text = value;
+            // A capsule, not a word: the platform derives a button's name from a string's content and from nothing else, so a
+            // chip whose content is a Border announces "button" unless it names itself.
+            AutomationProperties.SetName(this, value);
+        }
     }
 
     /// <summary>Whether this chip is the one narrowing the list. Pressing it flips it.</summary>

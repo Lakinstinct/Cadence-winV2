@@ -67,6 +67,10 @@ cat > "$work/ac.csproj" <<PROJECT
     <UseWinUI>true</UseWinUI>
     <EnableDefaultXamlItems>false</EnableDefaultXamlItems>
     <Nullable>enable</Nullable>
+    <!-- The app's own csproj sets TreatWarningsAsErrors, which is what makes a nullable warning a build error on the runner.
+         Without it here the gate compiled a null dereference in App.xaml.cs and the native shell job failed on it: the check
+         that exists to catch the app's errors has to compile the app the way the runner does. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <EnableMsixTooling>false</EnableMsixTooling>

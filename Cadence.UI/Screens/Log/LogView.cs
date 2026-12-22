@@ -6,6 +6,7 @@ using Cadence.DesignSystem.Type;
 using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
@@ -329,6 +330,10 @@ public sealed class LogView : UserControl
         button.Resources["ButtonBorderBrush"] = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         button.Resources["ButtonBorderBrushPointerOver"] = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         button.Resources["ButtonBorderBrushPressed"] = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        // A row's content is a Grid, so the platform cannot name it: it would announce "button" and nothing else, which is the
+        // same defect as a button reading nothing. The Mac gives each row a spoken line (LogContent.row's `spoken`: the time,
+        // the family, the title, the late mark, the ticket and the origin), and this is that line.
+        AutomationProperties.SetName(button, Spoken(entry, shown));
         button.Click += (_, _) => EntrySelected?.Invoke(entry);
         return button;
     }
@@ -351,6 +356,24 @@ public sealed class LogView : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             Child = badge,
         };
+    }
+
+    /// <summary>
+    /// One row as a screen reader reads it, in the Mac's order: the time, the family, the title, the after-wrap-up mark, the
+    /// ticket and the origin. The title is the one on the sheet, so a discreet row does not read its real words aloud.
+    /// </summary>
+    private static string Spoken(EntryDto entry, string shown)
+    {
+        var parts = new List<string>
+        {
+            entry.OccurredAt is { } at ? at.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture) : "No time",
+            EntryWords.FamilyName(entry.Family),
+            shown,
+        };
+        if (entry.AfterSeal) parts.Add("After wrap-up");
+        if (entry.Ticket is { } ticket) parts.Add($"ticket {ticket.Key}");
+        parts.Add(EntryWords.OriginName(entry.Origin));
+        return string.Join(", ", parts);
     }
 
     /// <summary>The family's colour, from the six the design system defines plus presence's own.</summary>

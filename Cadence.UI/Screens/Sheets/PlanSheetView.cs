@@ -130,6 +130,8 @@ public sealed class PlanSheetView : UserControl
             Padding = new Thickness(CadenceSpace.S16, 0, CadenceSpace.S8, 0),
             Content = PrimaryContent("Start the day", "Ctrl+Enter"),
         };
+        // The content is words in a row rather than a string, so the button has to carry its own name.
+        AutomationProperties.SetName(_start, "Start the day");
         _start.Click += (_, _) => Started?.Invoke();
 
         var footer = new Grid { ColumnSpacing = CadenceSpace.S8, Margin = new Thickness(0, CadenceSpace.S24, 0, 0) };
@@ -343,7 +345,7 @@ public sealed class PlanSheetView : UserControl
         text.Foreground = Theme.Brush(CadenceColor.Ink2);
         text.VerticalAlignment = VerticalAlignment.Center;
 
-        return new Button
+        var button = new Button
         {
             Height = CadenceSize.Chip,
             Padding = new Thickness(CadenceSpace.S8, 0, CadenceSpace.S8, 0),
@@ -352,6 +354,9 @@ public sealed class PlanSheetView : UserControl
             CornerRadius = new CornerRadius(CadenceRadius.Small),
             Content = text,
         };
+        // A TextBlock is not a string: the platform will not name the button from it.
+        AutomationProperties.SetName(button, label);
+        return button;
     }
 
     private static TextBlock Block(TypeToken token, string text) => CadenceTypeface.Current.Block(token, text);

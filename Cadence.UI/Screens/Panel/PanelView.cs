@@ -396,6 +396,9 @@ public sealed class PanelView : UserControl
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
+        // The content is a row, not a word, so the platform cannot name the button: it would announce "button" alone. The
+        // row's own title is what a person would call it, and the state is what pressing it does.
+        AutomationProperties.SetName(button, row.Held ? $"{row.Title}, held" : row.Title);
         surface.PointerEntered += (_, _) => surface.Background = Theme.Brush(CadenceColor.Line);
         surface.PointerExited += (_, _) => surface.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         button.Click += (_, _) => _handlers.Tick(row.Id);
@@ -761,6 +764,8 @@ public sealed class PanelView : UserControl
             HorizontalAlignment = fullWidth ? HorizontalAlignment.Stretch : HorizontalAlignment.Left,
             HorizontalContentAlignment = fullWidth ? HorizontalAlignment.Left : HorizontalAlignment.Center,
         };
+        // A button whose content is a TextBlock is not named by the platform, unlike one whose content is a string.
+        AutomationProperties.SetName(button, label);
 
         button.PointerEntered += (_, _) =>
         {

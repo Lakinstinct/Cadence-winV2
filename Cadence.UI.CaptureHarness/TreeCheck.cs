@@ -47,14 +47,19 @@ internal static class TreeCheck
             var own = AutomationProperties.GetName(visual);
             if (!string.IsNullOrEmpty(own)) found.Add(own);
 
-            // 1. A button with text but no name.
+            // 1. A button the platform cannot name by itself. A button whose content is a string announces that string, so it
+            // needs nothing; a button whose content is a picture, a grid or a row of text announces "button" and nothing else,
+            // which is the defect this rule is for. The rule used to read Content?.ToString(), so it reported the type name
+            // ("a button reading Microsoft.UI.Xaml.Controls.Border") 331 times on one run and the type name of every string
+            // button's text was never the problem.
             if (element is Button button)
             {
                 var name = AutomationProperties.GetName(button);
-                var text = button.Content as string ?? (button as ContentControl)?.Content?.ToString();
-                if (string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(text))
+                var text = button.Content as string;
+                if (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(text))
                 {
-                    failures.Add($"a button reading \"{Trim(text)}\" has no automation name");
+                    var what = button.Content is null ? "nothing in it" : $"a {button.Content.GetType().Name} in it";
+                    failures.Add($"a button with {what} has no automation name, so it announces only \"button\"");
                 }
             }
 

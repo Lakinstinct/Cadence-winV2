@@ -48,6 +48,27 @@ reading the sheet, because the sheet will not show it.
 
     rg -n "new IssueBanner|CadenceToggle.Create|CaptureBar.Hint" --glob '*.cs'
 
+## The defect class to check for: a verdict that cannot fail
+
+On 23 December a run published 169 sheets, wrote 370 lines beginning `FAILED` into its verdict, and exited 0. The run was read
+as green. Three separate things made that possible, and all three are now guarded:
+
+- The harness counted a sheet's failures in a list but returned only the pixel check's result, so a sheet could record a failure
+  and still be counted as drawn. Any failure recorded while a sheet is drawn now fails the run.
+- The workflow trusted the exit code alone. It now also reads `verdict.txt` and fails the step if it contains `FAILED`, so the
+  artifact and the exit code have to agree.
+- The tree check reported a button's `Content?.ToString()`, so it reported the *type name* of every button whose content was a
+  visual - 331 findings on one run - and every one of them was noise in a file nobody could fail on. It now fails only where the
+  platform genuinely cannot name the control: a button whose content is not a string. A button whose content is a word is named
+  by the platform and needs nothing.
+
+The rule that came out of it: a check that cannot fail the thing it describes is worse than no check, because it makes a red
+thing look green. A finding that is advisory is a different word in a different file (`notes.txt`), never a `FAILED` line that
+passes.
+
+A check must also be able to be shown failing. `workflow_dispatch` takes `plant_failure`, which draws one sheet whose declared
+colour is not the colour it draws: the run has to go red, and a run without the plant has to go green.
+
 ## How a picture gets looked at
 
 A capture only counts as evidence when somebody has opened it and said what it shows. That used to need a credential, because

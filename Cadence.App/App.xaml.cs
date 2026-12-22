@@ -229,7 +229,10 @@ public partial class App : Application
 
     private void ShowMark(Cadence.Contracts.DayStateDto day)
     {
-        if (_tray is null) return;
+        // The shell can be null on the path where the core did not start, and the mark reads a preference from it. The nullable
+        // analysis was right and the runner said so as an error; the local gate's stub project did not carry the app's own
+        // nullable setting, so it compiled here and failed there.
+        if (_tray is null || _shell is null) return;
 
         var ring = day.Ring;
         var level = ring.Planned > 0 ? (double)ring.Done / ring.Planned : 0;

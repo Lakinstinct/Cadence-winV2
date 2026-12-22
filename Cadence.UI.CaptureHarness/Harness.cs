@@ -47,12 +47,29 @@ internal static class Harness
         // What each sheet actually drew, so a pair that is supposed to differ can be held to it. Mean brightness and a hash of the
         // pixels: a theme that was accepted and then ignored shows up as two names with one picture, which is what happened to the
         // first dark sheets - byte-identical to their light twins.
-        var drawn = new Dictionary<string, (double Mean, string Hash)>(StringComparer.Ordinal);
+        var drawn = new Dictionary<string, Reading>(StringComparer.Ordinal);
+        var notes = new List<string>();
+        var sheetCount = 0;
+        var passedCount = 0;
+        var failedCount = 0;
+        var names = new HashSet<string>(StringComparer.Ordinal);
 
         // One sheet, at one pixel scale. Its own try/catch: one bad sheet must not cost the others, and a failure here is
         // recorded with the whole exception so a run can be diagnosed from the artifact alone.
         async Task<int> Draw(Sheet sheet, string name, double scale)
         {
+            // A sheet that recorded a failure anywhere - a pixel, a word, a name, an exception - must fail the run. Before this
+            // existed, the tree checks added "FAILED" lines to verdict.txt and the run exited 0: 370 of them on one run, over a
+            // green tick. A verdict that cannot fail the thing it describes is worse than no verdict.
+            var failuresBefore = failures;
+            sheetCount++;
+            if (!names.Add(name))
+            {
+                // Two sheets with one name means one picture overwrites the other, so a sheet silently proves nothing.
+                verdict.Add($"{name}: FAILED - a second sheet has this name, so one of the two pictures is lost");
+                failures++;
+            }
+
             try
             {
                 host.Children.Clear();
@@ -65,7 +82,7 @@ internal static class Harness
 
                 // Built here, after the theme is forced: a view resolves every token into a brush when it is constructed, so a tree
                 // built while the machine was light stays light whatever the flag says afterwards.
-                var root = sheet.Root2;
+                var root = sheet.Build();
 
                 // The sheet is captured with its ground, not through the host. A view is transparent where it draws nothing, and a
                 // transparent capture on a black bitmap is a black sheet: the light empty states came out at a mean brightness of
@@ -105,20 +122,21 @@ internal static class Harness
                 var path = Path.Combine(output, name + ".png");
                 var (width, height, pixels) = await Capture(frame, path, scale);
                 var check = PixelCheck.Check(width, height, pixels);
-                drawn[name] = (MeanBrightness(pixels), Hash(pixels));
+                drawn[name] = new Reading(MeanBrightness(pixels), BodyBrightness(width, height, pixels), Hash(pixels));
 
                 // The sheet's own ground, at a corner: a capture taken without it is a black sheet whatever the theme says, which
                 // is how the light empty states came out at a mean brightness of 1.0. Reported rather than failed, because a sheet
                 // whose content reaches the corner legitimately differs there.
+                // Rgba's channels are bytes. They were multiplied by 255 here, so the comparison was against 60,000-odd and the
+                // check fired on 170 of 171 sheets including ones whose corner the ground check itself proved correct.
                 var corner = (1 * width + 1) * 4;
                 var ground = sheet.Background;
                 var groundOff = Math.Max(
-                    Math.Abs(pixels[corner + 2] - (int)Math.Round((double)ground.R * 255)),
-                    Math.Max(Math.Abs(pixels[corner + 1] - (int)Math.Round((double)ground.G * 255)),
-                        Math.Abs(pixels[corner] - (int)Math.Round((double)ground.B * 255))));
+                    Math.Abs(pixels[corner + 2] - ground.R),
+                    Math.Max(Math.Abs(pixels[corner + 1] - ground.G), Math.Abs(pixels[corner] - ground.B)));
                 if (groundOff > 6)
                 {
-                    verdict.Add($"{name}: note - the corner is not the sheet's ground (off by {groundOff}); the content may cover it, or the ground may be missing");
+                    notes.Add($"{name}: the corner is not the sheet's ground (off by {groundOff}); the content may cover it, or the ground may be missing");
                 }
 
                 // The colours this sheet says it draws, at the points it says they are at.
@@ -157,7 +175,7 @@ internal static class Harness
                     failures++;
                 }
 
-                foreach (var warning in tree.Warnings) verdict.Add($"{name}: note - {warning}");
+                foreach (var warning in tree.Warnings) notes.Add($"{name}: {warning}");
 
                 // A sheet that drew and passed every check proves the rows it names, and says so in a file the ledger can read.
                 if (tree.Failures.Count == 0 && check.Passed)
@@ -165,12 +183,14 @@ internal static class Harness
                     foreach (var row in sheet.Rows) proven.Add($"{row}\t{name}\t{width}x{height} at {scale:0.##}x");
                 }
 
+                var passed = failures == failuresBefore && check.Passed;
+                if (passed) passedCount++; else failedCount++;
                 var line = $"{name}: {width}x{height} at {scale:0.##}x, {check.DistinctColours} colours, " +
-                           $"{check.InkFraction:P1} drawn, {(check.Passed ? "drawn" : "FAILED")}" +
+                           $"{check.InkFraction:P1} drawn, {(passed ? "passed" : "FAILED")}" +
                            (check.Reason is null ? "" : $" - {check.Reason}");
                 verdict.Add(line);
                 Console.WriteLine(line);
-                return check.Passed ? 0 : 1;
+                return passed ? 0 : 1;
             }
             catch (Exception error)
             {
@@ -187,6 +207,7 @@ internal static class Harness
                 var line = $"{name}: FAILED - {error.GetType().Name}: {error.Message}";
                 verdict.Add(line);
                 Console.Error.WriteLine(line);
+                failedCount++;
                 return 1;
             }
         }
@@ -208,8 +229,12 @@ internal static class Harness
         {
             await File.WriteAllLinesAsync(Path.Combine(output, "exceptions.txt"), exceptions);
         }
-        // A pair that must differ, held to it: every "-dark-" sheet against its "-light-" twin. Equal pixels, or a mean brightness
-        // that moved by less than ten, is a theme that was accepted and then dropped between the flag and the drawing.
+        // A pair that must differ, held to it: every "-dark-" sheet against its "-light-" twin.
+        //
+        // Measured over the body, not the whole sheet. The whole-sheet mean passed a dark sheet that was a light sheet with a
+        // dark edge: 202.5 against 213.4, ten points apart and both of them white in the middle, because the edge is a large
+        // share of a small picture and none of the part a person reads. The body is the middle 70 per cent of the sheet, where
+        // the cards and the words are, and it has to be at least thirty points darker.
         foreach (var (name, dark) in drawn)
         {
             var marker = "-dark-";
@@ -224,15 +249,16 @@ internal static class Harness
                 Console.Error.WriteLine($"{name}: identical to {twinName}");
                 failures++;
             }
-            else if (Math.Abs(dark.Mean - light.Mean) < 10)
+            else if (dark.Body > light.Body - 30)
             {
-                verdict.Add($"{name}: FAILED - {dark.Mean:0.0} mean brightness against {twinName}'s {light.Mean:0.0}; a theme is more than a rounding");
-                Console.Error.WriteLine($"{name}: mean {dark.Mean:0.0} vs {light.Mean:0.0}");
+                verdict.Add($"{name}: FAILED - the body measures {dark.Body:0.0} against {twinName}'s {light.Body:0.0}; " +
+                    "a dark sheet whose middle is light is a light sheet with a dark edge");
+                Console.Error.WriteLine($"{name}: body {dark.Body:0.0} vs {light.Body:0.0}");
                 failures++;
             }
             else
             {
-                verdict.Add($"{name}: {dark.Mean:0.0} mean brightness against {twinName}'s {light.Mean:0.0} - the pair differs as a theme");
+                verdict.Add($"{name}: body {dark.Body:0.0} against {twinName}'s {light.Body:0.0} - the pair differs as a theme");
             }
         }
 
@@ -260,11 +286,46 @@ internal static class Harness
         // reads this and moves the rows, so a run that passes moves the ledger without anybody's eyes.
         await File.WriteAllLinesAsync(Path.Combine(output, "proven-rows.txt"), proven);
 
+        // Two files, because a note and a failure are not the same thing and one file let them read as one. verdict.txt holds the
+        // verdict: a first line that counts sheets rather than lines, then one line per failure. notes.txt holds what is worth
+        // knowing and is not a failure. The count was verdict.Count before, so a run of 169 sheets announced 1441 of them.
         var summary = Path.Combine(output, "verdict.txt");
-        await File.WriteAllLinesAsync(summary, verdict.Prepend(
-            failures == 0 ? $"all {verdict.Count} sheets drawn" : $"{failures} of {verdict.Count} sheets failed"));
+        var head = failures == 0
+            ? $"{sheetCount} sheets drawn, {passedCount} passed, 0 failed"
+            : $"{sheetCount} sheets drawn, {passedCount} passed, {failedCount} failed, {failures} failures recorded";
+        await File.WriteAllLinesAsync(summary, verdict.Prepend(head));
+        await File.WriteAllLinesAsync(Path.Combine(output, "notes.txt"), notes);
+        Console.WriteLine(head);
         return failures == 0 ? 0 : 1;
     }
+
+    /// <summary>
+    /// The mean brightness of the middle of the sheet: 15 per cent in from each edge, which is where the cards, the rows and the
+    /// words are. The whole-sheet mean cannot tell a dark sheet from a light one with a dark frame, and it did not.
+    /// </summary>
+    private static double BodyBrightness(int width, int height, byte[] bgra)
+    {
+        var x0 = (int)(width * 0.15);
+        var x1 = (int)(width * 0.85);
+        var y0 = (int)(height * 0.15);
+        var y1 = (int)(height * 0.85);
+        long total = 0;
+        long count = 0;
+        for (var y = y0; y < y1; y++)
+        {
+            for (var x = x0; x < x1; x++)
+            {
+                var at = (y * width + x) * 4;
+                total += bgra[at] + bgra[at + 1] + bgra[at + 2];
+                count += 3;
+            }
+        }
+
+        return count == 0 ? MeanBrightness(bgra) : total / (double)count;
+    }
+
+    /// <summary>What one sheet measured: how light it is, how light its middle is, and its pixels.</summary>
+    private sealed record Reading(double Mean, double Body, string Hash);
 
     /// <summary>The mean of every channel of every pixel, 0 to 255: one number that says how light a sheet is.</summary>
     private static double MeanBrightness(byte[] bgra)
@@ -317,13 +378,12 @@ internal static class Harness
 /// <summary>One picture to draw: its name, what to draw, the ground it is drawn on, and how many pixels per point.</summary>
 internal sealed record Sheet(
     string Name,
-    FrameworkElement Root,
+    Func<FrameworkElement> Root,
     Rgba Background,
     double Scale,
     bool Dark = false,
     IReadOnlyList<string>? Proves = null,
     IReadOnlyList<string>? Expects = null,
-    Func<FrameworkElement>? Build = null,
     IReadOnlyList<(int X, int Y, string Hex)>? ExpectsPixels = null,
     IReadOnlyList<string>? Requires = null,
     IReadOnlyList<string>? Forbids = null,
@@ -343,8 +403,12 @@ internal sealed record Sheet(
     /// theme is forced, not before: every colour in a view is resolved into a brush when the view is constructed, so a tree built
     /// while the machine was light stays light however the flag is set afterwards. That is exactly how eight "dark" sheets came out
     /// byte-identical to their light twins.
+    ///
+    /// Every sheet is a factory for that reason, with no exception: when four sheets were built late and the other hundred and
+    /// sixty were built early, the four were the only ones that could be dark, and a "dark" sheet that is a light sheet with a
+    /// dark edge passed the mean-brightness check. There is no second path here to forget.
     /// </summary>
-    public FrameworkElement Root2 => Build is null ? Root : Build();
+    public FrameworkElement Build() => Root();
 
     /// <summary>
     /// Pixels this sheet must contain, as a point and a colour. A hero that is supposed to be the day's colour world and is not is
@@ -377,8 +441,8 @@ internal static class Sheets
     /// </summary>
     public static IEnumerable<Sheet> Sweep()
     {
-        yield return new Sheet("settings-general", SettingsPane("General", GeneralRows()), CadenceColor.Canvas.Value(false), 1);
-        yield return new Sheet("first-run-welcome", FirstRun(FirstRunStep.Welcome), CadenceColor.Canvas.Value(false), 1);
+        yield return new Sheet("settings-general", () => SettingsPane("General", GeneralRows()), CadenceColor.Canvas.Value(false), 1);
+        yield return new Sheet("first-run-welcome", () => FirstRun(FirstRunStep.Welcome), CadenceColor.Canvas.Value(false), 1);
     }
 
     /// <summary>The menu bar's own grounds, taken from the reviewed previews rather than invented.</summary>
@@ -387,68 +451,87 @@ internal static class Sheets
 
     public static IEnumerable<Sheet> All()
     {
-        yield return new Sheet("marks-light", Marks(MarkDrawing.LightBar), LightBarGround, 4);
-        yield return new Sheet("marks-dark", Marks(MarkDrawing.DarkBar), DarkBarGround, 4);
-        yield return new Sheet("marks-contrast-light", Marks(new MarkDrawing.BarStyle(Bar.LightMore, MarkDrawing.LightBar.Ink)), LightBarGround, 4);
-        yield return new Sheet("marks-contrast-dark", Marks(new MarkDrawing.BarStyle(Bar.DarkMore, MarkDrawing.DarkBar.Ink)), DarkBarGround, 4);
-        yield return new Sheet("glyphs-24", Glyphs(24, MarkDrawing.LightBar.Ink), LightBarGround, 3);
-        yield return new Sheet("glyphs-16", Glyphs(16, MarkDrawing.LightBar.Ink), LightBarGround, 3);
-        yield return new Sheet("type-specimen", TypeSpecimen(), Rgba.FromHex("#F7F6FA"), 2);
-        yield return new Sheet("components-light", Components(), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("components-dark", Components(), CadenceColor.Canvas.Value(true), 2);
+        // A sheet that must fail, so a run can be shown going red on purpose instead of on trust. The colour it declares is not
+        // the colour it draws, so the check that catches it is the sheet disagreeing with itself rather than an assertion about
+        // the app. It is drawn only when the workflow is asked for it, so a green run afterwards is the same code without it.
+        if (Environment.GetEnvironmentVariable("CADENCE_PLANT_FAILURE") == "1")
+        {
+            yield return new Sheet(
+                "planted-failure",
+                () => new Border
+                {
+                    Width = 40,
+                    Height = 40,
+                    Background = new SolidColorBrush(Microsoft.UI.Colors.White),
+                },
+                CadenceColor.Canvas.Value(false),
+                2,
+                ExpectsPixels: [(4, 4, "#FF00FF")]);
+        }
+
+        yield return new Sheet("marks-light", () => Marks(MarkDrawing.LightBar), LightBarGround, 4);
+        yield return new Sheet("marks-dark", () => Marks(MarkDrawing.DarkBar), DarkBarGround, 4);
+        yield return new Sheet("marks-contrast-light", () => Marks(new MarkDrawing.BarStyle(Bar.LightMore, MarkDrawing.LightBar.Ink)), LightBarGround, 4);
+        yield return new Sheet("marks-contrast-dark", () => Marks(new MarkDrawing.BarStyle(Bar.DarkMore, MarkDrawing.DarkBar.Ink)), DarkBarGround, 4);
+        yield return new Sheet("glyphs-24", () => Glyphs(24, MarkDrawing.LightBar.Ink), LightBarGround, 3);
+        yield return new Sheet("glyphs-16", () => Glyphs(16, MarkDrawing.LightBar.Ink), LightBarGround, 3);
+        yield return new Sheet("type-specimen", () => TypeSpecimen(), Rgba.FromHex("#F7F6FA"), 2);
+        yield return new Sheet("components-light", () => Components(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("components-dark", () => Components(), CadenceColor.Canvas.Value(true), 2);
         // The filter chip alone, in its three states: a sheet that fails here names the chip and nothing else.
-        yield return new Sheet("components-filter-chip", FilterChips(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("components-filter-chip", () => FilterChips(), CadenceColor.Canvas.Value(false), 2);
         // The Log's filter bar split into its three parts. All five failing sheets carry the whole bar and the chip sheet
         // does not, so one of these three is the control that throws inside MeasureOverride.
-        yield return new Sheet("components-log-search", LogBar(search: true, chips: false, clear: false), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("components-log-chips", LogBar(search: false, chips: true, clear: false), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("components-log-clear", LogBar(search: false, chips: false, clear: true), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("components-log-search", () => LogBar(search: true, chips: false, clear: false), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("components-log-chips", () => LogBar(search: false, chips: true, clear: false), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("components-log-clear", () => LogBar(search: false, chips: false, clear: true), CadenceColor.Canvas.Value(false), 2);
         // The search field is the first TextBox this project has ever tried to render, so it is drawn twice more: bare in a
         // plain StackPanel with no ScrollViewer anywhere, then the same with an explicit size. Which of the two draws says
         // whether the control can render at all under the capture window, or whether the arrangement is what throws.
-        yield return new Sheet("components-textbox-plain", TextBoxSheet(sized: false), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("components-textbox-sized", TextBoxSheet(sized: true), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("components-textbox-plain", () => TextBoxSheet(sized: false), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("components-textbox-sized", () => TextBoxSheet(sized: true), CadenceColor.Canvas.Value(false), 2);
         // Today, populated, from a specimen day: the screen the app opens on. A blank render fails the harness, so this is
         // evidence that the screen draws rather than a claim that it does.
         // The tick button on the first open plan row proves the row can be ticked from the page when the control is in the tree
         // under the name it is announced by, which is a thing the run can check and a picture cannot. The pixel eight points in from
         // the corner must be the in-rhythm world's coral: a hero that is not the day's colour is a page that looks the same all day.
         yield return new Sheet(
-            "today-populated",
-            Today(),
+            "today-populated", () => Today(),
             CadenceColor.Canvas.Value(false),
             2,
             Proves: ["UI-TODAY-12"],
-            Expects: ["Done: Ship the retry budget for the capture path"],
+            // The third task is the open one, so it is the row that carries the tick: the expectation named the first task,
+            // which is done and has no button, and the check has been failing on it. The intent - a tick in the tree under the
+            // name it is announced by - is unchanged; the name now points at the row that has one.
+            Expects: ["Done: Write the migration note"],
             ExpectsPixels: [(8, 8, "#FF9A6B")]);
         // The frame with Today in it: the toolbar and the section host, which is what the app opens on.
-        yield return new Sheet("window-frame", Frame(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("window-frame", () => Frame(), CadenceColor.Canvas.Value(false), 2);
         // The other layouts Today draws, each from the state that decides it.
         // The hero in every day state, one sheet per row of the table: a state is what a person judges, and a sheet per
         // state means a row moves on its own picture rather than on a sheet of all twenty-three at once.
         foreach (var state in Enum.GetValues<DayState>())
         {
             yield return new Sheet(
-                $"today-{Kebab(state.ToString())}",
-                TodayFor(Specimen(state, [], state is DayState.Sealed or DayState.EditedAfterWrapUp ? 3 : 0, withPlan: HasPlan(state))),
+                $"today-{Kebab(state.ToString())}", () => TodayFor(Specimen(state, [], state is DayState.Sealed or DayState.EditedAfterWrapUp ? 3 : 0, withPlan: HasPlan(state))),
                 CadenceColor.Canvas.Value(false), 2);
         }
 
         // The three designed widths, from the same populated day: the wide layout puts the plan beside the metrics, the narrow
         // one stacks them, and the compact one drops Tempo and tightens the hero's inset.
-        yield return new Sheet("today-width-wide", TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 1000), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("today-width-narrow", TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 760), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("today-width-compact", TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 420), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("today-day-off", TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("today-store-problem", TodayFor(Specimen(DayState.StoreProblem, [], 0)), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("today-width-wide", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 1000), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("today-width-narrow", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 760), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("today-width-compact", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 420), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("today-day-off", () => TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("today-store-problem", () => TodayFor(Specimen(DayState.StoreProblem, [], 0)), CadenceColor.Canvas.Value(false), 2);
         // The failure card's five kinds: the same layout, five different labels, bodies, actions and tones. A person who sees
         // one of these sees which failure it is from the card alone, so each kind gets its own sheet rather than one standing
         // for the set.
-        yield return new Sheet("today-store-busy", TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.Busy), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("today-store-disk-full", TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.DiskFull), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("today-store-newer-schema", TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.NewerSchema), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("today-store-corrupt", TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.Corrupt), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("today-store-denied", TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.Denied), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("today-store-busy", () => TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.Busy), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("today-store-disk-full", () => TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.DiskFull), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("today-store-newer-schema", () => TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.NewerSchema), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("today-store-corrupt", () => TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.Corrupt), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("today-store-denied", () => TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.Denied), CadenceColor.Canvas.Value(false), 2);
 
         // Every day state the core can name, drawn. The Mac has a twenty-three-state matrix and the hero's colour world, its
         // kicker and its cards all change with the state, so a state with no sheet is a state nobody has looked at. The store
@@ -456,22 +539,22 @@ internal static class Sheets
         foreach (var state in Enum.GetValues<Cadence.Contracts.DayState>())
         {
             if (state == Cadence.Contracts.DayState.StoreProblem) continue;
-            yield return new Sheet($"today-state-{Kebab(state.ToString())}", TodayFor(Specimen(state, [], 0, withPlan: true)), CadenceColor.Canvas.Value(false), 2);
+            yield return new Sheet($"today-state-{Kebab(state.ToString())}", () => TodayFor(Specimen(state, [], 0, withPlan: true)), CadenceColor.Canvas.Value(false), 2);
         }
-        yield return new Sheet("log-entries", Log(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("log-entries", () => Log(), CadenceColor.Canvas.Value(false), 2);
         // The Log narrowed by a chip and a search, and the Log with nothing matching: two different facts, two sentences.
-        yield return new Sheet("log-filtered", Log(new LogFilterState("retry", Family.Delivery)), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("log-nothing-matches", Log(new LogFilterState("zzz")), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("log-filtered", () => Log(new LogFilterState("retry", Family.Delivery)), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("log-nothing-matches", () => Log(new LogFilterState("zzz")), CadenceColor.Canvas.Value(false), 2);
         // An entry logged after its day was wrapped: the mark beside its title.
-        yield return new Sheet("log-after-wrap-up", Log(withLate: true), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("log-after-wrap-up", () => Log(withLate: true), CadenceColor.Canvas.Value(false), 2);
         // An entry opened: the detail beside the list, with its versions and the actor that made each.
-        yield return new Sheet("log-detail", LogWithDetail(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("log-detail", () => LogWithDetail(), CadenceColor.Canvas.Value(false), 2);
         // The Log at a width where the chip rows cannot fit on one line, so the wrap has its own capture rather than being
         // inferred from the detail sheet's column.
-        yield return new Sheet("log-narrow-chips", Log(width: 340), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("inbox-proposals", Inbox(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("log-narrow-chips", () => Log(width: 340), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("inbox-proposals", () => Inbox(), CadenceColor.Canvas.Value(false), 2);
         // The inbox with nothing waiting: two lines in the Mac's own words rather than a blank page.
-        yield return new Sheet("inbox-empty", Inbox(empty: true), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("inbox-empty", () => Inbox(empty: true), CadenceColor.Canvas.Value(false), 2);
 
         // The two empty states the frontend agent built, drawn at both scales and in both themes: at 200 percent the 40-point
         // vertical padding and the wrap of the hint line are what can be judged, and a dark sheet is the only way dark is
@@ -481,10 +564,10 @@ internal static class Sheets
         {
             var theme = dark ? "dark" : "light";
             var ground = dark ? CadenceColor.Canvas.Value(true) : CadenceColor.Canvas.Value(false);
-            yield return new Sheet($"empty-log-{theme}-100", new Grid(), ground, 1, dark, Build: () => Log(empty: true));
-            yield return new Sheet($"empty-log-{theme}-200", new Grid(), ground, 2, dark, Build: () => Log(empty: true));
-            yield return new Sheet($"empty-inbox-{theme}-100", new Grid(), ground, 1, dark, Build: () => Inbox(empty: true));
-            yield return new Sheet($"empty-inbox-{theme}-200", new Grid(), ground, 2, dark, Build: () => Inbox(empty: true));
+            yield return new Sheet($"empty-log-{theme}-100", () => Log(empty: true), ground, 1, dark);
+            yield return new Sheet($"empty-log-{theme}-200", () => Log(empty: true), ground, 2, dark);
+            yield return new Sheet($"empty-inbox-{theme}-100", () => Inbox(empty: true), ground, 1, dark);
+            yield return new Sheet($"empty-inbox-{theme}-200", () => Inbox(empty: true), ground, 2, dark);
         }
         // Discreet mode, drawn rather than described: the same specimen day and the same entries twice, with the flag off and
         // on, in both themes. Each discreet sheet is held to the four rules by the run itself - the title in its placeholder
@@ -497,9 +580,9 @@ internal static class Sheets
             var ground = dark ? CadenceColor.Canvas.Value(true) : CadenceColor.Canvas.Value(false);
             var day = Specimen(DayState.InRhythm, [], 0, withPlan: true);
             var tasks = new[] { "Ship the retry budget for the capture path", "Review the ADR for the pipe", "Write the migration note" };
-            yield return new Sheet($"today-words-{theme}", TodayFor(day), ground, 2, dark);
+            yield return new Sheet($"today-words-{theme}", () => TodayFor(day), ground, 2, dark);
             yield return new Sheet(
-                $"today-words-{theme}-discreet", TodayFor(day, discreet: true), ground, 2, dark,
+                $"today-words-{theme}-discreet", () => TodayFor(day, discreet: true), ground, 2, dark,
                 Requires: ["Task 1", "Task 2", "Task 3"], Forbids: tasks, Absent: ["Tempo"]);
 
             var titles = new[]
@@ -507,91 +590,88 @@ internal static class Sheets
                 "Merged the retry budget for the capture path", "Reviewed the ADR for the pipe",
                 "On call: paged twice, both resolved", "Claude Code session on the migration",
             };
-            yield return new Sheet($"log-words-{theme}", Log(), ground, 2, dark);
+            yield return new Sheet($"log-words-{theme}", () => Log(), ground, 2, dark);
             yield return new Sheet(
-                $"log-words-{theme}-discreet", Log(discreet: true), ground, 2, dark,
+                $"log-words-{theme}-discreet", () => Log(discreet: true), ground, 2, dark,
                 Requires: ["Item 1", "Item 2"], Forbids: titles);
 
-            yield return new Sheet($"log-detail-words-{theme}", LogWithDetail(), ground, 2, dark);
+            yield return new Sheet($"log-detail-words-{theme}", () => LogWithDetail(), ground, 2, dark);
             yield return new Sheet(
-                $"log-detail-words-{theme}-discreet", LogWithDetail(discreet: true), ground, 2, dark,
+                $"log-detail-words-{theme}-discreet", () => LogWithDetail(discreet: true), ground, 2, dark,
                 Requires: ["Link 1"], Forbids: ["https://example.invalid/pull/88", "PR #88"]);
         }
 
         // Settings, one sheet per pane: a pane is what a person judges, and the whole window at once is too small to see
         // whether a chip lines up with its row. A sheet that draws nothing fails the run, so a picture here is evidence
         // that the pane draws rather than a claim that it does.
-        yield return new Sheet("settings-general", SettingsPane("General", GeneralRows()), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("settings-reminders", SettingsPane("Reminders", ReminderRows()), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("settings-capture", SettingsPane("Capture", CaptureRows()), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("settings-sources", SettingsPane("Sources", SourceRows()), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("settings-tickets", SettingsPane("Tickets", TicketRows()), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("settings-privacy", SettingsPane("Privacy", PrivacyRows()), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("settings-data", SettingsPane("Data", DataRows()), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("settings-about", SettingsPane("About", AboutRows()), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("settings-source-sheet", SourceSheet(), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("settings-restore-sheet", RestoreSheet(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-general", () => SettingsPane("General", GeneralRows()), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-reminders", () => SettingsPane("Reminders", ReminderRows()), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-capture", () => SettingsPane("Capture", CaptureRows()), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-sources", () => SettingsPane("Sources", SourceRows()), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-tickets", () => SettingsPane("Tickets", TicketRows()), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-privacy", () => SettingsPane("Privacy", PrivacyRows()), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-data", () => SettingsPane("Data", DataRows()), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-about", () => SettingsPane("About", AboutRows()), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-source-sheet", () => SourceSheet(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-restore-sheet", () => RestoreSheet(), CadenceColor.Canvas.Value(false), 2);
         // The window's own notice when Windows will not deliver notifications, so the one state that only appears on a machine
         // with them turned off is still judged from a capture.
-        yield return new Sheet("window-notifications-off", NotificationsOff(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("window-notifications-off", () => NotificationsOff(), CadenceColor.Canvas.Value(false), 2);
         // The issue banner: a write that did not land, with the text still copyable and one way to put it away. Two sheets,
         // because the banner has two shapes - with the text to copy and without it.
-        yield return new Sheet("window-issue-banner", IssueBanner(), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("window-issue-banner-no-text", IssueBanner(canCopy: false), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("window-issue-banner", () => IssueBanner(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("window-issue-banner-no-text", () => IssueBanner(canCopy: false), CadenceColor.Canvas.Value(false), 2);
         // The floating capture bar, with a line the core's parser would have chipped: the one surface that is a window rather
         // than a section, so a capture is the only way to judge it without a desktop.
-        yield return new Sheet("capture-bar", CaptureBar(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("capture-bar", () => CaptureBar(), CadenceColor.Canvas.Value(false), 2);
         // The bar before anything is typed: the empty line's own message, which is the one state with no chips on it.
-        yield return new Sheet("capture-bar-empty", CaptureBar(text: null), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("capture-bar-empty", () => CaptureBar(text: null), CadenceColor.Canvas.Value(false), 2);
         // The quick-note shortcut's bar: the kind starts as a note rather than being read from the words.
-        yield return new Sheet("capture-bar-note", CaptureBar(note: true), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("capture-bar-note", () => CaptureBar(note: true), CadenceColor.Canvas.Value(false), 2);
         // The duplicate offer: an entry a collector already found that this line looks like, with the two answers the core's
         // own sentence names.
-        yield return new Sheet("capture-bar-duplicate", CaptureBar(duplicate: true), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("capture-bar-duplicate", () => CaptureBar(duplicate: true), CadenceColor.Canvas.Value(false), 2);
         // First run, at the three steps that carry something besides words: the store's own facts, a command to approve, and
         // the one permission that exists on this side.
-        yield return new Sheet("first-run-welcome", FirstRun(FirstRunStep.Welcome), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("first-run-your-data", FirstRun(FirstRunStep.YourData), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("first-run-github", FirstRun(FirstRunStep.GitHub), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("first-run-welcome", () => FirstRun(FirstRunStep.Welcome), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("first-run-your-data", () => FirstRun(FirstRunStep.YourData), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("first-run-github", () => FirstRun(FirstRunStep.GitHub), CadenceColor.Canvas.Value(false), 2);
         // The two steps that had no sheet: Claude Code and History, the pair that offer Skip.
-        yield return new Sheet("first-run-claude-code", FirstRun(FirstRunStep.ClaudeCode), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("first-run-history", FirstRun(FirstRunStep.History), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("first-run-permissions", FirstRun(FirstRunStep.Permissions), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("insights-chapters", Insights(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("first-run-claude-code", () => FirstRun(FirstRunStep.ClaudeCode), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("first-run-history", () => FirstRun(FirstRunStep.History), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("first-run-permissions", () => FirstRun(FirstRunStep.Permissions), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-chapters", () => Insights(), CadenceColor.Canvas.Value(false), 2);
         // One sheet per picture, so each chart can be judged on its own and its parity row can move by itself.
-        yield return new Sheet("insights-plan-weeks", Insights(ChartKind.PlanWeeks), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("insights-streak-road", Insights(ChartKind.StreakRoad), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("insights-consistency-calendar", Insights(ChartKind.ConsistencyCalendar), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("insights-split-bar", Insights(ChartKind.SplitBar), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("insights-week-bars", Insights(ChartKind.WeekBars), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("insights-strata", Insights(ChartKind.Strata), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("insights-slip-reasons", Insights(ChartKind.SlipReasons), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("insights-day-shape", Insights(ChartKind.DayShape), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("insights-count-tiles", Insights(ChartKind.CountTiles), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-plan-weeks", () => Insights(ChartKind.PlanWeeks), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-streak-road", () => Insights(ChartKind.StreakRoad), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-consistency-calendar", () => Insights(ChartKind.ConsistencyCalendar), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-split-bar", () => Insights(ChartKind.SplitBar), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-week-bars", () => Insights(ChartKind.WeekBars), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-strata", () => Insights(ChartKind.Strata), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-slip-reasons", () => Insights(ChartKind.SlipReasons), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-day-shape", () => Insights(ChartKind.DayShape), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-count-tiles", () => Insights(ChartKind.CountTiles), CadenceColor.Canvas.Value(false), 2);
         // Proof: the four cards from a specimen range, and the same cards after an export that passed.
-        yield return new Sheet("proof-cards", Proof(), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("proof-exported", Proof(withOutcome: true), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("proof-cards", () => Proof(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("proof-exported", () => Proof(withOutcome: true), CadenceColor.Canvas.Value(false), 2);
         // Recap's hub: four cards on their colour worlds, the earlier list, and the line under them.
-        yield return new Sheet("recap-hub", Recap(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("recap-hub", () => Recap(), CadenceColor.Canvas.Value(false), 2);
         // Tempo: every pose on one page with its note, and one state at three hours of a day.
-        yield return new Sheet("tempo-poses", new Cadence.UI.Tempo.TempoSheet(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("tempo-poses", () => new Cadence.UI.Tempo.TempoSheet(), CadenceColor.Canvas.Value(false), 2);
         // The panel in every row of its table, one sheet per row, from the Mac's own twelve specimens of the same names
         // (PanelSpecimens.swift): the same state, the same plan, the same note. A row can be judged and moved on its own.
-        yield return new Sheet("panel-first-run", Panel(DayState.FirstRun), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("panel-first-run", () => Panel(DayState.FirstRun), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet(
-            "panel-morning-no-plan",
-            Panel(DayState.Morning, carried: PanelTasks(SpecimenDay, [TaskStatus.Open, TaskStatus.Open], Origin.SelfReported)),
+            "panel-morning-no-plan", () => Panel(DayState.Morning, carried: PanelTasks(SpecimenDay, [TaskStatus.Open, TaskStatus.Open], Origin.SelfReported)),
             CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet(
-            "panel-yesterday-open",
-            Panel(
+            "panel-yesterday-open", () => Panel(
                 DayState.YesterdayOpen,
                 carried: PanelTasks(SpecimenDay, [TaskStatus.Open, TaskStatus.Open, TaskStatus.Open], Origin.SelfReported)),
             CadenceColor.Canvas.Value(false), 2);
         // The tick that waits for Undo: the held row reads done and the count says so.
         yield return new Sheet(
-            "panel-in-rhythm",
-            Panel(
+            "panel-in-rhythm", () => Panel(
                 DayState.InRhythm,
                 plan: PanelTasks(
                     SpecimenDay,
@@ -601,26 +681,23 @@ internal static class Sheets
                 startedAt: "09:41"),
             CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet(
-            "panel-wrap-up-due",
-            Panel(
+            "panel-wrap-up-due", () => Panel(
                 DayState.WrapUpDue,
                 plan: PanelTasks(SpecimenDay, [TaskStatus.Done, TaskStatus.Done, TaskStatus.Dropped, TaskStatus.Open, TaskStatus.Open]),
                 items: 9,
                 startedAt: "09:41"),
             CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("panel-nothing-logged", Panel(DayState.NothingLogged), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("panel-nothing-logged", () => Panel(DayState.NothingLogged), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet(
-            "panel-sealed",
-            Panel(
+            "panel-sealed", () => Panel(
                 DayState.Sealed,
                 plan: PanelTasks(SpecimenDay, [TaskStatus.Done, TaskStatus.Done, TaskStatus.Done, TaskStatus.Slipped, TaskStatus.Done]),
                 items: 8,
                 sealedAt: "18:12"),
             CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("panel-day-off", Panel(DayState.Leave), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("panel-day-off", () => Panel(DayState.Leave), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet(
-            "panel-paused",
-            Panel(
+            "panel-paused", () => Panel(
                 DayState.Paused,
                 plan: PanelTasks(SpecimenDay, [TaskStatus.Done, TaskStatus.Done, TaskStatus.Open, TaskStatus.Open, TaskStatus.Open]),
                 items: 7,
@@ -628,8 +705,7 @@ internal static class Sheets
                 pausedUntil: "15:00"),
             CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet(
-            "panel-source-behind",
-            Panel(
+            "panel-source-behind", () => Panel(
                 DayState.SourceBehind,
                 plan: PanelTasks(SpecimenDay, [TaskStatus.Done, TaskStatus.Done, TaskStatus.Open, TaskStatus.Open, TaskStatus.Open]),
                 items: 7,
@@ -637,10 +713,9 @@ internal static class Sheets
                 behindSource: "GitHub",
                 behindLastSync: "13:40"),
             CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("panel-store-problem", Panel(DayState.StoreProblem), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("panel-store-problem", () => Panel(DayState.StoreProblem), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet(
-            "panel-discreet",
-            Panel(
+            "panel-discreet", () => Panel(
                 DayState.Planned,
                 plan: PanelTasks(SpecimenDay, [TaskStatus.Done, TaskStatus.Done, TaskStatus.Open, TaskStatus.Open, TaskStatus.Open]),
                 items: 8,
@@ -648,18 +723,18 @@ internal static class Sheets
                 discreet: true),
             CadenceColor.Canvas.Value(false), 2);
         // The sheets: the morning plan, the wrap-up at three of its steps, and the sealing moment's end state.
-        yield return new Sheet("plan-sheet", PlanSheet(planned: 2), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("plan-sheet-quiet-note", PlanSheet(planned: 9), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("wrapup-task", WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Task), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("wrapup-signals", WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Signals), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("wrapup-ready", WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Ready), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("sealing", Sealing(), ColorWorld.Forest.Bg.Value(false), 2);
+        yield return new Sheet("plan-sheet", () => PlanSheet(planned: 2), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("plan-sheet-quiet-note", () => PlanSheet(planned: 9), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("wrapup-task", () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Task), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("wrapup-signals", () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Signals), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("wrapup-ready", () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Ready), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("sealing", () => Sealing(), ColorWorld.Forest.Bg.Value(false), 2);
         // The recap story, which had never been captured: its first frame, over the world it is drawn on.
-        yield return new Sheet("recap-story", RecapStory(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("recap-story", () => RecapStory(), CadenceColor.Canvas.Value(false), 2);
         // One sheet per frame of the story, so each frame's row can be judged on its own page rather than on the first one.
         for (var frame = 1; frame < 5; frame++)
         {
-            yield return new Sheet($"recap-story-frame{frame + 1}", RecapStory(frame), CadenceColor.Canvas.Value(false), 2);
+            yield return new Sheet($"recap-story-frame{frame + 1}", () => RecapStory(frame), CadenceColor.Canvas.Value(false), 2);
         }
     }
 

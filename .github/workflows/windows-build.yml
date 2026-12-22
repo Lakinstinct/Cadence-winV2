@@ -10,6 +10,13 @@ on:
     branches: [core, main, report, v1-one-tree]
   pull_request:
   workflow_dispatch:
+    # A run that must go red, so "the harness can fail" is shown rather than asserted. It plants one sheet whose declared
+    # colour is not the colour it draws; nothing else changes, so a green run afterwards is the same code without the plant.
+    inputs:
+      plant_failure:
+        description: Plant a failure the harness must catch
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -82,6 +89,8 @@ jobs:
         # The harness draws each sheet to a PNG and exits non-zero when a render is blank or flat. Until this step existed
         # the harness was only built, never run, so "the capture proves it draws" was a claim about a binary nobody ran.
         shell: bash
+        env:
+          CADENCE_PLANT_FAILURE: ${{ inputs.plant_failure && '1' || '' }}
         run: |
           # Any non-zero exit fails the step, whether or not the output uses one of the words below. An unhandled
           # exception is what made this necessary: it prints a stack trace with none of FAILED, blank or error in it, so
@@ -101,6 +110,22 @@ jobs:
             exit 1
           fi
           echo "$out" | tail -20
+      - name: Refuse a verdict with a failure in it
+        # The harness now exits non-zero on any failure, but this step exists because it once did not: verdict.txt held 370
+        # lines beginning FAILED and the step exited 0, so the run showed green over a document that said otherwise. Two
+        # mechanisms, and this one reads the artifact rather than trusting the exit code.
+        shell: bash
+        run: |
+          if [ -f captures/verdict.txt ]; then
+            head -1 captures/verdict.txt
+            if grep -q "FAILED" captures/verdict.txt; then
+              grep "FAILED" captures/verdict.txt | head -10 | while IFS= read -r line; do
+                safe=$(printf '%s' "$line" | sed 's/%/%25/g')
+                echo "::error title=The capture verdict records a failure::$safe"
+              done
+              exit 1
+            fi
+          fi
       - name: Keep the captures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
