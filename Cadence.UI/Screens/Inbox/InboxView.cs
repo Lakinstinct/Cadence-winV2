@@ -58,10 +58,11 @@ public sealed class InboxView : UserControl
 
         if (items.Count == 0)
         {
-            // The empty state is two lines, in the Mac's words: the title, then the line that says what would appear here.
-            _rows.Children.Add(Text(CadenceType.Claim, "Nothing to review.", CadenceColor.Ink));
-            _rows.Children.Add(Text(
-                CadenceType.Body, "Entries from agents, dictation and backfill wait here for your yes.", CadenceColor.Ink3));
+            // The Mac's own empty state (InboxView.swift line 127, InboxContent.emptyTitle and .emptyLine), drawn by the
+            // same component the Log uses rather than two hand-placed lines: one shape for an empty list everywhere.
+            _rows.Children.Add(new Cadence.UI.Screens.Log.ListEmptyState(
+                "Nothing to review.",
+                "Entries from agents, dictation and backfill wait here for your yes."));
             return;
         }
 
