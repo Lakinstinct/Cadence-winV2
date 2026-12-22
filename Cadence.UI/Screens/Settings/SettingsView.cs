@@ -1,4 +1,5 @@
 using Cadence.DesignSystem.Colour;
+using Cadence.DesignSystem.Settings;
 using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Type;
 using Cadence.UI.Components;
@@ -90,6 +91,173 @@ public sealed class SettingsView : UserControl
         grid.Children.Add(name);
 
         var answer = Text(CadenceType.SettingsValue, value, CadenceColor.Ink);
+        answer.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(answer, 1);
+        grid.Children.Add(answer);
+        return grid;
+    }
+
+    /// <summary>
+    /// What a control in a pane does. The view draws and reports; the section owns the bridge, so a control never talks to
+    /// the core itself and a pane can be drawn in a capture with handlers that do nothing.
+    /// </summary>
+    public sealed class Handlers
+    {
+        public Action<SettingsToggleRow, bool> Toggle { get; set; } = (_, _) => { };
+        public Action<string> RemoveTime { get; set; } = _ => { };
+        public Action<int, int> AddTime { get; set; } = (_, _) => { };
+        public Action<SettingsButtonRow, string> Button { get; set; } = (_, _) => { };
+        public Action<SettingsSourceRowData> Source { get; set; } = _ => { };
+        public Action<SettingsHotkeyRow> Record { get; set; } = _ => { };
+    }
+
+    /// <summary>
+    /// Shows a pane from the rows it is made of. This is the path a pane with controls takes: each row knows what it draws,
+    /// so a switch is a switch and a chip is a chip rather than both being a line of text.
+    /// </summary>
+    public void Show(string pane, IReadOnlyList<SettingsRow> rows, Handlers? handlers = null)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        var acts = handlers ?? new Handlers();
+
+        _heading.Text = pane;
+        _rows.Children.Clear();
+        foreach (var (name, button) in _navButtons) button.IsEnabled = name != pane;
+
+        if (rows.Count == 0)
+        {
+            _rows.Children.Add(Text(CadenceType.Body, "Nothing to show here yet.", CadenceColor.Ink3));
+            return;
+        }
+
+        foreach (var row in rows) _rows.Children.Add(Draw(row, acts));
+    }
+
+    private UIElement Draw(SettingsRow row, Handlers handlers) => row switch
+    {
+        SettingsToggleRow toggle => ToggleRow(toggle, handlers),
+        SettingsValueRow value => Row(value.Title, value.Value, value.Mono),
+        SettingsSoundRow sound => Row("Sounds", sound.Level),
+        SettingsWrapTimesRow times => WrapTimesRow(times, handlers),
+        SettingsHotkeyRow hotkey => Row(hotkey.Title, hotkey.Binding.Display),
+        SettingsStatusRow status => StatusRow(status),
+        SettingsHintRow hint => HintRow(hint),
+        SettingsSourceRowData source => SourceRow(source, handlers),
+        SettingsButtonRow buttons => ButtonRow(buttons, handlers),
+        SettingsAboutHeaderRow about => AboutRow(about),
+        _ => Row(row.Id, string.Empty),
+    };
+
+    private UIElement ToggleRow(SettingsToggleRow row, Handlers handlers)
+    {
+        var grid = LabelAndControl(row.Title, row.Detail);
+        var toggle = new ToggleSwitch
+        {
+            IsOn = row.IsOn,
+            IsEnabled = row.Enabled,
+            OnContent = string.Empty,
+            OffContent = string.Empty,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, -CadenceSpace.S12, 0),
+        };
+        toggle.Toggled += (_, _) => handlers.Toggle(row, toggle.IsOn);
+        Grid.SetColumn(toggle, 1);
+        grid.Children.Add(toggle);
+        return grid;
+    }
+
+    /// <summary>The reminder chips: the presets and any configured time, each a chip that removes itself, then Add time.</summary>
+    private UIElement WrapTimesRow(SettingsWrapTimesRow row, Handlers handlers)
+    {
+        var grid = LabelAndControl("Wrap-up reminders", null);
+        var chips = new CadenceWrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
+
+        foreach (var time in row.Shown)
+        {
+            var chip = new CadenceFilterChip { Label = time, IsOn = row.Selected.Contains(time) };
+            var at = time;
+            chip.Click += (_, _) => handlers.RemoveTime(at);
+            chips.Children.Add(chip);
+        }
+
+        var add = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Add time", Height = CadenceSize.Chip };
+        add.Click += (_, _) => handlers.AddTime(18, 30);
+        chips.Children.Add(add);
+
+        Grid.SetColumn(chips, 1);
+        grid.Children.Add(chips);
+        return grid;
+    }
+
+    private UIElement StatusRow(SettingsStatusRow row) => new Border
+    {
+        CornerRadius = new CornerRadius(CadenceRadius.Small),
+        Background = CadenceTheme.Current.Brush(row.Good ? CadenceColor.Good : CadenceColor.Warn),
+        Padding = new Thickness(CadenceSpace.S12, CadenceSpace.S8, CadenceSpace.S12, CadenceSpace.S8),
+        Child = Text(CadenceType.SettingsState, row.Text, CadenceColor.Canvas),
+    };
+
+    private UIElement HintRow(SettingsHintRow row) => Text(CadenceType.SettingsState, row.Text, CadenceColor.Ink3);
+
+    private UIElement SourceRow(SettingsSourceRowData row, Handlers handlers)
+    {
+        var grid = LabelAndControl(row.Name, row.Detail);
+        var button = new CadenceButton
+        {
+            Kind = row.NeedsApproval ? ButtonKind.Primary : ButtonKind.Secondary,
+            Label = row.State,
+            Height = CadenceSize.ControlSecondary,
+        };
+        button.Click += (_, _) => handlers.Source(row);
+        Grid.SetColumn(button, 1);
+        grid.Children.Add(button);
+        return grid;
+    }
+
+    private UIElement ButtonRow(SettingsButtonRow row, Handlers handlers)
+    {
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S8 };
+        foreach (var label in row.Buttons)
+        {
+            var button = new CadenceButton { Kind = ButtonKind.Secondary, Label = label, Height = CadenceSize.ControlSecondary };
+            var name = label;
+            button.Click += (_, _) => handlers.Button(row, name);
+            line.Children.Add(button);
+        }
+
+        return line;
+    }
+
+    private UIElement AboutRow(SettingsAboutHeaderRow row) => Text(CadenceType.SettingsProduct, row.Version, CadenceColor.Ink);
+
+    /// <summary>A row with a name and a detail on the left, and whatever the control is on the right.</summary>
+    private static Grid LabelAndControl(string title, string? detail)
+    {
+        var grid = new Grid { ColumnSpacing = CadenceSpace.S12, MinHeight = CadenceSize.SettingsRow };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        words.Children.Add(Text(CadenceType.SettingsRow, title, CadenceColor.Ink2));
+        if (detail is { Length: > 0 } line) words.Children.Add(Text(CadenceType.SettingsState, line, CadenceColor.Ink3));
+        Grid.SetColumn(words, 0);
+        grid.Children.Add(words);
+
+        return grid;
+    }
+
+    private static UIElement Row(string label, string value, bool mono = false)
+    {
+        var grid = new Grid { ColumnSpacing = CadenceSpace.S12, MinHeight = CadenceSize.SettingsRow };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var name = Text(CadenceType.SettingsRow, label, CadenceColor.Ink2);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(name, 0);
+        grid.Children.Add(name);
+
+        var answer = Text(mono ? CadenceType.SettingsCode : CadenceType.SettingsValue, value, CadenceColor.Ink);
         answer.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(answer, 1);
         grid.Children.Add(answer);
