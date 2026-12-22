@@ -83,4 +83,25 @@ public sealed class SourcePaneTests
         Assert.Equal("Run now", SourcePane.ActionLabel(SourceAction.RunNow));
         Assert.Equal("Details", SourcePane.ActionLabel(SourceAction.Details));
     }
+
+    [Fact]
+    public void TheSheetNamesTheVariablesTheCommandWillBeGiven()
+    {
+        Assert.Equal("Reads one variable: GH_TOKEN", SourcePane.EnvironmentLine(["GH_TOKEN"]));
+        Assert.Equal("Reads these variables: GH_TOKEN, GH_HOST", SourcePane.EnvironmentLine(["GH_TOKEN", "GH_HOST"]));
+        // Nothing named means nothing said: a sheet that claimed "no variables" would be inventing an answer.
+        Assert.Equal(string.Empty, SourcePane.EnvironmentLine([]));
+        Assert.Equal(string.Empty, SourcePane.EnvironmentLine(null));
+    }
+
+    [Fact]
+    public void ASourceCarriesTheKeysTheCoreNamed()
+    {
+        var row = SourcePane.Row(new CollectorStatusDto(
+            "github", "GitHub", "gh", ["pr", "list"], ["GH_TOKEN"], "Pull requests",
+            CollectorState.NeedsApproval, SourceAction.Approve, "Needs approval"));
+
+        Assert.Equal(["GH_TOKEN"], row.EnvKeys);
+        Assert.Equal("Reads one variable: GH_TOKEN", SourcePane.EnvironmentLine(row.EnvKeys));
+    }
 }

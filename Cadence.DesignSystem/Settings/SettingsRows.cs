@@ -50,6 +50,7 @@ public sealed record SettingsSourceRowData(
     string Title,
     string Command,
     string Reads,
+    IReadOnlyList<string> EnvKeys,
     string State,
     CollectorState Level,
     SourceAction Action)

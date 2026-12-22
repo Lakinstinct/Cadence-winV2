@@ -118,7 +118,7 @@ public sealed class SettingsRowsTests
         Assert.Equal("hint.Changes are saved as you make them.", new SettingsHintRow("Changes are saved as you make them.").Id);
         Assert.Equal(
             "source.GitHub",
-            new SettingsSourceRowData("GitHub", "GitHub", "gh pr list", "Pull requests", "Needs approval", CollectorState.NeedsApproval, SourceAction.Approve).Id);
+            new SettingsSourceRowData("GitHub", "GitHub", "gh pr list", "Pull requests", [], "Needs approval", CollectorState.NeedsApproval, SourceAction.Approve).Id);
         Assert.Equal("buttons", new SettingsButtonRow(["Export", "Delete"]).Id);
         Assert.Equal("about", new SettingsAboutHeaderRow("Cadence 0.1").Id);
     }

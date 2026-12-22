@@ -81,8 +81,8 @@ parity:
   edited, so there is no classifier-after-edit test to run. `CORE-UI-128` and `UI-SET-08` stay `NOT_STARTED`.
 - **Privacy** reads the store rather than editing it. Private notes, hiding titles and presence are values here, not
   switches. `CORE-UI-129` stays `NOT_STARTED`.
-- **The source sheet** shows the command a collector runs and what it reads, not its environment keys, so `CORE-UI-127` stays
-  `NOT_STARTED`.
+- **The source sheet** shows the command a collector runs, the variables it will be given, and what it reads. That closed
+  `CORE-UI-127` on 22 December; the environment values themselves are never shown, only their names.
 - **Reminders** has the wrap-time chips and Add time; the Mac's plan-prompt, day-ends-at, weekend and notification-title rows
   are not there.
 - **Discreet mode** is a sentence in General, not a switch, because this build has no discreet mode to switch.

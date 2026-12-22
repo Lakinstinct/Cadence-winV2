@@ -49,6 +49,14 @@ public sealed class SourceSheetView : UserControl
             frame.Children.Add(Code(row.Command));
         }
 
+        var environment = Cadence.DesignSystem.Settings.SourcePane.EnvironmentLine(row.EnvKeys);
+        if (environment.Length > 0)
+        {
+            var keys = Code(environment);
+            keys.Margin = new Thickness(0, CadenceSpace.S8, 0, 0);
+            frame.Children.Add(keys);
+        }
+
         if (row.Reads.Length > 0)
         {
             var reads = Block(CadenceType.SettingsState, row.Reads);
@@ -125,7 +133,7 @@ public sealed class SourceSheetView : UserControl
         _ => $"{row.State}. This is exactly what runs, as you approved it.",
     };
 
-    private static UIElement Code(string command)
+    private static Border Code(string command)
     {
         var text = Block(CadenceType.SettingsCode, command);
         text.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink2);

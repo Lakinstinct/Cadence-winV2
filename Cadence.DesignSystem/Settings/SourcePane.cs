@@ -49,9 +49,22 @@ public static class SourcePane
             collector.Title.Length == 0 ? collector.Name : collector.Title,
             Command(collector.Executable, collector.Argv),
             collector.Reads,
+            collector.EnvKeys ?? [],
             collector.StateText,
             collector.State,
             collector.Action);
+    }
+
+    /// <summary>
+    /// The variables the command reads, named rather than counted: a person approving a command is entitled to see what it
+    /// will be given. Empty when the core named none, so the sheet says nothing rather than claiming there are none.
+    /// </summary>
+    public static string EnvironmentLine(IReadOnlyList<string>? keys)
+    {
+        if (keys is null || keys.Count == 0) return string.Empty;
+        return keys.Count == 1
+            ? $"Reads one variable: {keys[0]}"
+            : $"Reads these variables: {string.Join(", ", keys)}";
     }
 
     /// <summary>The button a row offers, in the Mac's words.</summary>
