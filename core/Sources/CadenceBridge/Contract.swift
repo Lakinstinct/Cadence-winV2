@@ -36,7 +36,8 @@ public enum Contract {
             "carried": .array(input.carried.map(planTask)),
             // The source that feeds the count and is behind, with the local clock time of its last run. Null when nothing is
             // behind, which is the ordinary case.
-            "behind": behind.map { ["source": .string($0.source), "last_sync": .string($0.lastSync)] } ?? .null,
+            "behind": behind.map { JSONValue.object(["source": .string($0.source), "last_sync": .string($0.lastSync)]) }
+                ?? .null,
             // The wrap-up reminder time that has passed today, or null when none has. The panel's action reads it, so a day
             // whose reminder has gone can still be closed from the panel whatever state outranks wrap-up due.
             "wrap_up_reminder": input.day.wrapUpReminder.map { .string($0) } ?? .null,
@@ -435,13 +436,13 @@ public enum Contract {
         // An entry a collector already found that this line looks like, so the bar can offer to link it rather than log a
         // second copy. The offer is the logic layer's own rule (CaptureAdapter.duplicate); the words are its own too.
         let duplicates: [JSONValue] = offers.map { entry in
-            [
+            JSONValue.object([
                 "entry_id": .string(entry.id),
                 "title": .string(entry.title),
                 "day": .string(entry.day.description),
                 "kind": .string(entry.kind.rawValue),
                 "message": .string(CaptureAdapter.duplicateMessage(entry)),
-            ]
+            ])
         }
         return ["chips": .array(chips), "duplicate_offers": .array(duplicates)]
     }

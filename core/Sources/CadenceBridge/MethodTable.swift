@@ -460,9 +460,9 @@ public struct CoreMethods: BridgeMethods {
                 // duplicate, so only those are read.
                 let today = journal.today()
                 let found = (try? journal.query(
-                    EntryQuery(from: today, to: today, statuses: [.accepted], origins: [.collected], limit: EntryQuery.maxLimit)
+                    EntryQuery(from: today, to: today, origins: [.collected], statuses: [.accepted], limit: EntryQuery.maxLimit)
                 ).entries) ?? []
-                let draft = CaptureDraft(text: text, kind: params["kind"]?.stringValue.flatMap(EntryKind.init(rawValue:)))
+                let draft = CaptureDraft(text: text, kind: params["kind"]?.stringValue.flatMap { EntryKind(rawValue: $0) })
                 let duplicate = CaptureAdapter.duplicate(of: draft, in: found, context: context)
 
                 return .result(Contract.captureParse(
