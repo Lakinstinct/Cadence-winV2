@@ -16,8 +16,12 @@ old name, so both point at the same place). It carries three branches and they d
 
 ## The one-line answer
 
-The engine is ported and green; the interface does not exist yet; and the two halves are on separate branches that have
-never been built together, so neither branch can produce the app.
+The engine is ported and green, and since 21 December the interface exists too: one branch carries both halves and builds
+them together. What is left is not screens but the things that need a real desktop or a real account - Tempo's drawing,
+first run, a signed release - and the parity rows that only a capture can move.
+
+**Read the table below as the 20 December reading.** The section "Re-audited 22 December 2026" after it says which items
+moved and what evidence moved them; where the two disagree, the later section is the true one.
 
 ## How this was measured
 
@@ -32,6 +36,28 @@ never been built together, so neither branch can produce the app.
 - **Run level.** The last fully green CI run on `core` is **50611533576** on `bda5737`, seven jobs: portable projects,
   Swift toolchain (windows-2022 and windows-latest), Swift core and its tests, Swift core on Windows, the native
   shell, the installer.
+
+
+## Re-audited 22 December 2026
+
+The audit above measured a tree where the interface did not exist. It does now. This section is the same measurement run
+again, and it names the evidence for each item that moved. Items not named here have not moved.
+
+| # | Item | 20 December | 22 December | Evidence |
+|---|---|---|---|---|
+| 1 | Eleven screens, every state wired | MISSING | **PARTIAL** | `Cadence.UI/Screens/`: `Today`, `Log`, `Insights`, `Recap`, `Proof`, `Inbox`, `Panel`, `Settings`, plus `WindowFrame`, `IssueBanner` and four sheets. All eight register in `MainWindow.ShowApp`, so the toolbar cannot offer a place that leads nowhere. Missing: first run, and the Mac's `IssueBanner` states beyond the one that exists |
+| 2 | Tempo as a real view, 49 poses | MISSING | **PARTIAL** | `Cadence.Capture` draws the figure and the pose comparison measures it against the Mac's references; `PanelView` has the 44-point slot and draws Tempo only when its content says so. Missing: nothing fills that slot yet, so no Tempo is on screen |
+| 3 | 76 sub-components bound to real store data | MISSING | **PARTIAL** | 8 components in `Cadence.UI/Components` over 42 design-system files: button, chip, filter chip, primitives, progress bar, row, surface, wrap panel. Every screen draws from them and from the pane models in `Cadence.DesignSystem/Settings` and `Sheets` |
+| 4 | Captures at 100/125/150/175/200%, light and dark | MISSING | **PARTIAL** | The harness draws 61 sheets per run and fails the run on a blank one; the artifact is published by CI. Missing: the Mac's 736 committed baselines, and the five scale factors - the harness draws at fixed scales |
+| 5 | Parity rows move only with a capture | MISSING | **PARTIAL** | `UI-PARITY.csv` rows are still `NOT_STARTED`; the sheets that would move them now exist and are named after the surface they draw |
+| 6 | Tray, hotkey, floating panel, login, notifications, housekeeping, sounds | PARTIAL | **PARTIAL** | Closed since: the tray icon, the flyout panel, the click-away hook, the logon task (`StartupTask`) and the panel section are built and wired in `Cadence.App`. Still open: a global hotkey host (the parser exists, nothing registers), notifications, and the sound cues - `config.sounds` is read by nothing on this side |
+| 17 | README agreeing with the state | PARTIAL | **PARTIAL** | `docs/native-windows/DEVELOPMENT-STATUS.md` still says "0 of 98 feature rows implemented", which was true when written and is now false |
+
+Two numbers for the tests, because the item above is about them: 341 C# tests run in CI - 227 design system, 10 contracts,
+104 shell - and the Swift core's own suites run beside them in the same workflow.
+
+What this re-audit does not establish: that any screen looks right. Every one of them is compiled and unit-tested, and the
+captures show what they draw, but a capture is not a person using it.
 
 ## The nineteen items
 

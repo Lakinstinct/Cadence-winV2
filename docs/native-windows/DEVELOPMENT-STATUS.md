@@ -116,7 +116,16 @@ None yet. Every claim in the ten documents is a fact read from source at a named
 
 ## Functional parity
 
-0 of 98 feature rows implemented on Windows in this repository. The Swift core does run on Windows in the earlier repository, with 1,413 tests passing there, but that is not this build and is recorded only as prior evidence in `FEATURE-PARITY.csv`.
+Corrected 22 December 2026. This line said "0 of 98 feature rows implemented" and that was true when it was written; it
+is not true now. On `v1-one-tree` the shell and the core are one tree: eight screens are built and registered (Today, Log,
+Insights, Recap, Proof, Inbox, Panel, Settings), the tray icon, the flyout panel and its click-away hook are wired, and
+341 C# tests run in CI - 227 design system, 10 contracts, 104 shell - beside the Swift core's own suites in the same
+workflow.
+
+What is still not implemented, named rather than counted: first run, Tempo on screen, notifications, sound cues, a global
+hotkey host, and the packaging and signing decision. `FEATURE-PARITY.csv` and `UI-PARITY.csv` rows are still marked
+`NOT_STARTED`; moving a row is its own job and has not been done, so the rows are now behind the code rather than ahead of
+it. `PARITY-GAP-AUDIT.md` carries the dated re-audit with the evidence for each item.
 
 ## Visual parity
 
