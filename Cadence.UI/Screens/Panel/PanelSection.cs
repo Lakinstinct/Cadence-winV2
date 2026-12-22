@@ -62,6 +62,12 @@ public sealed class PanelSection : UserControl, ISection
     /// <summary>Why the last read or write failed, while it stands. Shown as the panel's own note.</summary>
     public string? Issue { get; private set; }
 
+    /// <summary>
+    /// Raised after every render with the day it drew, so the tray's mark and tooltip follow the day without the panel having
+    /// to know there is a tray.
+    /// </summary>
+    public event Action<DayStateDto>? Rendered;
+
     /// <summary>The panel's one action was chosen. The host decides what it opens.</summary>
     public event Action<PanelAction>? ActionChosen;
 
@@ -132,6 +138,8 @@ public sealed class PanelSection : UserControl, ISection
         var input = InputFrom(Day, today);
         var content = new PanelContent(input);
         LastContent = content;
+
+        if (Day is { } rendered) Rendered?.Invoke(rendered);
 
         var view = new PanelView(content, Handlers());
 

@@ -117,6 +117,11 @@ public partial class App : Application
         _tray = Cadence.UI.Shell.TrayIcon.Stock("Cadence");
         _tray.Clicked += () => _ = ShowPanelAsync();
 
+        // The mark follows the day: the panel's render is the moment the app knows the day's state, so the tray is drawn from
+        // the same facts rather than from a second read that could disagree. The heavier bar is chosen when Windows is in a
+        // high-contrast theme, and the tooltip carries the day's own headline.
+        _panel.Rendered += day => ShowMark(day);
+
         // The right-click menu is the Mac's nine items, built from the panel's own facts and the core's own pause state, so the
         // menu and the panel cannot disagree about the day's next step or about whether capture is paused.
         _tray.Menu = () => Cadence.DesignSystem.Panel.StatusMenu.Items(
@@ -179,6 +184,24 @@ public partial class App : Application
     }
 
     /// <summary>Opens the panel against the tray icon, or closes it when it is already open.</summary>
+    /// <summary>
+    /// Draws the day's mark in the tray, in the bar the system's theme asks for. A day whose ring has nothing planned counts as
+    /// resolved, which is what the Mac's own mark reads for a sealed or an empty day.
+    /// </summary>
+    private void ShowMark(Cadence.Contracts.DayStateDto day)
+    {
+        if (_tray is null) return;
+
+        var ring = day.Ring;
+        var level = ring.Planned > 0 ? (double)ring.Done / ring.Planned : 0;
+        var allResolved = ring.Planned == 0 || ring.Done >= ring.Planned;
+        var form = Cadence.DesignSystem.Mark.MarkForm.ForState(day.Story.State, level, allResolved, discreet: false);
+        var bar = Cadence.Platform.SystemContrast.HighContrast
+            ? new Cadence.DesignSystem.Mark.MarkDrawing.BarStyle(Cadence.DesignSystem.Mark.Bar.LightMore, Cadence.DesignSystem.Mark.MarkDrawing.LightBar.Ink)
+            : Cadence.DesignSystem.Mark.MarkDrawing.LightBar;
+        _tray.ShowMark(Cadence.DesignSystem.Mark.MarkDrawing.Of(form, bar), day.Story.Headline);
+    }
+
     /// <summary>The day's next step, run the way the panel's own button runs it.</summary>
     private async Task RunNextStepAsync(Cadence.DesignSystem.Panel.PanelAction action)
     {

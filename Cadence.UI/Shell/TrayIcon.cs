@@ -53,7 +53,7 @@ public sealed class TrayIcon : IDisposable
 
     private readonly IntPtr _hwnd;
     private readonly uint _callback = (uint)(WM_APP + 1);
-    private readonly string _tip;
+    private string _tip;
     private IntPtr _icon;
     private bool _ownsIcon;
     private bool _added;
@@ -78,6 +78,103 @@ public sealed class TrayIcon : IDisposable
 
     /// <summary>A tray icon using the Windows application icon, for a build that has no product icon yet.</summary>
     public static TrayIcon Stock(string tip) => Create(LoadIcon(IntPtr.Zero, (IntPtr)IDI_APPLICATION), ownsIcon: false, tip);
+
+    /// <summary>
+    /// Shows a mark in the tray: the drawing is rasterised into an icon and swapped in, with the tooltip's words. The icon this
+    /// creates is this object's to destroy, and the one it replaces is destroyed as it goes, so a state change does not leak a
+    /// handle every time the day moves.
+    /// </summary>
+    public void ShowMark(Cadence.DesignSystem.Mark.MarkDrawing drawing, string tip)
+    {
+        ArgumentNullException.ThrowIfNull(drawing);
+        var pixels = Cadence.Capture.MarkRasteriser.ToBgra(drawing, IconSize);
+        var icon = IconFromBgra(pixels, IconSize);
+        if (icon == IntPtr.Zero) return;
+
+        var previous = _icon;
+        var ownedPreviously = _ownsIcon;
+        _icon = icon;
+        _ownsIcon = true;
+        Tip = tip;
+        AddOrModify();
+
+        if (ownedPreviously && previous != IntPtr.Zero) DestroyIcon(previous);
+    }
+
+    /// <summary>The tray's own size, large enough for the 200 percent scaling Windows allows.</summary>
+    private const int IconSize = 32;
+
+    /// <summary>The tooltip's words, cut to what a tray tooltip holds.</summary>
+    private string Tip
+    {
+        set
+        {
+            var text = value.Length > 120 ? value[..120] : value;
+            if (text == _tip) return;
+            _tip = text;
+        }
+    }
+
+    /// <summary>
+    /// An HICON from premultiplied BGRA. The bytes go into a 32-bit icon image built in memory, which is the one route that
+    /// keeps the alpha: a bitmap and a mask would lose the soft edge the rasteriser works to produce.
+    /// </summary>
+    private static IntPtr IconFromBgra(byte[] bgra, int size)
+    {
+        var maskStride = ((size + 31) / 32) * 4;
+        var imageSize = 40 + (size * size * 4) + (maskStride * size);
+        var blob = new byte[6 + 16 + imageSize];
+
+        // ICONDIR: reserved, type 1 (icon), one image.
+        blob[2] = 1;
+        blob[4] = 1;
+        // ICONDIRENTRY: width, height, colours, reserved, planes, bit count, bytes, offset.
+        blob[6] = (byte)(size == 256 ? 0 : size);
+        blob[7] = (byte)(size == 256 ? 0 : size);
+        BitConverter.GetBytes((ushort)1).CopyTo(blob, 10);
+        BitConverter.GetBytes((ushort)32).CopyTo(blob, 12);
+        BitConverter.GetBytes((uint)imageSize).CopyTo(blob, 14);
+        BitConverter.GetBytes((uint)22).CopyTo(blob, 18);
+
+        // BITMAPINFOHEADER: height doubled, as an icon's colour and mask images are stacked.
+        var header = 22;
+        BitConverter.GetBytes((uint)40).CopyTo(blob, header);
+        BitConverter.GetBytes(size).CopyTo(blob, header + 4);
+        BitConverter.GetBytes(size * 2).CopyTo(blob, header + 8);
+        BitConverter.GetBytes((ushort)1).CopyTo(blob, header + 12);
+        BitConverter.GetBytes((ushort)32).CopyTo(blob, header + 14);
+
+        // The colour image is bottom-up, and the rasteriser writes top-down.
+        var colour = header + 40;
+        for (var y = 0; y < size; y++)
+        {
+            Buffer.BlockCopy(bgra, (size - 1 - y) * size * 4, blob, colour + (y * size * 4), size * 4);
+        }
+
+        // The mask is empty where anything is drawn: the alpha channel does the shaping, and a set mask bit would punch a hole.
+        var mask = colour + (size * size * 4);
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                var alpha = bgra[((size - 1 - y) * size + x) * 4 + 3];
+                if (alpha != 0) continue;
+                var bit = mask + (y * maskStride) + (x / 8);
+                blob[bit] |= (byte)(0x80 >> (x % 8));
+            }
+        }
+
+        var handle = GCHandle.Alloc(blob, GCHandleType.Pinned);
+        try
+        {
+            return CreateIconFromResourceEx(
+                handle.AddrOfPinnedObject() + 22, (uint)imageSize, true, 0x00030000, size, size, 0);
+        }
+        finally
+        {
+            handle.Free();
+        }
+    }
 
     /// <summary>A tray icon from an .ico file. The handle is this object's to destroy.</summary>
     public static TrayIcon FromFile(string path, string tip)
@@ -120,6 +217,19 @@ public sealed class TrayIcon : IDisposable
 
     /// <summary>The live icon, so the window procedure can find the object a message belongs to.</summary>
     private static TrayIcon? Current { get; set; }
+
+    /// <summary>Puts the icon in the tray, or tells the shell it changed, so a new mark reaches the tray without a flicker.</summary>
+    private void AddOrModify()
+    {
+        if (!_added)
+        {
+            Add();
+            return;
+        }
+
+        var data = Data();
+        Shell_NotifyIcon(NIM_MODIFY, ref data);
+    }
 
     private void Add()
     {
@@ -386,6 +496,9 @@ public sealed class TrayIcon : IDisposable
 
     [DllImport("user32.dll")]
     private static extern IntPtr LoadIcon(IntPtr instance, IntPtr name);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr CreateIconFromResourceEx(IntPtr bits, uint size, bool icon, uint version, int width, int height, uint flags);
 
     [DllImport("user32.dll")]
     private static extern bool DestroyIcon(IntPtr icon);
