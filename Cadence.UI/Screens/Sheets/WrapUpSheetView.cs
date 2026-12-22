@@ -244,8 +244,36 @@ public sealed class WrapUpSheetView : UserControl
             Child = grid,
         };
 
+        // A tap counts; a press held for half a second opens the tile's note instead, which is the Mac's split
+        // (WrapUpSheet.swift:645-700, holdToNote). The hold cancels the tap that would otherwise follow the release, so a
+        // note never arrives with an extra count beside it.
+        var hold = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        var held = false;
+        hold.Tick += (_, _) =>
+        {
+            hold.Stop();
+            held = true;
+            _noteFor = signal;
+            _noteDraft = string.Empty;
+            Refresh();
+        };
+        tile.PointerPressed += (_, _) =>
+        {
+            held = false;
+            hold.Start();
+        };
+        tile.PointerReleased += (_, _) => hold.Stop();
+        tile.PointerExited += (_, _) => hold.Stop();
+        tile.PointerCaptureLost += (_, _) => hold.Stop();
         tile.Tapped += (_, _) =>
         {
+            hold.Stop();
+            if (held)
+            {
+                held = false;
+                return;
+            }
+
             _flow.Tap(signal);
             Refresh();
         };
@@ -267,6 +295,8 @@ public sealed class WrapUpSheetView : UserControl
             FontSize = CadenceType.Body.Size,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        // The note field takes focus as it appears, so a held tile is ready to type into (WrapUpSheet.swift:645-700).
+        field.Loaded += (_, _) => field.Focus(FocusState.Programmatic);
         field.TextChanged += (_, _) => _noteDraft = field.Text;
         field.KeyDown += (_, args) =>
         {
