@@ -229,6 +229,9 @@ internal static class Sheets
         yield return new Sheet("settings-about", SettingsPane("About", AboutRows()), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-source-sheet", SourceSheet(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-restore-sheet", RestoreSheet(), CadenceColor.Canvas.Value(false), 2);
+        // The window's own notice when Windows will not deliver notifications, so the one state that only appears on a machine
+        // with them turned off is still judged from a capture.
+        yield return new Sheet("window-notifications-off", NotificationsOff(), CadenceColor.Canvas.Value(false), 2);
         // First run, at the three steps that carry something besides words: the store's own facts, a command to approve, and
         // the one permission that exists on this side.
         yield return new Sheet("first-run-welcome", FirstRun(FirstRunStep.Welcome), CadenceColor.Canvas.Value(false), 2);
@@ -566,6 +569,19 @@ internal static class Sheets
     /// <summary>The approval sheet, as it looks for a source waiting to be approved.</summary>
     private static FrameworkElement SourceSheet() =>
         new SourceSheetView(SourcePane.Row(SourceSpecimen(CollectorState.NeedsApproval, SourceAction.Approve, "Needs approval"))) { Width = 820, Height = 420 };
+
+    private static FrameworkElement NotificationsOff() => new StackPanel
+    {
+        Width = 760,
+        Children =
+        {
+            new Cadence.UI.Screens.NotificationsOffBanner(
+                new Cadence.DesignSystem.Notifications.NotificationCapability(
+                    ShortcutRegistered: true, ToastRegistered: true, SystemAllowsToasts: false),
+                openSettings: () => { },
+                dismiss: () => { }),
+        },
+    };
 
     /// <summary>The restore sheet, which lists the backups and restores nothing.</summary>
     private static FrameworkElement RestoreSheet()

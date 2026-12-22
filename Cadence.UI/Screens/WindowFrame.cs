@@ -36,6 +36,12 @@ public sealed class WindowFrame : UserControl
     };
 
     private readonly ContentControl _host = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+    private readonly ContentControl _notice = new()
+    {
+        HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        Margin = new Thickness(CadenceSpace.S12, CadenceSpace.S12, CadenceSpace.S12, 0),
+        Visibility = Visibility.Collapsed,
+    };
     private readonly Dictionary<string, Func<UIElement>> _sections = [];
     private readonly Dictionary<string, Button> _buttons = [];
     private string? _open;
@@ -50,12 +56,26 @@ public sealed class WindowFrame : UserControl
 
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         Grid.SetRow(toolbar, 0);
         root.Children.Add(toolbar);
-        Grid.SetRow(_host, 1);
+        // The notice row: a thing the window has to say above the section, as the Mac puts its banners above the content.
+        Grid.SetRow(_notice, 1);
+        root.Children.Add(_notice);
+        Grid.SetRow(_host, 2);
         root.Children.Add(_host);
         Content = root;
+    }
+
+    /// <summary>
+    /// Puts a notice above the section, or takes it away with null. A notice is the window speaking, not the section, so it
+    /// stays put when the person moves between sections.
+    /// </summary>
+    public void ShowNotice(UIElement? notice)
+    {
+        _notice.Content = notice;
+        _notice.Visibility = notice is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>The section that is showing, or null before the first one is opened.</summary>

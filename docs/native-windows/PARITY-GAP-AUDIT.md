@@ -86,6 +86,23 @@ Twenty of them moved on 22 December, and each names what runs on Windows today:
 
 The remaining 77 rows stay `NOT_STARTED` because they are the shell's own work, and much of it is built but not yet rowed.
 
+### The window's notices, 22 December
+
+The Mac's window shows two banners above its content (Window/IssueBanner.swift): a write that did not land, and "Notifications
+are off for Cadence". This build had the first and the view for the second, but the second was never put in the window, so a
+person whose notifications are off was told only in Settings, where they would have to already suspect it.
+
+- The notice now sits above the section in `WindowFrame`, stays put as the person moves between sections, and is put away for
+  the launch only, as on the Mac: the next launch is another day whose wrap-up may also not arrive.
+- It appears only when the app asked and the answer was that Windows will not deliver. A capability the app never read is not
+  evidence that notifications are off, so nothing is claimed, and a missing shortcut is not treated as the person turning
+  notifications off.
+- Where the Mac says "The menu-bar mark still shows when a wrap-up is due", this says the tray icon. Where the Mac opens its
+  System Settings pane, this opens `ms-settings:notifications`. Both are the same thing on this side, and both are named in
+  the row's notes rather than left for someone to notice.
+- While the balloon fallback still works the second line says so, because the core's rule is that anything short of a toast
+  falls back to a balloon: the notice must not claim silence when something will still arrive.
+
 ### The Settings panes, 22 December
 
 Nineteen of the Settings rows moved from `NOT_STARTED` to `BUILT_UNVERIFIED` in `UI-PARITY.csv` on 22 December, and each

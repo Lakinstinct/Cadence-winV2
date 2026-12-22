@@ -86,7 +86,11 @@ public sealed class IssueBanner : Grid
     }
 }
 
-/// <summary>"Notifications are off": reminders cannot reach you, and the mark still shows a wrap-up.</summary>
+/// <summary>
+/// "Notifications are off": reminders cannot reach you, and the tray icon still shows a wrap-up. The words come from
+/// <see cref="Cadence.DesignSystem.Notifications.NotificationsOffBanner"/>, so what it says is tested where it can be, and the second
+/// line names this build's tray icon rather than the Mac's menu-bar mark.
+/// </summary>
 public sealed class NotificationsOffBanner : Grid
 {
     private readonly TextBlock _summary = new();
@@ -94,22 +98,26 @@ public sealed class NotificationsOffBanner : Grid
     private readonly StackPanel _buttons = new() { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S12 };
     private readonly Border _ground = new();
 
-    public NotificationsOffBanner(Action openSettings, Action dismiss)
+    public NotificationsOffBanner(Cadence.DesignSystem.Notifications.NotificationCapability capability, Action openSettings, Action dismiss)
     {
+        ArgumentNullException.ThrowIfNull(capability);
+        ArgumentNullException.ThrowIfNull(openSettings);
+        ArgumentNullException.ThrowIfNull(dismiss);
+
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var text = new StackPanel { Orientation = Orientation.Vertical, Spacing = CadenceSpace.S2, VerticalAlignment = VerticalAlignment.Top };
-        _summary.Text = "Notifications are off for Cadence.";
-        _detail.Text = "The menu-bar mark still shows when a wrap-up is due.";
+        _summary.Text = Cadence.DesignSystem.Notifications.NotificationsOffBanner.Summary;
+        _detail.Text = Cadence.DesignSystem.Notifications.NotificationsOffBanner.Explain(capability);
         _detail.MaxLines = 2;
         _detail.TextTrimming = TextTrimming.CharacterEllipsis;
         text.Children.Add(_summary);
         text.Children.Add(_detail);
 
-        var settings = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Open System Settings" };
+        var settings = new CadenceButton { Kind = ButtonKind.Quiet, Label = Cadence.DesignSystem.Notifications.NotificationsOffBanner.OpenSettings };
         settings.Click += (_, _) => openSettings();
-        var notNow = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Not now" };
+        var notNow = new CadenceButton { Kind = ButtonKind.Quiet, Label = Cadence.DesignSystem.Notifications.NotificationsOffBanner.NotNow };
         notNow.Click += (_, _) => dismiss();
         _buttons.Children.Add(settings);
         _buttons.Children.Add(notNow);
@@ -129,7 +137,7 @@ public sealed class NotificationsOffBanner : Grid
 
         Apply(_summary, CadenceType.Sentence, CadenceColor.Ink);
         Apply(_detail, CadenceType.Comparison, CadenceColor.Ink2);
-        AutomationProperties.SetName(this, "Notifications are off for Cadence.");
+        AutomationProperties.SetName(this, Cadence.DesignSystem.Notifications.NotificationsOffBanner.Summary);
     }
 
     private static void Apply(TextBlock block, TypeToken token, ColorToken colour)

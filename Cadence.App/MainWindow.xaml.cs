@@ -20,6 +20,7 @@ namespace Cadence.App;
 public sealed partial class MainWindow : Window
 {
     private readonly Shell _shell;
+    private bool _notificationsNoticeDismissed;
 
     public MainWindow(Shell shell)
     {
@@ -64,7 +65,31 @@ public sealed partial class MainWindow : Window
         frame.Register("Inbox", () => new InboxSection(_shell.Bridge));
         frame.Register("Settings", () => new SettingsSection(_shell.Bridge, SettingsFor()));
         frame.Open("Today");
+        ShowNotificationsNotice(frame);
         Content = frame;
+    }
+
+    /// <summary>
+    /// The notice at the top of the window when Windows will not deliver notifications: reminders cannot reach this person, and
+    /// the tray icon is what still shows a wrap-up is due. It is put away for this launch only, as on the Mac, because the next
+    /// launch is another day whose wrap-up may also not arrive.
+    /// </summary>
+    private void ShowNotificationsNotice(WindowFrame frame)
+    {
+        if (_notificationsNoticeDismissed) return;
+
+        var capability = _shell.Notifications.Capability;
+        if (!Cadence.DesignSystem.Notifications.NotificationsOffBanner.ShouldShow(capability)) return;
+
+        frame.ShowNotice(new NotificationsOffBanner(
+            capability!,
+            openSettings: () => _ = Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:notifications")),
+            dismiss: () =>
+            {
+                _notificationsNoticeDismissed = true;
+                frame.ShowNotice(null);
+                LogLine("notifications: the notice was put away for this launch; reminders are still off in Windows.");
+            }));
     }
 
     /// <summary>
