@@ -1,3 +1,4 @@
+using Cadence.Contracts;
 using Cadence.DesignSystem.Settings;
 using Xunit;
 
@@ -115,7 +116,9 @@ public sealed class SettingsRowsTests
         Assert.Equal("hotkey.Capture", new SettingsHotkeyRow(new HotkeyBinding(HotkeyAction.Capture, 37, 1, "Ctrl+L"), "Capture").Id);
         Assert.Equal("status.fileVault", new SettingsStatusRow("fileVault", "FileVault is on", true).Id);
         Assert.Equal("hint.Changes are saved as you make them.", new SettingsHintRow("Changes are saved as you make them.").Id);
-        Assert.Equal("source.GitHub", new SettingsSourceRowData("GitHub", "github.com", "Needs approval", true).Id);
+        Assert.Equal(
+            "source.GitHub",
+            new SettingsSourceRowData("GitHub", "GitHub", "gh pr list", "Pull requests", "Needs approval", CollectorState.NeedsApproval, SourceAction.Approve).Id);
         Assert.Equal("buttons", new SettingsButtonRow(["Export", "Delete"]).Id);
         Assert.Equal("about", new SettingsAboutHeaderRow("Cadence 0.1").Id);
     }

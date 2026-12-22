@@ -1,3 +1,4 @@
+using Cadence.Contracts;
 using Cadence.DesignSystem.Type;
 
 namespace Cadence.DesignSystem.Settings;
@@ -34,8 +35,18 @@ public sealed record SettingsStatusRow(string Key, string Text, bool Good) : Set
 /// <summary>A sentence with no control: what a pane needs to say about itself.</summary>
 public sealed record SettingsHintRow(string Text) : SettingsRow($"hint.{Text}");
 
-/// <summary>A source, with what it is and when it last ran.</summary>
-public sealed record SettingsSourceRowData(string Name, string Detail, string State, bool NeedsApproval)
+/// <summary>
+/// A source (the Mac's <c>SourceRow</c>): its title, the exact command it would run, what it reads, where it stands, and the
+/// one action it offers. The state and the action are the core's answer rather than a second reading of the rule here.
+/// </summary>
+public sealed record SettingsSourceRowData(
+    string Name,
+    string Title,
+    string Command,
+    string Reads,
+    string State,
+    CollectorState Level,
+    SourceAction Action)
     : SettingsRow($"source.{Name}");
 
 /// <summary>The buttons a pane offers, in the order it offers them.</summary>

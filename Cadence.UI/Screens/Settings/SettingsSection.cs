@@ -6,6 +6,9 @@ using Cadence.DesignSystem.Type;
 using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Windows.System;
 
 namespace Cadence.UI.Screens.Settings;
 
@@ -24,6 +27,9 @@ public sealed class SettingsSection : UserControl, ISection
     private readonly ICadenceBridge _bridge;
     private readonly ContentControl _host = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly TextBlock _notice;
+    private readonly Grid _overlay = new() { Visibility = Visibility.Collapsed };
+    private SourceSheetView? _sheet;
+    private IReadOnlyList<CollectorStatusDto> _collectors = [];
 
     public SettingsSection(ICadenceBridge bridge)
     {
@@ -41,6 +47,15 @@ public sealed class SettingsSection : UserControl, ISection
         root.Children.Add(_notice);
         Grid.SetRow(_host, 1);
         root.Children.Add(_host);
+
+        // A sheet opens over the pane it came from, the way the Mac's Settings window presents one, and Escape closes it
+        // from anywhere in the window rather than only when the sheet itself holds focus.
+        _overlay.Background = new SolidColorBrush(Microsoft.UI.Colors.Black) { Opacity = 0.24 };
+        Grid.SetRow(_overlay, 0);
+        Grid.SetRowSpan(_overlay, 2);
+        root.Children.Add(_overlay);
+        AddHandler(KeyDownEvent, new KeyEventHandler(OnKeyDown), handledEventsToo: true);
+
         Content = root;
     }
 
@@ -51,6 +66,7 @@ public sealed class SettingsSection : UserControl, ISection
         var collectors = await _bridge.GetCollectorStatusAsync(new PlainRequest(Guid.NewGuid().ToString("N")));
         var privacy = await _bridge.GetPrivacyFactsAsync(new PlainRequest(Guid.NewGuid().ToString("N")));
         var store = await _bridge.GetStoreFactsAsync(new PlainRequest(Guid.NewGuid().ToString("N")));
+        _collectors = collectors.Value ?? [];
 
         var problems = new List<string>();
         if (!config.IsOk) problems.Add(config.Error!.Message);
@@ -112,17 +128,22 @@ public sealed class SettingsSection : UserControl, ISection
         var open = (_host.Content as SettingsView)?.CurrentPane;
         var view = new SettingsView(Panes, panes);
 
-        // Two panes have their controls: the wrap-up times are chips and the shortcuts are recorders. Each change is written
-        // through the bridge and read back, so the pane shows the file rather than what was asked for.
+        // The panes with controls: the wrap-up times are chips, the shortcuts are recorders, and a source opens its own
+        // sheet. Each change is written through the bridge and read back, so a pane shows the file rather than what was
+        // asked for. Sources is drawn even when the config could not be read, because then it is the pane that has to say
+        // so.
+        view.ControlHandlers = Handlers(c);
+        var controls = new Dictionary<string, IReadOnlyList<SettingsRow>>(StringComparer.Ordinal)
+        {
+            [SourcesPane] = SourcesRows(config.IsOk ? (collectors.IsOk ? null : collectors.Error!.Message) : config.Error!.Message),
+        };
         if (c is not null)
         {
-            view.ControlHandlers = Handlers(c);
-            view.Controls = new Dictionary<string, IReadOnlyList<SettingsRow>>(StringComparer.Ordinal)
-            {
-                ["Reminders"] = ReminderRows(c),
-                [CapturePane] = CaptureRows(c),
-            };
+            controls["Reminders"] = ReminderRows(c);
+            controls[CapturePane] = CaptureRows(c);
         }
+
+        view.Controls = controls;
 
         // A change re-reads the config, so the pane a person is working in is the pane they come back to.
         if (open is not null && Panes.Contains(open)) view.Open(open);
@@ -135,6 +156,9 @@ public sealed class SettingsSection : UserControl, ISection
 
     /// <summary>The pane whose controls write a shortcut, and so the pane a refusal belongs to.</summary>
     private const string CapturePane = "Capture";
+
+    /// <summary>The pane that opens a source sheet, and so the pane an approval or a run belongs to.</summary>
+    private const string SourcesPane = "Sources";
 
     /// <summary>A refusal or a failure from a pane's own control, shown in that pane rather than at the top of the window.</summary>
     private (string Pane, string Text, bool Good)? _paneNotice;
@@ -150,12 +174,120 @@ public sealed class SettingsSection : UserControl, ISection
         new Cadence.DesignSystem.Settings.SettingsHintRow("Changes are saved as you pick them."),
     ];
 
-    private SettingsView.Handlers Handlers(ConfigDto config) => new()
+    private SettingsView.Handlers Handlers(ConfigDto? config) => new()
     {
-        RemoveTime = time => _ = SetWrapTimesAsync(WrapTimes.Toggle(config.WrapTimes, time)),
-        AddTime = (hour, minute) => _ = SetWrapTimesAsync(WrapTimes.Add(config.WrapTimes, hour, minute)),
-        Record = (row, binding) => { _ = SetHotkeyAsync(config, binding); },
+        RemoveTime = time =>
+        {
+            if (config is not null) _ = SetWrapTimesAsync(WrapTimes.Toggle(config.WrapTimes, time));
+        },
+        AddTime = (hour, minute) =>
+        {
+            if (config is not null) _ = SetWrapTimesAsync(WrapTimes.Add(config.WrapTimes, hour, minute));
+        },
+        Record = (row, binding) =>
+        {
+            if (config is not null) _ = SetHotkeyAsync(config, binding);
+        },
+        Source = OpenSource,
     };
+
+    /// <summary>The Sources pane: the rule, a problem if there is one, every source, then what the last action said.</summary>
+    private IReadOnlyList<SettingsRow> SourcesRows(string? problem)
+    {
+        List<SettingsRow> rows = [.. SourcePane.Rows(_collectors, problem)];
+        if (_paneNotice is { } notice && notice.Pane == SourcesPane)
+        {
+            rows.Add(new SettingsStatusRow("notice", notice.Text, notice.Good));
+        }
+
+        return rows;
+    }
+
+    /// <summary>
+    /// Opens a source's sheet over the pane. Approving and running are the sheet's own two events; closing the sheet is
+    /// the only thing Cancel does, so nothing is asked for by accident.
+    /// </summary>
+    private void OpenSource(SettingsSourceRowData row)
+    {
+        var sheet = new SourceSheetView(row);
+        sheet.Cancelled += CloseSheet;
+        sheet.Approved += () =>
+        {
+            CloseSheet();
+            _ = ApproveAsync(row);
+        };
+        sheet.RunNow += () =>
+        {
+            CloseSheet();
+            _ = RunNowAsync(row);
+        };
+
+        _sheet = sheet;
+        _overlay.Children.Clear();
+        _overlay.Children.Add(sheet);
+        _overlay.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Takes the sheet down. Every path out comes through here, so no sheet is left on screen or holding state.</summary>
+    private void CloseSheet()
+    {
+        _overlay.Visibility = Visibility.Collapsed;
+        _overlay.Children.Clear();
+        _sheet = null;
+    }
+
+    /// <summary>Escape closes the sheet; Ctrl+Enter does what the sheet's own primary does, as the Mac's Command-Return does.</summary>
+    private void OnKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (_sheet is null) return;
+
+        if (e.Key == VirtualKey.Escape)
+        {
+            CloseSheet();
+            e.Handled = true;
+        }
+        else if (e.Key == VirtualKey.Enter && Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down))
+        {
+            _sheet.Primary();
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>
+    /// Approves the exact command the sheet showed. What is sent is the collector's own argv and environment keys, not a
+    /// rebuilt command: the approval has to be of the thing that will run.
+    /// </summary>
+    private async Task ApproveAsync(SettingsSourceRowData row)
+    {
+        var collector = _collectors.FirstOrDefault(candidate => candidate.Name == row.Name);
+        if (collector is null)
+        {
+            _paneNotice = (SourcesPane, $"{row.Title} is no longer in the config, so nothing was approved.", false);
+            await LoadAsync();
+            return;
+        }
+
+        var result = await _bridge.ApproveCollectorAsync(
+            new ApproveCollectorRequest(Guid.NewGuid().ToString("N"), collector.Name, collector.Argv, collector.EnvKeys));
+
+        _paneNotice = result is { IsOk: false }
+            ? (SourcesPane, $"{row.Title} was not approved: {result.Error?.Message ?? "the core refused it"}.", false)
+            : (SourcesPane, $"{row.Title} approved. It runs on the agent's next pass.", true);
+
+        await LoadAsync();
+    }
+
+    /// <summary>Asks a source to run now. The run itself happens on the agent's side, so this reports the request, not a result.</summary>
+    private async Task RunNowAsync(SettingsSourceRowData row)
+    {
+        var result = await _bridge.RunCollectorAsync(new RunCollectorRequest(Guid.NewGuid().ToString("N"), row.Name));
+
+        _paneNotice = result is { IsOk: false }
+            ? (SourcesPane, $"{row.Title} could not be asked to run. {result.Error?.Message ?? "Try again."}", false)
+            : (SourcesPane, $"{row.Title} will run in a moment. Everything else keeps working.", true);
+
+        await LoadAsync();
+    }
 
     /// <summary>
     /// The Capture pane: the three shortcuts as recorders, then whatever the last attempt to change one had to say. The

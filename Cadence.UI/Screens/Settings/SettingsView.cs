@@ -1,3 +1,4 @@
+using Cadence.Contracts;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Settings;
 using Cadence.DesignSystem.Geometry;
@@ -236,20 +237,58 @@ public sealed class SettingsView : UserControl
 
     private UIElement HintRow(SettingsHintRow row) => Text(CadenceType.SettingsState, row.Text, CadenceColor.Ink3);
 
+    /// <summary>
+    /// A source as the Mac draws it: its title, the exact command in mono, what it reads, then where it stands and the one
+    /// action that stands offers. The command is truncated at its end rather than its start so the program stays readable.
+    /// </summary>
     private UIElement SourceRow(SettingsSourceRowData row, Handlers handlers)
     {
-        var grid = LabelAndControl(row.Name, row.Detail);
+        var grid = new Grid { ColumnSpacing = CadenceSpace.S12, MinHeight = CadenceSize.SettingsRow };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
+        words.Children.Add(Text(CadenceType.SettingsRow, row.Title, CadenceColor.Ink));
+        if (row.Command.Length > 0)
+        {
+            var command = Text(CadenceType.SettingsCode, row.Command, CadenceColor.Ink3);
+            command.TextTrimming = TextTrimming.CharacterEllipsis;
+            command.MaxLines = 1;
+            words.Children.Add(command);
+        }
+
+        if (row.Reads.Length > 0) words.Children.Add(Text(CadenceType.SettingsState, row.Reads, CadenceColor.Ink3));
+        Grid.SetColumn(words, 0);
+        grid.Children.Add(words);
+
+        var right = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = CadenceSpace.S8,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        right.Children.Add(Text(CadenceType.SettingsState, row.State, StateColour(row.Level)));
+
         var button = new CadenceButton
         {
-            Kind = row.NeedsApproval ? ButtonKind.Primary : ButtonKind.Secondary,
-            Label = row.State,
+            Kind = row.Action == SourceAction.Approve ? ButtonKind.Primary : ButtonKind.Secondary,
+            Label = SourcePane.ActionLabel(row.Action),
             Height = CadenceSize.ControlSecondary,
         };
         button.Click += (_, _) => handlers.Source(row);
-        Grid.SetColumn(button, 1);
-        grid.Children.Add(button);
+        right.Children.Add(button);
+        Grid.SetColumn(right, 1);
+        grid.Children.Add(right);
         return grid;
     }
+
+    /// <summary>A source's state in its own colour: good when it is fine, warn when it is failing or cannot run.</summary>
+    private static ColorToken StateColour(CollectorState level) => level switch
+    {
+        CollectorState.Ok => CadenceColor.Good,
+        CollectorState.Failing or CollectorState.Invalid => CadenceColor.Warn,
+        _ => CadenceColor.Ink3,
+    };
 
     private UIElement ButtonRow(SettingsButtonRow row, Handlers handlers)
     {
