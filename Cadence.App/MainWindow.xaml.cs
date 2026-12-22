@@ -123,6 +123,7 @@ public sealed partial class MainWindow : Window
                 var result = on ? login.Register() : login.Remove();
                 return result.Ok ? null : result.Detail;
             },
+            NotificationDelivery = () => _shell.Notifications.Capability,
             Preferences = () => _shell.Settings.EffectivePreferences,
             SavePreferences = preferences =>
             {

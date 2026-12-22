@@ -36,6 +36,8 @@ public sealed class Shell : IDisposable
         _instance = instance;
         _bridge = bridge;
         _log = log;
+        Notifications = Cadence.UI.Notifications.ToastChannel.Probe();
+        log.LogInformation("{Notifications}", Notifications.Describe());
         Sounds = new Cadence.UI.Sound.SoundPlayer(Cadence.UI.Sound.SoundPlayer.DefaultFolder, SoundSettings);
         if (Sounds.Loaded.Count == 0)
             log.LogInformation("no sounds were loaded from {Folder}; cues will be silent", Cadence.UI.Sound.SoundPlayer.DefaultFolder);
@@ -75,6 +77,12 @@ public sealed class Shell : IDisposable
 
     /// <summary>A global shortcut was pressed. Raised on the UI thread, where the window that owns the shortcut lives.</summary>
     public event Action<GlobalHotkeyAction>? HotkeyPressed;
+
+    /// <summary>
+    /// What this machine can do about reminders, asked once at startup. Kept for the life of the app so the Settings row and the
+    /// startup log say the same thing, and so a toast is only attempted where it can actually be delivered.
+    /// </summary>
+    public Cadence.UI.Notifications.ToastChannel Notifications { get; }
 
     /// <summary>
     /// The six sounds, loaded once for the life of the app. The level is read when a cue plays rather than when the player is

@@ -178,12 +178,18 @@ public sealed class SettingsSection : UserControl, ISection
     /// <summary>The reminder times the pane offers before any it finds in the config.</summary>
     private static readonly string[] WrapPresets = ["17:00", "17:30", "18:00"];
 
-    private static IReadOnlyList<Cadence.DesignSystem.Settings.SettingsRow> ReminderRows(ConfigDto config) =>
+    private IReadOnlyList<Cadence.DesignSystem.Settings.SettingsRow> ReminderRows(ConfigDto config) =>
     [
         new Cadence.DesignSystem.Settings.SettingsWrapTimesRow(
             config.WrapTimes,
             Cadence.DesignSystem.Settings.SettingsChips.Shown(WrapPresets, config.WrapTimes)),
         new Cadence.DesignSystem.Settings.SettingsHintRow("Changes are saved as you pick them."),
+        // What will actually happen when a reminder is due, on this machine. A machine without toasts says so here rather than
+        // leaving the buttons to go missing silently.
+        new Cadence.DesignSystem.Settings.SettingsHintRow(
+            _surface.NotificationDelivery() is { } capability
+                ? Cadence.DesignSystem.Notifications.NotificationDelivery.Explain(capability)
+                : "This build has not asked Windows whether it can show reminders, so it will not claim to."),
     ];
 
     private SettingsView.Handlers Handlers(ConfigDto? config) => new()

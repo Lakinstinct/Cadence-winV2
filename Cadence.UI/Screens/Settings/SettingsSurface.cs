@@ -1,3 +1,4 @@
+using Cadence.DesignSystem.Notifications;
 using Cadence.Platform;
 
 namespace Cadence.UI.Screens.Settings;
@@ -22,4 +23,10 @@ public sealed class SettingsSurface
 
     /// <summary>Saves the preferences. Null means it worked; anything else is the reason it did not.</summary>
     public Func<WindowsPreferences, string?> SavePreferences { get; set; } = _ => "The preferences are not wired in this build.";
+
+    /// <summary>
+    /// What this machine can do about reminders, asked at startup. Null means the app did not ask, and the Reminders pane says
+    /// that rather than implying notifications work.
+    /// </summary>
+    public Func<NotificationCapability?> NotificationDelivery { get; set; } = () => null;
 }

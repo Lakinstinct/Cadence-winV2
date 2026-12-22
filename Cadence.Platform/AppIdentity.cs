@@ -26,4 +26,12 @@ public static class AppIdentity
 
     /// <summary>The name a crash report, a log and a mutex all use, so they cannot drift apart.</summary>
     public const string InternalName = "Cadence";
+
+    /// <summary>
+    /// The application user model id the Start-menu shortcut must carry before Windows will show this app's notifications. An
+    /// unpackaged app has no identity of its own, so this string is the identity: the installer writes it onto the shortcut,
+    /// and the notification platform reads it back. Changing it here without changing the installer would silently stop every
+    /// reminder, which is why it lives in this one file.
+    /// </summary>
+    public const string NotificationAppUserModelId = "Cadence.App";
 }
