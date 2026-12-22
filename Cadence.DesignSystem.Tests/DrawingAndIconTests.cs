@@ -100,6 +100,10 @@ public class MarkDrawingTests
         Assert.Equal(1, start.BreathOpacity, 6);
         Assert.Equal(CadenceMarkTokens.BreathFloor, middle.BreathOpacity, 6);
         Assert.Equal(1, end.BreathOpacity, 6);
+        // The Mac's curve is a cosine, not a triangle: a quarter of the way through a breath the attention part is halfway
+        // between full and the floor.
+        var quarter = still with { Breath = 0.25 };
+        Assert.Equal(CadenceMarkTokens.BreathFloor + (1 - CadenceMarkTokens.BreathFloor) / 2, quarter.BreathOpacity, 6);
     }
 
     [Fact]

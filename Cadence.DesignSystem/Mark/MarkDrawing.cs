@@ -191,9 +191,10 @@ public sealed record MarkMotionState
         {
             if (Breath is not { } phase) return 1;
             var t = Math.Clamp(phase, 0, 1);
-            // One breath goes down and back; the Mac breathes three times and then holds.
-            var triangle = 1 - Math.Abs(2 * t - 1);
-            return 1 - (1 - CadenceMarkTokens.BreathFloor) * triangle;
+            // The Mac's own curve: floor + (1 - floor) * (1 + cos(2 pi phase)) / 2, so a breath eases down and back rather
+            // than moving in straight lines. The mark breathes three times and then holds.
+            var eased = (1 + Math.Cos(2 * Math.PI * t)) / 2;
+            return CadenceMarkTokens.BreathFloor + (1 - CadenceMarkTokens.BreathFloor) * eased;
         }
     }
 }

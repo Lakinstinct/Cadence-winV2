@@ -25,6 +25,12 @@ public partial class App : Application
     private Cadence.UI.Notifications.ReminderSurface? _reminders;
     private readonly Cadence.DesignSystem.Notifications.NotificationSnoozes _snoozes = new();
     private Microsoft.UI.Xaml.DispatcherTimer? _reminderClock;
+    private Microsoft.UI.Xaml.DispatcherTimer? _markClock;
+    private readonly System.Diagnostics.Stopwatch _breathElapsed = new();
+    private Cadence.DesignSystem.Mark.MarkForm? _breathForm;
+    private bool _reduceMotion;
+    private string? _markState;
+    private string _markHeadline = "Cadence";
 
     public App() => InitializeComponent();
 
@@ -60,6 +66,9 @@ public partial class App : Application
                 _reminders = null;
                 _reminderClock?.Stop();
                 _reminderClock = null;
+                _markClock?.Stop();
+                _markClock = null;
+                _breathForm = null;
                 _flyout?.Close();
                 _flyout = null;
                 _panel = null;
@@ -196,10 +205,78 @@ public partial class App : Application
         var level = ring.Planned > 0 ? (double)ring.Done / ring.Planned : 0;
         var allResolved = ring.Planned == 0 || ring.Done >= ring.Planned;
         var form = Cadence.DesignSystem.Mark.MarkForm.ForState(day.Story.State, level, allResolved, discreet: false);
+        _markHeadline = day.Story.Headline;
+
+        var state = day.Story.State.ToString();
+        var stateChanged = state != _markState;
+        _markState = state;
+
+        DrawMark(form, Cadence.DesignSystem.Mark.MarkMotionState.Still);
+
+        // The Mac breathes the attention part when a state that has something to say arrives, and only then: the animation
+        // confirms the change and stops. A state that is already showing does not breathe again on every render, and a form
+        // with nothing to say never animates at all.
+        if (form.Attention && stateChanged) StartBreath(form);
+        else if (!form.Attention) StopBreath();
+    }
+
+    /// <summary>Draws one frame of the mark in the tray, in the bar the system's theme asks for.</summary>
+    private void DrawMark(Cadence.DesignSystem.Mark.MarkForm form, Cadence.DesignSystem.Mark.MarkMotionState motion)
+    {
+        if (_tray is null) return;
         var bar = Cadence.Platform.SystemContrast.HighContrast
             ? new Cadence.DesignSystem.Mark.MarkDrawing.BarStyle(Cadence.DesignSystem.Mark.Bar.LightMore, Cadence.DesignSystem.Mark.MarkDrawing.LightBar.Ink)
             : Cadence.DesignSystem.Mark.MarkDrawing.LightBar;
-        _tray.ShowMark(Cadence.DesignSystem.Mark.MarkDrawing.Of(form, bar), day.Story.Headline);
+        _tray.ShowMark(Cadence.DesignSystem.Mark.MarkDrawing.Of(form, bar, motion), _markHeadline);
+    }
+
+    /// <summary>
+    /// Starts the attention breathe. Reduce Motion, which Windows exposes as "show animations", drops it and leaves the still
+    /// mark already drawn, which is the end state the Mac settles on.
+    /// </summary>
+    private void StartBreath(Cadence.DesignSystem.Mark.MarkForm form)
+    {
+        _reduceMotion = !new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
+        if (_reduceMotion)
+        {
+            StopBreath();
+            return;
+        }
+
+        _breathForm = form;
+        _breathElapsed.Restart();
+        if (_markClock is null)
+        {
+            _markClock = new Microsoft.UI.Xaml.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
+            _markClock.Tick += (_, _) => BreatheFrame();
+        }
+        _markClock.Start();
+    }
+
+    /// <summary>Stops the breathe, leaving the still mark on screen.</summary>
+    private void StopBreath()
+    {
+        _markClock?.Stop();
+        _breathForm = null;
+    }
+
+    /// <summary>One frame of the breathe, and the last one draws the still mark and stops the clock.</summary>
+    private void BreatheFrame()
+    {
+        if (_breathForm is not { } form)
+        {
+            StopBreath();
+            return;
+        }
+
+        if (Cadence.DesignSystem.Mark.MarkBreath.Phase(_breathElapsed.Elapsed, _reduceMotion) is not { } phase)
+        {
+            StopBreath();
+            DrawMark(form, Cadence.DesignSystem.Mark.MarkMotionState.Still);
+            return;
+        }
+
+        DrawMark(form, Cadence.DesignSystem.Mark.MarkMotionState.Still with { Breath = phase });
     }
 
     /// <summary>The day's next step, run the way the panel's own button runs it.</summary>

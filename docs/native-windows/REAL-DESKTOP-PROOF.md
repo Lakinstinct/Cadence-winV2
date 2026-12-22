@@ -30,6 +30,7 @@ passes or it does not.
 | 12 | CORE-UI-026, Tray | Right-click the tray icon and read the menu, then pick each item once | Nine items with the day's next step named, Log something opening the capture bar, Pause capture showing "until a time" and then Resume, Not working today offering Leave, Sick and Holiday, Settings opening the Settings section |
 | 13 | CORE-UI-028 | Turn on Settings, Accessibility, Contrast themes in Windows | The tray mark uses the heavier ring, not the light one |
 | 14 | CORE-UI-001 to 024 | Watch the tray icon across a day: before planning, after planning, in rhythm, at wrap-up, sealed | The mark changes with the day and is never blank, and the tooltip says the day's own headline |
+| 15 | CORE-UI-027 | Bring the day into a state that has something to say (plan a day, or seal one so a wrap-up is due) and watch the tray icon without touching it | The amber part of the mark dims and brightens three times over about five seconds, then holds still and does not animate again until the day's state changes. With Settings, Accessibility, Visual effects, Animation effects turned off, the mark appears already still |
 
 Anything that fails, note the step number and what you saw; each step names the row it moves, so a failure is a row that stays
 unproven rather than a vague report.
