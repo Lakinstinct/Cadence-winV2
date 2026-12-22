@@ -99,11 +99,11 @@ public sealed class LogView : UserControl
         if (entries.Count == 0)
         {
             // Two different facts, so two different sentences: nothing logged, or nothing matching what was asked for.
+            // The Mac's own words, both cases: LogContent.nothingMatches and .nothingLogged, each with its hint line.
             var filtered = !Filter.IsClear;
-            _rows.Children.Add(Text(
-                CadenceType.Body,
-                filtered ? "Nothing matches." : "Nothing is logged in this range.",
-                CadenceColor.Ink3));
+            _rows.Children.Add(filtered
+                ? new ListEmptyState("Nothing matches.", "Try a ticket key or clear the filters.")
+                : new ListEmptyState("Nothing logged yet.", "Entries appear here as you log them."));
             // Clear lives in the filter bar and only there: two live controls doing the same thing, one above the other,
             // reads as two different resets.
             return;
