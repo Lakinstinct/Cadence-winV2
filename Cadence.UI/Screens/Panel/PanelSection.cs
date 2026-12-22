@@ -149,6 +149,8 @@ public sealed class PanelSection : UserControl, ISection
                 {
                     var committed = await _bridge.CommitPlanAsync(new DayRequest(Guid.NewGuid().ToString("N"), day.Date));
                     if (committed is { IsOk: false }) Issue = committed.Error?.Message ?? "The plan was not saved.";
+                    // The ring closing is the moment the plan is committed, so that is when its sound belongs.
+                    else _play?.Invoke(Cadence.DesignSystem.Sound.CadenceSound.PlanCommitted);
                     SheetClosed?.Invoke();
                     await LoadAsync();
                 };
@@ -252,6 +254,8 @@ public sealed class PanelSection : UserControl, ISection
                 }
 
                 Issue = null;
+                // The line was saved, so the capture's own sound plays: it is the one cue that confirms a write landed.
+                _play?.Invoke(Cadence.DesignSystem.Sound.CadenceSound.CaptureSaved);
                 await LoadAsync();
                 return true;
             }
