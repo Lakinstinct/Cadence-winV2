@@ -16,7 +16,11 @@ public static class CapturePause
         return hourStart.AddHours(2);
     }
 
-    /// <summary>The end as the menu says it: a clock time in the machine's own zone.</summary>
-    public static string ClockText(DateTimeOffset until) =>
-        until.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture);
+    /// <summary>
+    /// The end as the menu says it: a clock time in the zone the caller names, which is the machine's own zone unless a test
+    /// hands one in. The zone is a parameter rather than read from the machine, so the rule can be tested without depending on
+    /// where the test runs.
+    /// </summary>
+    public static string ClockText(DateTimeOffset until, TimeZoneInfo? zone = null) =>
+        TimeZoneInfo.ConvertTime(until, zone ?? TimeZoneInfo.Local).ToString("HH:mm", CultureInfo.InvariantCulture);
 }

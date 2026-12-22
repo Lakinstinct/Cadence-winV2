@@ -24,9 +24,20 @@ public sealed class CapturePauseTests
         Assert.Equal(0, end.Second);
     }
 
+    /// <summary>A zone of its own, so the rule is tested against a named zone rather than against wherever this runs.</summary>
+    private static readonly TimeZoneInfo Zone =
+        TimeZoneInfo.CreateCustomTimeZone("test+0530", TimeSpan.FromHours(5.5), "test", "test");
+
     [Fact]
     public void TheMenuSaysTheEndAsAClockTime()
     {
-        Assert.Equal("15:00", CapturePause.ClockText(At(15, 0)));
+        // An instant built at 15:00 in the named zone reads 15:00 there, whatever the machine's own zone is.
+        var end = new DateTimeOffset(2026, 12, 22, 15, 0, 0, TimeSpan.FromHours(5.5));
+        Assert.Equal("15:00", CapturePause.ClockText(end, Zone));
+
+        // The same instant is 09:30 UTC, so in a zone five and a half hours behind it reads 04:00. That is the conversion the
+        // menu does, and it is what the runner's UTC clock caught.
+        var behind = TimeZoneInfo.CreateCustomTimeZone("test-0530", TimeSpan.FromHours(-5.5), "behind", "behind");
+        Assert.Equal("04:00", CapturePause.ClockText(end, behind));
     }
 }
