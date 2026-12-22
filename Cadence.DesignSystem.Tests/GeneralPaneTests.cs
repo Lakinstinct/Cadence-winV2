@@ -57,7 +57,9 @@ public sealed class GeneralPaneTests
         // this side played a sound for an agent's entry. That stopped being true when the panel started playing the cue on
         // the read that sees a new agent entry, so the row became a switch that changes what the app does. Discreet mode and
         // the level picker are still sentences, because neither has a surface here yet.
-        Assert.Equal(2, rows.Count(row => row is SettingsHintRow));
+        // Three hints on 23 December: the tray's count option joined discreet mode and the level picker as a thing this build
+        // does not offer, said in a sentence rather than offered as a control that does nothing.
+        Assert.Equal(3, rows.Count(row => row is SettingsHintRow));
         // The sound level is a row of choices now, not a sentence about the Mac's.
         var level = Assert.IsType<SettingsLevelRow>(rows.Single(row => row is SettingsLevelRow));
         Assert.Equal(Snapshot().Sounds, level.Selected);
@@ -66,14 +68,15 @@ public sealed class GeneralPaneTests
         Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Discreet mode is a Mac setting", StringComparison.Ordinal));
         Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Sound plays for all six of the Mac's moments", StringComparison.Ordinal));
 
-        // The discreet-mode sentence is a footnote, so it sits at the foot of the pane: after the rows it explains, and after
-        // the level sentence. On 22 December it was still between the agent-sound switch and the level row, where it read as a
-        // caption for the switch above it.
-        var discreet = rows.ToList().FindIndex(row => row is SettingsHintRow hint && hint.Text.StartsWith("Discreet mode is a Mac setting", StringComparison.Ordinal));
-        var levelRow = rows.ToList().FindIndex(row => row is SettingsLevelRow);
-        var trayRow = rows.ToList().FindIndex(row => row is SettingsValueRow value && value.Key == "trayIcon");
-        Assert.True(discreet > levelRow && discreet > trayRow, $"the discreet sentence is at {discreet}, the level row at {levelRow}, the tray row at {trayRow}");
-        Assert.Equal(rows.Count - 1, discreet);
+        // The sentences about what this build does not offer sit at the foot of the pane, after the rows they explain. On 23
+        // December the tray's count option became the third of them, so the check is now "both sentences come after the level
+        // row and the last row is one of them" rather than "the discreet sentence is last".
+        var list = rows.ToList();
+        var levelRow = list.FindIndex(row => row is SettingsLevelRow);
+        var discreet = list.FindIndex(row => row is SettingsHintRow hint && hint.Text.StartsWith("Discreet mode is a Mac setting", StringComparison.Ordinal));
+        var tray = list.FindIndex(row => row is SettingsHintRow hint && hint.Text.StartsWith("The tray shows the day's mark", StringComparison.Ordinal));
+        Assert.True(discreet > levelRow && tray > levelRow, $"the sentences are at {discreet} and {tray}, the level row at {levelRow}");
+        Assert.True(list[^1] is SettingsHintRow, "the pane ends with a sentence, not a control");
     }
 
     [Fact]
@@ -96,13 +99,14 @@ public sealed class GeneralPaneTests
     }
 
     [Fact]
-    public void TheTrayIconIsStatedTheWayTheMacStatesItsMenuBarIcon()
+    public void TheTrayIconIsASentenceRatherThanARowThatCannotChange()
     {
-        // Found by key, not by position: on 22 December the discreet-mode sentence moved to the foot of the pane and became the
-        // last row, so "the last row" stopped meaning the tray row.
-        var row = Assert.IsType<SettingsValueRow>(GeneralPane.Rows(Snapshot()).Single(r => r is SettingsValueRow value && value.Key == "trayIcon"));
-        Assert.Equal("value.trayIcon", row.Id);
-        Assert.Equal("Icon only", row.Value);
+        // Changed deliberately on 23 December: the pane carried a value row reading "Tray icon - Icon only". It looked like a
+        // setting and was not one - the Windows tray draws the mark and nothing else, and no control could change it. A row that
+        // states a fixed value is a dead control, so the row is gone and a sentence says what this build offers.
+        var rows = GeneralPane.Rows(Snapshot());
+        Assert.DoesNotContain(rows, row => row is SettingsValueRow value && value.Key == "trayIcon");
+        Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.Contains("tray shows the day's mark"));
     }
 
     [Fact]

@@ -59,12 +59,17 @@ public static class GeneralPane
                 "Sound plays for all six of the Mac's moments: a captured line that is saved, a plan that is committed, the "
                     + "day starting, an agent logging work, the ring closing when the day is sealed, and a streak milestone at "
                     + "5, 10, 20, 50, 100 and 200 workdays, once each."),
-            new SettingsValueRow("trayIcon", "Tray icon", null, "Icon only"),
+            // The Mac's "show the count beside the menu-bar icon" is not ported: the Windows tray draws the mark and nothing else,
+            // and a row stating a value that cannot be changed is a dead control pretending to be a setting. The sentence at the
+            // foot of the pane says what this build offers instead.
             // At the very foot: a sentence about a setting that does not exist here is a footnote. In the middle of the list it
             // read as a caption for the row above it.
             new SettingsHintRow(
                 "Discreet mode is a Mac setting: it hides titles and Tempo for screen sharing, toggled by its shortcut. This "
                     + "build has no discreet mode yet, so the setting is not offered."),
+            new SettingsHintRow(
+                "The tray shows the day's mark and nothing else: the Mac's option to show the count beside its menu-bar icon is "
+                    + "not ported, so no row offers it."),
         ];
     }
 

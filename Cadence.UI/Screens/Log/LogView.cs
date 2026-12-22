@@ -26,11 +26,31 @@ public sealed class LogView : UserControl
     private readonly StackPanel _column = new() { Spacing = CadenceSpace.S12 };
     private readonly StackPanel _rows = new() { Spacing = CadenceSpace.S4 };
     private readonly TextBlock _count;
-    private readonly TextBox _search = new() { PlaceholderText = "Search titles, tickets and notes" };
+    private readonly TextBox _search = SearchField();
     private readonly List<CadenceFilterChip> _familyChips = [];
     private readonly List<CadenceFilterChip> _originChips = [];
     private readonly CadenceButton _clear;
     private bool _quiet;
+
+    /// <summary>
+    /// The search field, painted rather than left to the platform. A bare TextBox takes Windows' control chrome, which drew as a
+    /// heavy grey bar across the top of the Log and read as a disabled control rather than as a field to type in.
+    /// </summary>
+    private static TextBox SearchField()
+    {
+        var field = new TextBox
+        {
+            PlaceholderText = "Search titles, tickets and notes",
+            Background = CadenceTheme.Current.Brush(CadenceColor.Card),
+            BorderBrush = CadenceTheme.Current.Brush(CadenceColor.Line),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(CadenceSize.ControlSecondary / 2),
+            Padding = new Thickness(CadenceSpace.S12, CadenceSpace.S8, CadenceSpace.S12, CadenceSpace.S8),
+            FontFamily = new FontFamily(CadenceTypeface.Current.FamilyFor(CadenceType.Body.Face)),
+            FontSize = CadenceType.Body.Size,
+        };
+        return field;
+    }
 
     public LogView()
     {

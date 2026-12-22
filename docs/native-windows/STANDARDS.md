@@ -35,6 +35,19 @@ opinion. Every number below was counted in this tree, not remembered.
 - Every `CadenceButton` names itself for a screen reader, from its own label. One place, every button.
 - The gate compiles every project in the tree by glob, not a hand-kept list. `Cadence.Collectors` had never been compiled locally before this.
 
+## The defect class to check for: built and never wired
+
+Three times in one night a control or a model was built, ported, and never used by a screen: `IssueBanner` (the Mac's "not saved"
+banner, with no caller), `CadenceToggle` (the designed switch, while two panes built bare Windows toggles), and the hint line under
+the capture bar. Each passed every test there was, because a test that instantiates a control cannot see that nothing instantiates
+it.
+
+So the check is part of every pane pass now, in one line: for each component this pane's screens are supposed to draw, name the
+line that constructs it. A component with no construction site is a defect, not a feature, and it is found by grep rather than by
+reading the sheet, because the sheet will not show it.
+
+    rg -n "new IssueBanner|CadenceToggle.Create|CaptureBar.Hint" --glob '*.cs'
+
 ## How a picture gets looked at
 
 A capture only counts as evidence when somebody has opened it and said what it shows. That used to need a credential, because
