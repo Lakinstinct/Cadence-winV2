@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Writes the six Cadence sounds as WAV files. The samples are computed by Cadence.DesignSystem.Sound.SoundRender, so the
+    files are the same every run and the app plays what the design system draws from.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Cadence.DesignSystem/Cadence.DesignSystem.csproj" />
+  </ItemGroup>
+</Project>
