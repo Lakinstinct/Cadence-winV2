@@ -192,7 +192,7 @@ public sealed class PanelSection : UserControl, ISection
                     .ToHashSet();
 
                 var flow = new WrapUpFlow(new WrapUpDay(day.Date, day.Date, day.Tasks, day.Context?.Entries.Count ?? 0, merged));
-                var writer = new BridgeWrapUpWriter(_bridge);
+                var writer = new BridgeWrapUpWriter(_bridge, () => _play?.Invoke(Cadence.DesignSystem.Sound.CadenceSound.RingClosed));
                 var sheet = new WrapUpSheetView(flow, writer);
                 sheet.Closed += async () =>
                 {

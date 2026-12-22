@@ -55,9 +55,10 @@ again, and it names the evidence for each item that moved. Items not named here 
   notification permission has no surface here yet. The heading and paragraph count what is drawn
   (`FirstRunCopy.PermissionsOnThisSide`), so the screen does not promise a second switch it cannot show. The Mac's words
   come back the moment the reminders surface exists, and a test pins both counts.
-- **Sound.** Four of the Mac's six cues are wired. The ring closing and a streak milestone have no host to play from yet,
-  because nothing on this side opens the sealing view or detects a milestone. The General pane says which moments are live
-  rather than implying all six.
+- **Sound.** Five of the Mac's six cues are wired: the day starting and an agent logging work (heard on the panel's read, once
+  per moment), a captured line that is saved, a plan that is committed, and the ring closing when the wrap-up seals the day. The
+  sixth - a streak milestone - has no host yet, because nothing on this side detects a milestone. The General pane says which
+  moments are live rather than implying all six.
 
 | 5 | Parity rows move only with a capture | MISSING | **PARTIAL** | `UI-PARITY.csv` rows are still `NOT_STARTED`; the sheets that would move them now exist and are named after the surface they draw |
 | 6 | Tray, hotkey, floating panel, login, notifications, housekeeping, sounds | PARTIAL | **PARTIAL** | Closed since: the tray icon, the flyout panel, the click-away hook, the logon task (`StartupTask`), the panel section, and the global shortcuts - `HotkeyCenter` registers the three chords from `windows.json` through a message-only window that receives `WM_HOTKEY`, and every refusal is logged rather than lost. Sounds: the six are computed as WAV by the core's own maths, shipped beside the executable, and played at the chosen level for four of the six moments (day starting, agent logging work, capture saved, plan committed). Still open: notifications (the plan and the reply rules exist; the surface waits on the packaging decision), and the two cues that need the sealing flow and a milestone detector |

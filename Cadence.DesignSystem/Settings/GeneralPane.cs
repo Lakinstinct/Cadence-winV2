@@ -58,9 +58,9 @@ public static class GeneralPane
                 "Discreet mode is a Mac setting: it hides titles and Tempo for screen sharing, toggled by its shortcut. This "
                     + "build has no discreet mode yet, so the setting is not offered."),
             new SettingsHintRow(
-                "Sound plays for two of the Mac's six moments so far: a captured line that is saved, and a plan that is "
-                    + "committed, plus the day starting and an agent logging work. The ring closing and a streak milestone "
-                    + "arrive with the surfaces that raise them. The level itself is not offered as a picker yet."),
+                "Sound plays for five of the Mac's six moments: a captured line that is saved, a plan that is committed, the "
+                    + "day starting, an agent logging work, and the ring closing when the day is sealed. A streak milestone "
+                    + "arrives with the detector for it. The level itself is not offered as a picker yet."),
             new SettingsValueRow("trayIcon", "Tray icon", null, "Icon only"),
         ];
     }

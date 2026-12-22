@@ -11,10 +11,17 @@ namespace Cadence.UI.Screens.Sheets;
 public sealed class BridgeWrapUpWriter : IWrapUpWriter
 {
     private readonly ICadenceBridge _bridge;
+    private readonly Action? _onSealed;
 
-    public BridgeWrapUpWriter(ICadenceBridge bridge)
+    /// <summary>
+    /// <paramref name="onSealed"/> runs once, after the core has sealed the day - the moment the Mac's ring closes and its own
+    /// sound plays. It is called on success only: a seal that failed did not close anything, and a sound for it would say the
+    /// opposite of what happened.
+    /// </summary>
+    public BridgeWrapUpWriter(ICadenceBridge bridge, Action? onSealed = null)
     {
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
+        _onSealed = onSealed;
     }
 
     /// <summary>Why the last write failed, while it stands.</summary>
@@ -71,6 +78,7 @@ public sealed class BridgeWrapUpWriter : IWrapUpWriter
         {
             // The Mac's seal returns a witness code and, when it asked for one, the stand-up as it will read. The core sends
             // both; the stand-up carries the code in its last line, which is why the copy is of the whole thing.
+            _onSealed?.Invoke();
             return new WrapUpSealResult(Sealed: true, Standup: standup ? landed.Standup : null);
         }
 
