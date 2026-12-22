@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cadence.Contracts;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Geometry;
@@ -28,8 +29,10 @@ public sealed class SettingsSection : UserControl, ISection
     private readonly ContentControl _host = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly TextBlock _notice;
     private readonly Grid _overlay = new() { Visibility = Visibility.Collapsed };
-    private SourceSheetView? _sheet;
+    private FrameworkElement? _sheet;
+    private Action? _sheetPrimary;
     private IReadOnlyList<CollectorStatusDto> _collectors = [];
+    private StoreFactsDto? _store;
 
     public SettingsSection(ICadenceBridge bridge)
     {
@@ -67,6 +70,7 @@ public sealed class SettingsSection : UserControl, ISection
         var privacy = await _bridge.GetPrivacyFactsAsync(new PlainRequest(Guid.NewGuid().ToString("N")));
         var store = await _bridge.GetStoreFactsAsync(new PlainRequest(Guid.NewGuid().ToString("N")));
         _collectors = collectors.Value ?? [];
+        _store = store.Value;
 
         var problems = new List<string>();
         if (!config.IsOk) problems.Add(config.Error!.Message);
@@ -136,6 +140,7 @@ public sealed class SettingsSection : UserControl, ISection
         var controls = new Dictionary<string, IReadOnlyList<SettingsRow>>(StringComparer.Ordinal)
         {
             [SourcesPane] = SourcesRows(config.IsOk ? (collectors.IsOk ? null : collectors.Error!.Message) : config.Error!.Message),
+            [DataPaneName] = DataRows(),
         };
         if (c is not null)
         {
@@ -159,6 +164,9 @@ public sealed class SettingsSection : UserControl, ISection
 
     /// <summary>The pane that opens a source sheet, and so the pane an approval or a run belongs to.</summary>
     private const string SourcesPane = "Sources";
+
+    /// <summary>The pane that backs up, shows the folder and explains restoring.</summary>
+    private const string DataPaneName = "Data";
 
     /// <summary>A refusal or a failure from a pane's own control, shown in that pane rather than at the top of the window.</summary>
     private (string Pane, string Text, bool Good)? _paneNotice;
@@ -189,6 +197,7 @@ public sealed class SettingsSection : UserControl, ISection
             if (config is not null) _ = SetHotkeyAsync(config, binding);
         },
         Source = OpenSource,
+        Button = (row, label) => Press(label),
     };
 
     /// <summary>The Sources pane: the rule, a problem if there is one, every source, then what the last action said.</summary>
@@ -223,6 +232,7 @@ public sealed class SettingsSection : UserControl, ISection
         };
 
         _sheet = sheet;
+        _sheetPrimary = sheet.Primary;
         _overlay.Children.Clear();
         _overlay.Children.Add(sheet);
         _overlay.Visibility = Visibility.Visible;
@@ -234,6 +244,7 @@ public sealed class SettingsSection : UserControl, ISection
         _overlay.Visibility = Visibility.Collapsed;
         _overlay.Children.Clear();
         _sheet = null;
+        _sheetPrimary = null;
     }
 
     /// <summary>Escape closes the sheet; Ctrl+Enter does what the sheet's own primary does, as the Mac's Command-Return does.</summary>
@@ -248,7 +259,7 @@ public sealed class SettingsSection : UserControl, ISection
         }
         else if (e.Key == VirtualKey.Enter && Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down))
         {
-            _sheet.Primary();
+            _sheetPrimary?.Invoke();
             e.Handled = true;
         }
     }
@@ -333,6 +344,83 @@ public sealed class SettingsSection : UserControl, ISection
             : null;
 
         await LoadAsync();
+    }
+
+    /// <summary>The Data pane: the folder, the size, the newest backup, the three buttons and the Mac's hint.</summary>
+    private IReadOnlyList<SettingsRow> DataRows()
+    {
+        List<SettingsRow> rows = [.. DataPane.Rows(_store, DateOnly.FromDateTime(DateTime.Now))];
+        if (_paneNotice is { } notice && notice.Pane == DataPaneName)
+        {
+            rows.Add(new SettingsStatusRow("notice", notice.Text, notice.Good));
+        }
+
+        return rows;
+    }
+
+    /// <summary>One of the Data pane's three buttons. A label no action answers is ignored rather than guessed at.</summary>
+    private void Press(string label)
+    {
+        switch (DataPane.Action(label))
+        {
+            case DataAction.BackUpNow:
+                _ = BackUpNowAsync();
+                break;
+            case DataAction.ShowFolder:
+                ShowInExplorer(_store?.FolderDisplay);
+                break;
+            case DataAction.Restore:
+                OpenRestore();
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Today's backup now, through the same housekeeping job the background pass runs. Whether a new copy was made is the
+    /// backup count before and after, so the pane says what happened rather than that something did.
+    /// </summary>
+    private async Task BackUpNowAsync()
+    {
+        var before = _store?.Backups.Count ?? 0;
+        var result = await _bridge.RunHousekeepingAsync(new PlainRequest(Guid.NewGuid().ToString("N")));
+
+        _paneNotice = result is { IsOk: false }
+            ? (DataPaneName, $"{result.Error?.Message ?? "The backup did not run"}. Your log is unchanged.", false)
+            : (DataPaneName, result.Value!.BackupCount > before
+                ? "Backed up. Today's copy is saved."
+                : "Today's backup was already there. Nothing was replaced.", true);
+
+        await LoadAsync();
+    }
+
+    /// <summary>Opens the restore sheet over the pane. It lists the backups and restores nothing.</summary>
+    private void OpenRestore()
+    {
+        var sheet = new RestoreSheetView(_store?.Backups, _store?.FolderDisplay ?? string.Empty, DateOnly.FromDateTime(DateTime.Now));
+        sheet.Closed += CloseSheet;
+        sheet.ShowBackup += path => ShowInExplorer(path);
+
+        _sheet = sheet;
+        _sheetPrimary = CloseSheet;
+        _overlay.Children.Clear();
+        _overlay.Children.Add(sheet);
+        _overlay.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Shows a path where it lives. A path the shell refuses is said out loud rather than swallowed.</summary>
+    private void ShowInExplorer(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
+        }
+        catch (Exception failure) when (failure is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            _paneNotice = (DataPaneName, $"That folder could not be opened: {failure.Message}", false);
+            _ = LoadAsync();
+        }
     }
 
     /// <summary>Writes the whole list of times, because a reminder list is a list and a patch of one time would race another.</summary>
