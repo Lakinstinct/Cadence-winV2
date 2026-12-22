@@ -93,6 +93,31 @@ internal static class Harness
                 var (width, height, pixels) = await Capture(root, path, scale);
                 var check = PixelCheck.Check(width, height, pixels);
                 drawn[name] = (MeanBrightness(pixels), Hash(pixels));
+
+                // The colours this sheet says it draws, at the points it says they are at.
+                foreach (var (px, py, hex) in sheet.Pixels)
+                {
+                    var x = (int)Math.Round(px * scale);
+                    var y = (int)Math.Round(py * scale);
+                    if (x < 0 || y < 0 || x >= width || y >= height)
+                    {
+                        verdict.Add($"{name}: FAILED - the point {px},{py} it should draw {hex} at is outside the {width}x{height} sheet");
+                        failures++;
+                        continue;
+                    }
+
+                    var at = (y * width + x) * 4;
+                    var want = Convert.ToInt32(hex.TrimStart('#'), 16);
+                    var got = (pixels[at + 2], pixels[at + 1], pixels[at]);
+                    var (wr, wg, wb) = ((want >> 16) & 0xFF, (want >> 8) & 0xFF, want & 0xFF);
+                    var off = Math.Max(Math.Abs(got.Item1 - wr), Math.Max(Math.Abs(got.Item2 - wg), Math.Abs(got.Item3 - wb)));
+                    if (off > 6)
+                    {
+                        verdict.Add($"{name}: FAILED - {px},{py} is #{got.Item1:X2}{got.Item2:X2}{got.Item3:X2}, not {hex}");
+                        Console.Error.WriteLine($"{name}: {px},{py} is #{got.Item1:X2}{got.Item2:X2}{got.Item3:X2}, not {hex}");
+                        failures++;
+                    }
+                }
                 CadenceTheme.Current.ForcedDark = null;
                 CadenceTheme.Current.Refresh();
 
@@ -251,7 +276,8 @@ internal sealed record Sheet(
     bool Dark = false,
     IReadOnlyList<string>? Proves = null,
     IReadOnlyList<string>? Expects = null,
-    Func<FrameworkElement>? Build = null)
+    Func<FrameworkElement>? Build = null,
+    IReadOnlyList<(int X, int Y, string Hex)>? ExpectsPixels = null)
 {
     /// <summary>
     /// The ledger rows this sheet is evidence for, when the run's own checks are enough to prove them. A row named here moves to
@@ -269,6 +295,13 @@ internal sealed record Sheet(
     /// byte-identical to their light twins.
     /// </summary>
     public FrameworkElement Root2 => Build is null ? Root : Build();
+
+    /// <summary>
+    /// Pixels this sheet must contain, as a point and a colour. A hero that is supposed to be the day's colour world and is not is
+    /// the defect that made a page look the same at nine in the morning and nine at night, and no amount of "the sheet drew" catches
+    /// it. The point is in the sheet's own coordinates before the pixel scale is applied.
+    /// </summary>
+    public IReadOnlyList<(int X, int Y, string Hex)> Pixels => ExpectsPixels ?? [];
 }
 
 internal static class Sheets
@@ -318,7 +351,17 @@ internal static class Sheets
         yield return new Sheet("components-textbox-sized", TextBoxSheet(sized: true), CadenceColor.Canvas.Value(false), 2);
         // Today, populated, from a specimen day: the screen the app opens on. A blank render fails the harness, so this is
         // evidence that the screen draws rather than a claim that it does.
-        yield return new Sheet("today-populated", Today(), CadenceColor.Canvas.Value(false), 2);
+        // The tick button on the first open plan row proves the row can be ticked from the page when the control is in the tree
+        // under the name it is announced by, which is a thing the run can check and a picture cannot. The pixel eight points in from
+        // the corner must be the in-rhythm world's coral: a hero that is not the day's colour is a page that looks the same all day.
+        yield return new Sheet(
+            "today-populated",
+            Today(),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-TODAY-12"],
+            Expects: ["Done: Ship the retry budget for the capture path"],
+            ExpectsPixels: [(8, 8, "#FF9A6B")]);
         // The frame with Today in it: the toolbar and the section host, which is what the app opens on.
         yield return new Sheet("window-frame", Frame(), CadenceColor.Canvas.Value(false), 2);
         // The other layouts Today draws, each from the state that decides it.
