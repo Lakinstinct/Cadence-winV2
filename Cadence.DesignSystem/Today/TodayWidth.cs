@@ -1,0 +1,53 @@
+namespace Cadence.DesignSystem.Today;
+
+/// <summary>
+/// Today's three designed widths (the Mac's <c>TodayWidth</c>, Window/Today/TodayGeometry.swift): wide, narrow at or below
+/// 800, and compact below 480. The thresholds come from the Mac's own numbers - <c>TodayGeometry.stackWidth</c> and
+/// <c>CadenceSize.compactWidth</c> - rather than from a number chosen here.
+/// </summary>
+public enum TodayWidth
+{
+    /// <summary>The plan beside the metrics, Found today beside Log something.</summary>
+    Wide,
+
+    /// <summary>One column, a smaller headline, a smaller Tempo.</summary>
+    Narrow,
+
+    /// <summary>Text wraps instead of truncating, and Tempo steps aside.</summary>
+    Compact,
+}
+
+/// <summary>The numbers that go with those widths, named once so no view carries a bare one.</summary>
+public static class TodayGeometry
+{
+    /// <summary>At or below this window width the Mac stacks its cards (the prototype's 800px container query).</summary>
+    public const double StackWidth = 800;
+
+    /// <summary>Below this the Mac switches to its compact layout.</summary>
+    public const double CompactWidth = 480;
+
+    /// <summary>The hero's side inset at the wide and narrow widths.</summary>
+    public const double HeroSide = 24;
+
+    /// <summary>The hero's side inset when compact.</summary>
+    public const double HeroSideCompact = 16;
+
+    /// <summary>How wide the day's sentence may run before it wraps.</summary>
+    public const double SentenceMaxWidth = 544;
+
+    /// <summary>Which of the three widths a window of this size gets.</summary>
+    public static TodayWidth Of(double windowWidth) =>
+        windowWidth < CompactWidth ? TodayWidth.Compact
+        : windowWidth <= StackWidth ? TodayWidth.Narrow
+        : TodayWidth.Wide;
+
+    /// <summary>The hero's side inset for a width.</summary>
+    public static double SideFor(TodayWidth width) => width == TodayWidth.Compact ? HeroSideCompact : HeroSide;
+
+    /// <summary>
+    /// The sentence's cap for a width: the Mac's 544 at the wide width, and the available width otherwise, where a cap would
+    /// only fight the column it is already in.
+    /// </summary>
+    public static double SentenceCapFor(TodayWidth width, double availableWidth) =>
+        width == TodayWidth.Wide ? Math.Min(SentenceMaxWidth, availableWidth) : availableWidth;
+}

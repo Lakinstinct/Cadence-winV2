@@ -31,8 +31,14 @@ public sealed class TodayView : UserControl
     private readonly StackPanel _hero = new() { Spacing = CadenceSpace.S4 };
     private readonly StackPanel _planRows = new() { Spacing = CadenceSpace.S8 };
 
+    private TextBlock? _sentence;
+
     public TodayView()
     {
+        // The Mac's three designed widths are decided from the window's width, so the view asks as the window resizes rather
+        // than choosing one at build time.
+        SizeChanged += (_, size) => ApplyWidth(size.NewSize.Width);
+
         Content = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -53,7 +59,8 @@ public sealed class TodayView : UserControl
 
         var story = day.Story;
         _hero.Children.Add(Text(CadenceType.Answer, story.Headline, CadenceColor.Ink));
-        _hero.Children.Add(Text(CadenceType.Sentence, story.Sentence, CadenceColor.Ink2));
+        _sentence = Text(CadenceType.Sentence, story.Sentence, CadenceColor.Ink2);
+        _hero.Children.Add(_sentence);
         _hero.Children.Add(Text(CadenceType.Body, story.Voice, CadenceColor.Ink3));
 
         var ring = day.Ring;
@@ -219,6 +226,23 @@ public sealed class TodayView : UserControl
             InnerPadding = new Thickness(CadenceSpace.S16),
             Inner = stack,
         };
+    }
+
+    /// <summary>
+    /// Applies the Mac's three designed widths: the hero's side inset tightens when compact, and the day's sentence is capped
+    /// at the Mac's 544 only at the wide width. The classification is the portable model's, so the boundaries are tested where
+    /// they can be rather than only in a window someone has to resize.
+    /// </summary>
+    private void ApplyWidth(double windowWidth)
+    {
+        var width = Cadence.DesignSystem.Today.TodayGeometry.Of(windowWidth);
+        var side = Cadence.DesignSystem.Today.TodayGeometry.SideFor(width);
+        _hero.Margin = new Thickness(side - CadenceSpace.WindowContent, 0, side - CadenceSpace.WindowContent, 0);
+
+        if (_sentence is not null)
+        {
+            _sentence.MaxWidth = Cadence.DesignSystem.Today.TodayGeometry.SentenceCapFor(width, Math.Max(0, windowWidth));
+        }
     }
 
     /// <summary>The words this view says itself, kept in one place so they can be translated later.</summary>
