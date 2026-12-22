@@ -3,10 +3,12 @@ using TaskStatus = Cadence.Contracts.TaskStatus;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Settings;
+using Cadence.DesignSystem.Today;
 using Cadence.DesignSystem.Type;
 using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Cadence.UI.Screens.Today;
@@ -122,7 +124,6 @@ public sealed class TodayView : UserControl
                 _column.Children.Add(Note(Strings.Unplanned));
                 break;
             default:
-                _column.Children.Add(Card(Strings.Plan, _planRows));
                 if (day.Tasks.Count == 0)
                 {
                     _planRows.Children.Add(Text(CadenceType.Body, Strings.NoPlan, CadenceColor.Ink3));
@@ -133,6 +134,31 @@ public sealed class TodayView : UserControl
                     {
                         _planRows.Children.Add(Row(task));
                     }
+                }
+
+                var plan = Card(Strings.Plan, _planRows);
+                var cards = TodayMetrics.InOrder(day.Metrics);
+                if (cards.Count == 0)
+                {
+                    _column.Children.Add(plan);
+                }
+                else if (Cadence.DesignSystem.Today.TodayGeometry.Of(_windowWidth) == Cadence.DesignSystem.Today.TodayWidth.Wide)
+                {
+                    // The Mac's wide layout: the plan beside the metrics, two to a row inside the metrics card. Narrow and
+                    // compact stack them, which is what the Mac does at 800 and below.
+                    var pair = new Grid { ColumnSpacing = CadenceSpace.S16 };
+                    pair.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+                    pair.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+                    pair.Children.Add(plan);
+                    var metrics = MetricsCard(cards);
+                    Grid.SetColumn(metrics, 1);
+                    pair.Children.Add(metrics);
+                    _column.Children.Add(pair);
+                }
+                else
+                {
+                    _column.Children.Add(plan);
+                    _column.Children.Add(MetricsCard(cards));
                 }
 
                 if (day.Context is { Entries.Count: > 0 } context)
@@ -241,6 +267,38 @@ public sealed class TodayView : UserControl
         return block;
     }
 
+    /// <summary>
+    /// The four metric cards, two to a row as the Mac draws them. Each is the core's own label, value, sentence and
+    /// comparison; the picture is not sent yet, so a tile is its words and its number rather than a chart pretending to be one.
+    /// </summary>
+    private static CadenceSurface MetricsCard(IReadOnlyList<DayMetricDto> cards)
+    {
+        var grid = new Grid { ColumnSpacing = CadenceSpace.S12, RowSpacing = CadenceSpace.S12 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (var i = 0; i < cards.Count; i++)
+        {
+            if (i % 2 == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var tile = MetricTile(cards[i]);
+            Grid.SetRow(tile, i / 2);
+            Grid.SetColumn(tile, i % 2);
+            grid.Children.Add(tile);
+        }
+
+        return Card(Strings.Metrics, grid);
+    }
+
+    private static StackPanel MetricTile(DayMetricDto card)
+    {
+        var stack = new StackPanel { Spacing = CadenceSpace.S4 };
+        stack.Children.Add(Text(CadenceType.Label, card.Label, CadenceColor.Ink3));
+        stack.Children.Add(Text(CadenceType.Answer, TodayMetrics.Value(card.Value), CadenceColor.Ink));
+        if (card.Sentence.Length > 0) stack.Children.Add(Text(CadenceType.Body, card.Sentence, CadenceColor.Ink2));
+        if (card.Comparison.Length > 0) stack.Children.Add(Text(CadenceType.Comparison, card.Comparison, CadenceColor.Ink3));
+        AutomationProperties.SetName(stack, card.Voice);
+        return stack;
+    }
+
     private static CadenceSurface Card(string label, UIElement content)
     {
         var stack = new StackPanel { Spacing = CadenceSpace.S12 };
@@ -286,6 +344,7 @@ public sealed class TodayView : UserControl
     {
         public const string Plan = "PLAN";
         public const string FoundToday = "FOUND TODAY";
+        public const string Metrics = "TODAY";
         public const string ThisWeek = "THIS WEEK";
         public const string NoPlan = "Nothing is planned for today yet.";
         public const string NoWeek = "No sealed days yet this week.";

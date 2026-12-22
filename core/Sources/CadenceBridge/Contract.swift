@@ -48,6 +48,24 @@ public enum Contract {
                 "voice": .string(story.voice),
             ],
             "context": dayContext(state, input: input, weekSealed: weekSealed, zone: zone),
+            // The day's four metric cards, from the logic layer's own `TodayInput.metrics`: the shell draws them and does not
+            // recompute them, so the numbers on Today cannot disagree with the ones Insights shows.
+            "metrics": .array(input.metrics.map(metric)),
+        ]
+    }
+
+    /// `DayMetricDto`: one of the day's four metric cards. The picture is not sent yet - the shell has no chart for it - so
+    /// the card is its words, its value and its table twin, and the row for it says the picture is still missing.
+    private static func metric(_ card: TodayMetric) -> JSONValue {
+        [
+            "label": .string(card.label),
+            "sentence": .string(card.sentence),
+            "value": .array(card.value.map { part in
+                ["number": .string(part.number), "unit": .string(part.unit)]
+            }),
+            "comparison": .string(card.comparison),
+            "table_rows": .array(card.rows.map { .array($0.map { .string($0) }) }),
+            "voice": .string(card.voice),
         ]
     }
 

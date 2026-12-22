@@ -57,7 +57,24 @@ public sealed record DayStateDto(
     DayRingDto Ring,
     StreakDto? Streak,
     DayStoryDto Story,
-    DayContextDto? Context = null);
+    DayContextDto? Context = null,
+    IReadOnlyList<DayMetricDto>? Metrics = null);
+
+/// <summary>One part of a metric's value: a number and its small unit, as the numeral role sets it.</summary>
+public sealed record DayMetricPartDto(string Number, string Unit = "");
+
+/// <summary>
+/// One of the day's four metric cards, from the core's own <c>TodayInput.metrics</c>: its label, the sentence it starts with,
+/// its value, its comparison, its table twin and the line a screen reader reads. The picture is not sent yet, so a card drawn
+/// from this has no chart on it.
+/// </summary>
+public sealed record DayMetricDto(
+    string Label,
+    string Sentence,
+    IReadOnlyList<DayMetricPartDto> Value,
+    string Comparison,
+    IReadOnlyList<IReadOnlyList<string>> TableRows,
+    string Voice);
 
 /// <summary>The usual range: a fact about a count, computed from counted workdays only.</summary>
 public sealed record RhythmDto(

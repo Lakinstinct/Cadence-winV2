@@ -787,7 +787,27 @@ internal static class Sheets
                 HeadlineFor(state),
                 "One of three done, and it is not noon yet.",
                 "Log it while it is fresh."),
-            new DayContextDto(entries, Array.Empty<PresenceSpanDto>(), null, null, Array.Empty<FindingDto>(), null, null, week, 0));
+            new DayContextDto(entries, Array.Empty<PresenceSpanDto>(), null, null, Array.Empty<FindingDto>(), null, null, week, 0))
+        {
+            // The four metric cards as the core sends them, so the capture shows what the wide layout puts beside the plan.
+            Metrics = state is DayState.Weekend or DayState.StoreProblem
+                ? []
+                :
+                [
+                    new DayMetricDto(
+                        "Delivery", "You have shipped", [new DayMetricPartDto("2")], "More than usual",
+                        [["Merges", "2"]], "Delivery. You have merged two things."),
+                    new DayMetricDto(
+                        "Reviews", "You have given", [new DayMetricPartDto("3", "reviews")], "About usual",
+                        [["Code reviews", "2"], ["Document reviews", "1"]], "Reviews. You have given three reviews."),
+                    new DayMetricDto(
+                        "Day length", "Your day so far", [new DayMetricPartDto("4", "h"), new DayMetricPartDto("20", "m")],
+                        "Within your usual range", [["First activity", "09:12"], ["Now", "13:32"]], "Day length. Four hours and twenty minutes."),
+                    new DayMetricDto(
+                        "Beyond the plan", "Logged that was not planned", [new DayMetricPartDto("1")], "About usual",
+                        [["Unplanned items", "1"]], "Beyond the plan. One item."),
+                ],
+        };
     }
 
     /// <summary>The hero's headline for a state, as the core writes it.</summary>
