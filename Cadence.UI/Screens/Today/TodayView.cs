@@ -177,8 +177,17 @@ public sealed class TodayView : UserControl
         _sentence.MinHeight = 2 * CadenceType.Sentence.LineHeight;
         words.Children.Add(_sentence);
 
+        // The forest world's night sky: eighteen stars in the top of the hero, at the Mac's own positions rather than a random
+        // field, so the same day looks the same twice.
+        var stage = new Grid();
+        stage.Children.Add(heroRow);
+        if (Cadence.DesignSystem.Colour.ColorWorld.For(story.State).Name == Cadence.DesignSystem.Colour.ColorWorld.Forest.Name)
+        {
+            stage.Children.Add(StarField());
+        }
+
         _hero.Children.Add(_heroCard);
-        _heroCard.Child = heroRow;
+        _heroCard.Child = stage;
 
         // The story's voice is what a screen reader says, not a third line on the page: the Mac hands it to
         // accessibilityLabel and never draws it (TodayBandModel.swift's band.voice, TodayCards.swift's metric.voice). Drawn,
@@ -446,6 +455,33 @@ public sealed class TodayView : UserControl
         }
 
         return stack;
+    }
+
+    /// <summary>
+    /// The star field: a canvas with one small circle per star, placed by the Mac's own arithmetic so the pattern is a design
+    /// rather than a scatter, and marked decorative for a screen reader.
+    /// </summary>
+    private Canvas StarField()
+    {
+        var canvas = new Canvas { IsHitTestVisible = false, Height = TodayGeometry.EmptyChart + CadenceSpace.S24 };
+        AutomationProperties.SetAccessibilityView(canvas, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        canvas.SizeChanged += (_, size) =>
+        {
+            canvas.Children.Clear();
+            for (var i = 0; i < TodayGeometry.Stars; i++)
+            {
+                var star = new Microsoft.UI.Xaml.Shapes.Ellipse
+                {
+                    Width = TodayGeometry.StarSize,
+                    Height = TodayGeometry.StarSize,
+                    Fill = CadenceTheme.Current.Tint(_ink, TodayGeometry.StarOpacity),
+                };
+                Canvas.SetLeft(star, size.NewSize.Width * ((i * 37) % 100) / 100.0);
+                Canvas.SetTop(star, size.NewSize.Height * TodayGeometry.StarField * ((i * 23) % 44) / 44.0);
+                canvas.Children.Add(star);
+            }
+        };
+        return canvas;
     }
 
     /// <summary>The day's one action as a primary capsule, which is the only filled button on the page.</summary>

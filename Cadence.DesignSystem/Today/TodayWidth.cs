@@ -50,6 +50,18 @@ public static class TodayGeometry
     /// <summary>The failure card's side padding (the Mac's <c>failurePaddingH</c>).</summary>
     public const double FailurePaddingH = Geometry.CadenceSpace.S24;
 
+    /// <summary>How many stars the forest world's night sky carries (the Mac's <c>stars</c>).</summary>
+    public const int Stars = 18;
+
+    /// <summary>A star's diameter (the Mac's <c>starSize</c>).</summary>
+    public const double StarSize = 3;
+
+    /// <summary>How much of the ink a star carries (the Mac's <c>starOpacity</c>).</summary>
+    public const double StarOpacity = 0.7;
+
+    /// <summary>The share of the hero's height the star field fills from the top (the Mac's <c>starField</c>).</summary>
+    public const double StarField = 0.44;
+
     /// <summary>The hero's chart slot's height, which the learning dots occupy when there is no band (the Mac's <c>emptyChart</c>).</summary>
     public const double EmptyChart = 48;
 
