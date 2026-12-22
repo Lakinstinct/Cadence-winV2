@@ -5,6 +5,7 @@ using TaskStatus = Cadence.Contracts.TaskStatus;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Mark;
+using Cadence.DesignSystem.Settings;
 using Cadence.DesignSystem.Type;
 using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
@@ -183,7 +184,18 @@ internal static class Sheets
         // inferred from the detail sheet's column.
         yield return new Sheet("log-narrow-chips", Log(width: 340), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("inbox-proposals", Inbox(), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("settings-general", Settings(), CadenceColor.Canvas.Value(false), 2);
+        // Settings, one sheet per pane: a pane is what a person judges, and the whole window at once is too small to see
+        // whether a chip lines up with its row. A sheet that draws nothing fails the run, so a picture here is evidence
+        // that the pane draws rather than a claim that it does.
+        yield return new Sheet("settings-general", SettingsPane("General", GeneralRows()), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-reminders", SettingsPane("Reminders", ReminderRows()), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-capture", SettingsPane("Capture", CaptureRows()), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-sources", SettingsPane("Sources", SourceRows()), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-privacy", SettingsPane("Privacy", PrivacyRows()), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-data", SettingsPane("Data", DataRows()), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-about", SettingsPane("About", AboutRows()), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-source-sheet", SourceSheet(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-restore-sheet", RestoreSheet(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("insights-chapters", Insights(), CadenceColor.Canvas.Value(false), 2);
         // One sheet per picture, so each chart can be judged on its own and its parity row can move by itself.
         yield return new Sheet("insights-plan-weeks", Insights(ChartKind.PlanWeeks), CadenceColor.Canvas.Value(false), 2);
@@ -416,20 +428,90 @@ internal static class Sheets
     }
 
     /// <summary>Settings' General pane, with the rows a real config answers.</summary>
-    private static FrameworkElement Settings()
+    /// <summary>The eight panes, in the order the Mac lists them.</summary>
+    private static readonly string[] PaneNames = ["General", "Reminders", "Capture", "Sources", "Tickets", "Privacy", "Data", "About"];
+
+    /// <summary>
+    /// One Settings pane, drawn from the rows its own pane model builds - the same rows the app draws, from specimen values
+    /// rather than a production read. The specimen day is fixed so a sheet does not change from one run to the next.
+    /// </summary>
+    private static FrameworkElement SettingsPane(string pane, IReadOnlyList<SettingsRow> rows, int height = 560)
     {
-        string[] panes = ["General", "Reminders", "Capture", "Sources", "Tickets", "Privacy", "Data", "About"];
-        var rows = new Dictionary<string, IReadOnlyList<(string Label, string Value)>>(StringComparer.Ordinal)
+        var view = new SettingsView(PaneNames, new Dictionary<string, IReadOnlyList<(string Label, string Value)>>(StringComparer.Ordinal))
         {
-            ["General"] =
-            [
-                ("Day starts at", "04:00"),
-                ("Wrap-up reminders", "17:30, 18:00"),
-                ("Notification titles", "Hidden"),
-                ("Sounds", "Subtle"),
-            ],
+            Width = 820,
+            Height = height,
         };
-        return new SettingsView(panes, rows) { Width = 820, Height = 520 };
+        view.Show(pane, rows);
+        return view;
+    }
+
+    private static IReadOnlyList<SettingsRow> GeneralRows() =>
+        GeneralPane.Rows(new GeneralSnapshot(OpenAtLogin: true, ShowTempo: true, ShowStreak: true, AgentSound: false, Discreet: false, Sounds: SoundLevel.Subtle));
+
+    private static IReadOnlyList<SettingsRow> ReminderRows() =>
+    [
+        new SettingsWrapTimesRow(["17:30", "18:00"], SettingsChips.Shown(["17:00", "17:30", "18:00"], ["17:30", "18:00"])),
+        new SettingsHintRow("Changes are saved as you pick them."),
+    ];
+
+    private static IReadOnlyList<SettingsRow> CaptureRows() => HotkeyRows.From("Ctrl+Alt+L", "Ctrl+Alt+N", "Ctrl+Alt+D");
+
+    private static IReadOnlyList<SettingsRow> SourceRows() =>
+        SourcePane.Rows(
+            [
+                SourceSpecimen(CollectorState.NeedsApproval, SourceAction.Approve, "Needs approval"),
+                SourceSpecimen(CollectorState.Ok, SourceAction.Details, "Synced 2 hours ago"),
+            ],
+            null);
+
+    private static CollectorStatusDto SourceSpecimen(CollectorState state, SourceAction action, string stateText) =>
+        new(
+            "github",
+            "GitHub",
+            "gh",
+            ["pr", "list", "--author", "@me"],
+            ["GH_TOKEN"],
+            "Pull requests you own",
+            state,
+            action,
+            stateText);
+
+    private static IReadOnlyList<SettingsRow> PrivacyRows() => PrivacyPane.Rows(StoreSpecimen());
+
+    private static IReadOnlyList<SettingsRow> DataRows() => DataPane.Rows(StoreSpecimen(), new DateOnly(2026, 12, 22));
+
+    private static IReadOnlyList<SettingsRow> AboutRows() =>
+        AboutPane.Rows(
+            new PrivacyFactsDto(
+                "None. Cadence makes no network calls.",
+                "None approved.",
+                true,
+                "Running in an AppContainer without the internet capability.",
+                "Geist Mono, SIL OFL 1.1"),
+            "Cadence 0.1.0");
+
+    /// <summary>A store with three backups, so the newest one, the size and the restore list all have something to draw.</summary>
+    private static StoreFactsDto StoreSpecimen() =>
+        new(
+            "C:/Users/you/AppData/Local/Cadence",
+            4_718_592,
+            [
+                new BackupDto("C:/Users/you/AppData/Local/Cadence/backups/2026-12-22.db", new DateOnly(2026, 12, 22), 4096, false),
+                new BackupDto("C:/Users/you/AppData/Local/Cadence/backups/2026-12-21.db", new DateOnly(2026, 12, 21), 4096, false),
+                new BackupDto("C:/Users/you/AppData/Local/Cadence/backups/2026-12-19.db", new DateOnly(2026, 12, 19), 4096, true),
+            ],
+            false);
+
+    /// <summary>The approval sheet, as it looks for a source waiting to be approved.</summary>
+    private static FrameworkElement SourceSheet() =>
+        new SourceSheetView(SourceSpecimen(CollectorState.NeedsApproval, SourceAction.Approve, "Needs approval")) { Width = 820, Height = 420 };
+
+    /// <summary>The restore sheet, which lists the backups and restores nothing.</summary>
+    private static FrameworkElement RestoreSheet()
+    {
+        var store = StoreSpecimen();
+        return new RestoreSheetView(store.Backups, store.FolderDisplay, new DateOnly(2026, 12, 22)) { Width = 820, Height = 460 };
     }
 
     /// <summary>
