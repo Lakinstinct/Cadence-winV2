@@ -23,6 +23,11 @@ concurrency:
 jobs:
   solution:
     name: The whole solution, built and tested as one tree
+    # Write, for this job only: it is the job whose steps draw the sheets and publish them to the captures branch, so a picture can
+    # be opened without a credential. It sat on the `app` job for one run and the push was refused, because a permission belongs to
+    # the job whose step uses it. Every other job stays read-only.
+    permissions:
+      contents: write
     # One job for one tree: the shell, the design system, the contracts, the capture library, the bridge and the core's
     # C# side all live in this repository now, so nothing is fetched from another branch and nothing is built anywhere
     # but here. The Swift half is the `core` job below; this job is every .NET project.
@@ -1077,10 +1082,6 @@ jobs:
     name: The native shell
     runs-on: windows-latest
     needs: solution
-    # Write, for this job only: it is the one that publishes the sheets to the captures branch so a picture can be opened
-    # without a credential. Every other job stays read-only, because nothing else has any business writing to the repository.
-    permissions:
-      contents: write
     env:
       SHELL_EXE: ${{ github.workspace }}\Cadence.App\bin\x64\Release\net10.0-windows10.0.19041.0\win-x64\Cadence.exe
       SHELL_LOG: ${{ github.workspace }}\shell-log.txt

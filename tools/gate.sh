@@ -49,6 +49,9 @@ step "the app's C# compiles"
 # app-check compiles the app against its projects; this one compiles each project's sources with the whole reference set, so a
 # type that resolves in a project's own csproj but not in the tree is caught here.
 ./tools/winui-check/compile.sh || { echo "FAILED: a project did not type-check against the full reference set"; exit 1; }
+# The workflow's own mistakes, which no compiler sees: a read-only PowerShell variable assigned, or a permission on the wrong job
+# from the one whose step uses it. Both cost a run tonight.
+python3 tools/winui-check/workflow-lint.py . || { echo "FAILED: a workflow would fail for a reason the log would not show"; exit 1; }
 
 step "the trace and shape checks"
 python3 tools/pre-bundle-check.py || { echo "FAILED: pre-bundle checks"; exit 1; }
