@@ -20,6 +20,7 @@ public partial class App : Application
     private Cadence.UI.Screens.Panel.PanelSection? _panel;
     private Cadence.UI.Shell.PanelFlyout? _flyout;
     private Cadence.UI.Shell.TrayIcon? _tray;
+    private Cadence.UI.Notifications.ReminderSurface? _reminders;
 
     public App() => InitializeComponent();
 
@@ -52,6 +53,7 @@ public partial class App : Application
                 // notification area until the mouse passes over it.
                 _tray?.Dispose();
                 _tray = null;
+                _reminders = null;
                 _flyout?.Close();
                 _flyout = null;
                 _panel = null;
@@ -106,6 +108,18 @@ public partial class App : Application
         _tray.Clicked += () => _ = ShowPanelAsync();
         _tray.OpenRequested += () => _window?.Activate();
         _tray.QuitRequested += () => _window?.Close();
+
+        // Reminders: the core plans them, the surface shows them the way this machine can. A reply opens the panel, because the
+        // panel is where the plan and the wrap-up are made; a machine without toasts gets the same words as a tray balloon and
+        // Settings says so.
+        _reminders = new Cadence.UI.Notifications.ReminderSurface(_shell.Notifications, WritePanelLog);
+        _reminders.BalloonRequested += (title, body) => _tray?.Balloon(title, body);
+        _reminders.Replied += reply =>
+        {
+            WritePanelLog($"reminder reply: {reply.Route} {reply.Day} snooze={reply.Snooze} skip={reply.SkipToday}");
+            _ = ShowPanelAsync();
+        };
+        _ = SyncRemindersAsync();
     }
 
     /// <summary>Opens the panel against the tray icon, or closes it when it is already open.</summary>
@@ -130,6 +144,26 @@ public partial class App : Application
         }
 
         _flyout.Show(_tray?.Rect());
+    }
+
+    /// <summary>
+    /// Brings the notifications on screen into line with the core's plan. Read rather than decided: the core says what is due
+    /// and when, and this only shows what is missing and takes away what it no longer wants.
+    /// </summary>
+    private async Task SyncRemindersAsync()
+    {
+        if (_shell is null || _reminders is null) return;
+        try
+        {
+            var plan = await _shell.Bridge.GetNotificationPlanAsync(
+                new Cadence.Contracts.NotificationPlanRequest(Guid.NewGuid().ToString("N"), DateTimeOffset.Now));
+            if (plan is { IsOk: true, Value: { } value }) await _reminders.SyncAsync(value.Scheduled);
+            else WritePanelLog($"reminders: the core did not answer the plan: {plan.Error?.Message ?? "no reason given"}");
+        }
+        catch (Exception failure) when (failure is InvalidOperationException or TimeoutException)
+        {
+            WritePanelLog($"reminders: {failure.Message}");
+        }
     }
 
     /// <summary>Where the panel's problems go: the app's own log, so a refused hook is visible rather than lost.</summary>

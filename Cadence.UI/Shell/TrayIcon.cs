@@ -29,6 +29,10 @@ public sealed class TrayIcon : IDisposable
     private const uint NIF_MESSAGE = 0x01;
     private const uint NIF_ICON = 0x02;
     private const uint NIF_TIP = 0x04;
+    private const uint NIF_INFO = 0x10;
+
+    /// <summary>The balloon's own flag: information, not a warning or an error.</summary>
+    private const uint NIIF_INFO = 0x01;
 
     private const uint IDI_APPLICATION = 32512;
     private const uint IMAGE_ICON = 1;
@@ -120,6 +124,26 @@ public sealed class TrayIcon : IDisposable
         if (!Shell_NotifyIcon(NIM_ADD, ref data)) throw new InvalidOperationException($"Shell_NotifyIcon(NIM_ADD) failed with {Marshal.GetLastWin32Error()}.");
         _added = true;
     }
+
+    /// <summary>
+    /// Shows a balloon: a title and a body from the notification area. The fallback for a machine that cannot show a real
+    /// notification, and honest about what it is - it carries no buttons, so nothing here claims to. Returns whether the shell
+    /// took it, so a caller can log a balloon the system refused instead of assuming it appeared.
+    /// </summary>
+    public bool Balloon(string title, string body)
+    {
+        if (!_added) return false;
+        var data = Data();
+        data.uFlags = NIF_INFO;
+        data.szInfoTitle = Clip(title, 63);
+        data.szInfo = Clip(body, 255);
+        // A warning icon rather than none: a balloon with no icon is easy to miss, and this one is about work waiting.
+        data.dwInfoFlags = NIIF_INFO;
+        return Shell_NotifyIcon(NIM_MODIFY, ref data);
+    }
+
+    private static string Clip(string text, int limit) =>
+        text.Length <= limit ? text : string.Concat(text.AsSpan(0, limit - 1), "\u2026");
 
     private NOTIFYICONDATA Data() => new()
     {

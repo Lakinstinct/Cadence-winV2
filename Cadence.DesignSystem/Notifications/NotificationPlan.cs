@@ -134,6 +134,29 @@ public static class NotificationReplyPlan
         };
     }
 
+    /// <summary>
+    /// What a press means, from the arguments a notification carried: the category, the day, and - when a button was pressed -
+    /// the action. Unknown or missing arguments do nothing, so a notification from an older build cannot open a sheet for a day
+    /// it does not know.
+    /// </summary>
+    public static NotificationReply? ReplyFromArguments(IReadOnlyDictionary<string, string> arguments)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        if (!arguments.TryGetValue("category", out var category)) return null;
+        var day = arguments.TryGetValue("day", out var value) && value.Length > 0 ? value : null;
+
+        if (arguments.TryGetValue("action", out var identifier) && identifier.Length > 0)
+        {
+            foreach (var candidate in AllActions)
+            {
+                if (Identifier(candidate) == identifier) return Reply(category, NotificationResponse.Press(candidate), day);
+            }
+            return null;
+        }
+
+        return Reply(category, NotificationResponse.Tap, day);
+    }
+
     private static bool TryCategory(string identifier, out NotificationCategory category)
     {
         foreach (var candidate in Enum.GetValues<NotificationCategory>())

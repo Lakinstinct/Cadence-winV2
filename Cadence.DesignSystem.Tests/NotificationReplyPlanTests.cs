@@ -94,3 +94,50 @@ public sealed class NotificationReplyPlanTests
         Assert.Null(NotificationReplyPlan.Reply("WRAP", NotificationResponse.Press(NotificationAction.WrapUp), "not a day"));
     }
 }
+
+/// <summary>
+/// What a press means, from the arguments a notification carried. This is the half that turns a Windows notification press
+/// into something the app can act on, so it is pinned with the same care as the table it reads.
+/// </summary>
+public sealed class NotificationArgumentTests
+{
+    private static Dictionary<string, string> Args(string category, string? day = null, string? action = null)
+    {
+        var arguments = new Dictionary<string, string>(StringComparer.Ordinal) { ["category"] = category };
+        if (day is not null) arguments["day"] = day;
+        if (action is not null) arguments["action"] = action;
+        return arguments;
+    }
+
+    [Fact]
+    public void ATapWithNoActionGoesToTheDaysSheet()
+    {
+        var reply = NotificationReplyPlan.ReplyFromArguments(Args("PLAN", "2026-12-22"));
+        Assert.Equal(new NotificationReply(NotificationRouteKind.Plan, new DateOnly(2026, 12, 22)), reply);
+    }
+
+    [Fact]
+    public void AButtonPressIsReadAsItsAction()
+    {
+        var reply = NotificationReplyPlan.ReplyFromArguments(Args("WRAP", "2026-12-22", "WRAP_LATER"));
+        Assert.True(reply!.Snooze);
+        Assert.Equal(new DateOnly(2026, 12, 22), reply.Day);
+    }
+
+    [Fact]
+    public void AnEmptyDayIsNoDayRatherThanAnUnparseableOne()
+    {
+        Assert.Null(NotificationReplyPlan.ReplyFromArguments(Args("PLAN", "")));
+        Assert.Equal(
+            new NotificationReply(NotificationRouteKind.Sources),
+            NotificationReplyPlan.ReplyFromArguments(Args("SOURCE", "")));
+    }
+
+    [Fact]
+    public void UnknownArgumentsDoNothing()
+    {
+        Assert.Null(NotificationReplyPlan.ReplyFromArguments(new Dictionary<string, string>(StringComparer.Ordinal)));
+        Assert.Null(NotificationReplyPlan.ReplyFromArguments(Args("PLAN", "2026-12-22", "SOMETHING_ELSE")));
+        Assert.Null(NotificationReplyPlan.ReplyFromArguments(Args("NOPE", "2026-12-22")));
+    }
+}
