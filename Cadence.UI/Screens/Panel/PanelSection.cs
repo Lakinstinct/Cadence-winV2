@@ -282,6 +282,7 @@ public sealed class PanelSection : UserControl, ISection
                 {
                     Title = (text, index) => new Cadence.DesignSystem.Privacy.Discreet(_discreet()).Title(text, index, "Task"),
                     DiscreetMode = _discreet(),
+                    ShowsTempo = _showTempo() && !_discreet(),
                 };
                 sheet.Closed += async () =>
                 {

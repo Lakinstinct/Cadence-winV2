@@ -30,6 +30,9 @@ public sealed class TodaySection : UserControl, ISection
     /// <summary>Whether this build of the page is redacted, kept so the sheets it opens read the same way the page does.</summary>
     private readonly bool _discreet;
 
+    /// <summary>Whether Tempo is on in Settings, kept so the sealing moment draws it or leaves its slot empty.</summary>
+    private readonly bool _showsTempo;
+
     public TodaySection(
         ICadenceBridge bridge, Func<bool>? showStreak = null, Func<bool>? showTempo = null, Action<string>? openSection = null,
         Func<bool>? discreet = null)
@@ -37,6 +40,7 @@ public sealed class TodaySection : UserControl, ISection
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
         _view.ShowStreak = showStreak?.Invoke() ?? true;
         _view.ShowTempo = showTempo?.Invoke() ?? true;
+        _showsTempo = _view.ShowTempo;
         // Read once, when the section is built: the frame rebuilds a section on every open, so a mode that changes while the
         // window is open reaches the page the next time it is opened rather than never.
         _discreet = discreet?.Invoke() ?? false;
@@ -175,6 +179,7 @@ public sealed class TodaySection : UserControl, ISection
                 {
                     Title = (text, index) => new Cadence.DesignSystem.Privacy.Discreet(_discreet).Title(text, index, "Task"),
                     DiscreetMode = _discreet,
+                    ShowsTempo = _showsTempo && !_discreet,
                 };
                 sheet.Closed += async () =>
                 {

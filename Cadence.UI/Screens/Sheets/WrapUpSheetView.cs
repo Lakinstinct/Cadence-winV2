@@ -27,6 +27,7 @@ public sealed class WrapUpSheetView : UserControl
 {
     private readonly WrapUpFlow _flow;
     private readonly StackPanel _body = new() { Spacing = 0 };
+    private readonly Border _frame;
     private WrapUpSignal? _noteFor;
     private string _noteDraft = string.Empty;
 
@@ -37,7 +38,7 @@ public sealed class WrapUpSheetView : UserControl
         _flow = flow ?? throw new ArgumentNullException(nameof(flow));
         Writer = writer;
 
-        Content = new Border
+        _frame = new Border
         {
             Width = SheetLayout.Width,
             CornerRadius = new CornerRadius(SheetLayout.Radius),
@@ -46,6 +47,7 @@ public sealed class WrapUpSheetView : UserControl
             HorizontalAlignment = HorizontalAlignment.Left,
             Child = _body,
         };
+        Content = _frame;
 
         Refresh();
     }
@@ -64,6 +66,12 @@ public sealed class WrapUpSheetView : UserControl
     /// (WrapUpSheet.swift:603-614).
     /// </summary>
     public bool DiscreetMode { get; set; }
+
+    /// <summary>
+    /// Whether Tempo is drawn in the sealing moment. It is on in Settings and not discreet, as it is on the page: the sheet
+    /// keeps the same rule rather than deciding again (SealingView.swift:12-28, AppState.swift:66).
+    /// </summary>
+    public bool ShowsTempo { get; set; } = true;
 
     /// <summary>The stand-up with its code, when the seal asked for one and returned it.</summary>
     public Action<string>? Copy { get; set; }
@@ -358,8 +366,28 @@ public sealed class WrapUpSheetView : UserControl
         if (result is null) return;
 
         if (copy && result.Standup is { } standup) Copy?.Invoke(standup);
-        Refresh();
-        Closed?.Invoke();
+        Sealing();
+    }
+
+    /// <summary>
+    /// The moment the seal lands (docs/SPEC.md 4.5, 5.3, 5.7): the sealed world sweeps up over the sheet from its bottom
+    /// edge, and the sheet closes itself when the moment is over. Reduce Motion shows the end state and holds it for the same
+    /// beat, so the words can still be read (SealingView.swift:47-56).
+    /// </summary>
+    private void Sealing()
+    {
+        var tempo = ShowsTempo ? Cadence.UI.Components.TempoView.For(SealingView.TempoPose, Theme.IsDark) : null;
+        var moment = new SealingView(tempo: tempo);
+        // The sheet keeps the height it had, so the sweep covers the ground the person was just reading rather than a
+        // shorter box that appears under it.
+        var height = _frame.ActualHeight;
+        var host = new Grid { Padding = new Thickness(SheetLayout.Padding) };
+        if (height > 0) host.Height = height;
+        host.Children.Add(moment);
+
+        moment.Finished += () => Closed?.Invoke();
+        _frame.Padding = new Thickness(0);
+        _frame.Child = host;
     }
 
     private async Task LoadPreview()
