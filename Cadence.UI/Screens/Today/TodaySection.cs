@@ -30,6 +30,9 @@ public sealed class TodaySection : UserControl, ISection
     /// <summary>Whether this build of the page is redacted, kept so the sheets it opens read the same way the page does.</summary>
     private readonly bool _discreet;
 
+    /// <summary>Which day the page is on: the live day, or an earlier one stepped back to (DayBrowser.swift).</summary>
+    private readonly Cadence.DesignSystem.Today.DayBrowser _browser = new();
+
     /// <summary>Whether Tempo is on in Settings, kept so the sealing moment draws it or leaves its slot empty.</summary>
     private readonly bool _showsTempo;
 
@@ -45,6 +48,8 @@ public sealed class TodaySection : UserControl, ISection
         // window is open reaches the page the next time it is opened rather than never.
         _discreet = discreet?.Invoke() ?? false;
         _view.Discreet = _discreet;
+        _view.StepRequested += by => _ = StepAsync(by);
+        _view.BackToTodayRequested += () => _ = BackToTodayAsync();
 
         // Today's own field saves through the same call the panel uses, and its found card leads to the Log rather than to a
         // second list. Both are the host's, so this section stays a reader of the bridge and a drawer of the day.
@@ -110,6 +115,23 @@ public sealed class TodaySection : UserControl, ISection
     /// <summary>The frame's way in: load today.</summary>
     public Task LoadAsync() => LoadAsync(null);
 
+    /// <summary>Steps a day back or forward. The arrows stop at today, so the live day is the last one they reach.</summary>
+    private async Task StepAsync(int by)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        _browser.Follow(today);
+        if (!_browser.Step(by, today)) return;
+        await LoadAsync(_browser.Shown(today));
+    }
+
+    /// <summary>Escape, or leaving the page: the live day comes back.</summary>
+    private async Task BackToTodayAsync()
+    {
+        if (_browser.Shown(DateOnly.FromDateTime(DateTime.Now)) is null) return;
+        _browser.BackToToday();
+        await LoadAsync(null);
+    }
+
     /// <summary>
     /// The day's one action, from the same table the panel uses. Today asks PanelContent rather than deciding for itself, so the
     /// page and the panel cannot offer two different next steps for the same day.
@@ -173,7 +195,10 @@ public sealed class TodaySection : UserControl, ISection
                     .Where(entry => entry.Kind == EntryKind.PrMerged && entry.Ticket is not null)
                     .Select(entry => entry.Ticket!.Key)
                     .ToHashSet();
-                var flow = new WrapUpFlow(new WrapUpDay(day.Date, day.Date, day.Tasks, day.Context?.Entries.Count ?? 0, merged));
+                // The day being wrapped up is the day the page is on; today is today. On an earlier day those differ, and that
+                // is what makes it yesterday's wrap-up inside its grace window rather than today's (WrapUpSheet.swift:13-37).
+                var flow = new WrapUpFlow(new WrapUpDay(
+                    day.Date, DateOnly.FromDateTime(DateTime.Now), day.Tasks, day.Context?.Entries.Count ?? 0, merged));
                 var writer = new BridgeWrapUpWriter(_bridge, () => { });
                 var sheet = new WrapUpSheetView(flow, writer)
                 {

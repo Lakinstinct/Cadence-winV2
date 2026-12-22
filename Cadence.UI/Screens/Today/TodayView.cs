@@ -80,6 +80,12 @@ public sealed class TodayView : UserControl
         // than choosing one at build time.
         SizeChanged += (_, size) => ApplyWidth(size.NewSize.Width);
 
+        // The page is the arrow keys' target, so it has to be able to hold focus. Controls inside it keep their own keys:
+        // the handler below steps only when what has focus is not a field (TodayView.swift:142-155).
+        IsTabStop = true;
+        Loaded += (_, _) => Focus(FocusState.Programmatic);
+        KeyDown += OnKeyDown;
+
         _scroller = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -89,6 +95,36 @@ public sealed class TodayView : UserControl
         };
         Content = _scroller;
         _column.Children.Add(_hero);
+    }
+
+    /// <summary>Left and right step a day; the page asks for it rather than deciding what an earlier day is.</summary>
+    public event Action<int>? StepRequested;
+
+    /// <summary>Escape puts the live day back, as leaving the page does.</summary>
+    public event Action? BackToTodayRequested;
+
+    /// <summary>
+    /// The arrow keys and Escape (TodayView.swift:145-155). A field that is being typed in keeps its own keys, because the
+    /// arrows move a caret before they move a day.
+    /// </summary>
+    private void OnKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        if (XamlRoot is { } root && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(root) is TextBox) return;
+        switch (e.Key)
+        {
+            case Windows.System.VirtualKey.Left:
+                StepRequested?.Invoke(-1);
+                e.Handled = true;
+                break;
+            case Windows.System.VirtualKey.Right:
+                StepRequested?.Invoke(1);
+                e.Handled = true;
+                break;
+            case Windows.System.VirtualKey.Escape:
+                BackToTodayRequested?.Invoke();
+                e.Handled = true;
+                break;
+        }
     }
 
     /// <summary>Draws the day. Nothing here computes a fact: every string is one the core answered.</summary>
