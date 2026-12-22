@@ -109,32 +109,6 @@ jobs:
           path: captures
           if-no-files-found: warn
           retention-days: 14
-      - name: Publish the captures where they can be looked at
-        # An artifact needs a credential to download, so the pictures were only ever visible to whoever held one: a row waiting
-        # on a picture stayed waiting. This publishes them to a `captures` branch instead, which is public like the repository,
-        # so anyone with the repository's URL can open a sheet by path. The branch is replaced wholesale each run rather than
-        # appended to, so the repository does not grow by a hundred PNGs a push.
-        if: always()
-        shell: bash
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if [ ! -d captures ] || [ -z "$(ls -A captures 2>/dev/null)" ]; then
-            echo "::warning title=No captures to publish::the harness wrote no sheets, so there is nothing to publish"
-            exit 0
-          fi
-          work="$RUNNER_TEMP/captures-branch"
-          rm -rf "$work" && mkdir -p "$work"
-          cd "$work"
-          git init -q -b captures
-          git config user.name "Cadence captures"
-          git config user.email "captures@users.noreply.github.com"
-          cp -R "$GITHUB_WORKSPACE/captures/." .
-          printf '%s\n' "$GITHUB_SHA" > HEAD-SHA.txt
-          git add -A
-          git commit -q -m "Captures for $GITHUB_SHA"
-          git push --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" captures
-          echo "published $(find . -name '*.png' | wc -l) sheets to the captures branch at $GITHUB_SHA"
       - name: Build the shell's own projects
         shell: bash
         run: |
@@ -167,6 +141,37 @@ jobs:
         run: dotnet test Cadence.Contracts.Tests/Cadence.Contracts.Tests.csproj -c Release --logger "console;verbosity=normal" --logger "trx;LogFileName=contract-tests.trx" --results-directory TestResults
       - name: Run the design system's tests
         run: dotnet test Cadence.DesignSystem.Tests/Cadence.DesignSystem.Tests.csproj -c Release --logger "console;verbosity=normal" --logger "trx;LogFileName=design-system-tests.trx" --results-directory TestResults
+      - name: Publish the captures where they can be looked at
+        # An artifact needs a credential to download, so the pictures were only ever visible to whoever held one: a row waiting
+        # on a picture stayed waiting. This publishes them to a `captures` branch instead, which is public like the repository,
+        # so anyone with the repository's URL can open a sheet by path. The branch is replaced wholesale each run rather than
+        # appended to, so the repository does not grow by a hundred PNGs a push.
+        if: always()
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ ! -d captures ] || [ -z "$(ls -A captures 2>/dev/null)" ]; then
+            echo "::warning title=No captures to publish::the harness wrote no sheets, so there is nothing to publish"
+            exit 0
+          fi
+          work="$RUNNER_TEMP/captures-branch"
+          rm -rf "$work" && mkdir -p "$work"
+          cd "$work"
+          git init -q -b captures
+          git config user.name "Cadence captures"
+          git config user.email "captures@users.noreply.github.com"
+          cp -R "$GITHUB_WORKSPACE/captures/." .
+          printf '%s\n' "$GITHUB_SHA" > HEAD-SHA.txt
+          git add -A
+          git commit -q -m "Captures for $GITHUB_SHA"
+          if ! git push --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" captures; then
+            # A refused push must say why in the run itself: it froze the branch for hours on 23 December and the only sign was
+            # "exit code 128" on a step whose name did not mention permissions.
+            echo "::error title=The captures were not published::the push was refused. The job that runs this step needs 'permissions: contents: write', and the token needs to be allowed to push to this repository."
+            exit 1
+          fi
+          echo "published $(find . -name '*.png' | wc -l) sheets to the captures branch at $GITHUB_SHA"
       - name: Name every failing test in the job summary
         # The run's log needs repository admin to download, so the failures are written where anyone can read them: the
         # summary, a result file kept as an artifact below, and an annotation per test.
