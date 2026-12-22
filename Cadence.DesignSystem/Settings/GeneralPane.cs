@@ -48,15 +48,19 @@ public static class GeneralPane
                 "The little metronome beside the day. Everything still works without it.",
                 snapshot.ShowTempo,
                 true),
-            new SettingsHintRow(
-                "Sound when an agent logs work is a Mac setting. Nothing on this side plays a sound for an agent's entry yet, "
-                    + "so the setting is not offered."),
+            new SettingsToggleRow(
+                "agentSound",
+                "Sound when an agent logs work",
+                "The agent's own sound, on top of the level. Off until you ask for it.",
+                snapshot.AgentSound,
+                true),
             new SettingsHintRow(
                 "Discreet mode is a Mac setting: it hides titles and Tempo for screen sharing, toggled by its shortcut. This "
                     + "build has no discreet mode yet, so the setting is not offered."),
             new SettingsHintRow(
-                "The sound level is a Mac setting too - off, subtle or full, played by the app. Nothing on this side plays a "
-                    + "sound yet, so the picker is not offered."),
+                "Sound plays for two of the Mac's six moments so far: a captured line that is saved, and a plan that is "
+                    + "committed, plus the day starting and an agent logging work. The ring closing and a streak milestone "
+                    + "arrive with the surfaces that raise them. The level itself is not offered as a picker yet."),
             new SettingsValueRow("trayIcon", "Tray icon", null, "Icon only"),
         ];
     }

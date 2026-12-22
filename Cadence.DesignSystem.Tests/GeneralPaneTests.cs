@@ -51,12 +51,17 @@ public sealed class GeneralPaneTests
     {
         var rows = GeneralPane.Rows(Snapshot());
 
-        // Three hints after the three switches, and no toggle or value row carrying their keys.
-        Assert.Equal(3, rows.Count(row => row is SettingsHintRow));
-        Assert.DoesNotContain(rows, row => row.Id is "toggle.agentSound" or "toggle.discreet");
-        Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Sound when an agent logs work", StringComparison.Ordinal));
+        // Two hints after the four switches, and no row carrying the keys of the settings that have no surface here.
+        //
+        // This expectation changed on 22 December, deliberately: the agent-sound row used to be a sentence saying nothing on
+        // this side played a sound for an agent's entry. That stopped being true when the panel started playing the cue on
+        // the read that sees a new agent entry, so the row became a switch that changes what the app does. Discreet mode and
+        // the level picker are still sentences, because neither has a surface here yet.
+        Assert.Equal(2, rows.Count(row => row is SettingsHintRow));
+        Assert.DoesNotContain(rows, row => row.Id is "toggle.discreet");
+        Assert.Contains(rows, row => row is SettingsToggleRow toggle && toggle.Key == "agentSound" && toggle.Enabled);
         Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Discreet mode is a Mac setting", StringComparison.Ordinal));
-        Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("The sound level is a Mac setting", StringComparison.Ordinal));
+        Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Sound plays for two of the Mac's six moments", StringComparison.Ordinal));
     }
 
     [Fact]
