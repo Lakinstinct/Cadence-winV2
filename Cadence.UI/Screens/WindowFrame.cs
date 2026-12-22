@@ -59,7 +59,10 @@ public sealed class WindowFrame : UserControl
 
         // The gear sits at the trailing edge, always in the same place, and it opens Settings from anywhere. Ctrl+, does the
         // same thing, which is what a Windows user reaches for.
-        _gear = new CadenceButton { Kind = ButtonKind.Quiet, Label = "\u2699", Height = CadenceSize.ControlToolbar };
+        // The label is the word, not a gear character. A glyph standing in for an icon is a placeholder icon set with one
+        // member, which is the thing the design bar rules out; the word is honest until a real icon exists, and the tooltip
+        // carries the shortcut either way.
+        _gear = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Settings", Height = CadenceSize.ControlToolbar };
         AutomationProperties.SetName(_gear, "Settings");
         AutomationProperties.SetHelpText(_gear, "Ctrl+,");
         _gear.Click += (_, _) => Open("Settings");
