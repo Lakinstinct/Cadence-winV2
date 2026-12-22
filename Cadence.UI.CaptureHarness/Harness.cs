@@ -264,6 +264,9 @@ internal static class Sheets
         yield return new Sheet("first-run-welcome", FirstRun(FirstRunStep.Welcome), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("first-run-your-data", FirstRun(FirstRunStep.YourData), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("first-run-github", FirstRun(FirstRunStep.GitHub), CadenceColor.Canvas.Value(false), 2);
+        // The two steps that had no sheet: Claude Code and History, the pair that offer Skip.
+        yield return new Sheet("first-run-claude-code", FirstRun(FirstRunStep.ClaudeCode), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("first-run-history", FirstRun(FirstRunStep.History), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("first-run-permissions", FirstRun(FirstRunStep.Permissions), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("insights-chapters", Insights(), CadenceColor.Canvas.Value(false), 2);
         // One sheet per picture, so each chart can be judged on its own and its parity row can move by itself.
