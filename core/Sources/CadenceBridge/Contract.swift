@@ -671,7 +671,9 @@ public enum Contract {
                 JSONValue.string($0.rawValue.lowercased())
             }
             return [
+                "id": .string(notification.id),
                 "category": .string(notification.category.rawValue.lowercased()),
+                "day": notification.day.map { .string($0.description) } ?? .null,
                 "at": .string(Timestamp.utc(fireAt)),
                 "title": .string(notification.title),
                 "body": .string(notification.body),

@@ -66,3 +66,31 @@ public sealed class FirstRunCopyTests
         }
     }
 }
+
+/// <summary>
+/// The permissions step's heading and paragraph count what is on the screen. This changed on 22 December, deliberately: the
+/// heading was the Mac's "Two small permissions." while Windows offers one, so the sheet promised two and showed one.
+/// </summary>
+public sealed class FirstRunPermissionsTests
+{
+    [Fact]
+    public void TheHeadingCountsThePermissionsThisSideOffers()
+    {
+        Assert.Equal(1, FirstRunCopy.PermissionsOnThisSide);
+        Assert.Equal("One small permission.", FirstRunCopy.Headline(FirstRunStep.Permissions));
+        Assert.Equal("One small permission.", FirstRunCopy.PermissionsHeadline(1));
+    }
+
+    [Fact]
+    public void TheMacsWordsComeBackWhenThereAreTwo()
+    {
+        Assert.Equal("2 small permissions.", FirstRunCopy.PermissionsHeadline(2));
+        Assert.Equal("Both are optional, and you can change them in Settings.", FirstRunCopy.PermissionsBody(2));
+    }
+
+    [Fact]
+    public void TheParagraphIsSingularWhenThereIsOne()
+    {
+        Assert.Equal("It is optional, and you can change it in Settings.", FirstRunCopy.PermissionsBody(1));
+    }
+}

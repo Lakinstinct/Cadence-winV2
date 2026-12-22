@@ -88,9 +88,15 @@ public sealed record PresenceSpanDto(
 /// <summary>What importing the presence spool did.</summary>
 public sealed record PresenceImportDto(int Imported, int DuplicatesSkipped);
 
-/// <summary>A notification the app should schedule.</summary>
+/// <summary>
+/// A notification the app should schedule. <paramref name="Id"/> is the core's own identifier for it, so the app can tell
+/// which notification was tapped and can remove one that is no longer wanted; <paramref name="Day"/> is the day it is about,
+/// which is what a tap routes to. It is null only for a notice about a source, which is about no day.
+/// </summary>
 public sealed record PlannedNotificationDto(
+    string Id,
     NotificationCategory Category,
+    DateOnly? Day,
     DateTimeOffset At,
     string Title,
     string Body,

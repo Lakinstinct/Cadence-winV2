@@ -204,7 +204,8 @@ public sealed class FirstRunView : UserControl
 
     private void DrawPose()
     {
-        var image = TempoView.For(FirstRunFlow.Pose(_flow.Step), CadenceTheme.Current.IsDark);
+        // The lilac ground, not the card's: the pose is drawn into a bitmap, so the colour behind it is part of the picture.
+        var image = TempoView.For(FirstRunFlow.Pose(_flow.Step), CadenceTheme.Current.IsDark, ColorWorld.Lilac.Bg.Value(CadenceTheme.Current.IsDark));
         _pose.Content = image is null ? null : new Border { Width = PoseSize, Height = PoseSize, Child = image };
         _pose.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -215,7 +216,7 @@ public sealed class FirstRunView : UserControl
         switch (_flow.Step)
         {
             case FirstRunStep.YourData:
-                column.Children.Add(Paragraph(FirstRunCopy.Body(_flow.Step)));
+                column.Children.Add(Paragraph(FirstRunCopy.PermissionsBody(FirstRunCopy.PermissionsOnThisSide)));
                 column.Children.Add(Code(_facts.Folder));
                 column.Children.Add(Strip(FirstRunCopy.Encryption(_facts.Encryption), FirstRunCopy.EncryptionIsGood(_facts.Encryption)));
                 break;
@@ -225,7 +226,8 @@ public sealed class FirstRunView : UserControl
                 if (_facts.GitHub is { } offer)
                 {
                     column.Children.Add(Code(offer.Command));
-                    column.Children.Add(Hint($"{offer.Schedule}. Talks to {offer.Host}. Reads your PRs and reviews, and sends nothing from your log."));
+                    var schedule = offer.Schedule.TrimEnd('.');
+                    column.Children.Add(Hint($"{schedule}. Talks to {offer.Host}. Reads your PRs and reviews, and sends nothing from your log."));
                     if (offer.Approved || _approved)
                     {
                         column.Children.Add(Strip("Approved. GitHub syncs on the next run of the collector agent.", true));

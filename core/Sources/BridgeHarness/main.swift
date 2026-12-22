@@ -238,6 +238,16 @@ check("pause.set with no time answers not paused", resumed?["result"]?["paused"]
 let plan = await call("33", "notifications.plan", #"{"now":"\#(Timestamp.utc(clock.now()))"}"#)
 check("notifications.plan answers a schedule", plan?["result"]?["scheduled"]?.arrayValue != nil,
       String(describing: plan))
+// A notification the app cannot identify cannot be removed, and a tap cannot be routed to the day it is about. The Mac's own
+// model carries both, so the contract has to as well.
+let planned = plan?["result"]?["scheduled"]?.arrayValue ?? []
+check("every planned notification carries an id", planned.allSatisfy { $0["id"]?.stringValue?.isEmpty == false },
+      String(describing: planned.first))
+check("a planned notification about a day carries that day",
+      planned.allSatisfy { item in
+          item["category"]?.stringValue == "source" || item["day"]?.stringValue?.isEmpty == false
+      },
+      String(describing: planned.first))
 
 // MARK: Presence, backups, the store and the doctor's neighbours
 

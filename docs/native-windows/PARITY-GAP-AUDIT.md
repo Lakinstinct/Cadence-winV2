@@ -48,7 +48,17 @@ again, and it names the evidence for each item that moved. Items not named here 
 | 1 | Eleven screens, every state wired | MISSING | **PARTIAL** | `Cadence.UI/Screens/`: `Today`, `Log`, `Insights`, `Recap`, `Proof`, `Inbox`, `Panel`, `Settings`, plus `WindowFrame`, `IssueBanner` and four sheets. All eight register in `MainWindow.ShowApp`, so the toolbar cannot offer a place that leads nowhere. Missing: first run, and the Mac's `IssueBanner` states beyond the one that exists |
 | 2 | Tempo as a real view, 49 poses | MISSING | **PARTIAL** | `Cadence.Capture` draws the figure and the pose comparison measures it against the Mac's references; `PanelView` has the 44-point slot and draws Tempo only when its content says so. Missing: nothing fills that slot yet, so no Tempo is on screen |
 | 3 | 76 sub-components bound to real store data | MISSING | **PARTIAL** | 8 components in `Cadence.UI/Components` over 42 design-system files: button, chip, filter chip, primitives, progress bar, row, surface, wrap panel. Every screen draws from them and from the pane models in `Cadence.DesignSystem/Settings` and `Sheets` |
-| 4 | Captures at 100/125/150/175/200%, light and dark | MISSING | **PARTIAL** | The harness draws 61 sheets per run and fails the run on a blank one; the artifact is published by CI. Missing: the Mac's 736 committed baselines, and the five scale factors - the harness draws at fixed scales |
+| 4 | Captures at 100/125/150/175/200%, light and dark | MISSING | **PARTIAL** | The harness draws 61 sheets per run and fails the run on a blank one; the artifact is published by CI. Since 22 December it also draws two of them at each of the Mac's five scale factors (`Sheets.ScaleFactors`). Missing: the Mac's 736 committed baselines, and a process that actually reports a fractional DPI - the sweep scales the pixels, which is the closest a headless capture comes |
+### Where the Windows build deliberately differs
+
+- **First run's permissions heading.** The Mac says "Two small permissions." Windows offers one (open at login); the
+  notification permission has no surface here yet. The heading and paragraph count what is drawn
+  (`FirstRunCopy.PermissionsOnThisSide`), so the screen does not promise a second switch it cannot show. The Mac's words
+  come back the moment the reminders surface exists, and a test pins both counts.
+- **Sound.** Four of the Mac's six cues are wired. The ring closing and a streak milestone have no host to play from yet,
+  because nothing on this side opens the sealing view or detects a milestone. The General pane says which moments are live
+  rather than implying all six.
+
 | 5 | Parity rows move only with a capture | MISSING | **PARTIAL** | `UI-PARITY.csv` rows are still `NOT_STARTED`; the sheets that would move them now exist and are named after the surface they draw |
 | 6 | Tray, hotkey, floating panel, login, notifications, housekeeping, sounds | PARTIAL | **PARTIAL** | Closed since: the tray icon, the flyout panel, the click-away hook, the logon task (`StartupTask`) and the panel section are built and wired in `Cadence.App`. Still open: a global hotkey host (the parser exists, nothing registers), notifications, and the sound cues - `config.sounds` is read by nothing on this side |
 | 17 | README agreeing with the state | PARTIAL | **PARTIAL** | `docs/native-windows/DEVELOPMENT-STATUS.md` still says "0 of 98 feature rows implemented", which was true when written and is now false |

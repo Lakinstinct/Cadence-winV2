@@ -9,6 +9,28 @@ namespace Cadence.DesignSystem.FirstRun;
 /// </summary>
 public static class FirstRunCopy
 {
+    /// <summary>
+    /// How many permissions this side can actually ask for. One: the logon task. The Mac's second - notifications - has no
+    /// surface here yet, so the heading counts one rather than promising two and showing one.
+    /// </summary>
+    public const int PermissionsOnThisSide = 1;
+
+    /// <summary>
+    /// The permissions step's heading, counting what is drawn. The Mac's words are "Two small permissions." and they come back
+    /// the moment the second one exists; until then the heading matches the screen.
+    /// </summary>
+    public static string PermissionsHeadline(int shown) => shown switch
+    {
+        0 => "No permissions to set.",
+        1 => "One small permission.",
+        _ => $"{shown} small permissions.",
+    };
+
+    /// <summary>The permissions step's paragraph, in the singular when there is one.</summary>
+    public static string PermissionsBody(int shown) => shown == 1
+        ? "It is optional, and you can change it in Settings."
+        : "Both are optional, and you can change them in Settings.";
+
     /// <summary>The step's headline.</summary>
     public static string Headline(FirstRunStep step) => step switch
     {
@@ -17,7 +39,7 @@ public static class FirstRunCopy
         FirstRunStep.GitHub => "Bring in your GitHub work?",
         FirstRunStep.ClaudeCode => "Log your Claude Code sessions?",
         FirstRunStep.History => "Start with some history?",
-        FirstRunStep.Permissions => "Two small permissions.",
+        FirstRunStep.Permissions => PermissionsHeadline(PermissionsOnThisSide),
         _ => throw new ArgumentOutOfRangeException(nameof(step)),
     };
 

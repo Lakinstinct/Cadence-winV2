@@ -22,12 +22,19 @@ public static class TempoView
     public const int Scale = 2;
 
     /// <summary>The character for a pose, or null when the name is not one of the poses this build knows.</summary>
-    public static Image? For(string? pose, bool dark)
+    public static Image? For(string? pose, bool dark) => For(pose, dark, CadenceColor.Card.Value(dark));
+
+    /// <summary>
+    /// The character on a named ground. The pose is drawn into a bitmap, so the ground is part of the picture: on the card it is
+    /// the card's colour, and on first run's lilac panel it has to be the lilac, or the character arrives in a white box on a
+    /// coloured panel.
+    /// </summary>
+    public static Image? For(string? pose, bool dark, Rgba ground)
     {
         if (string.IsNullOrWhiteSpace(pose)) return null;
         if (!Enum.TryParse<TempoPose.PoseName>(pose, ignoreCase: true, out var name)) return null;
 
-        var canvas = TempoComparison.Render(new TempoSpec { Name = name }, CadenceColor.Card.Value(dark), Scale);
+        var canvas = TempoComparison.Render(new TempoSpec { Name = name }, ground, Scale);
         var pixels = canvas.ToBgra();
         var bitmap = new WriteableBitmap(canvas.Width, canvas.Height);
         using (var stream = bitmap.PixelBuffer.AsStream())
