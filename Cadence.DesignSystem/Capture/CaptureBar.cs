@@ -21,6 +21,15 @@ public static class CaptureBar
     /// <summary>What the bar says when there is nothing to save yet, in the Mac's words.</summary>
     public const string EmptyMessage = "Write a few words first, and I will work out the rest";
 
+    /// <summary>
+    /// The line under the bar that says what the keys do, in the Mac's words (CaptureAdapter.hint). It is not a status: it
+    /// stands while the bar is open, and the status row takes its place when there is something to say.
+    /// </summary>
+    public const string Hint = "Tab moves between chips. Click a chip to change it. Saved as logged by you.";
+
+    /// <summary>The same line while an earlier entry is being edited, which the Mac swaps in (CaptureBarView.swift).</summary>
+    public const string EditingHint = "Editing your last entry. Saving replaces it.";
+
     /// <summary>Whether the line has anything to save: whitespace is not a capture.</summary>
     public static bool CanSave(string? text) => !string.IsNullOrWhiteSpace(text);
 

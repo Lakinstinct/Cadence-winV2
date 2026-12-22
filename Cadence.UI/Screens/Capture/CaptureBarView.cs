@@ -32,6 +32,7 @@ public sealed class CaptureBarView : UserControl
     private readonly TextBox _field;
     private readonly CadenceWrapPanel _chips = new() { HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBlock _message;
+    private readonly TextBlock _hint;
     private readonly StackPanel _column = new() { Spacing = CadenceSpace.S8 };
     private IReadOnlyList<CaptureChipDto> _current = [];
     private int? _focused;
@@ -56,6 +57,12 @@ public sealed class CaptureBarView : UserControl
         _field.TextChanged += async (_, _) => await Parsed();
         _field.KeyDown += OnFieldKeyDown;
         AutomationProperties.SetName(_field, "Log something");
+
+        // The hint under the bar: what the keys do, and what saving means. It is the Mac's own line and it stands while the bar
+        // is open, so it is drawn once here and only its words change.
+        _hint = CadenceTypeface.Current.Block(CadenceType.Comparison, CaptureBar.Hint);
+        _hint.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink3);
+        _hint.TextWrapping = TextWrapping.Wrap;
 
         _message = CadenceTypeface.Current.Block(CadenceType.Comparison, CaptureBar.EmptyMessage);
         _message.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink3);
@@ -90,6 +97,7 @@ public sealed class CaptureBarView : UserControl
         _column.Children.Add(_field);
         _column.Children.Add(_chips);
         _column.Children.Add(_message);
+        _column.Children.Add(_hint);
 
         Content = new CadenceSurface
         {
@@ -259,6 +267,7 @@ public sealed class CaptureBarView : UserControl
         if (_recalled)
         {
             _recalled = false;
+            _hint.Text = CaptureBar.Hint;
             if (DismissRecalled is not null) await DismissRecalled();
         }
 
@@ -288,6 +297,7 @@ public sealed class CaptureBarView : UserControl
         if (line is null) return false;
 
         _recalled = true;
+        _hint.Text = CaptureBar.EditingHint;
         SetText(line);
         return true;
     }
