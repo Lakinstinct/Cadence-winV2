@@ -5,6 +5,7 @@ using Cadence.DesignSystem.Type;
 using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
@@ -192,6 +193,11 @@ public sealed class RecapView : UserControl
         card.Resources["ButtonBackground"] = CadenceTheme.Current.Brush(world.Bg);
         card.Resources["ButtonBackgroundPointerOver"] = CadenceTheme.Current.Brush(world.Bg);
         card.Resources["ButtonBackgroundPressed"] = CadenceTheme.Current.Brush(world.Bg);
+        // The card's content is a StackPanel, so the platform cannot name it: it would announce "button" three times over.
+        // The card's own words are its name - the kicker, the range and the figure - in the order a person reads them.
+        AutomationProperties.SetName(
+            card,
+            $"{kickerText}. {recap.Title}. Plan done {recap.PlanPercent?.ToString() ?? "unknown"} per cent.");
         card.Click += (_, _) => RecapOpened?.Invoke(recap);
         return card;
     }

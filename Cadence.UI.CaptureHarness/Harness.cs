@@ -529,11 +529,22 @@ internal static class Sheets
 
         // The three designed widths, from the same populated day: the wide layout puts the plan beside the metrics, the narrow
         // one stacks them, and the compact one drops Tempo and tightens the hero's inset.
+        // The band's table twin: the same figures the picture prints, as a table. A chart with no twin is a picture some
+        // people cannot read, so the sheet requires the three heads the table draws.
+        yield return new Sheet(
+            "today-band-table",
+            () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), bandTable: true),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-TODAY-10"],
+            Requires: ["Items logged per workday", "Day", "Items", "Usual"],
+            Expects: ["Show the chart"]);
         yield return new Sheet("today-width-wide", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 1000), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("today-width-narrow", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 760), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("today-width-compact", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 420), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("today-day-off", () => TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("today-store-problem", () => TodayFor(Specimen(DayState.StoreProblem, [], 0)), CadenceColor.Canvas.Value(false), 2);
+        // No sheet of its own for StoreProblem: the day-state matrix above already draws it as "today-store-problem", with the
+        // same specimen and the same default failure kind. Two sheets under one name is one picture lost, and the run says so.
         // The failure card's five kinds: the same layout, five different labels, bodies, actions and tones. A person who sees
         // one of these sees which failure it is from the card alone, so each kind gets its own sheet rather than one standing
         // for the set.
@@ -1336,7 +1347,8 @@ internal static class Sheets
     private static FrameworkElement Today() => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true));
 
     private static FrameworkElement TodayFor(
-        DayStateDto day, double width = 720, StoreFailureKind failure = StoreFailureKind.Other, bool discreet = false)
+        DayStateDto day, double width = 720, StoreFailureKind failure = StoreFailureKind.Other, bool discreet = false,
+        bool bandTable = false)
     {
         // A capture does not scroll: the sheet is the page's own height, the same rule for every state.
         var view = new TodayView
@@ -1350,6 +1362,7 @@ internal static class Sheets
             RunAction = _ => { },
             Tick = _ => { },
             Discreet = discreet,
+            BandAsTable = bandTable,
         };
         view.Show(day);
         return view;

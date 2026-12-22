@@ -41,6 +41,12 @@ public sealed class TodayView : UserControl
     /// </summary>
     public bool Discreet { get; set; }
 
+    /// <summary>
+    /// Draws the band as its table rather than its picture, which is what the pill does and what a capture of the table needs.
+    /// The pill itself is still in the tree, so a person can switch back.
+    /// </summary>
+    public bool BandAsTable { get; set; }
+
     /// <summary>The rules, from the one place the Log uses too.</summary>
     private Cadence.DesignSystem.Privacy.Discreet Privacy => new(Discreet);
 
@@ -233,10 +239,10 @@ public sealed class TodayView : UserControl
         FrameworkElement? chart = null;
         if (day.Band is { } band)
         {
-            var chartColumn = new StackPanel { Spacing = CadenceSpace.S4 };
-            chartColumn.Children.Add(new TodayBandView(band));
-            chartColumn.Children.Add(Text(CadenceType.Comparison, band.Legend, _ink));
-            chart = chartColumn;
+            // The band with its table twin: the picture, the pill that swaps it for the same figures as a table, and the
+            // legend under the picture (TodayBandView.swift:9-60). The table is not a fallback - it is the form of the same
+            // data for a person who reads tables rather than pictures.
+            chart = new BandBlock(band, _ink, showTable: BandAsTable);
         }
         else if (story.State == DayState.Learning && day.Context?.Rhythm is { } rhythm)
         {
