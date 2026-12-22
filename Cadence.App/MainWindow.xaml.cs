@@ -30,7 +30,7 @@ public sealed partial class MainWindow : Window
         Title = "Cadence";
         // The proof's file pickers need the window's handle, and the design-system project cannot reach the app to ask.
         ProofFileDialogs.Window = WinRT.Interop.WindowNative.GetWindowHandle(this);
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(760, 560));
+        RestoreFrame();
         if (_shell.IsCoreRunning)
         {
             // The core answered, so the window is the app: first run the first time, then the frame with Today in it.
@@ -86,6 +86,68 @@ public sealed partial class MainWindow : Window
         _frame = frame;
         ShowNotificationsNotice(frame);
         Content = frame;
+    }
+
+    /// <summary>
+    /// The window's first frame: the size and place it had last time, or the Mac's own first size centred on the screen when
+    /// nothing has been remembered (WindowController.swift:20-26, 56-70). A remembered frame is clamped to the minimum, so a
+    /// hand-edited file cannot leave a window too small to use.
+    /// </summary>
+    private void RestoreFrame()
+    {
+        var screen = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(AppWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Primary);
+        var area = screen.WorkArea;
+        var remembered = _shell.Settings.Window;
+        var size = (remembered ?? Cadence.Platform.WindowFrameSize.Initial).AtLeastMinimum();
+
+        if (remembered is null)
+        {
+            // Centred on the work area, which is what the Mac does when it has no saved frame.
+            var x = area.X + (area.Width - size.Width) / 2;
+            var y = area.Y + (area.Height - size.Height) / 2;
+            AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(x, y, size.Width, size.Height));
+        }
+        else
+        {
+            AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(size.X, size.Y, size.Width, size.Height));
+        }
+
+        // The minimum, held on every change: WinUI has no minimum-size property, so the window is pushed back up when a drag
+        // takes it below. The Mac's own floor is 360 by 480.
+        AppWindow.Changed += (_, args) =>
+        {
+            if (!args.DidSizeChange && !args.DidPositionChange) return;
+            var current = AppWindow.Size;
+            var minimum = Cadence.Platform.WindowFrameSize.Minimum;
+            if (current.Width >= minimum.Width && current.Height >= minimum.Height)
+            {
+                Remember();
+                return;
+            }
+
+            AppWindow.Resize(new Windows.Graphics.SizeInt32(
+                Math.Max(current.Width, minimum.Width), Math.Max(current.Height, minimum.Height)));
+            Remember();
+        };
+    }
+
+    /// <summary>
+    /// Writes the frame back to the settings, which is the Mac's autosave by another name. Nothing is written while the window
+    /// is minimised: a minimised window reports a size the person never chose.
+    /// </summary>
+    private void Remember()
+    {
+        if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter
+            && presenter.State != Microsoft.UI.Windowing.OverlappedPresenterState.Restored)
+        {
+            return;
+        }
+
+        var size = AppWindow.Size;
+        var place = AppWindow.Position;
+        var frame = new Cadence.Platform.WindowFrameSize(size.Width, size.Height, place.X, place.Y);
+        if (_shell.Settings.Window == frame) return;
+        _shell.SaveWindow(frame);
     }
 
     /// <summary>

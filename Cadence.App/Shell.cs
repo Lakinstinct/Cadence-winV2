@@ -58,6 +58,13 @@ public sealed class Shell : IDisposable
     /// Writes the Windows preferences and keeps the shell's copy in step, so a surface that reads the preference after the
     /// switch was pressed sees the new answer rather than the one from start-up.
     /// </summary>
+    /// <summary>Remembers the window's frame, which is the Mac's <c>setFrameAutosaveName</c> by another name.</summary>
+    public void SaveWindow(Cadence.Platform.WindowFrameSize frame)
+    {
+        Settings = Settings with { Window = frame };
+        Settings.Save(Folders);
+    }
+
     public void SavePreferences(WindowsPreferences preferences)
     {
         ArgumentNullException.ThrowIfNull(preferences);

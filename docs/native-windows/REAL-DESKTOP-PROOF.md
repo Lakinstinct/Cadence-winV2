@@ -48,5 +48,7 @@ passes or it does not.
 
 | 24 | UI-WIN-06 | Move between a section that scrolls (Log with many entries) and one that does not (Today with a short plan) | The content's left edge does not move. WinUI's scrollbars are overlay and take no layout room, which is the Mac's own condition for a zero gutter, so this is the platform behaviour the row depends on rather than a gutter drawn here |
 
+| 25 | UI-WIN-01 | Drag the window's corner as small as it goes, then move it, quit Cadence and open it again | It stops at 360 by 480 and does not go smaller; it reopens at the size and place it was left, not at the first size |
+
 Anything that fails, note the step number and what you saw; each step names the row it moves, so a failure is a row that stays
 unproven rather than a vague report.

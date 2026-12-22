@@ -10,6 +10,27 @@ public sealed record HotkeySettings(string Capture = "Ctrl+Alt+L", string QuickN
     public static HotkeySettings Default { get; } = new();
 }
 
+/// <summary>
+/// The window's own size and place, remembered between launches (the Mac's <c>setFrameAutosaveName</c>). Position is kept
+/// because a person who moves the window to their second screen means it: the next launch opens where they left it, and only
+/// when nothing has been remembered does the window open at the first size and centred.
+/// </summary>
+public sealed record WindowFrameSize(int Width, int Height, int X, int Y)
+{
+    /// <summary>The Mac's first size, before anything is remembered: the full layout (WindowController.swift:20-26).</summary>
+    public static WindowFrameSize Initial { get; } = new(1100, 760, 0, 0);
+
+    /// <summary>The smallest the window goes: below this the compact layout has nothing left to give.</summary>
+    public static WindowFrameSize Minimum { get; } = new(360, 480, 0, 0);
+
+    /// <summary>A remembered size, clamped to the minimum: a file edited by hand must not make the window unusable.</summary>
+    public WindowFrameSize AtLeastMinimum() => new(
+        Math.Max(Width, Minimum.Width),
+        Math.Max(Height, Minimum.Height),
+        X,
+        Y);
+}
+
 /// <summary>How the app keeps its no-network promise on this machine. Named so the About pane can say which is in use.</summary>
 public enum IsolationMode
 {
@@ -44,7 +65,8 @@ public sealed record WindowsSettings(
     string? LastVersion = null,
     WindowsPreferences? Preferences = null,
     bool SetupCompleted = false,
-    IReadOnlyList<int>? MilestonesPlayed = null)
+    IReadOnlyList<int>? MilestonesPlayed = null,
+    WindowFrameSize? Window = null)
 {
     public static HotkeySettings DefaultHotkeys { get; } = HotkeySettings.Default;
 
@@ -82,7 +104,8 @@ public sealed record WindowsSettings(
                 root["lastVersion"]?.GetValue<string>(),
                 PreferencesFrom(root["preferences"] as JsonObject),
                 root["setupCompleted"]?.GetValue<bool>() ?? false,
-                Milestones(root["milestonesPlayed"] as JsonArray));
+                Milestones(root["milestonesPlayed"] as JsonArray),
+                WindowFrom(root["window"] as JsonObject));
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
@@ -119,6 +142,16 @@ public sealed record WindowsSettings(
         // Written only when it is true: a file that never finished setup says nothing, and a missing key means not yet.
         if (SetupCompleted) root["setupCompleted"] = true;
         // Which streak milestones have already had their sound. Written only when some have, so a fresh file says nothing.
+        if (Window is { } window)
+        {
+            root["window"] = new JsonObject
+            {
+                ["width"] = window.Width,
+                ["height"] = window.Height,
+                ["x"] = window.X,
+                ["y"] = window.Y,
+            };
+        }
         if (MilestonesPlayed is { Count: > 0 } played)
         {
             var array = new JsonArray();
@@ -143,6 +176,20 @@ public sealed record WindowsSettings(
             Flag(block, "agentSound", defaults.AgentSound),
             Flag(block, "discreet", defaults.Discreet));
     }
+
+    /// <summary>
+    /// The remembered frame. A block with a missing or non-numeric field is dropped rather than half-read: a window at 0 by 0
+    /// is worse than a window at the first size.
+    /// </summary>
+    private static WindowFrameSize? WindowFrom(JsonObject? block)
+    {
+        if (block is null) return null;
+        if (Number(block, "width") is not { } width || Number(block, "height") is not { } height) return null;
+        return new WindowFrameSize(width, height, Number(block, "x") ?? 0, Number(block, "y") ?? 0);
+    }
+
+    private static int? Number(JsonObject block, string key) =>
+        block[key] is JsonValue value && value.TryGetValue<int>(out var number) ? number : null;
 
     /// <summary>The milestones already played, from the file. A value that is not a number is dropped rather than failing it.</summary>
     private static IReadOnlyList<int> Milestones(JsonArray? array)
