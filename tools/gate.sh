@@ -40,6 +40,12 @@ fi
 step "the capture harness compiles"
 ./tools/harness-check.sh || { echo "FAILED: the harness did not compile"; exit 1; }
 
+# The app itself. `dotnet build Cadence.App` cannot run here - its XAML makes the XAML compiler run, and that crashes on Linux -
+# so for a long time nothing in this gate compiled the shell, and five errors in App.xaml.cs reached the runner while every suite
+# was green. This compiles the app's C# against its references with the generated members stubbed. It does not compile the XAML.
+step "the app's C# compiles"
+./tools/app-check.sh || { echo "FAILED: the app's C# did not compile"; exit 1; }
+
 step "the trace and shape checks"
 python3 tools/pre-bundle-check.py || { echo "FAILED: pre-bundle checks"; exit 1; }
 

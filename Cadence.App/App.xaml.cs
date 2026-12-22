@@ -142,7 +142,7 @@ public partial class App : Application
         _panel.Opened += section =>
         {
             _flyout?.Hide();
-            _window?.Open(section);
+            (_window as MainWindow)?.Open(section);
         };
         // A tick still waiting for Undo is written when the panel closes, as it is on the Mac.
         _flyout.Dismissed += () => _ = _panel.FlushAsync();
@@ -241,7 +241,7 @@ public partial class App : Application
     {
         if (_tray is null) return;
         var bar = Cadence.Platform.SystemContrast.HighContrast
-            ? new Cadence.DesignSystem.Mark.MarkDrawing.BarStyle(Cadence.DesignSystem.Mark.Bar.LightMore, Cadence.DesignSystem.Mark.MarkDrawing.LightBar.Ink)
+            ? new Cadence.DesignSystem.Mark.MarkDrawing.BarStyle(Cadence.DesignSystem.Colour.Bar.LightMore, Cadence.DesignSystem.Mark.MarkDrawing.LightBar.Ink)
             : Cadence.DesignSystem.Mark.MarkDrawing.LightBar;
         _tray.ShowMark(Cadence.DesignSystem.Mark.MarkDrawing.Of(form, bar, motion), _markHeadline);
     }
@@ -386,6 +386,23 @@ public partial class App : Application
         catch (Exception failure) when (failure is InvalidOperationException or TimeoutException)
         {
             WritePanelLog($"reminders: {failure.Message}");
+        }
+    }
+
+    /// <summary>
+    /// A line in the app's own log, without the panel's prefix. Used by the writes the shell makes on its own - a pause, a day
+    /// off - so a refusal is written down rather than lost.
+    /// </summary>
+    private void WriteLogLine(string message)
+    {
+        if (_shell is null) return;
+        try
+        {
+            File.AppendAllText(_shell.LogPath, $"{DateTimeOffset.Now:O} {message}{Environment.NewLine}");
+        }
+        catch (IOException)
+        {
+            // A log that cannot be written is not a reason to fail the write it was describing.
         }
     }
 
