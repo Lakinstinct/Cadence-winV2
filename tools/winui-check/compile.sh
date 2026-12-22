@@ -44,13 +44,21 @@ refpack=$(ls -d "$dotnetroot"/packs/*/*/ref/net10.0 2>/dev/null | tail -1)
 [ -n "$refpack" ] || refpack=$(ls -d "$HOME"/dotnet/packs/*/*/ref/net10.0 2>/dev/null | tail -1)
 [ -n "$refpack" ] || { echo "no .NET reference pack found"; exit 1; }
 
-winui=$(ls "$HOME"/.nuget/packages/microsoft.windowsappsdk/*/lib/net6.0-windows10.0.18362.0/Microsoft.WinUI.dll 2>/dev/null | tail -1)
-interactive=$(ls "$HOME"/.nuget/packages/microsoft.windowsappsdk/*/lib/net6.0-windows10.0.18362.0/Microsoft.InteractiveExperiences.Projection.dll 2>/dev/null | tail -1)
+# The reference set is found, not listed. Windows App SDK 2.7.2 split its assemblies across sub-packages, so the WinUI reference
+# is no longer at the path this script used to assume, and a hand-kept list of projections stops covering the app the moment a
+# feature moves to another package. That is the same failure as the hand-kept project list that hid Cadence.Collectors: a list
+# that is right until it is silently wrong.
+winui=$(find "$HOME"/.nuget/packages/microsoft.windowsappsdk* -name Microsoft.WinUI.dll -path '*lib*' 2>/dev/null | sort | tail -1)
 sdknet=$(ls "$HOME"/.nuget/packages/microsoft.windows.sdk.net.ref/*/lib/net8.0/Microsoft.Windows.SDK.NET.dll 2>/dev/null | tail -1)
 winrt=$(ls "$HOME"/.nuget/packages/microsoft.windows.sdk.net.ref/*/lib/net8.0/WinRT.Runtime.dll 2>/dev/null | tail -1)
-for f in "$winui" "$interactive" "$sdknet" "$winrt"; do
+for f in "$winui" "$sdknet" "$winrt"; do
     [ -n "$f" ] || { echo "a reference assembly is missing; restore did not bring it"; exit 1; }
 done
+
+# Every projection assembly the SDK ships, from wherever it ships it.
+projections=()
+while IFS= read -r f; do projections+=("$f"); done < <(find "$HOME"/.nuget/packages/microsoft.windowsappsdk* -name '*.Projection.dll' -path '*lib*' 2>/dev/null | sort -u)
+[ "${#projections[@]}" -gt 0 ] || { echo "no projection assemblies found; restore did not bring them"; exit 1; }
 
 echo "== building the projects that build anywhere"
 for project in Cadence.Contracts Cadence.DesignSystem Cadence.Capture Cadence.Preview Cadence.Contracts.Tests Cadence.DesignSystem.Tests; do
@@ -61,10 +69,21 @@ done
 
 refs=()
 for d in "$refpack"/*.dll; do refs+=("-r:$d"); done
-refs+=("-r:$winui" "-r:$interactive" "-r:$sdknet" "-r:$winrt")
-refs+=("-r:$root/Cadence.Contracts/bin/Release/net10.0/Cadence.Contracts.dll")
-refs+=("-r:$root/Cadence.DesignSystem/bin/Release/net10.0/Cadence.DesignSystem.dll")
-refs+=("-r:$root/Cadence.Capture/bin/Release/net10.0/Cadence.Capture.dll")
+refs+=("-r:$winui" "-r:$sdknet" "-r:$winrt")
+for f in "${projections[@]}"; do refs+=("-r:$f"); done
+
+# Every Cadence assembly the tree has built, by glob: a new project is referenced the moment it is built rather than the moment
+# somebody remembers to add a line here.
+# One assembly per name: the tree can hold the same assembly from more than one target framework or an old copy, and passing two
+# of them to the compiler lets the wrong one win. The newest build of each name is the one kept.
+built=0
+while IFS= read -r f; do
+    refs+=("-r:$f")
+    built=$((built + 1))
+done < <(find "$root" -path '*/bin/Release/*' -name 'Cadence.*.dll' -printf '%T@ %p\n' 2>/dev/null \
+    | sort -rn | awk '{print $2}' | awk -F/ '{name=$NF; if (!seen[name]++) print}')
+[ "$built" -gt 0 ] || { echo "no built Cadence assemblies found; build the projects first"; exit 1; }
+echo "references: ${#projections[@]} projections, $built Cadence assemblies"
 
 csc=$(ls "$dotnetroot"/sdk/*/Roslyn/bincore/csc.dll 2>/dev/null | tail -1)
 [ -n "$csc" ] || csc=$(ls "$HOME"/dotnet/sdk/*/Roslyn/bincore/csc.dll | tail -1)
@@ -73,12 +92,31 @@ status=0
 compile() {
     local name=$1 target=$2 out=$3
     shift 3
+
+    # A project whose App is a XAML partial cannot be type-checked from its sources alone: InitializeComponent is written by the
+    # XAML compiler, which does not run here. Those projects are named as skipped rather than failed, because failing them would
+    # say the code is wrong when the tool simply cannot see the generated half. tools/app-check.sh covers the app with a stub;
+    # the harness is covered by its own build in the gate.
+    if [ -f "$root/$name/App.xaml" ]; then
+        echo "skipped: $name needs its XAML-generated InitializeComponent, which this check does not generate"
+        return 0
+    fi
     local files=()
     while IFS= read -r f; do files+=("$f"); done < <(find "$root/$name" -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*')
     echo "== compiling $name (${#files[@]} files)"
     local log="$work/$name.csc.log"
+
+    # Every built assembly is a reference, except the one being compiled: a project that references its own output sees two of
+    # every type, and the compiler then reports a conflict for each of them instead of type-checking the sources in front of it.
+    local own
+    own=$(basename "$out")
+    local ownrefs=()
+    for r in "${refs[@]}"; do
+        [ "$(basename "${r#-r:}")" = "$own" ] || ownrefs+=("$r")
+    done
+
     "$dotnet" exec "$csc" -nologo -target:"$target" -nullable:enable -langversion:latest \
-        -out:"$out" "${refs[@]}" "${files[@]}" "$work/GlobalUsings.cs" >"$log" 2>&1
+        -out:"$out" "${ownrefs[@]}" "${files[@]}" "$work/GlobalUsings.cs" >"$log" 2>&1
     # CS1701/CS1702 are the compiler noting that the SDK's own assemblies were built against an older .NET; not ours.
     grep -P 'error|warning CS(?!1701|1702)' "$log" | head -40
     if grep -qE 'error CS[0-9]+' "$log"; then
@@ -86,6 +124,13 @@ compile() {
         status=1
     else
         echo "ok: $name type-checks against the real SDK"
+        # What this project just built becomes the reference later projects compile against, and the copy of that name already in
+        # the list is dropped: two assemblies with one name is CS1704, and the one built from these sources is the right one.
+        local kept=()
+        for r in "${refs[@]}"; do
+            [ "$(basename "${r#-r:}")" = "$own" ] || kept+=("$r")
+        done
+        refs=("${kept[@]}" "-r:$out")
     fi
 }
 
