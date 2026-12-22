@@ -21,6 +21,8 @@ public partial class App : Application
     private Cadence.UI.Shell.PanelFlyout? _flyout;
     private Cadence.UI.Shell.TrayIcon? _tray;
     private Cadence.UI.Notifications.ReminderSurface? _reminders;
+    private readonly Cadence.DesignSystem.Notifications.NotificationSnoozes _snoozes = new();
+    private Microsoft.UI.Xaml.DispatcherTimer? _reminderClock;
 
     public App() => InitializeComponent();
 
@@ -54,6 +56,8 @@ public partial class App : Application
                 _tray?.Dispose();
                 _tray = null;
                 _reminders = null;
+                _reminderClock?.Stop();
+                _reminderClock = null;
                 _flyout?.Close();
                 _flyout = null;
                 _panel = null;
@@ -114,8 +118,20 @@ public partial class App : Application
         // Settings says so.
         _reminders = new Cadence.UI.Notifications.ReminderSurface(_shell.Notifications, WritePanelLog);
         _reminders.BalloonRequested += (title, body) => _tray?.Balloon(title, body);
-        _reminders.Replied += reply => _ = ShowReplyAsync(reply);
+        _reminders.Replied += reply =>
+        {
+            // "In 30 min" and "Skip today" are the app's own state: the core plans the reminders, and these two are about this
+            // person's attention right now. Applying one re-reads the plan so the screen matches the press immediately.
+            if (_snoozes.Apply(reply, DateTimeOffset.Now)) _ = SyncRemindersAsync();
+            _ = ShowReplyAsync(reply);
+        };
         _ = SyncRemindersAsync();
+
+        // A put-off that comes due has to appear without anything else happening, so the plan is read again every minute. One
+        // timer for the whole app, stopped with the window.
+        _reminderClock = new Microsoft.UI.Xaml.DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        _reminderClock.Tick += (_, _) => _ = SyncRemindersAsync();
+        _reminderClock.Start();
     }
 
     /// <summary>Opens the panel against the tray icon, or closes it when it is already open.</summary>
@@ -169,7 +185,8 @@ public partial class App : Application
         {
             var plan = await _shell.Bridge.GetNotificationPlanAsync(
                 new Cadence.Contracts.NotificationPlanRequest(Guid.NewGuid().ToString("N"), DateTimeOffset.Now));
-            if (plan is { IsOk: true, Value: { } value }) await _reminders.SyncAsync(value.Scheduled);
+            if (plan is { IsOk: true, Value: { } value })
+                await _reminders.SyncAsync(_snoozes.Effective(value.Scheduled, DateTimeOffset.Now));
             else WritePanelLog($"reminders: the core did not answer the plan: {plan.Error?.Message ?? "no reason given"}");
         }
         catch (Exception failure) when (failure is InvalidOperationException or TimeoutException)

@@ -157,6 +157,24 @@ public static class NotificationReplyPlan
         return Reply(category, NotificationResponse.Tap, day);
     }
 
+    /// <summary>
+    /// What a reminder about a day other than today says instead of counts: a count read hours ago would be wrong by then, and a
+    /// day that has not happened has none.
+    /// </summary>
+    public const string UnknownCountsBody = "A minute to seal the day.";
+
+    /// <summary>The day's name, for a reminder's title.</summary>
+    public static string WeekdayName(DateOnly day) => day.DayOfWeek switch
+    {
+        DayOfWeek.Monday => "Monday",
+        DayOfWeek.Tuesday => "Tuesday",
+        DayOfWeek.Wednesday => "Wednesday",
+        DayOfWeek.Thursday => "Thursday",
+        DayOfWeek.Friday => "Friday",
+        DayOfWeek.Saturday => "Saturday",
+        _ => "Sunday",
+    };
+
     private static bool TryCategory(string identifier, out NotificationCategory category)
     {
         foreach (var candidate in Enum.GetValues<NotificationCategory>())
