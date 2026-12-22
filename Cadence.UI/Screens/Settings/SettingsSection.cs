@@ -206,6 +206,7 @@ public sealed class SettingsSection : UserControl, ISection
         {
             if (row.Key == "openAtLogin") _ = SetLoginAsync(isOn);
             else if (row.Key == "showStreak") SavePreferences(preferences => preferences with { ShowStreak = isOn });
+            else if (row.Key == "showTempo") SavePreferences(preferences => preferences with { ShowTempo = isOn });
         },
     };
 

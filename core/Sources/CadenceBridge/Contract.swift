@@ -39,6 +39,9 @@ public enum Contract {
             "streak": streak(state.streak, lastSealed: lastSealed),
             "story": [
                 "state": .string(story.state.rawValue),
+                // The pose the day's state picks, from the logic layer's own mapping: the view draws it and does not decide
+                // it, so the two halves cannot disagree about which character a sealed day shows.
+                "pose": .string(TempoPose.name(for: story.state).rawValue),
                 "world": .string(input.world.name),
                 "headline": .string(story.headline),
                 "sentence": .string(story.sentence),

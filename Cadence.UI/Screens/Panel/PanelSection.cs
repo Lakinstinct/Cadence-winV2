@@ -1,6 +1,8 @@
 using Cadence.Contracts;
 using Cadence.DesignSystem.Panel;
 using Cadence.DesignSystem.Sheets;
+using Cadence.UI.Components;
+using Cadence.UI.DesignSystem;
 using Cadence.UI.Screens.Sheets;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -21,11 +23,13 @@ namespace Cadence.UI.Screens.Panel;
 public sealed class PanelSection : UserControl, ISection
 {
     private readonly ICadenceBridge _bridge;
+    private readonly Func<bool> _showTempo;
     private readonly Grid _root = new();
 
-    public PanelSection(ICadenceBridge bridge)
+    public PanelSection(ICadenceBridge bridge, Func<bool>? showTempo = null)
     {
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
+        _showTempo = showTempo ?? (() => true);
         Content = _root;
     }
 
@@ -91,6 +95,18 @@ public sealed class PanelSection : UserControl, ISection
         var content = new PanelContent(input);
 
         var view = new PanelView(content, Handlers());
+
+        // The character the core named, drawn only when the setting is on and there is a pose to draw. A day whose pose the
+        // core did not send says so in the panel's own note instead of showing a different character.
+        if (Cadence.DesignSystem.Settings.GeneralPane.TempoVisible(_showTempo(), content.Pose))
+        {
+            view.Tempo = TempoView.For(content.Pose, dark: CadenceTheme.Current.IsDark);
+        }
+        else if (_showTempo() && content.ShowsTempo && content.Pose.Length == 0)
+        {
+            Issue ??= "The core did not name a Tempo pose for this day, so no character is drawn.";
+        }
+
         return view;
     }
 

@@ -51,13 +51,31 @@ public sealed class GeneralPaneTests
     {
         var rows = GeneralPane.Rows(Snapshot());
 
-        // Four hints after the two switches, and no toggle or value row carrying their keys.
-        Assert.Equal(4, rows.Count(row => row is SettingsHintRow));
-        Assert.DoesNotContain(rows, row => row.Id is "toggle.showTempo" or "toggle.agentSound" or "toggle.discreet");
-        Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Show Tempo is a Mac setting", StringComparison.Ordinal));
+        // Three hints after the three switches, and no toggle or value row carrying their keys.
+        Assert.Equal(3, rows.Count(row => row is SettingsHintRow));
+        Assert.DoesNotContain(rows, row => row.Id is "toggle.agentSound" or "toggle.discreet");
         Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Sound when an agent logs work", StringComparison.Ordinal));
         Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Discreet mode is a Mac setting", StringComparison.Ordinal));
         Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("The sound level is a Mac setting", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ShowTempoIsASwitchNowThatThePanelDrawsTheCharacter()
+    {
+        var off = Assert.IsType<SettingsToggleRow>(GeneralPane.Rows(Snapshot(showTempo: false))[2]);
+        Assert.Equal("showTempo", off.Key);
+        Assert.Equal("Show Tempo", off.Title);
+        Assert.False(off.IsOn);
+        Assert.True(off.Enabled);
+    }
+
+    [Fact]
+    public void TempoDrawsOnlyWhenItWasAskedForAndTheCoreNamedAPose()
+    {
+        Assert.True(GeneralPane.TempoVisible(showTempo: true, "sleep"));
+        Assert.False(GeneralPane.TempoVisible(showTempo: false, "sleep"));
+        Assert.False(GeneralPane.TempoVisible(showTempo: true, ""));
+        Assert.False(GeneralPane.TempoVisible(showTempo: true, null));
     }
 
     [Fact]

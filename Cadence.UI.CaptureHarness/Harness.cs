@@ -847,7 +847,24 @@ internal static class Sheets
             PausedUntil = state == DayState.Paused ? "14:30" : null,
         };
 
-        var view = new Cadence.UI.Screens.Panel.PanelView(new Cadence.DesignSystem.Panel.PanelContent(input));
+        var content = new Cadence.DesignSystem.Panel.PanelContent(input);
+        var view = new Cadence.UI.Screens.Panel.PanelView(content);
+
+        // The character the core would name for this state, drawn through the renderer the pose comparison measures. The names
+        // are the core's own mapping, quoted here for the specimen only: `TempoPose.name(for:)` gives walk for a day in
+        // rhythm, sleep for a sealed day, worried for a store problem and meditate for a paused one. The real pose arrives on
+        // the day the core sends, so this sheet proves the drawing, not the mapping.
+        view.Tempo = Cadence.UI.Components.TempoView.For(
+            state switch
+            {
+                DayState.InRhythm => "walk",
+                DayState.Sealed => "sleep",
+                DayState.StoreProblem => "worried",
+                DayState.Paused => "meditate",
+                _ => null,
+            },
+            dark: false);
+
         var host = new StackPanel { Padding = new Thickness(CadenceSpace.S24) };
         host.Children.Add(view);
         return host;

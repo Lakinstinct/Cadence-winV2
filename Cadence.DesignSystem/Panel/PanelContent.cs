@@ -190,6 +190,12 @@ public sealed class PanelContent
     public bool ShowsDayOff { get; }
     public bool ShowsTempo { get; }
 
+    /// <summary>
+    /// The Tempo pose the core's own mapping picked for this day, or empty when it sent none. The panel draws this and never
+    /// decides it: a second mapping here would let a Windows day show a different character from the Mac's for the same day.
+    /// </summary>
+    public string Pose { get; }
+
     public PanelContent(PanelInput input, CultureInfo? culture = null)
     {
         var state = input.Story?.State;
@@ -252,6 +258,7 @@ public sealed class PanelContent
         Action = state is { } chosen ? PanelAction.Choose(chosen, input.Plan.Count, open, input.ReminderPassed) : null;
         ShowsDayOff = state is not null && !off && !sealedState && !problem;
         ShowsTempo = input.ShowsTempo;
+        Pose = input.Story?.Pose ?? string.Empty;
     }
 
     /// <summary>Leave, sick, holiday and the weekend: nothing is expected.</summary>

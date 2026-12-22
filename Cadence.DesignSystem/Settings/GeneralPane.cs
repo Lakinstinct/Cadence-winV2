@@ -16,8 +16,9 @@ public sealed record GeneralSnapshot(
 
 /// <summary>
 /// The General pane. It draws a switch only where this build has a surface the setting actually changes - open at login,
-/// which is a logon task, and the streak, which Today draws - and states the rest as facts: what the setting does on the
-/// Mac, and that it does not apply here yet. A switch that changed nothing would be worse than a sentence that says so.
+/// which is a logon task, the streak, which Today draws, and Tempo, which the panel draws when the core names a pose - and
+/// states the rest as facts: what the setting does on the Mac, and that it does not apply here yet. A switch that changed
+/// nothing would be worse than a sentence that says so.
 /// </summary>
 public static class GeneralPane
 {
@@ -41,9 +42,12 @@ public static class GeneralPane
                 "Appears only in Today. Reminders never mention it.",
                 snapshot.ShowStreak,
                 true),
-            new SettingsHintRow(
-                "Show Tempo is a Mac setting: it hides the little metronome beside the day. This build draws no Tempo yet, "
-                    + "so the setting is not offered."),
+            new SettingsToggleRow(
+                "showTempo",
+                "Show Tempo",
+                "The little metronome beside the day. Everything still works without it.",
+                snapshot.ShowTempo,
+                true),
             new SettingsHintRow(
                 "Sound when an agent logs work is a Mac setting. Nothing on this side plays a sound for an agent's entry yet, "
                     + "so the setting is not offered."),
@@ -56,6 +60,12 @@ public static class GeneralPane
             new SettingsValueRow("trayIcon", "Tray icon", null, "Icon only"),
         ];
     }
+
+    /// <summary>
+    /// Whether the panel draws Tempo: the setting is on and the core named a pose. Both, because a day whose pose the core did
+    /// not send has nothing to draw, and drawing some other character would be worse than drawing none.
+    /// </summary>
+    public static bool TempoVisible(bool showTempo, string? pose) => showTempo && !string.IsNullOrWhiteSpace(pose);
 
     /// <summary>
     /// Whether Today shows a streak. Both have to be true: the person asked for it, and there is a streak to show. The view

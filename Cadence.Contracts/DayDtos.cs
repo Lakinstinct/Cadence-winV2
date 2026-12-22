@@ -23,12 +23,18 @@ public sealed record DayRingDto(
     IReadOnlyList<TaskStatus> Beads);
 
 /// <summary>The story every surface reads: one state, a headline, a sentence and a voice line.</summary>
+/// <summary>
+/// The day's story as the core tells it. <c>Pose</c> is the Tempo pose the core's own mapping picks for this state (the Mac's
+/// <c>TempoPose.name(for:)</c>); it is empty when the core did not send one, which is not the same as a pose, so the panel
+/// draws no character rather than guessing one and a Windows build can never show a different character from the Mac's.
+/// </summary>
 public sealed record DayStoryDto(
     DayState State,
     string World,
     string Headline,
     string Sentence,
-    string Voice);
+    string Voice,
+    string Pose = "");
 
 /// <summary>An on-call range. A range, not a flag: on-call begins and ends.</summary>
 public sealed record OnCallRangeDto(DateTimeOffset From, DateTimeOffset To);
