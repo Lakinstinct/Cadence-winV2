@@ -98,3 +98,39 @@ public sealed class SettingsEditingTests
         Assert.Equal("Discreet mode", Hotkeys.Name(HotkeyAction.Discreet));
     }
 }
+
+/// <summary>
+/// The rows a Settings pane is made of, pinned against the Mac's <c>SettingsRow</c>: every kind has a stable id, because the
+/// id is what a capture and a test can name a row by.
+/// </summary>
+public sealed class SettingsRowsTests
+{
+    [Fact]
+    public void EveryKindHasItsOwnStableId()
+    {
+        Assert.Equal("toggle.sounds", new SettingsToggleRow("sounds", "Sounds", null, true, true).Id);
+        Assert.Equal("value.folder", new SettingsValueRow("folder", "Folder", null, "~/Cadence", Mono: true).Id);
+        Assert.Equal("sound", new SettingsSoundRow("Subtle").Id);
+        Assert.Equal("wrapTimes", new SettingsWrapTimesRow([], []).Id);
+        Assert.Equal("hotkey.Capture", new SettingsHotkeyRow(new HotkeyBinding(HotkeyAction.Capture, 37, 1, "Ctrl+L"), "Capture").Id);
+        Assert.Equal("status.fileVault", new SettingsStatusRow("fileVault", "FileVault is on", true).Id);
+        Assert.Equal("hint.Changes are saved as you make them.", new SettingsHintRow("Changes are saved as you make them.").Id);
+        Assert.Equal("source.GitHub", new SettingsSourceRowData("GitHub", "github.com", "Needs approval", true).Id);
+        Assert.Equal("buttons", new SettingsButtonRow(["Export", "Delete"]).Id);
+        Assert.Equal("about", new SettingsAboutHeaderRow("Cadence 0.1").Id);
+    }
+
+    [Fact]
+    public void TheReminderChipsAreThePresetsThenWhateverElseTheConfigHolds()
+    {
+        string[] presets = ["17:00", "17:30", "18:00"];
+
+        Assert.Equal(
+            ["17:00", "17:30", "18:00", "19:15", "20:45"],
+            SettingsChips.Shown(presets, ["17:30", "19:15", "20:45"]));
+
+        Assert.Equal(["17:00", "17:30", "18:00"], SettingsChips.Shown(presets, ["17:00", "17:00"]));
+
+        Assert.Equal(presets, SettingsChips.Shown(presets, []));
+    }
+}
