@@ -194,6 +194,11 @@ public sealed class SettingsView : UserControl
             OnContent = string.Empty,
             OffContent = string.Empty,
             VerticalAlignment = VerticalAlignment.Center,
+            // WinUI's ToggleSwitch reserves 154 points for its own box and draws the track at the left of it, so an empty
+            // On/Off pair left about 180 points of nothing between the switch and the row's edge. Both are dropped so the
+            // box is the track, and the track ends where every other control in the pane ends.
+            MinWidth = 0,
+            Padding = new Thickness(0),
             // Trailing edge, as the Mac's rows put it: every control in the pane ends on the same line, so the right side
             // reads as one column rather than as rows that each stop wherever their content happens to end.
             HorizontalAlignment = HorizontalAlignment.Right,
