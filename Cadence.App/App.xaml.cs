@@ -83,7 +83,10 @@ public partial class App : Application
     {
         if (_shell is null) return;
 
-        _panel = new Cadence.UI.Screens.Panel.PanelSection(_shell.Bridge, () => _shell.Settings.EffectivePreferences.ShowTempo);
+        _panel = new Cadence.UI.Screens.Panel.PanelSection(
+            _shell.Bridge,
+            () => _shell.Settings.EffectivePreferences.ShowTempo,
+            cue => _shell.Sounds.Play(cue));
         _flyout = new Cadence.UI.Shell.PanelFlyout(new Microsoft.UI.Xaml.Controls.StackPanel())
         {
             Log = WritePanelLog,

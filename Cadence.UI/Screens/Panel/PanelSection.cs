@@ -25,11 +25,22 @@ public sealed class PanelSection : UserControl, ISection
     private readonly ICadenceBridge _bridge;
     private readonly Func<bool> _showTempo;
     private readonly Grid _root = new();
+    private readonly Cadence.DesignSystem.Sound.SoundCueTracker _cues = new();
+    private readonly Action<Cadence.DesignSystem.Sound.CadenceSound>? _play;
 
-    public PanelSection(ICadenceBridge bridge, Func<bool>? showTempo = null)
+    /// <summary>
+    /// <paramref name="play"/> is where a cue goes: the app's player, or nothing when a host has no sound. The two moments the
+    /// panel can witness - the day starting and an agent logging work - are heard on the read that sees them, and never for
+    /// what was already there when the app opened, because the first read only establishes that.
+    /// </summary>
+    public PanelSection(
+        ICadenceBridge bridge,
+        Func<bool>? showTempo = null,
+        Action<Cadence.DesignSystem.Sound.CadenceSound>? play = null)
     {
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
         _showTempo = showTempo ?? (() => true);
+        _play = play;
         Content = _root;
     }
 
@@ -90,6 +101,9 @@ public sealed class PanelSection : UserControl, ISection
             Day = null;
             Issue = result.Error?.Message ?? "The core did not answer.";
         }
+
+        // The read is also the moment the two store cues can be heard: the day starting, or an agent logging work.
+        foreach (var cue in _cues.Heard(Day)) _play?.Invoke(cue);
 
         var input = InputFrom(Day, today);
         var content = new PanelContent(input);

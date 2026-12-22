@@ -36,6 +36,9 @@ public sealed class Shell : IDisposable
         _instance = instance;
         _bridge = bridge;
         _log = log;
+        Sounds = new Cadence.UI.Sound.SoundPlayer(Cadence.UI.Sound.SoundPlayer.DefaultFolder, SoundSettings);
+        if (Sounds.Loaded.Count == 0)
+            log.LogInformation("no sounds were loaded from {Folder}; cues will be silent", Cadence.UI.Sound.SoundPlayer.DefaultFolder);
     }
 
     public DataFolders Folders { get; }
@@ -72,6 +75,26 @@ public sealed class Shell : IDisposable
 
     /// <summary>A global shortcut was pressed. Raised on the UI thread, where the window that owns the shortcut lives.</summary>
     public event Action<GlobalHotkeyAction>? HotkeyPressed;
+
+    /// <summary>
+    /// The six sounds, loaded once for the life of the app. The level is read when a cue plays rather than when the player is
+    /// made, so changing the sound setting takes effect on the next cue instead of the next launch.
+    /// </summary>
+    public Cadence.UI.Sound.SoundPlayer Sounds { get; }
+
+    /// <summary>
+    /// What a cue should sound like now: the level from <c>config.json</c> and the agent switch from <c>windows.json</c>. A
+    /// config that cannot be read plays at the Mac's default level rather than silencing the app on a damaged file.
+    /// </summary>
+    public Cadence.DesignSystem.Sound.SoundSettings SoundSettings()
+    {
+        var level = new ConfigStore(Folders).Read() switch
+        {
+            { IsOk: true, Value: { } config } => config.Sounds,
+            _ => Cadence.Contracts.SoundLevel.Subtle,
+        };
+        return new Cadence.DesignSystem.Sound.SoundSettings(level, Settings.EffectivePreferences.AgentSound);
+    }
 
     /// <summary>
     /// The shortcuts the app holds, or null when the window that receives them could not be made. A shortcut host that does
@@ -217,6 +240,7 @@ public sealed class Shell : IDisposable
     {
         Hotkeys?.Dispose();
         Hotkeys = null;
+        Sounds.Dispose();
 
         if (_disposed) return;
         _disposed = true;
