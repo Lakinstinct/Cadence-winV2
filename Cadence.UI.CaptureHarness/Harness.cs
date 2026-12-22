@@ -41,9 +41,11 @@ internal static class Harness
         var verdict = new List<string>();
         var exceptions = new List<string>();
         var failures = 0;
-        foreach (var sheet in Sheets.All())
+
+        // One sheet, at one pixel scale. Its own try/catch: one bad sheet must not cost the others, and a failure here is
+        // recorded with the whole exception so a run can be diagnosed from the artifact alone.
+        async Task<int> Draw(Sheet sheet, string name, double scale)
         {
-            // One bad sheet must not cost the others: each is caught, recorded and counted.
             try
             {
                 host.Children.Clear();
@@ -64,15 +66,15 @@ internal static class Harness
                 host.Height = desired.Height;
                 await Settle(host);
 
-                var path = Path.Combine(output, sheet.Name + ".png");
-                var (width, height, pixels) = await Capture(host, path, sheet.Scale);
+                var path = Path.Combine(output, name + ".png");
+                var (width, height, pixels) = await Capture(host, path, scale);
                 var check = PixelCheck.Check(width, height, pixels);
-                var line = $"{sheet.Name}: {width}x{height} at {sheet.Scale}x, {check.DistinctColours} colours, " +
+                var line = $"{name}: {width}x{height} at {scale:0.##}x, {check.DistinctColours} colours, " +
                            $"{check.InkFraction:P1} drawn, {(check.Passed ? "drawn" : "FAILED")}" +
                            (check.Reason is null ? "" : $" - {check.Reason}");
                 verdict.Add(line);
                 Console.WriteLine(line);
-                if (!check.Passed) failures++;
+                return check.Passed ? 0 : 1;
             }
             catch (Exception error)
             {
@@ -80,14 +82,27 @@ internal static class Harness
                 // message, so a failure read that way names nothing and costs a run to chase.
                 // The whole exception goes to a file of its own as well as the console: the capture step keeps only the
                 // tail of stdout, so a block that scrolled past is a failure nobody can read.
-                Console.Error.WriteLine($"{sheet.Name}: --- exception ---");
+                Console.Error.WriteLine($"{name}: --- exception ---");
                 Console.Error.WriteLine(error.ToString());
-                exceptions.Add($"=== {sheet.Name} ===");
+                exceptions.Add($"=== {name} ===");
                 exceptions.Add(error.ToString());
-                var line = $"{sheet.Name}: FAILED - {error.GetType().Name}: {error.Message}";
+                var line = $"{name}: FAILED - {error.GetType().Name}: {error.Message}";
                 verdict.Add(line);
                 Console.Error.WriteLine(line);
-                failures++;
+                return 1;
+            }
+        }
+
+        foreach (var sheet in Sheets.All()) failures += await Draw(sheet, sheet.Name, sheet.Scale);
+
+        // The Mac captures its screens at five display scales, because a layout that holds at 100% can still break at 175%.
+        // Each of these is drawn at every factor and must pass the same pixel check: a sheet that goes blank or loses its
+        // ink at a fractional scale is a layout that breaks on a real display, and this is the only place it can be seen.
+        foreach (var scale in Sheets.ScaleFactors)
+        {
+            foreach (var sheet in Sheets.Sweep())
+            {
+                failures += await Draw(sheet, $"{sheet.Name}@{scale:0.##}x", scale);
             }
         }
 
@@ -118,12 +133,12 @@ internal static class Harness
         for (var i = 0; i < 3; i++) await Task.Delay(120);
     }
 
-    private static async Task<(int Width, int Height, byte[] Pixels)> Capture(FrameworkElement element, string path, int scale)
+    private static async Task<(int Width, int Height, byte[] Pixels)> Capture(FrameworkElement element, string path, double scale)
     {
         var width = Math.Max(1, (int)Math.Ceiling(element.ActualWidth));
         var height = Math.Max(1, (int)Math.Ceiling(element.ActualHeight));
         var target = new RenderTargetBitmap();
-        await target.RenderAsync(element, width * scale, height * scale);
+        await target.RenderAsync(element, Math.Max(1, (int)Math.Round(width * scale)), Math.Max(1, (int)Math.Round(height * scale)));
         var pixels = (await target.GetPixelsAsync()).ToArray();
         using (var file = File.Create(path))
         {
@@ -134,10 +149,26 @@ internal static class Harness
 }
 
 /// <summary>One picture to draw: its name, what to draw, the ground it is drawn on, and how many pixels per point.</summary>
-internal sealed record Sheet(string Name, FrameworkElement Root, Rgba Background, int Scale);
+internal sealed record Sheet(string Name, FrameworkElement Root, Rgba Background, double Scale);
 
 internal static class Sheets
 {
+    /// <summary>
+    /// The five display scales the Mac captures at: 100, 125, 150, 175 and 200 per cent. Text is laid out in points, so a
+    /// layout that holds at one scale can still wrap badly at another; drawing each at all five is how that is seen.
+    /// </summary>
+    public static readonly IReadOnlyList<double> ScaleFactors = [1.0, 1.25, 1.5, 1.75, 2.0];
+
+    /// <summary>
+    /// The sheets drawn at every scale factor. A small set, because the sweep multiplies the capture count: the densest
+    /// settings pane and the first-run card carry most of the layout the other sheets repeat.
+    /// </summary>
+    public static IEnumerable<Sheet> Sweep()
+    {
+        yield return new Sheet("settings-general", SettingsPane("General", GeneralRows()), CadenceColor.Canvas.Value(false), 1);
+        yield return new Sheet("first-run-welcome", FirstRun(FirstRunStep.Welcome), CadenceColor.Canvas.Value(false), 1);
+    }
+
     /// <summary>The menu bar's own grounds, taken from the reviewed previews rather than invented.</summary>
     private static readonly Rgba LightBarGround = Rgba.FromHex("#E4E4EA");
     private static readonly Rgba DarkBarGround = Rgba.FromHex("#27272D");
