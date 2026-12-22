@@ -364,6 +364,11 @@ internal static class Sheets
         yield return new Sheet("sealing", Sealing(), ColorWorld.Forest.Bg.Value(false), 2);
         // The recap story, which had never been captured: its first frame, over the world it is drawn on.
         yield return new Sheet("recap-story", RecapStory(), CadenceColor.Canvas.Value(false), 2);
+        // One sheet per frame of the story, so each frame's row can be judged on its own page rather than on the first one.
+        for (var frame = 1; frame < 5; frame++)
+        {
+            yield return new Sheet($"recap-story-frame{frame + 1}", RecapStory(frame), CadenceColor.Canvas.Value(false), 2);
+        }
     }
 
     /// <summary>Recap's hub, built the way the core answers one.</summary>
@@ -1357,7 +1362,7 @@ internal static class Sheets
     /// because the hub's cards have none either.
     /// </para>
     /// </summary>
-    private static FrameworkElement RecapStory()
+    private static FrameworkElement RecapStory(int startAt = 0)
     {
         var recap = new RecapDto(
             RecapKind.Weekly,
@@ -1370,6 +1375,6 @@ internal static class Sheets
             null,
             "Most of your plan got done.");
 
-        return new Cadence.UI.Screens.Recap.StoryView(recap);
+        return new Cadence.UI.Screens.Recap.StoryView(recap, startAt);
     }
 }
