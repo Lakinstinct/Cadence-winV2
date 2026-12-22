@@ -177,13 +177,40 @@ public sealed class TodayView : UserControl
         _sentence.MinHeight = 2 * CadenceType.Sentence.LineHeight;
         words.Children.Add(_sentence);
 
+        // The chart lives inside the hero card, under the words, on the world's own ground: it was being added to the page
+        // beside the card, which put the band on the canvas and pulled its axis labels off the left edge.
+        FrameworkElement? chart = null;
+        if (day.Band is { } band)
+        {
+            var chartColumn = new StackPanel { Spacing = CadenceSpace.S4 };
+            chartColumn.Children.Add(new TodayBandView(band));
+            chartColumn.Children.Add(Text(CadenceType.Comparison, band.Legend, _ink));
+            chart = chartColumn;
+        }
+        else if (story.State == DayState.Learning && day.Context?.Rhythm is { } rhythm)
+        {
+            var done = TodayLearning.DoneFor(rhythm.CountedDays, firstSync: false);
+            chart = (FrameworkElement)LearningDots(done);
+        }
+
         // The forest world's night sky: eighteen stars in the top of the hero, at the Mac's own positions rather than a random
         // field, so the same day looks the same twice.
         var stage = new Grid();
-        stage.Children.Add(heroRow);
+        stage.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        stage.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        // The stars go in first so the words paint over them: the sky is behind the headline, not sprinkled on it.
         if (Cadence.DesignSystem.Colour.ColorWorld.For(story.State).Name == Cadence.DesignSystem.Colour.ColorWorld.Forest.Name)
         {
             stage.Children.Add(StarField());
+        }
+
+        stage.Children.Add(heroRow);
+
+        if (chart is not null)
+        {
+            chart.Margin = new Thickness(0, CadenceSpace.S16, 0, 0);
+            Grid.SetRow(chart, 1);
+            stage.Children.Add(chart);
         }
 
         _hero.Children.Add(_heroCard);
@@ -216,17 +243,6 @@ public sealed class TodayView : UserControl
 
         // The hero's chart slot. A band when there is a usual range to draw it against; otherwise, while the app is still
         // learning the rhythm, the dots and the caption that says how many workdays are left (the Mac's HeroChart).
-        if (day.Band is { } band)
-        {
-            _hero.Children.Add(new TodayBandView(band));
-            _hero.Children.Add(Text(CadenceType.Comparison, band.Legend, CadenceColor.Ink3));
-        }
-        else if (story.State == DayState.Learning && day.Context?.Rhythm is { } rhythm)
-        {
-            var done = TodayLearning.DoneFor(rhythm.CountedDays, firstSync: false);
-            _hero.Children.Add(LearningDots(done));
-        }
-
         ApplyWidth(_windowWidth);
 
         _column.Children.Add(_hero);
