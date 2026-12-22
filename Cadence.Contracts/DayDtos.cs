@@ -59,7 +59,13 @@ public sealed record DayStateDto(
     DayStoryDto Story,
     DayContextDto? Context = null,
     IReadOnlyList<DayMetricDto>? Metrics = null,
-    TodayBandDto? Band = null);
+    TodayBandDto? Band = null,
+    IReadOnlyList<PlanTaskDto>? Carried = null,
+    DayBehindDto? Behind = null,
+    string? WrapUpReminder = null);
+
+/// <summary>A source that is behind: its name, and the local clock time of its last run (the Mac's <c>DayStory.Behind</c>).</summary>
+public sealed record DayBehindDto(string Source, string LastSync);
 
 /// <summary>One part of a metric's value: a number and its small unit, as the numeral role sets it.</summary>
 public sealed record DayMetricPartDto(string Number, string Unit = "");

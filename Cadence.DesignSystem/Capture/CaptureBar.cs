@@ -94,6 +94,25 @@ public static class CaptureBar
         return minutes < 60 ? $"{minutes}m" : $"{minutes / 60}h{minutes % 60:00}m";
     }
 
+    /// <summary>The offer's two answers, in the Mac's own words.</summary>
+    public const string LinkThemText = "Link them";
+
+    public const string LogSeparatelyText = "Log separately";
+
+    /// <summary>
+    /// The duplicate offer to answer, if the parser named one: an entry a collector already found that this line looks like.
+    /// The core works the match out and writes the sentence; the bar only shows it.
+    /// </summary>
+    public static DuplicateOfferDto? Offer(IReadOnlyList<DuplicateOfferDto>? offers) =>
+        offers is { Count: > 0 } ? offers[0] : null;
+
+    /// <summary>
+    /// Whether the offer still stands. It stands until it is answered, and a save is not written while it does: the Mac's rule
+    /// is that Enter never logs a second copy past an unanswered offer.
+    /// </summary>
+    public static bool OfferStands(DuplicateOfferDto? offer, string? answered) =>
+        offer is not null && offer.EntryId != answered;
+
     /// <summary>
     /// The line under the field: the empty-input message when there is nothing to save, a failure's own words when a save
     /// failed, and nothing otherwise. The Mac never shows an empty message on a line that has content.

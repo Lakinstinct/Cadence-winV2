@@ -53,7 +53,7 @@ public sealed record CaptureChipDto(
     bool IsFigure = false);
 
 /// <summary>What a capture looks like it duplicates, so the bar can offer Link them or Log separately.</summary>
-public sealed record DuplicateOfferDto(string EntryId, string Title, DateOnly Day, EntryKind Kind);
+public sealed record DuplicateOfferDto(string EntryId, string Title, DateOnly Day, EntryKind Kind, string Message = "");
 
 /// <summary>The parser's answer: the chips, and any duplicate it wants the person to decide about.</summary>
 public sealed record CaptureParseDto(

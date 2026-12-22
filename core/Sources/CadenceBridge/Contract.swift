@@ -14,7 +14,8 @@ public enum Contract {
 
     /// `DayStateDto`. The story is the Mac's `DayStory`, the world its `TodayWorld`, the ring its `DayRing`.
     public static func dayState(
-        _ state: DayState, now: Date, weekSealed: [LocalDate] = [], lastSealed: LocalDate? = nil
+        _ state: DayState, now: Date, weekSealed: [LocalDate] = [], lastSealed: LocalDate? = nil,
+        behind: DayStory.Behind? = nil
     ) -> JSONValue {
         let context = state.context
         let zone = context.flatMap { TimeZone(identifier: $0.zone) } ?? .current
@@ -29,6 +30,16 @@ public enum Contract {
             "started_at": state.startedAt.map { .string(Timestamp.utc($0)) } ?? .null,
             "sealed_at": state.sealedAt.map { .string(Timestamp.utc($0)) } ?? .null,
             "tasks": .array(tasks.map(planTask)),
+            // The tasks carried in from the last workday while today's plan is not committed yet, apart from the plan rather
+            // than merged into it: the panel draws them under their own heading, and a list that cannot be told apart from
+            // the plan cannot be drawn that way.
+            "carried": .array(input.carried.map(planTask)),
+            // The source that feeds the count and is behind, with the local clock time of its last run. Null when nothing is
+            // behind, which is the ordinary case.
+            "behind": behind.map { ["source": .string($0.source), "last_sync": .string($0.lastSync)] } ?? .null,
+            // The wrap-up reminder time that has passed today, or null when none has. The panel's action reads it, so a day
+            // whose reminder has gone can still be closed from the panel whatever state outranks wrap-up due.
+            "wrap_up_reminder": input.day.wrapUpReminder.map { .string($0) } ?? .null,
             "ring": [
                 "planned": .int(Int64(state.ring.planned)),
                 "done": .int(Int64(state.ring.done)),
@@ -409,7 +420,7 @@ public enum Contract {
     /// `CaptureParseDto`. The chips are the core's own tokens (`ParsedCapture.tokens`, one per recognised piece of the line),
     /// with the value the parser gave each one. Whether a chip is editable, what it draws beside itself and whether it counts
     /// as a figure are the shell's capture bar, and the Mac detects no duplicates in the parser, so the offers are empty.
-    public static func captureParse(_ parsed: ParsedCapture, zone: TimeZone) -> JSONValue {
+    public static func captureParse(_ parsed: ParsedCapture, zone: TimeZone, offers: [Entry] = []) -> JSONValue {
         let chips: [JSONValue] = parsed.tokens.map { token in
             [
                 "type": .string(Self.chipType(token.kind)),
@@ -421,7 +432,18 @@ public enum Contract {
                 "is_figure": .bool(false),
             ]
         }
-        return ["chips": .array(chips), "duplicate_offers": .array([])]
+        // An entry a collector already found that this line looks like, so the bar can offer to link it rather than log a
+        // second copy. The offer is the logic layer's own rule (CaptureAdapter.duplicate); the words are its own too.
+        let duplicates: [JSONValue] = offers.map { entry in
+            [
+                "entry_id": .string(entry.id),
+                "title": .string(entry.title),
+                "day": .string(entry.day.description),
+                "kind": .string(entry.kind.rawValue),
+                "message": .string(CaptureAdapter.duplicateMessage(entry)),
+            ]
+        }
+        return ["chips": .array(chips), "duplicate_offers": .array(duplicates)]
     }
 
     /// The contract's chip type for one of the parser's tokens. They are the same eight, in the same order.

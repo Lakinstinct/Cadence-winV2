@@ -240,6 +240,9 @@ internal static class Sheets
         yield return new Sheet("capture-bar-empty", CaptureBar(text: null), CadenceColor.Canvas.Value(false), 2);
         // The quick-note shortcut's bar: the kind starts as a note rather than being read from the words.
         yield return new Sheet("capture-bar-note", CaptureBar(note: true), CadenceColor.Canvas.Value(false), 2);
+        // The duplicate offer: an entry a collector already found that this line looks like, with the two answers the core's
+        // own sentence names.
+        yield return new Sheet("capture-bar-duplicate", CaptureBar(duplicate: true), CadenceColor.Canvas.Value(false), 2);
         // First run, at the three steps that carry something besides words: the store's own facts, a command to approve, and
         // the one permission that exists on this side.
         yield return new Sheet("first-run-welcome", FirstRun(FirstRunStep.Welcome), CadenceColor.Canvas.Value(false), 2);
@@ -648,7 +651,8 @@ internal static class Sheets
     private static FrameworkElement SourceSheet() =>
         new SourceSheetView(SourcePane.Row(SourceSpecimen(CollectorState.NeedsApproval, SourceAction.Approve, "Needs approval"))) { Width = 820, Height = 420 };
 
-    private static FrameworkElement CaptureBar(string? text = "shipped the parser ACME-482913 for 45m", bool note = false)
+    private static FrameworkElement CaptureBar(
+        string? text = "shipped the parser ACME-482913 for 45m", bool note = false, bool duplicate = false)
     {
         var bar = new Cadence.UI.Screens.Capture.CaptureBarView
         {
@@ -662,7 +666,13 @@ internal static class Sheets
                     new CaptureChipDto(CaptureChipType.Ticket, "ticket", "ACME-482913", Editable: true, Detail: "assigned"),
                     new CaptureChipDto(CaptureChipType.Duration, "for", "45m", Editable: true, IsFigure: true),
                 ],
-                [])),
+                duplicate
+                    ? [
+                        new DuplicateOfferDto(
+                            "e1", "Merged the retry fix for ACME-482913", new DateOnly(2026, 10, 30), EntryKind.PrMerged,
+                            "Looks like the same merge GitHub already found."),
+                    ]
+                    : [])),
         };
         if (text is { } line) bar.SetText(line);
         return bar;

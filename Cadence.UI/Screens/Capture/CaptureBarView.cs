@@ -35,6 +35,10 @@ public sealed class CaptureBarView : UserControl
     private readonly StackPanel _column = new() { Spacing = CadenceSpace.S8 };
     private IReadOnlyList<CaptureChipDto> _current = [];
     private int? _focused;
+    private DuplicateOfferDto? _offer;
+    private string? _answered;
+    private readonly Border _offerRow;
+    private readonly TextBlock _offerText;
 
     public CaptureBarView()
     {
@@ -57,6 +61,32 @@ public sealed class CaptureBarView : UserControl
         _message.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink3);
         _message.TextWrapping = TextWrapping.Wrap;
 
+        // The duplicate offer, between the field and the chips: the core's own sentence, and the two answers it names.
+        _offerText = CadenceTypeface.Current.Block(CadenceType.Comparison, string.Empty);
+        _offerText.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink2);
+        _offerText.TextWrapping = TextWrapping.Wrap;
+        _offerText.VerticalAlignment = VerticalAlignment.Center;
+
+        var link = new Button { Content = CaptureBar.LinkThemText };
+        link.Click += (_, _) => LinkThem();
+        var separately = new Button { Content = CaptureBar.LogSeparatelyText };
+        separately.Click += async (_, _) => await LogSeparately();
+
+        var offerAnswers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S8 };
+        offerAnswers.Children.Add(link);
+        offerAnswers.Children.Add(separately);
+
+        var offerColumn = new StackPanel { Spacing = CadenceSpace.S4 };
+        offerColumn.Children.Add(_offerText);
+        offerColumn.Children.Add(offerAnswers);
+
+        _offerRow = new Border
+        {
+            Child = offerColumn,
+            Visibility = Visibility.Collapsed,
+            Padding = new Thickness(0, CadenceSpace.S4, 0, 0),
+        };
+        _column.Children.Add(_offerRow);
         _column.Children.Add(_field);
         _column.Children.Add(_chips);
         _column.Children.Add(_message);
@@ -123,8 +153,41 @@ public sealed class CaptureBarView : UserControl
         if (Parse is null) return;
         var answer = await Parse(_field.Text);
         _current = CaptureBar.Chips(answer?.Chips);
+        _offer = CaptureBar.Offer(answer?.DuplicateOffers);
         DrawChips();
+        DrawOffer();
         ShowMessage(CaptureBar.Message(_field.Text, null));
+    }
+
+    /// <summary>Shows the duplicate offer while it stands, and takes it away once it is answered or the line changes.</summary>
+    private void DrawOffer()
+    {
+        if (!CaptureBar.OfferStands(_offer, _answered) || _offer is not { } offer)
+        {
+            _offerRow.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        _offerText.Text = offer.Message.Length > 0
+            ? offer.Message
+            : $"Looks like the same entry already found: {offer.Title}.";
+        _offerRow.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Link them: the found entry already counts, so nothing is written and the bar closes.</summary>
+    private void LinkThem()
+    {
+        _answered = _offer?.EntryId;
+        DrawOffer();
+        Closed?.Invoke();
+    }
+
+    /// <summary>Log separately: the line is written as its own entry, and the offer does not come back for it.</summary>
+    private async Task LogSeparately()
+    {
+        _answered = _offer?.EntryId;
+        DrawOffer();
+        await SaveNow(keepOpen: false);
     }
 
     private void DrawChips()
@@ -173,6 +236,13 @@ public sealed class CaptureBarView : UserControl
         if (!CaptureBar.CanSave(_field.Text))
         {
             ShowMessage(CaptureBar.Message(_field.Text, null));
+            return;
+        }
+
+        // The offer stands until it is answered: Enter never logs a second copy past it, which is the Mac's own rule.
+        if (CaptureBar.OfferStands(_offer, _answered))
+        {
+            DrawOffer();
             return;
         }
 

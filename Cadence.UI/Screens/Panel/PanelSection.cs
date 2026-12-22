@@ -297,9 +297,13 @@ public sealed class PanelSection : UserControl, ISection
             Held = _tick.Task,
             PausedUntil = _pause is { Paused: true } pause ? Clock(pause.Until) : null,
             Plan = day?.Tasks ?? [],
-            // Carried tasks are not on the wire yet: the contract sends the plan, and carrying is a property of a plan that
-            // has not been committed. The panel's carried area therefore stays empty until the contract carries them.
-            Carried = [],
+            // The tasks carried in from the last workday, which the core sends apart from the plan so the panel can draw
+            // them under their own heading.
+            Carried = day?.Carried ?? [],
+            // The source that is behind, and whether a wrap-up reminder has gone today: both come from the day, so the note
+            // and the action are the core's answer rather than a guess about a collector.
+            Behind = day?.Behind is { } behind ? new PanelBehind(behind.Source, behind.LastSync) : null,
+            ReminderPassed = day?.WrapUpReminder is not null,
         };
 
         return input;

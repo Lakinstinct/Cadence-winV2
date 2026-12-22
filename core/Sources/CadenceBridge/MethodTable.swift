@@ -453,7 +453,20 @@ public struct CoreMethods: BridgeMethods {
                 let context = CaptureContext(
                     now: clock.now(), zone: zone, boundary: journal.config.dayBoundary,
                     classifier: try TicketClassifier(rules: journal.config.tickets))
-                return .result(Contract.captureParse(CaptureParser.parse(text, context: context), zone: zone))
+                let parsed = CaptureParser.parse(text, context: context)
+
+                // The duplicate offer: an entry a collector already found that this line looks like, worked out by the logic
+                // layer's own rule rather than a second copy of it. Only today's accepted collected entries can be a
+                // duplicate, so only those are read.
+                let today = journal.today()
+                let found = (try? journal.query(
+                    EntryQuery(from: today, to: today, statuses: [.accepted], origins: [.collected], limit: EntryQuery.maxLimit)
+                ).entries) ?? []
+                let draft = CaptureDraft(text: text, kind: params["kind"]?.stringValue.flatMap(EntryKind.init(rawValue:)))
+                let duplicate = CaptureAdapter.duplicate(of: draft, in: found, context: context)
+
+                return .result(Contract.captureParse(
+                    parsed, zone: zone, offers: duplicate.map { [$0] } ?? []))
 
             case "privacy.facts":
                 let journal = try open()
@@ -771,7 +784,25 @@ public struct CoreMethods: BridgeMethods {
     private func dayStateJSON(_ journal: Journal, _ day: LocalDate) throws -> JSONValue {
         Contract.dayState(
             try state(journal, day), now: Date(), weekSealed: try weekSealed(journal, day),
-            lastSealed: try lastSealed(journal, day))
+            lastSealed: try lastSealed(journal, day), behind: behindSignal(journal))
+    }
+
+    /// The source that feeds the count and is behind, if any: the first enabled, approved collector whose last runs failed,
+    /// with the local clock time of its last run. A day read never fails because a collector read did - the signal is worth
+    /// having, not worth losing the day for - so a refused read is no signal rather than an error.
+    private func behindSignal(_ journal: Journal) -> DayStory.Behind? {
+        guard let (scheduler, runner) = try? collectors(journal), let selfExecutable = try? executable() else { return nil }
+        let zone = TimeZone(identifier: journal.config.profile.timezone) ?? .current
+        for collector in journal.config.collectors where collector.enabled {
+            guard let plan = try? CollectorRunner.plan(for: collector, selfExecutable: selfExecutable),
+                runner.isApproved(plan)
+            else { continue }
+            guard (try? runner.health(name: collector.name))?.isFailing == true else { continue }
+            let last = (try? scheduler.history(name: collector.name))?.lastRun
+            let clock = last.map { Timestamp.clockTime($0, in: zone) } ?? "-"
+            return DayStory.Behind(source: collector.name, lastSync: clock)
+        }
+        return nil
     }
 
     private func state(_ journal: Journal, _ day: LocalDate) throws -> DayState {

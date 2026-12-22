@@ -92,6 +92,27 @@ public sealed class CaptureBarTests
     }
 
     [Fact]
+    public void ADuplicateOfferStandsUntilItIsAnswered()
+    {
+        var offer = new DuplicateOfferDto(
+            "e1", "Merged the retry fix", new DateOnly(2026, 10, 30), EntryKind.PrMerged,
+            "Looks like the same merge GitHub already found.");
+
+        Assert.Equal(offer, CaptureBar.Offer([offer]));
+        Assert.Null(CaptureBar.Offer([]));
+        Assert.Null(CaptureBar.Offer(null));
+
+        // Unanswered, the offer stands and a save is not written past it.
+        Assert.True(CaptureBar.OfferStands(offer, answered: null));
+        // Log separately answers this one, and only this one.
+        Assert.False(CaptureBar.OfferStands(offer, answered: "e1"));
+        Assert.True(CaptureBar.OfferStands(offer, answered: "another"));
+
+        Assert.Equal("Link them", CaptureBar.LinkThemText);
+        Assert.Equal("Log separately", CaptureBar.LogSeparatelyText);
+    }
+
+    [Fact]
     public void TheLineSaysWhatIsMissingOrWhatWentWrong()
     {
         Assert.Equal("Write a few words first, and I will work out the rest", CaptureBar.Message("", null));
