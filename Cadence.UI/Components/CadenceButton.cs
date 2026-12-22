@@ -3,6 +3,7 @@ using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Type;
 using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
@@ -47,6 +48,11 @@ public sealed class CadenceButton : Button
         {
             Content = value;
             ApplyType(CadenceType.PanelAction);
+
+            // Every button in this app names itself. A screen reader that announces "button" with no name is the same as a
+            // control with no label, and the label is right there: a button whose visible text is its own name is announced
+            // from that text, so setting it here covers every button that will ever be built from this one.
+            AutomationProperties.SetName(this, value);
         }
     }
 
