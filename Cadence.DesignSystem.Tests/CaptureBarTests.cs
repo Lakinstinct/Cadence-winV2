@@ -49,6 +49,49 @@ public sealed class CaptureBarTests
     }
 
     [Fact]
+    public void EnterSavesAndCtrlEnterKeepsTheBarOpen()
+    {
+        Assert.False(CaptureBar.KeepsOpen(controlDown: false));
+        Assert.True(CaptureBar.KeepsOpen(controlDown: true));
+    }
+
+    [Fact]
+    public void AQuickNoteStartsAsANoteAndACaptureStartsWithNoKind()
+    {
+        Assert.Equal(EntryKind.Note, CaptureBar.StartKind(CaptureMode.Note));
+        Assert.Null(CaptureBar.StartKind(CaptureMode.Capture));
+    }
+
+    [Fact]
+    public void UpBringsBackTheLastLineOnlyOnAnEmptyFieldAndNeverInDiscreetMode()
+    {
+        Assert.Equal("Review ACME-4821 @14:30", CaptureBar.Recall("", "Review ACME-4821 @14:30", discreet: false));
+        Assert.Equal("Review ACME-4821 @14:30", CaptureBar.Recall("   ", "Review ACME-4821 @14:30", discreet: false));
+
+        // The field's own words win: up is the caret's key once there is text.
+        Assert.Null(CaptureBar.Recall("half a line", "Review ACME-4821", discreet: false));
+        // A title is never put back on screen in discreet mode.
+        Assert.Null(CaptureBar.Recall("", "Review ACME-4821", discreet: true));
+        Assert.Null(CaptureBar.Recall("", null, discreet: false));
+    }
+
+    [Fact]
+    public void AnEntryBecomesALineTheParserReadsBackTheSameWay()
+    {
+        var at = new DateTimeOffset(2026, 10, 30, 14, 30, 0, TimeSpan.FromHours(5.5));
+        var entry = new EntryDto(
+            "e1", new DateOnly(2026, 10, 30), EntryKind.ReviewGiven, Family.Review, "Reviewed the retry budget", at,
+            45 * 60, 1, new TicketDto("ACME-4821", SelfInitiated: false), [], [], Origin.SelfReported, null, null,
+            EntryStatus.Accepted, false, false, ExportPolicy.TitlesAndKeys);
+
+        Assert.Equal("Reviewed the retry budget ACME-4821 @14:30 ~45m", CaptureBar.LineFor(entry));
+
+        // A title that already carries its ticket does not have it twice.
+        var carrying = entry with { Title = "Reviewed ACME-4821" };
+        Assert.Equal("Reviewed ACME-4821 @14:30 ~45m", CaptureBar.LineFor(carrying));
+    }
+
+    [Fact]
     public void TheLineSaysWhatIsMissingOrWhatWentWrong()
     {
         Assert.Equal("Write a few words first, and I will work out the rest", CaptureBar.Message("", null));

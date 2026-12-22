@@ -33,19 +33,40 @@ public sealed class CaptureBarWindow : Window
 
         _view.Parse = async text =>
         {
-            var result = await bridge.ParseCaptureAsync(new ParseCaptureRequest(Guid.NewGuid().ToString("N"), text));
+            // The kind the bar was opened for travels with the parse, so a quick note's line reads as a note.
+            var result = await bridge.ParseCaptureAsync(
+                new ParseCaptureRequest(Guid.NewGuid().ToString("N"), text, _view.KindHint));
             return result.IsOk ? result.Value : null;
         };
 
         _view.Save = async text =>
         {
             var result = await bridge.LogEntryAsync(
-                new CaptureRequestDto(Guid.NewGuid().ToString("N"), text, Day: DateOnly.FromDateTime(DateTime.Now)));
+                new CaptureRequestDto(
+                    Guid.NewGuid().ToString("N"), text, _view.KindHint, Day: DateOnly.FromDateTime(DateTime.Now)));
             if (result is { IsOk: false }) return result.Error?.Message ?? "The line was not saved.";
 
             // The capture's own sound: it is the one cue that confirms a write landed.
             play?.Invoke(Cadence.DesignSystem.Sound.CadenceSound.CaptureSaved);
             return null;
+        };
+
+        // The up arrow's line: the last entry logged today, as words the parser reads the same way. It is the store's own
+        // answer, so the bar cannot invent a line the log does not have.
+        _view.LastLine = async () =>
+        {
+            var last = await LastLoggedTodayAsync(bridge);
+            return last is null ? null : Cadence.DesignSystem.Capture.CaptureBar.LineFor(last);
+        };
+
+        // A line brought back by the up arrow replaces the entry it came from, which is the Mac's rule: the edit is a new
+        // version, and the old one is dismissed rather than left as a second copy.
+        _view.DismissRecalled = async () =>
+        {
+            var last = await LastLoggedTodayAsync(bridge);
+            if (last is null) return;
+            await bridge.SetEntryStatusAsync(
+                new SetEntryStatusRequest(Guid.NewGuid().ToString("N"), last.Id, EntryStatus.Dismissed));
         };
 
         _view.Closed += Hide;
@@ -58,9 +79,14 @@ public sealed class CaptureBarWindow : Window
         }
     }
 
-    /// <summary>Shows the bar near the top of the display and puts the caret in the field.</summary>
-    public void ShowBar()
+    /// <summary>
+    /// Shows the bar near the top of the display and puts the caret in the field. The mode is how it was opened: the
+    /// quick-note shortcut opens it as a note, a capture opens it with no kind at all.
+    /// </summary>
+    public void ShowBar(Cadence.DesignSystem.Capture.CaptureMode mode = Cadence.DesignSystem.Capture.CaptureMode.Capture)
     {
+        _view.KindHint = Cadence.DesignSystem.Capture.CaptureBar.StartKind(mode);
+
         var display = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
         var area = display.WorkArea;
         AppWindow.MoveAndResize(new RectInt32(
@@ -70,6 +96,23 @@ public sealed class CaptureBarWindow : Window
             Height));
         Activate();
         _view.FocusField();
+    }
+
+    /// <summary>
+    /// The last entry this person logged today, which is what the up arrow brings back. Read from the store rather than kept
+    /// here, so a line logged from the panel or the CLI is the one that comes back.
+    /// </summary>
+    private static async Task<EntryDto?> LastLoggedTodayAsync(ICadenceBridge bridge)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var page = await bridge.QueryEntriesAsync(
+            new QueryEntriesRequest(Guid.NewGuid().ToString("N"), today, today, Origins: [Origin.SelfReported], Limit: 50));
+        if (page is not { IsOk: true, Value: { } entries }) return null;
+
+        return entries.Items
+            .Where(entry => entry.Status == EntryStatus.Accepted)
+            .OrderByDescending(entry => entry.OccurredAt ?? DateTimeOffset.MinValue)
+            .FirstOrDefault();
     }
 
     /// <summary>Puts the bar away without saving. The line is kept, as the Mac keeps it, so the next open continues it.</summary>

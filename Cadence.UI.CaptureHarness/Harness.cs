@@ -236,6 +236,10 @@ internal static class Sheets
         // The floating capture bar, with a line the core's parser would have chipped: the one surface that is a window rather
         // than a section, so a capture is the only way to judge it without a desktop.
         yield return new Sheet("capture-bar", CaptureBar(), CadenceColor.Canvas.Value(false), 2);
+        // The bar before anything is typed: the empty line's own message, which is the one state with no chips on it.
+        yield return new Sheet("capture-bar-empty", CaptureBar(text: null), CadenceColor.Canvas.Value(false), 2);
+        // The quick-note shortcut's bar: the kind starts as a note rather than being read from the words.
+        yield return new Sheet("capture-bar-note", CaptureBar(note: true), CadenceColor.Canvas.Value(false), 2);
         // First run, at the three steps that carry something besides words: the store's own facts, a command to approve, and
         // the one permission that exists on this side.
         yield return new Sheet("first-run-welcome", FirstRun(FirstRunStep.Welcome), CadenceColor.Canvas.Value(false), 2);
@@ -644,20 +648,23 @@ internal static class Sheets
     private static FrameworkElement SourceSheet() =>
         new SourceSheetView(SourcePane.Row(SourceSpecimen(CollectorState.NeedsApproval, SourceAction.Approve, "Needs approval"))) { Width = 820, Height = 420 };
 
-    private static FrameworkElement CaptureBar()
+    private static FrameworkElement CaptureBar(string? text = "shipped the parser ACME-482913 for 45m", bool note = false)
     {
         var bar = new Cadence.UI.Screens.Capture.CaptureBarView
         {
             Width = Cadence.DesignSystem.Capture.CaptureBar.BarWidth,
+            KindHint = Cadence.DesignSystem.Capture.CaptureBar.StartKind(
+                note ? Cadence.DesignSystem.Capture.CaptureMode.Note : Cadence.DesignSystem.Capture.CaptureMode.Capture),
             Parse = _ => Task.FromResult<CaptureParseDto?>(new CaptureParseDto(
                 [
-                    new CaptureChipDto(CaptureChipType.Kind, "kind", "Shipped", Editable: true),
+                    new CaptureChipDto(
+                        CaptureChipType.Kind, "kind", note ? "Note" : "Shipped", Editable: true),
                     new CaptureChipDto(CaptureChipType.Ticket, "ticket", "ACME-482913", Editable: true, Detail: "assigned"),
                     new CaptureChipDto(CaptureChipType.Duration, "for", "45m", Editable: true, IsFigure: true),
                 ],
                 [])),
         };
-        bar.SetText("shipped the parser ACME-482913 for 45m");
+        if (text is { } line) bar.SetText(line);
         return bar;
     }
 

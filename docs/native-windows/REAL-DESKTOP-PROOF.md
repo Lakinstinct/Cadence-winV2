@@ -37,5 +37,7 @@ passes or it does not.
 
 | 18 | CORE-UI-041 | Open the panel and work it from the keyboard only: down through the plan, Space on a row, up back to the field, Ctrl+Enter, Ctrl+O, Esc | Down reaches the first tickable row and walks down to "N more in Today"; Space ticks the focused row; up returns to the log field; Ctrl+Enter runs the day's action; Ctrl+O opens the window on Today; Esc closes the panel; and the focus ring is visible at every stop |
 
+| 19 | CORE-UI-045, 046, 048 | Press the capture shortcut, type a line, press Ctrl+Enter; then press Up on the empty field and save; then press the quick-note shortcut and type a note | Ctrl+Enter saves the line and leaves the bar open with the field empty; Up puts the last line logged today back in the field and saving it leaves one entry rather than two; the quick-note shortcut opens the bar with the kind chip already reading Note |
+
 Anything that fails, note the step number and what you saw; each step names the row it moves, so a failure is a row that stays
 unproven rather than a vague report.

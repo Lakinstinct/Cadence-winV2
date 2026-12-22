@@ -119,7 +119,11 @@ public partial class App : Application
         {
             if (action is Cadence.Platform.GlobalHotkeyAction.Capture or Cadence.Platform.GlobalHotkeyAction.QuickNote)
             {
-                _capture.ShowBar();
+                // The quick-note shortcut opens the same bar with the kind already set to a note, which is the Mac's rule.
+                _capture.ShowBar(
+                    action == Cadence.Platform.GlobalHotkeyAction.QuickNote
+                        ? Cadence.DesignSystem.Capture.CaptureMode.Note
+                        : Cadence.DesignSystem.Capture.CaptureMode.Capture);
             }
         };
 

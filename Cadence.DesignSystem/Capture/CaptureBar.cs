@@ -9,6 +9,9 @@ namespace Cadence.DesignSystem.Capture;
 /// The chips themselves are the core's: every one comes from <c>CaptureParser</c> through <c>entry.parse</c>, the same parser
 /// <c>cadence log</c> runs, so the bar and the CLI cannot disagree about what a line says. Nothing here parses text.
 /// </summary>
+/// <summary>How the bar was opened: a capture, or the quick-note shortcut, whose line starts as a note.</summary>
+public enum CaptureMode { Capture, Note }
+
 public static class CaptureBar
 {
     /// <summary>The bar's width (the Mac's 620, docs/SPEC.md 4.8), named once so the window and a capture agree.</summary>
@@ -42,6 +45,53 @@ public static class CaptureBar
     {
         ArgumentNullException.ThrowIfNull(chip);
         return chip.Type == CaptureChipType.Kind;
+    }
+
+    /// <summary>
+    /// What Enter does. A plain Enter saves and closes the bar; Ctrl+Enter saves and keeps it open for the next line, which is
+    /// the Mac's rule for a run of captures.
+    /// </summary>
+    public static bool KeepsOpen(bool controlDown) => controlDown;
+
+    /// <summary>
+    /// The kind a bar starts with: the quick-note shortcut opens it as a note, and a capture opens with no kind at all, so the
+    /// parser reads the kind from the words.
+    /// </summary>
+    public static EntryKind? StartKind(CaptureMode mode) => mode == CaptureMode.Note ? EntryKind.Note : null;
+
+    /// <summary>
+    /// The line an up arrow brings back: the last entry logged today, as words the parser reads the same way. Null when the
+    /// field already has something in it (up belongs to the caret then), in discreet mode where a title is never put back on
+    /// screen, or when there is nothing to bring back.
+    /// </summary>
+    public static string? Recall(string? text, string? lastLine, bool discreet) =>
+        string.IsNullOrWhiteSpace(text) && !discreet && !string.IsNullOrWhiteSpace(lastLine) ? lastLine : null;
+
+    /// <summary>
+    /// An entry as a line the parser reads back the same way (the Mac's <c>line(for:)</c>): its title, then its ticket when the
+    /// title does not already carry it, then its time and its duration.
+    /// </summary>
+    public static string LineFor(EntryDto entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        var parts = new List<string> { entry.Title };
+        if (entry.Ticket is { } ticket && !entry.Title.Contains(ticket.Key, StringComparison.Ordinal)) parts.Add(ticket.Key);
+        if (entry.OccurredAt is { } at)
+        {
+            var clock = at.ToLocalTime().ToString("HH:mm");
+            parts.Add("@" + clock);
+        }
+
+        if (entry.DurationSeconds is { } seconds) parts.Add("~" + DurationText(seconds));
+        return string.Join(' ', parts);
+    }
+
+    /// <summary>A duration as the parser writes it: minutes up to an hour, then hours and minutes.</summary>
+    public static string DurationText(int seconds)
+    {
+        var minutes = Math.Max(1, (int)Math.Round(seconds / 60.0, MidpointRounding.AwayFromZero));
+        return minutes < 60 ? $"{minutes}m" : $"{minutes / 60}h{minutes % 60:00}m";
     }
 
     /// <summary>
