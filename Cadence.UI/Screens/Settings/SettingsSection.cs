@@ -109,15 +109,7 @@ public sealed class SettingsSection : UserControl, ISection
         panes["Tickets"] = c is null
             ? [("Ticket rules", NotAnswered)]
             : [("Key pattern", c.Tickets.Pattern), ("Self-initiated", c.Tickets.SelfInitiated), ("Title window", c.Tickets.TitleWindow.ToString())];
-        panes["Privacy"] = privacy.Value is { } p
-            ?
-            [
-                ("What the app talks to", p.NetworkSummary.Length == 0 ? NotAnswered : p.NetworkSummary),
-                ("Approved sources' network", p.ApprovedSourcesNetwork.Length == 0 ? NotAnswered : p.ApprovedSourcesNetwork),
-                ("Isolation", p.Isolated ? "Isolated" : "Not isolated"),
-                ("Isolation detail", p.IsolationDetail.Length == 0 ? NotAnswered : p.IsolationDetail),
-            ]
-            : [("Privacy", NotAnswered)];
+
         panes["Data"] = store.Value is { } s
             ?
             [
@@ -143,6 +135,7 @@ public sealed class SettingsSection : UserControl, ISection
             [DataPaneName] = DataRows(),
             [AboutPaneName] = AboutRows(),
             [GeneralPaneName] = GeneralRows(),
+            [PrivacyPaneName] = PrivacyRows(),
         };
         if (c is not null)
         {
@@ -175,6 +168,9 @@ public sealed class SettingsSection : UserControl, ISection
 
     /// <summary>The pane whose switches are the login item and the streak.</summary>
     private const string GeneralPaneName = "General";
+
+    /// <summary>The pane that says what is private and what is recorded.</summary>
+    private const string PrivacyPaneName = "Privacy";
 
     /// <summary>A refusal or a failure from a pane's own control, shown in that pane rather than at the top of the window.</summary>
     private (string Pane, string Text, bool Good)? _paneNotice;
@@ -358,6 +354,12 @@ public sealed class SettingsSection : UserControl, ISection
 
         await LoadAsync();
     }
+
+    /// <summary>
+    /// The Privacy pane: what is private by design, what presence records, and whether the log is encrypted at rest. The
+    /// network facts stay on About, where the Mac keeps them.
+    /// </summary>
+    private IReadOnlyList<SettingsRow> PrivacyRows() => [.. PrivacyPane.Rows(_store)];
 
     /// <summary>
     /// The General pane. Its two switches are the settings this build has a surface for; the rest are sentences, because a
