@@ -1,0 +1,32 @@
+# What only a real Windows desktop can prove
+
+Rows in `UI-PARITY.csv` that are `BUILT_UNVERIFIED` because the evidence they need cannot be produced in CI: no interactive
+desktop session, no notification permission, no Explorer to restart, no pointer to hover. Everything here is built; none of it
+has been watched happening.
+
+Run these in order on one machine with a real install. Each step says what to do and what must be true, so a step either
+passes or it does not.
+
+## Before you start
+
+1. Install with the current installer, then open Cadence once and finish first run.
+2. Leave the app running. Keep this list beside you.
+
+## The proof, in the order worth checking
+
+| # | Rows | Do this | It passes when |
+|---|---|---|---|
+| 1 | CORE-UI-025, Tray | Rest the pointer on the tray icon for a second | A tooltip appears with the day's own words, and it changes when the day's state changes |
+| 2 | UI-WIN-04, UI-NOTIF-04 | Seal a day so a wrap-up is due, then wait for the reminder | A Windows notification appears in the Action Center with the app's icon, and its buttons read Plan now / In 30 min / Skip today |
+| 3 | UI-NOTIF-05 | Press **In 30 min** on that notification | Exactly one notification comes back half an hour later, replacing the earlier one rather than adding to it |
+| 4 | UI-NOTIF-06 | Press **Plan now** | The plan sheet opens for the day the reminder named |
+| 5 | CORE-UI-0xx, Tray | Restart Explorer (Task Manager, Windows Explorer, Restart) | The tray icon comes back on its own within a few seconds, with the same mark it had |
+| 6 | UI-SET-06, Capture | Press the capture shortcut from another app | The capture bar appears over that app, the caret is in the field, and the other app does not come forward |
+| 7 | UI-SET-06 | Type a line and press Enter | The bar closes, the capture sound plays, and the line is in Log |
+| 8 | General, Start at login | Sign out and back in | Cadence starts on its own, and Settings, General still shows Start at login on |
+| 9 | UI-SET-10 | In Settings, Data, press **Restore** and pick a backup | The restore runs and the day shows the restored log |
+| 10 | UI-SET-09, About | Open Settings, About | App isolation reads what this install actually is, not a guess |
+| 11 | CORE-UI-023, disk | With BitLocker off, open Settings, Privacy | Encrypted at rest says No and says what the file is, rather than a dash |
+
+Anything that fails, note the step number and what you saw; each step names the row it moves, so a failure is a row that stays
+unproven rather than a vague report.
