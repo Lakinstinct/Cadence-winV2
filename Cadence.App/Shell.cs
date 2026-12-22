@@ -52,6 +52,16 @@ public sealed class Shell : IDisposable
         Settings = Settings with { Preferences = preferences };
         Settings.Save(Folders);
     }
+    /// <summary>
+    /// Records that first run was finished, so the next launch opens the day rather than setup again. Written only after the
+    /// person reached the end: a flag set on the way in would skip setup for someone who closed the window.
+    /// </summary>
+    public void MarkSetupCompleted()
+    {
+        Settings = Settings with { SetupCompleted = true };
+        Settings.Save(Folders);
+    }
+
     public bool IsAnotherInstance => !_instance.IsFirst;
     public bool IsCoreRunning => _bridge.IsCoreRunning;
     public string LogPath => _file.Path;

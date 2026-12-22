@@ -112,3 +112,17 @@ public enum ChangeType { StoreChanged }
 
 /// <summary>What a tick on a task resolves it as.</summary>
 public enum TaskResolution { Done, Slipped, Dropped, Moved }
+
+/// <summary>
+/// Whether the drive the log lives on is encrypted at rest. The Mac reads FileVault; this side reads BitLocker, and the state
+/// is a closed set so a surface can never draw a blank where a promise about encryption belongs.
+/// </summary>
+public enum DiskEncryptionState
+{
+    /// <summary>Encryption's state could not be read, so the app says so rather than guessing either way.</summary>
+    Unknown,
+    /// <summary>The volume is fully encrypted.</summary>
+    On,
+    /// <summary>The volume is fully decrypted.</summary>
+    Off,
+}

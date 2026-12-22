@@ -3,6 +3,7 @@ using Cadence.Capture;
 using Cadence.Contracts;
 using TaskStatus = Cadence.Contracts.TaskStatus;
 using Cadence.DesignSystem.Colour;
+using Cadence.DesignSystem.FirstRun;
 using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Mark;
 using Cadence.DesignSystem.Settings;
@@ -15,6 +16,7 @@ using Cadence.UI.Screens.Insights;
 using Cadence.UI.Screens.Log;
 using Cadence.UI.Screens.Proof;
 using Cadence.UI.Screens.Recap;
+using Cadence.UI.Screens.FirstRun;
 using Cadence.UI.Screens.Settings;
 using Cadence.UI.Screens.Today;
 using Microsoft.UI.Xaml;
@@ -196,6 +198,12 @@ internal static class Sheets
         yield return new Sheet("settings-about", SettingsPane("About", AboutRows()), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-source-sheet", SourceSheet(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-restore-sheet", RestoreSheet(), CadenceColor.Canvas.Value(false), 2);
+        // First run, at the three steps that carry something besides words: the store's own facts, a command to approve, and
+        // the one permission that exists on this side.
+        yield return new Sheet("first-run-welcome", FirstRun(FirstRunStep.Welcome), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("first-run-your-data", FirstRun(FirstRunStep.YourData), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("first-run-github", FirstRun(FirstRunStep.GitHub), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("first-run-permissions", FirstRun(FirstRunStep.Permissions), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("insights-chapters", Insights(), CadenceColor.Canvas.Value(false), 2);
         // One sheet per picture, so each chart can be judged on its own and its parity row can move by itself.
         yield return new Sheet("insights-plan-weeks", Insights(ChartKind.PlanWeeks), CadenceColor.Canvas.Value(false), 2);
@@ -435,6 +443,27 @@ internal static class Sheets
     /// One Settings pane, drawn from the rows its own pane model builds - the same rows the app draws, from specimen values
     /// rather than a production read. The specimen day is fixed so a sheet does not change from one run to the next.
     /// </summary>
+    /// <summary>
+    /// One first-run step, drawn from the same flow and facts the window draws. The facts are the ones a machine with a map, a
+    /// GitHub source waiting for approval and BitLocker on would give, so the sheet shows the step with something in it rather
+    /// than an empty one.
+    /// </summary>
+    private static FrameworkElement FirstRun(FirstRunStep step)
+    {
+        var facts = new FirstRunFacts(
+            Folder: "~/AppData/Roaming/Cadence",
+            Map: "october-app.json",
+            Encryption: DiskEncryptionState.On,
+            GitHub: new FirstRunGitHub(
+                "github",
+                "gh pr list --author @me --json number,title,mergedAt",
+                "github.com",
+                "Every 30 minutes.",
+                Approved: false),
+            OpenAtLogin: true);
+        return new FirstRunView(facts, new FirstRunFlow(step)) { Width = 900 };
+    }
+
     private static FrameworkElement SettingsPane(string pane, IReadOnlyList<SettingsRow> rows, int height = 560)
     {
         var view = new SettingsView(PaneNames, new Dictionary<string, IReadOnlyList<(string Label, string Value)>>(StringComparer.Ordinal))

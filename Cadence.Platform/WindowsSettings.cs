@@ -42,7 +42,8 @@ public sealed record WindowsSettings(
     string FontFace = "auto",
     IsolationMode Isolation = IsolationMode.Unproven,
     string? LastVersion = null,
-    WindowsPreferences? Preferences = null)
+    WindowsPreferences? Preferences = null,
+    bool SetupCompleted = false)
 {
     public static HotkeySettings DefaultHotkeys { get; } = HotkeySettings.Default;
 
@@ -78,7 +79,8 @@ public sealed record WindowsSettings(
                 root["fontFace"]?.GetValue<string>() ?? "auto",
                 isolation,
                 root["lastVersion"]?.GetValue<string>(),
-                PreferencesFrom(root["preferences"] as JsonObject));
+                PreferencesFrom(root["preferences"] as JsonObject),
+                root["setupCompleted"]?.GetValue<bool>() ?? false);
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
@@ -112,6 +114,8 @@ public sealed record WindowsSettings(
             },
         };
         if (LastVersion is { } version) root["lastVersion"] = version;
+        // Written only when it is true: a file that never finished setup says nothing, and a missing key means not yet.
+        if (SetupCompleted) root["setupCompleted"] = true;
         AtomicFile.WriteAllText(folders.WindowsSettings, root.ToJsonString(ConfigStore.Options), accountName);
     }
 

@@ -31,8 +31,9 @@ public sealed partial class MainWindow : Window
         AppWindow.Resize(new Windows.Graphics.SizeInt32(760, 560));
         if (_shell.IsCoreRunning)
         {
-            // The core answered, so the window is the app: the frame with the one section that exists, Today.
-            ShowApp();
+            // The core answered, so the window is the app: first run the first time, then the frame with Today in it.
+            if (_shell.Settings.SetupCompleted) ShowApp();
+            else ShowFirstRun();
             return;
         }
 
@@ -59,6 +60,44 @@ public sealed partial class MainWindow : Window
         frame.Register("Settings", () => new SettingsSection(_shell.Bridge, SettingsFor()));
         frame.Open("Today");
         Content = frame;
+    }
+
+    /// <summary>
+    /// First run: the card, its facts and its answers all live in the design system's own screen, so the window's part is to
+    /// show it and to open the day when it says it finished. Finishing writes the flag first, so the next launch opens the
+    /// day; a write that fails is logged and the day still opens, rather than the person being held on a finished card.
+    /// </summary>
+    private void ShowFirstRun()
+    {
+        var screen = new Cadence.UI.Screens.FirstRun.FirstRunScreen(_shell.Bridge, () => _shell.Folders);
+        screen.LastProblem += message => LogLine($"first run: {message}");
+        screen.Finished += () =>
+        {
+            try
+            {
+                _shell.MarkSetupCompleted();
+            }
+            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+            {
+                LogLine($"first run: setup was not recorded, so it will be offered again: {failure.Message}");
+            }
+            ShowApp();
+        };
+
+        Content = screen;
+    }
+
+    /// <summary>Where first run's problems go: the app's own log, so a refused logon task is visible rather than lost.</summary>
+    private void LogLine(string message)
+    {
+        try
+        {
+            File.AppendAllText(_shell.LogPath, $"{DateTimeOffset.Now:O} {message}{Environment.NewLine}");
+        }
+        catch (IOException)
+        {
+            // A log that cannot be written is not a reason to fail the screen.
+        }
     }
 
     /// <summary>
