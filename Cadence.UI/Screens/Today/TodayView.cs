@@ -88,6 +88,15 @@ public sealed class TodayView : UserControl
     /// <summary>Opens the Log, which is what the found card's "See everything" asks for.</summary>
     public Action? OpenLog { get; set; }
 
+    /// <summary>
+    /// Why the store could not be read, when it could not. The host sets this from the error it got, because the kind is the
+    /// error's own reading (<see cref="FailureCopy.KindOf"/>) and this view never sees the error.
+    /// </summary>
+    public StoreFailureKind FailureKind { get; set; } = StoreFailureKind.Other;
+
+    /// <summary>What a failure card's buttons ask the host to do. Unanswered, a button is drawn and does nothing.</summary>
+    public Action<FailureAction>? OnFailure { get; set; }
+
     public void Show(DayStateDto day)
     {
         ArgumentNullException.ThrowIfNull(day);
@@ -158,8 +167,10 @@ public sealed class TodayView : UserControl
                 // drawing a card that stands for nothing.
                 break;
             case TodayLayout.StoreProblem:
-                // The hero already says what went wrong in the day's own sentence; a second copy under it was one sentence
-                // drawn twice, which reads as two problems.
+                // The Mac's FailureCard: what happened, what is safe and what to do. The hero's sentence is the day's own
+                // voice, so the card is not a second copy of it: it names the failure, says what is safe and offers the two
+                // actions (TodayCards.swift, FailureCard).
+                _column.Children.Add(new FailureCard(FailureCopy.For(FailureKind), OnFailure));
                 break;
             case TodayLayout.DayOff:
                 _column.Children.Add(Card(Strings.ThisWeek, Text(CadenceType.Body, WeekLine(day), CadenceColor.Ink)));

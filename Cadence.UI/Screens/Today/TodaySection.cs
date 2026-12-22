@@ -2,6 +2,7 @@ using Cadence.Contracts;
 using TaskStatus = Cadence.Contracts.TaskStatus;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Geometry;
+using Cadence.DesignSystem.Today;
 using Cadence.DesignSystem.Type;
 using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
@@ -61,6 +62,18 @@ public sealed class TodaySection : UserControl, ISection
     /// <summary>The frame's way in: load today.</summary>
     public Task LoadAsync() => LoadAsync(null);
 
+    /// <summary>
+    /// The day a failed read draws: no tasks, no story of its own, and the store-problem state, so the layout is the failure's
+    /// and the hero says what the core said rather than a day's sentence it does not have.
+    /// </summary>
+    private static DayStateDto EmptyDay(DateOnly? day, CadenceError? error)
+    {
+        var date = day ?? DateOnly.FromDateTime(DateTime.Now);
+        return new DayStateDto(
+            date, DayKind.Workday, null, null, null, null, [], new DayRingDto(0, 0, 0, 0, []),
+            null, new DayStoryDto(DayState.StoreProblem, "", error?.Message ?? "The core did not answer.", "", ""));
+    }
+
     /// <summary>Asks the core for the day and draws it.</summary>
     public async Task LoadAsync(DateOnly? day)
     {
@@ -77,5 +90,14 @@ public sealed class TodaySection : UserControl, ISection
         Day = null;
         _notice.Text = result.Error?.Message ?? "The core did not answer.";
         _notice.Visibility = Visibility.Visible;
+
+        // The failure card is drawn from the error's own kind, and its first action asks the same question again. A read that
+        // fails again lands here again, which is the Mac's behaviour: the card stays until the store answers.
+        _view.FailureKind = FailureCopy.KindOf(result.Error);
+        _view.OnFailure = action =>
+        {
+            if (action is FailureAction.TryAgain or FailureAction.RestoreBackup) _ = LoadAsync(day);
+        };
+        _view.Show(EmptyDay(day, result.Error));
     }
 }

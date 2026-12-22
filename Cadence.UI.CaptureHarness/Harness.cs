@@ -7,6 +7,7 @@ using Cadence.DesignSystem.FirstRun;
 using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Mark;
 using Cadence.DesignSystem.Settings;
+using Cadence.DesignSystem.Today;
 using Cadence.DesignSystem.Type;
 using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
@@ -219,6 +220,14 @@ internal static class Sheets
         yield return new Sheet("today-width-compact", TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 420), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("today-day-off", TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("today-store-problem", TodayFor(Specimen(DayState.StoreProblem, [], 0)), CadenceColor.Canvas.Value(false), 2);
+        // The failure card's five kinds: the same layout, five different labels, bodies, actions and tones. A person who sees
+        // one of these sees which failure it is from the card alone, so each kind gets its own sheet rather than one standing
+        // for the set.
+        yield return new Sheet("today-store-busy", TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.Busy), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("today-store-disk-full", TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.DiskFull), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("today-store-newer-schema", TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.NewerSchema), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("today-store-corrupt", TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.Corrupt), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("today-store-denied", TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.Denied), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("log-entries", Log(), CadenceColor.Canvas.Value(false), 2);
         // The Log narrowed by a chip and a search, and the Log with nothing matching: two different facts, two sentences.
         yield return new Sheet("log-filtered", Log(new LogFilterState("retry", Family.Delivery)), CadenceColor.Canvas.Value(false), 2);
@@ -882,10 +891,10 @@ internal static class Sheets
     /// <summary>Today with a day in it. The specimen is the Mac's own ACME example, not a production path.</summary>
     private static FrameworkElement Today() => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true));
 
-    private static FrameworkElement TodayFor(DayStateDto day, double width = 720)
+    private static FrameworkElement TodayFor(DayStateDto day, double width = 720, StoreFailureKind failure = StoreFailureKind.Other)
     {
         // A capture does not scroll: the sheet is the page's own height, the same rule for every state.
-        var view = new TodayView { Width = width, Scrolls = false };
+        var view = new TodayView { Width = width, Scrolls = false, FailureKind = failure };
         view.Show(day);
         return view;
     }

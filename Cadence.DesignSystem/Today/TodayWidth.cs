@@ -44,6 +44,12 @@ public static class TodayGeometry
     /// <summary>The space between learning dots.</summary>
     public const double LearnGap = 6;
 
+    /// <summary>The failure card's vertical padding (the Mac's <c>failurePaddingV</c>).</summary>
+    public const double FailurePaddingV = Geometry.CadenceSpace.S20;
+
+    /// <summary>The failure card's side padding (the Mac's <c>failurePaddingH</c>).</summary>
+    public const double FailurePaddingH = Geometry.CadenceSpace.S24;
+
     /// <summary>The hero's chart slot's height, which the learning dots occupy when there is no band (the Mac's <c>emptyChart</c>).</summary>
     public const double EmptyChart = 48;
 
