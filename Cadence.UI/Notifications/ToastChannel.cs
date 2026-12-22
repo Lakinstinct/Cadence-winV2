@@ -72,7 +72,7 @@ public sealed class ToastChannel
     public string Describe()
     {
         var mechanism = NotificationDelivery.Choose(Capability);
-        var line = $"notifications: {mechanism} - {NotificationDelivery.Explain(Capability)}";
+        var line = $"{mechanism} - {NotificationDelivery.Explain(Capability)}";
         return Detail is null ? line : $"{line} ({Detail})";
     }
 
