@@ -2,6 +2,7 @@ using Cadence.Contracts;
 using TaskStatus = Cadence.Contracts.TaskStatus;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Geometry;
+using Cadence.DesignSystem.Panel;
 using Cadence.DesignSystem.Settings;
 using Cadence.DesignSystem.Today;
 using Cadence.DesignSystem.Type;
@@ -97,6 +98,18 @@ public sealed class TodayView : UserControl
     /// <summary>What a failure card's buttons ask the host to do. Unanswered, a button is drawn and does nothing.</summary>
     public Action<FailureAction>? OnFailure { get; set; }
 
+    /// <summary>
+    /// The day's one action, from the same table the panel uses (PanelContent), so the page and the panel cannot disagree about
+    /// what the day needs. Null draws no button rather than a button that stands for nothing.
+    /// </summary>
+    public PanelAction? Action { get; set; }
+
+    /// <summary>What the day's action asks the host to do. The host opens the sheet or makes the call; this only draws.</summary>
+    public Action<PanelAction>? RunAction { get; set; }
+
+    /// <summary>Ticks a plan row. The host writes it and re-reads the day, so the page never shows a tick the store refused.</summary>
+    public Action<PlanTaskDto>? Tick { get; set; }
+
     public void Show(DayStateDto day)
     {
         ArgumentNullException.ThrowIfNull(day);
@@ -186,7 +199,9 @@ public sealed class TodayView : UserControl
                 _column.Children.Add(Card(Strings.ThisWeek, Text(CadenceType.Body, WeekLine(day), CadenceColor.Ink)));
                 break;
             case TodayLayout.Unplanned:
-                _column.Children.Add(Note(Strings.Unplanned));
+                // The Mac's UnplannedCard: the day's sentence inside a card, with the one action the day needs under it. A
+                // sentence floating on the canvas is an empty state that says nothing about what to do next.
+                _column.Children.Add(Card(Strings.UnplannedTitle, ActionRow(Strings.Unplanned)));
                 break;
             default:
                 if (day.Tasks.Count == 0)
@@ -201,6 +216,7 @@ public sealed class TodayView : UserControl
                     }
                 }
 
+                if (Action is { } dayAction) _planRows.Children.Add(ActionButton(dayAction));
                 var plan = Card(Strings.Plan, _planRows);
                 var cards = TodayMetrics.InOrder(day.Metrics);
                 if (cards.Count == 0)
@@ -392,17 +408,42 @@ public sealed class TodayView : UserControl
         return stack;
     }
 
+    /// <summary>The day's one action as a primary capsule, which is the only filled button on the page.</summary>
+    private CadenceButton ActionButton(PanelAction action)
+    {
+        var button = new CadenceButton
+        {
+            Kind = ButtonKind.Primary,
+            Label = action.Title,
+            Margin = new Thickness(0, CadenceSpace.S12, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        AutomationProperties.SetHelpText(button, "Ctrl+Enter");
+        button.Click += (_, _) => RunAction?.Invoke(action);
+        return button;
+    }
+
+    /// <summary>A card's own line with the day's action under it, for a state that has nothing else to draw.</summary>
+    private UIElement ActionRow(string line)
+    {
+        var stack = new StackPanel { Spacing = 0 };
+        stack.Children.Add(Text(CadenceType.Body, line, CadenceColor.Ink2));
+        if (Action is { } action) stack.Children.Add(ActionButton(action));
+        return stack;
+    }
+
     /// <summary>A line of the app's own words, not a card: a day off, an empty day, a refusal.</summary>
     private UIElement Note(string text) => Text(CadenceType.Sentence, text, CadenceColor.Ink2);
 
     private enum TodayLayout { FirstRun, StoreProblem, DayOff, Unplanned, Full }
 
     /// <summary>One plan row: its title, and its state in the words the Mac uses for that state.</summary>
-    private static UIElement Row(PlanTaskDto task)
+    private UIElement Row(PlanTaskDto task)
     {
         var row = new Grid { Height = CadenceSize.TaskRow, ColumnSpacing = CadenceSpace.S8 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         // The state's own mark: a filled bead for done, a hollow one otherwise, drawn from the same tokens as the ring.
@@ -425,6 +466,23 @@ public sealed class TodayView : UserControl
         state.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(state, 2);
         row.Children.Add(state);
+
+        // A row that is still open can be ticked from the page it lives on. A settled row has nothing left to do, so it has no
+        // button rather than a disabled one.
+        if (task.Status == TaskStatus.Open && Tick is not null)
+        {
+            var tick = new CadenceButton
+            {
+                Kind = ButtonKind.Quiet,
+                Label = "Done",
+                Height = CadenceSize.ControlSecondary,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            AutomationProperties.SetName(tick, $"Done: {task.Title}");
+            tick.Click += (_, _) => Tick(task);
+            Grid.SetColumn(tick, 3);
+            row.Children.Add(tick);
+        }
 
         return row;
     }
@@ -576,6 +634,7 @@ public sealed class TodayView : UserControl
         public const string ThisWeek = "THIS WEEK";
         public const string NoPlan = "Nothing is planned for today yet.";
         public const string NoWeek = "No sealed days yet this week.";
+        public const string UnplannedTitle = "TODAY";
         public const string Unplanned =
             "Merges, reviews and sessions appear here as they happen.";
     }

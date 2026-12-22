@@ -7,6 +7,7 @@ using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Automation;
 
 namespace Cadence.UI.Screens;
@@ -47,6 +48,9 @@ public sealed class WindowFrame : UserControl
     private readonly Dictionary<string, Func<UIElement>> _sections = [];
     private readonly Dictionary<string, Button> _buttons = [];
     private readonly CadenceButton _gear;
+    private readonly Border _scrim;
+    private readonly ContentControl _sheet;
+    private KeyboardAccelerator? _sheetEscape;
     private string? _open;
 
     public WindowFrame()
@@ -92,6 +96,25 @@ public sealed class WindowFrame : UserControl
         root.Children.Add(_notice);
         Grid.SetRow(_host, 2);
         root.Children.Add(_host);
+
+        // The sheet layer: a scrim over the whole window and the sheet itself centred on it. A sheet belongs to the window, not
+        // to a section, so a section asks the frame to show one and the frame is what puts it above everything.
+        _scrim = new Border
+        {
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Black) { Opacity = 0.32 },
+            Visibility = Visibility.Collapsed,
+        };
+        _sheet = new ContentControl
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = Visibility.Collapsed,
+        };
+        Grid.SetRowSpan(_scrim, 3);
+        Grid.SetRowSpan(_sheet, 3);
+        root.Children.Add(_scrim);
+        root.Children.Add(_sheet);
+
         Content = root;
     }
 
@@ -103,6 +126,37 @@ public sealed class WindowFrame : UserControl
     {
         _notice.Content = notice;
         _notice.Visibility = notice is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>
+    /// Shows a sheet over the window: the scrim takes the clicks so nothing behind it moves, and the sheet sits centred. Escape
+    /// closes it, which is the one key a sheet must always answer.
+    /// </summary>
+    public void ShowSheet(UIElement sheet)
+    {
+        ArgumentNullException.ThrowIfNull(sheet);
+        _sheet.Content = sheet;
+        _sheet.Visibility = Visibility.Visible;
+        _scrim.Visibility = Visibility.Visible;
+
+        if (_sheetEscape is null)
+        {
+            _sheetEscape = new KeyboardAccelerator { Key = Windows.System.VirtualKey.Escape };
+            _sheetEscape.Invoked += (_, args) =>
+            {
+                args.Handled = true;
+                HideSheet();
+            };
+            KeyboardAccelerators.Add(_sheetEscape);
+        }
+    }
+
+    /// <summary>Takes the sheet away, and with it the scrim.</summary>
+    public void HideSheet()
+    {
+        _sheet.Visibility = Visibility.Collapsed;
+        _scrim.Visibility = Visibility.Collapsed;
+        _sheet.Content = null;
     }
 
     /// <summary>The section that is showing, or null before the first one is opened.</summary>

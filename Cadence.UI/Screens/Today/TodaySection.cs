@@ -2,10 +2,13 @@ using Cadence.Contracts;
 using TaskStatus = Cadence.Contracts.TaskStatus;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Geometry;
+using Cadence.DesignSystem.Panel;
+using Cadence.DesignSystem.Sheets;
 using Cadence.DesignSystem.Today;
 using Cadence.DesignSystem.Type;
 using Cadence.UI.Components;
 using Cadence.UI.Screens;
+using Cadence.UI.Screens.Sheets;
 using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -22,6 +25,7 @@ public sealed class TodaySection : UserControl, ISection
     private readonly ICadenceBridge _bridge;
     private readonly TodayView _view = new();
     private readonly TextBlock _notice;
+    private Action<string>? _openSection;
 
     public TodaySection(
         ICadenceBridge bridge, Func<bool>? showStreak = null, Func<bool>? showTempo = null, Action<string>? openSection = null)
@@ -58,6 +62,7 @@ public sealed class TodaySection : UserControl, ISection
             await LoadAsync();
             return null;
         };
+        _openSection = openSection;
         _view.OpenLog = () => openSection?.Invoke("Log");
         _notice = CadenceTypeface.Current.Block(CadenceType.Body);
         _notice.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink2);
@@ -84,8 +89,138 @@ public sealed class TodaySection : UserControl, ISection
     /// </summary>
     public Action<UIElement?>? Notice { get; set; }
 
+    /// <summary>A sheet the day's action asked for. The window hosts it, because a sheet belongs to the window.</summary>
+    public event Action<UIElement>? SheetRequested;
+
+    /// <summary>The sheet is done with; the window takes it away.</summary>
+    public event Action? SheetClosed;
+
     /// <summary>The frame's way in: load today.</summary>
     public Task LoadAsync() => LoadAsync(null);
+
+    /// <summary>
+    /// The day's one action, from the same table the panel uses. Today asks PanelContent rather than deciding for itself, so the
+    /// page and the panel cannot offer two different next steps for the same day.
+    /// </summary>
+    public static PanelAction? ActionFor(DayStateDto day) => new PanelContent(new PanelInput
+    {
+        Date = day.Date,
+        Story = day.Story,
+        Items = day.Context?.Entries.Count ?? 0,
+        StartedAt = Clock(day.StartedAt),
+        SealedAt = Clock(day.SealedAt),
+        Plan = day.Tasks,
+        Carried = day.Carried ?? [],
+        Behind = day.Behind is { } behind ? new PanelBehind(behind.Source, behind.LastSync) : null,
+        ReminderPassed = day.WrapUpReminder is not null,
+    }).Action;
+
+    /// <summary>A local clock time such as "09:41", or null when the core did not send one.</summary>
+    private static string? Clock(DateTimeOffset? at) => at?.ToLocalTime().ToString("HH:mm");
+
+    /// <summary>
+    /// The day's action, run from the page. The same paths the panel takes: the plan sheet and the wrap-up are sheets, a seal is
+    /// a call, and the rest are places in the window.
+    /// </summary>
+    private void RunAction(PanelAction action)
+    {
+        if (Day is not { } day) return;
+
+        switch (action.Kind)
+        {
+            case PanelActionKind.PlanDay:
+            case PanelActionKind.PlanToday:
+            {
+                var model = new Cadence.DesignSystem.Sheets.PlanSheetModel(
+                    day.Date,
+                    carried: [],
+                    suggested: [],
+                    added: day.Tasks.Select(task => new Cadence.DesignSystem.Sheets.PlanRow(task.Id, Cadence.DesignSystem.Sheets.PlanRowGroup.Added, task.Title, task.Ticket, TaskId: task.Id)).ToList(),
+                    usual: null);
+
+                var sheet = new PlanSheetView(model);
+                sheet.Started += async () =>
+                {
+                    var committed = await _bridge.CommitPlanAsync(new DayRequest(Guid.NewGuid().ToString("N"), day.Date));
+                    if (committed is { IsOk: false }) _notice.Text = committed.Error?.Message ?? "The plan was not saved.";
+                    SheetClosed?.Invoke();
+                    await LoadAsync(day.Date);
+                };
+                sheet.Later += () => SheetClosed?.Invoke();
+                sheet.DayOffChosen += async state => await DeclareOffAsync(state, day.Date);
+                SheetRequested?.Invoke(sheet);
+                break;
+            }
+
+            case PanelActionKind.WrapUp:
+            {
+                var merged = (day.Context?.Entries ?? [])
+                    .Where(entry => entry.Kind == EntryKind.PrMerged && entry.Ticket is not null)
+                    .Select(entry => entry.Ticket!.Key)
+                    .ToHashSet();
+                var flow = new WrapUpFlow(new WrapUpDay(day.Date, day.Date, day.Tasks, day.Context?.Entries.Count ?? 0, merged));
+                var writer = new BridgeWrapUpWriter(_bridge, () => { });
+                var sheet = new WrapUpSheetView(flow, writer);
+                sheet.Closed += async () =>
+                {
+                    SheetClosed?.Invoke();
+                    await LoadAsync(day.Date);
+                };
+                SheetRequested?.Invoke(sheet);
+                break;
+            }
+
+            case PanelActionKind.SealAsEmpty:
+                _ = SealAsEmptyAsync(day.Date);
+                break;
+
+            case PanelActionKind.LastWeekRecap:
+                _openSection?.Invoke("Recap");
+                break;
+
+            case PanelActionKind.FinishSetup:
+            case PanelActionKind.Fix:
+                _openSection?.Invoke("Settings");
+                break;
+        }
+    }
+
+    /// <summary>Seals a day with nothing in it, which is a real answer rather than an empty day.</summary>
+    private async Task SealAsEmptyAsync(DateOnly date)
+    {
+        var result = await _bridge.SealDayAsync(new SealDayRequest(Guid.NewGuid().ToString("N"), date, CopyStandup: false));
+        if (result is { IsOk: false }) _notice.Text = result.Error?.Message ?? "The day was not sealed.";
+        await LoadAsync(date);
+    }
+
+    /// <summary>Declares a day off from the plan sheet's own submenu.</summary>
+    private async Task DeclareOffAsync(DayState state, DateOnly date)
+    {
+        var kind = state switch
+        {
+            DayState.Leave => DayKind.LeavePlanned,
+            DayState.Sick => DayKind.LeaveUnplanned,
+            DayState.Holiday => DayKind.Holiday,
+            _ => DayKind.Weekend,
+        };
+
+        var result = await _bridge.DeclareDayAsync(new DeclareDayRequest(Guid.NewGuid().ToString("N"), date, kind));
+        if (result is { IsOk: false }) _notice.Text = result.Error?.Message ?? "The day was not declared.";
+        SheetClosed?.Invoke();
+        await LoadAsync(date);
+    }
+
+    /// <summary>
+    /// Ticks a plan row. The write is the bridge's, and the day is read again afterwards, so a tick the store refused never
+    /// stands on the page.
+    /// </summary>
+    private async void Tick(PlanTaskDto task)
+    {
+        var result = await _bridge.ResolvePlanTaskAsync(
+            new ResolvePlanTaskRequest(Guid.NewGuid().ToString("N"), task.Id, TaskResolution.Done));
+        if (result is { IsOk: false }) _notice.Text = result.Error?.Message ?? "The tick was not saved.";
+        await LoadAsync(Day?.Date);
+    }
 
     /// <summary>
     /// The day a failed read draws: no tasks, no story of its own, and the store-problem state, so the layout is the failure's
@@ -108,6 +243,9 @@ public sealed class TodaySection : UserControl, ISection
         {
             Day = state;
             _notice.Visibility = Visibility.Collapsed;
+            _view.Action = ActionFor(state);
+            _view.RunAction = RunAction;
+            _view.Tick = Tick;
             _view.Show(state);
             return;
         }

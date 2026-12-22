@@ -62,6 +62,9 @@ public sealed partial class MainWindow : Window
             // A write that fails is the window's to say: Today asks the frame for its notice row instead of drawing a second
             // banner under the toolbar.
             today.Notice = frame.ShowNotice;
+            // A sheet the day's action opens belongs to the window: the frame hosts it over everything, and Escape closes it.
+            today.SheetRequested += frame.ShowSheet;
+            today.SheetClosed += frame.HideSheet;
             return today;
         });
         frame.Register("Log", () => new LogSection(_shell.Bridge));

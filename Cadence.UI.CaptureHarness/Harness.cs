@@ -918,7 +918,17 @@ internal static class Sheets
     private static FrameworkElement TodayFor(DayStateDto day, double width = 720, StoreFailureKind failure = StoreFailureKind.Other)
     {
         // A capture does not scroll: the sheet is the page's own height, the same rule for every state.
-        var view = new TodayView { Width = width, Scrolls = false, FailureKind = failure };
+        var view = new TodayView
+        {
+            Width = width,
+            Scrolls = false,
+            FailureKind = failure,
+            // The day's own action, from the same table the panel uses, so the sheet shows the page a person sees rather than a
+            // page with its one button missing. The handlers do nothing in a capture: nothing here writes.
+            Action = TodaySection.ActionFor(day),
+            RunAction = _ => { },
+            Tick = _ => { },
+        };
         view.Show(day);
         return view;
     }
