@@ -32,5 +32,8 @@ passes or it does not.
 | 14 | CORE-UI-001 to 024 | Watch the tray icon across a day: before planning, after planning, in rhythm, at wrap-up, sealed | The mark changes with the day and is never blank, and the tooltip says the day's own headline |
 | 15 | CORE-UI-027 | Bring the day into a state that has something to say (plan a day, or seal one so a wrap-up is due) and watch the tray icon without touching it | The amber part of the mark dims and brightens three times over about five seconds, then holds still and does not animate again until the day's state changes. With Settings, Accessibility, Visual effects, Animation effects turned off, the mark appears already still |
 
+| 16 | CORE-UI-040 | Open the panel, tick an open row, then press **Undo**; tick it again and leave it four seconds | The row dims at once and the count reads Logged, 2 of 3 with Undo beside it; Undo puts the row back open and writes nothing; the second tick writes itself after four seconds, and closing the panel with a tick still waiting writes it too |
+| 17 | CORE-UI-029 to 035 | From the panel press the day's one action in turn: Plan your day, Wrap up, Seal as empty, See last week's recap | The plan sheet opens over the panel at the sheet's own width, the wrap-up opens over it, Seal as empty seals the day and the panel shows it sealed, and See last week's recap opens the window on Recap |
+
 Anything that fails, note the step number and what you saw; each step names the row it moves, so a failure is a row that stays
 unproven rather than a vague report.

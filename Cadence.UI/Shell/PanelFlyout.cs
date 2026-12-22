@@ -42,6 +42,7 @@ public sealed class PanelFlyout : Window
     private readonly DispatcherQueue _queue = DispatcherQueue.GetForCurrentThread();
     private ClickAwayHook? _hook;
     private ScreenRect? _anchor;
+    private FrameworkElement? _sheet;
 
     public PanelFlyout(FrameworkElement content)
     {
@@ -103,6 +104,46 @@ public sealed class PanelFlyout : Window
     /// <summary>Opens the panel against the tray icon. A null anchor falls back to the work area's near corner.</summary>
     public void Show(ScreenRect? anchor)
     {
+        if (anchor is { } given) _anchor = given;
+        Place();
+
+        AppWindow.Show();
+        ShowWindow(WinRT.Interop.WindowNative.GetWindowHandle(this), SW_SHOWNOACTIVATE);
+        InstallClickAway();
+    }
+
+    /// <summary>
+    /// Puts a sheet over the panel in the same window: the sheet replaces the panel's content and the window takes the
+    /// sheet's own width, still against the tray icon. The Mac shows a sheet over the popover, and a second window here
+    /// would take the keyboard away from the surface the sheet belongs to.
+    /// </summary>
+    public void ShowSheet(FrameworkElement sheet)
+    {
+        ArgumentNullException.ThrowIfNull(sheet);
+        _sheet = sheet;
+        Content = sheet;
+        Place();
+        if (!IsOpen) Show(_anchor);
+    }
+
+    /// <summary>Takes the sheet down and puts the panel back, at the panel's own width.</summary>
+    public void HideSheet()
+    {
+        if (_sheet is null) return;
+        _sheet = null;
+        Content = _content;
+        Place();
+    }
+
+    /// <summary>Whether a sheet is showing over the panel.</summary>
+    public bool SheetShowing => _sheet is not null;
+
+    /// <summary>
+    /// Sizes and places the window around whatever is in it: the panel at its own width, or a sheet at the sheet's. Called
+    /// on open, on a sheet going up or down, and never with a size that was guessed.
+    /// </summary>
+    private void Place()
+    {
         var work = WorkArea();
         var edge = EdgeOfTaskbar();
 
@@ -112,23 +153,20 @@ public sealed class PanelFlyout : Window
         if (!shown.KeyboardAccelerators.Contains(_escape)) shown.KeyboardAccelerators.Add(_escape);
         shown.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
 
-        // The panel's height is its content's, so it is measured before the window is placed rather than guessed.
-        shown.Measure(new Windows.Foundation.Size(PanelMetrics.Width, double.PositiveInfinity));
+        // A sheet sets its own width; the panel does not, and takes the panel's.
+        var width = double.IsNaN(shown.Width) || shown.Width <= 0 ? PanelMetrics.Width : shown.Width;
+        shown.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
         var height = shown.DesiredSize.Height;
 
-        var icon = anchor ?? new ScreenRect(work.Right - 24, work.Bottom, 24, 24);
+        var icon = _anchor ?? new ScreenRect(work.Right - 24, work.Bottom, 24, 24);
         _anchor = icon;
-        var placed = PanelPlacement.Place(icon, work, PanelMetrics.Width, height, edge);
+        var placed = PanelPlacement.Place(icon, work, width, height, edge);
 
         AppWindow.MoveAndResize(new RectInt32(
             (int)Math.Round(placed.X),
             (int)Math.Round(placed.Y),
             (int)Math.Round(placed.Width),
             (int)Math.Round(placed.Height)));
-
-        AppWindow.Show();
-        ShowWindow(WinRT.Interop.WindowNative.GetWindowHandle(this), SW_SHOWNOACTIVATE);
-        InstallClickAway();
     }
 
     /// <summary>

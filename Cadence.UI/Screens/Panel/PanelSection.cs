@@ -14,10 +14,10 @@ namespace Cadence.UI.Screens.Panel;
 /// The panel wired to the core: one read of the day, the day turned into <see cref="PanelInput"/>, and the panel drawn from
 /// it. The same view serves the tray flyout and the frame's section, so what a screenshot shows is what the tray shows.
 /// <para>
-/// Two things are not wired yet and are named rather than left as dead controls: Undo, because the Mac's Undo exists to
-/// cancel a tick that is waiting, and that waiting state has no home on this side yet; and the one action, which raises
-/// <see cref="ActionChosen"/> for the host to answer, because each action opens a different surface and those surfaces are
-/// the sheets (B11) that are not built yet.
+/// The tick holds for Undo the way the Mac's does: it reads as done at once, and is written when the four second window
+/// passes, when the panel closes, or when the app quits. The one action opens the surface it names - the plan sheet, the
+/// wrap-up, the Recap section, the window, or a seal with nothing logged - and raises <see cref="ActionChosen"/> so a host
+/// can watch it as well as answer it.
 /// </para>
 /// </summary>
 public sealed class PanelSection : UserControl, ISection
@@ -29,6 +29,9 @@ public sealed class PanelSection : UserControl, ISection
     private readonly Action<Cadence.DesignSystem.Sound.CadenceSound>? _play;
     private readonly Func<IReadOnlySet<int>>? _playedMilestones;
     private readonly Action<IReadOnlySet<int>>? _recordMilestones;
+    private readonly PanelTick _tick = new();
+    private Microsoft.UI.Xaml.DispatcherTimer? _holdClock;
+    private Cadence.Contracts.PauseStateDto? _pause;
 
     /// <summary>
     /// <paramref name="play"/> is where a cue goes: the app's player, or nothing when a host has no sound. The two moments the
@@ -119,6 +122,11 @@ public sealed class PanelSection : UserControl, ISection
             Day = null;
             Issue = result.Error?.Message ?? "The core did not answer.";
         }
+
+        // The pause state is read with the day: the panel's note and the paused state come from it, and a note that disagreed
+        // with the tray's own menu would be worse than no note at all.
+        var paused = await _bridge.GetPauseStateAsync(new PlainRequest(Guid.NewGuid().ToString("N")));
+        _pause = paused is { IsOk: true } ? paused.Value : null;
 
         // The read is also the moment the two store cues can be heard: the day starting, or an agent logging work.
         foreach (var cue in _cues.Heard(Day)) _play?.Invoke(cue);
@@ -221,6 +229,20 @@ public sealed class PanelSection : UserControl, ISection
                 break;
             }
 
+            case PanelActionKind.FinishSetup:
+            case PanelActionKind.Fix:
+                // Both mean the window: the first run's own steps, or the screen that says what is wrong with the log.
+                Opened?.Invoke("Today");
+                break;
+
+            case PanelActionKind.LastWeekRecap:
+                Opened?.Invoke("Recap");
+                break;
+
+            case PanelActionKind.SealAsEmpty:
+                _ = SealAsEmptyAsync();
+                break;
+
             case PanelActionKind.WrapUp:
             {
                 var merged = (day.Context?.Entries ?? [])
@@ -270,6 +292,10 @@ public sealed class PanelSection : UserControl, ISection
             Items = day?.Context?.Entries.Count ?? 0,
             StartedAt = Clock(day?.StartedAt),
             SealedAt = Clock(day?.SealedAt),
+            // A tick waiting for Undo reads as done, and the count says "Logged"; the row itself is still open in the store
+            // until the window passes.
+            Held = _tick.Task,
+            PausedUntil = _pause is { Paused: true } pause ? Clock(pause.Until) : null,
             Plan = day?.Tasks ?? [],
             // Carried tasks are not on the wire yet: the contract sends the plan, and carrying is a property of a plan that
             // has not been committed. The panel's carried area therefore stays empty until the contract carries them.
@@ -282,24 +308,156 @@ public sealed class PanelSection : UserControl, ISection
     /// <summary>A local clock time such as "09:41", or null when the core did not send one.</summary>
     private static string? Clock(DateTimeOffset? at) => at?.ToLocalTime().ToString("HH:mm");
 
+    /// <summary>
+    /// Writes a tick that is no longer waiting for Undo. Nothing awaits this, so an exception here is caught and becomes the
+    /// panel's own note rather than taking the app down.
+    /// </summary>
+    private async Task WriteTickAsync(string id)
+    {
+        try
+        {
+            var result = await _bridge.ResolvePlanTaskAsync(
+                new ResolvePlanTaskRequest(Guid.NewGuid().ToString("N"), id, TaskResolution.Done));
+            if (result is { IsOk: false }) Issue = result.Error?.Message ?? "The tick was not saved.";
+        }
+        catch (Exception failure)
+        {
+            Issue = failure.Message;
+        }
+
+        await LoadAsync();
+    }
+
+    /// <summary>
+    /// Watches the Undo window. A quarter of a second is fine granularity for a four second window and cheap enough to leave
+    /// running only while a tick waits.
+    /// </summary>
+    private void StartHoldClock()
+    {
+        if (_holdClock is null)
+        {
+            _holdClock = new Microsoft.UI.Xaml.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            _holdClock.Tick += (_, _) =>
+            {
+                if (_tick.Due(DateTimeOffset.Now) is not { } due) return;
+                StopHoldClock();
+                _ = WriteTickAsync(due);
+            };
+        }
+
+        _holdClock.Start();
+    }
+
+    private void StopHoldClock()
+    {
+        _holdClock?.Stop();
+        _holdClock = null;
+    }
+
+    /// <summary>
+    /// Writes a tick still waiting for Undo. The panel calls this when it closes and the app when it quits, which are the
+    /// Mac's own two moments for the same thing.
+    /// </summary>
+    public async Task FlushAsync()
+    {
+        StopHoldClock();
+        if (_tick.Take() is { } waiting) await WriteTickAsync(waiting);
+    }
+
+    /// <summary>
+    /// The note's own button. Resume ends a pause, Sources opens the Sources pane, and Open Cadence opens the window: each is
+    /// the surface the note names, not a second copy of it.
+    /// </summary>
+    private async Task NoteAsync(PanelNoteButton button)
+    {
+        switch (button)
+        {
+            case PanelNoteButton.Resume:
+                await SetPauseAsync(null);
+                break;
+            case PanelNoteButton.Sources:
+                Opened?.Invoke("Settings");
+                break;
+            case PanelNoteButton.OpenCadence:
+                Opened?.Invoke("Today");
+                break;
+        }
+    }
+
+    /// <summary>Ends a capture pause through the core, which owns the pause file, then re-reads what it wrote.</summary>
+    private async Task SetPauseAsync(DateTimeOffset? until)
+    {
+        try
+        {
+            var result = await _bridge.SetPauseStateAsync(new SetPauseRequest(Guid.NewGuid().ToString("N"), until));
+            if (result is { IsOk: false }) Issue = result.Error?.Message ?? "The pause was not saved.";
+            else _pause = result.Value;
+        }
+        catch (Exception failure)
+        {
+            Issue = failure.Message;
+        }
+
+        await LoadAsync();
+    }
+
+    /// <summary>
+    /// Working after all: the day is a workday again, which is the Mac's own rule for the button on a day off.
+    /// </summary>
+    private async Task WorkingAfterAllAsync()
+    {
+        if (Day is not { } day) return;
+        try
+        {
+            var result = await _bridge.DeclareDayAsync(
+                new DeclareDayRequest(Guid.NewGuid().ToString("N"), day.Date, DayKind.Workday));
+            if (result is { IsOk: false }) Issue = result.Error?.Message ?? "The day was not changed.";
+        }
+        catch (Exception failure)
+        {
+            Issue = failure.Message;
+        }
+
+        await LoadAsync();
+    }
+
+    /// <summary>
+    /// Seals today with nothing logged, which is the panel's action on a day that got away: the core does the sealing, and the
+    /// panel re-reads what it wrote.
+    /// </summary>
+    private async Task SealAsEmptyAsync()
+    {
+        if (Day is not { } day) return;
+        try
+        {
+            var result = await _bridge.SealDayAsync(new SealDayRequest(Guid.NewGuid().ToString("N"), day.Date, CopyStandup: false));
+            if (result is { IsOk: false }) Issue = result.Error?.Message ?? "The day was not sealed.";
+            else _play?.Invoke(Cadence.DesignSystem.Sound.CadenceSound.RingClosed);
+        }
+        catch (Exception failure)
+        {
+            Issue = failure.Message;
+        }
+
+        await LoadAsync();
+    }
+
     private PanelHandlers Handlers() => new()
     {
-        Tick = async id =>
+        Tick = id =>
         {
-            // An async void handler: nothing awaits it, so it is the one place an exception would go unhandled and take the
-            // app down. It is caught and becomes the panel's own note instead.
-            try
-            {
-                var result = await _bridge.ResolvePlanTaskAsync(
-                    new ResolvePlanTaskRequest(Guid.NewGuid().ToString("N"), id, TaskResolution.Done));
-                if (result is { IsOk: false }) Issue = result.Error?.Message ?? "The tick was not saved.";
-                await LoadAsync();
-            }
-            catch (Exception failure)
-            {
-                Issue = failure.Message;
-                await LoadAsync();
-            }
+            // The tick reads as done at once and is written when the Undo window passes, when the panel closes, or when the
+            // app quits. A tick that was already waiting is written first, so a second tick never loses the first.
+            if (_tick.Tick(id, DateTimeOffset.Now) is { } waiting) _ = WriteTickAsync(waiting);
+            StartHoldClock();
+            _ = LoadAsync();
+        },
+        Undo = () =>
+        {
+            // Nothing was written, so taking it back is only forgetting it.
+            _tick.Undo();
+            StopHoldClock();
+            _ = LoadAsync();
         },
         Log = async text =>
         {
@@ -332,8 +490,16 @@ public sealed class PanelSection : UserControl, ISection
             ActionChosen?.Invoke(action);
             RunAction(action);
         },
-        Note = button => NoteChosen?.Invoke(button),
-        WorkingAfterAll = () => WorkingAfterAllChosen?.Invoke(),
+        Note = button =>
+        {
+            NoteChosen?.Invoke(button);
+            _ = NoteAsync(button);
+        },
+        WorkingAfterAll = () =>
+        {
+            WorkingAfterAllChosen?.Invoke();
+            _ = WorkingAfterAllAsync();
+        },
         DayOff = state => { DayOffChosen?.Invoke(state); if (Day is { } day) _ = DeclareOffAsync(state, day.Date); },
         OpenToday = () => Opened?.Invoke("Today"),
         OpenInsights = () => Opened?.Invoke("Insights"),

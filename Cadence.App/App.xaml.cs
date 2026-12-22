@@ -131,6 +131,18 @@ public partial class App : Application
         // high-contrast theme, and the tooltip carries the day's own headline.
         _panel.Rendered += day => ShowMark(day);
 
+        // The panel's action and its sheets are the host's to show: the plan sheet and the wrap-up go up over the panel in
+        // the panel's own window, and a section or the window itself is opened by the app rather than by the panel.
+        _panel.SheetRequested += sheet => _flyout?.ShowSheet(sheet);
+        _panel.SheetClosed += () => _flyout?.HideSheet();
+        _panel.Opened += section =>
+        {
+            _flyout?.Hide();
+            _window?.Open(section);
+        };
+        // A tick still waiting for Undo is written when the panel closes, as it is on the Mac.
+        _flyout.Dismissed += () => _ = _panel.FlushAsync();
+
         // The right-click menu is the Mac's nine items, built from the panel's own facts and the core's own pause state, so the
         // menu and the panel cannot disagree about the day's next step or about whether capture is paused.
         _tray.Menu = () => Cadence.DesignSystem.Panel.StatusMenu.Items(

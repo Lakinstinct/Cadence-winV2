@@ -260,11 +260,78 @@ internal static class Sheets
         yield return new Sheet("recap-hub", Recap(), CadenceColor.Canvas.Value(false), 2);
         // Tempo: every pose on one page with its note, and one state at three hours of a day.
         yield return new Sheet("tempo-poses", new Cadence.UI.Tempo.TempoSheet(), CadenceColor.Canvas.Value(false), 2);
-        // The panel in the four shapes it takes, from the same content the tray draws.
-        yield return new Sheet("panel-plan", Panel(DayState.InRhythm, withPlan: true), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("panel-sealed", Panel(DayState.Sealed, withPlan: true), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("panel-store-problem", Panel(DayState.StoreProblem, withPlan: false), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("panel-paused", Panel(DayState.Paused, withPlan: true), CadenceColor.Canvas.Value(false), 2);
+        // The panel in every row of its table, one sheet per row, from the Mac's own twelve specimens of the same names
+        // (PanelSpecimens.swift): the same state, the same plan, the same note. A row can be judged and moved on its own.
+        yield return new Sheet("panel-first-run", Panel(DayState.FirstRun), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet(
+            "panel-morning-no-plan",
+            Panel(DayState.Morning, carried: PanelTasks(SpecimenDay, [TaskStatus.Open, TaskStatus.Open], Origin.SelfReported)),
+            CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet(
+            "panel-yesterday-open",
+            Panel(
+                DayState.YesterdayOpen,
+                carried: PanelTasks(SpecimenDay, [TaskStatus.Open, TaskStatus.Open, TaskStatus.Open], Origin.SelfReported)),
+            CadenceColor.Canvas.Value(false), 2);
+        // The tick that waits for Undo: the held row reads done and the count says so.
+        yield return new Sheet(
+            "panel-in-rhythm",
+            Panel(
+                DayState.InRhythm,
+                plan: PanelTasks(
+                    SpecimenDay,
+                    [TaskStatus.Done, TaskStatus.Done, TaskStatus.Open, TaskStatus.Open, TaskStatus.Open, TaskStatus.Open, TaskStatus.Open]),
+                held: PanelId(2),
+                items: 8,
+                startedAt: "09:41"),
+            CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet(
+            "panel-wrap-up-due",
+            Panel(
+                DayState.WrapUpDue,
+                plan: PanelTasks(SpecimenDay, [TaskStatus.Done, TaskStatus.Done, TaskStatus.Dropped, TaskStatus.Open, TaskStatus.Open]),
+                items: 9,
+                startedAt: "09:41"),
+            CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("panel-nothing-logged", Panel(DayState.NothingLogged), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet(
+            "panel-sealed",
+            Panel(
+                DayState.Sealed,
+                plan: PanelTasks(SpecimenDay, [TaskStatus.Done, TaskStatus.Done, TaskStatus.Done, TaskStatus.Slipped, TaskStatus.Done]),
+                items: 8,
+                sealedAt: "18:12"),
+            CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("panel-day-off", Panel(DayState.Leave), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet(
+            "panel-paused",
+            Panel(
+                DayState.Paused,
+                plan: PanelTasks(SpecimenDay, [TaskStatus.Done, TaskStatus.Done, TaskStatus.Open, TaskStatus.Open, TaskStatus.Open]),
+                items: 7,
+                startedAt: "09:41",
+                pausedUntil: "15:00"),
+            CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet(
+            "panel-source-behind",
+            Panel(
+                DayState.SourceBehind,
+                plan: PanelTasks(SpecimenDay, [TaskStatus.Done, TaskStatus.Done, TaskStatus.Open, TaskStatus.Open, TaskStatus.Open]),
+                items: 7,
+                startedAt: "09:41",
+                behindSource: "GitHub",
+                behindLastSync: "13:40"),
+            CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("panel-store-problem", Panel(DayState.StoreProblem), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet(
+            "panel-discreet",
+            Panel(
+                DayState.Planned,
+                plan: PanelTasks(SpecimenDay, [TaskStatus.Done, TaskStatus.Done, TaskStatus.Open, TaskStatus.Open, TaskStatus.Open]),
+                items: 8,
+                startedAt: "09:41",
+                discreet: true),
+            CadenceColor.Canvas.Value(false), 2);
         // The sheets: the morning plan, the wrap-up at three of its steps, and the sealing moment's end state.
         yield return new Sheet("plan-sheet", PlanSheet(planned: 2), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("plan-sheet-quiet-note", PlanSheet(planned: 9), CadenceColor.Canvas.Value(false), 2);
@@ -984,18 +1051,62 @@ internal static class Sheets
     }
 
     /// <summary>The panel, from the same content the tray draws, on a ground so the card's own edge is visible.</summary>
-    private static FrameworkElement Panel(DayState state, bool withPlan)
+    /// <summary>The specimen's day: the date every sheet in this file is drawn on.</summary>
+    private static DateOnly SpecimenDay => new(2026, 10, 30);
+
+    /// <summary>The Mac's seven specimen titles, so a plan row's words are the Mac's own in every sheet.</summary>
+    private static readonly string[] PanelTitles =
+    [
+        "Ship the retry budget for the ACME capture path",
+        "Review ACME-4821 webhook retry",
+        "Write the ADR for proof export",
+        "Pair on the ACME billing migration",
+        "Draft the replay tool",
+        "Follow up on the ACME alert",
+        "Update the on-call runbook",
+    ];
+
+    /// <summary>A plan row's id, in the shape the store uses, so a held tick can name the row it holds.</summary>
+    private static string PanelId(int index) => "01JA" + (index + 1).ToString("D22");
+
+    /// <summary>One task per status, titled from the Mac's specimen list in order.</summary>
+    private static IReadOnlyList<PlanTaskDto> PanelTasks(DateOnly day, TaskStatus[] statuses, Origin origin = Origin.SelfReported) =>
+        statuses.Select((status, index) => new PlanTaskDto(
+            PanelId(index), day, index, PanelTitles[index % PanelTitles.Length], origin, status)).ToArray();
+
+    private static FrameworkElement Panel(
+        DayState state,
+        IReadOnlyList<PlanTaskDto>? plan = null,
+        IReadOnlyList<PlanTaskDto>? carried = null,
+        string? held = null,
+        int items = 0,
+        string? startedAt = null,
+        string? sealedAt = null,
+        string? pausedUntil = null,
+        string? behindSource = null,
+        string? behindLastSync = null,
+        bool discreet = false)
     {
-        var day = Specimen(state, [], 0, withPlan: withPlan);
+        var day = Specimen(state, [], 0, withPlan: false);
+
+        // Discreet mode is applied before the panel sees its input, exactly as it is in the app: titles become "Task n" and
+        // Tempo is not drawn at all.
+        var shown = (plan ?? []).Select((task, index) =>
+            discreet ? task with { Title = $"Task {index + 1}" } : task).ToArray();
+
         var input = new Cadence.DesignSystem.Panel.PanelInput
         {
             Date = day.Date,
             Story = day.Story,
-            Plan = day.Tasks,
-            Items = day.Context?.Entries.Count ?? 0,
-            StartedAt = day.StartedAt?.ToLocalTime().ToString("HH:mm"),
-            SealedAt = day.SealedAt?.ToLocalTime().ToString("HH:mm"),
-            PausedUntil = state == DayState.Paused ? "14:30" : null,
+            Plan = shown,
+            ShowsTempo = !discreet,
+            Carried = carried ?? [],
+            Held = held,
+            Items = items,
+            StartedAt = startedAt,
+            SealedAt = sealedAt,
+            PausedUntil = pausedUntil,
+            Behind = behindSource is null ? null : new Cadence.DesignSystem.Panel.PanelBehind(behindSource, behindLastSync ?? "-"),
         };
 
         var content = new Cadence.DesignSystem.Panel.PanelContent(input);
@@ -1005,16 +1116,18 @@ internal static class Sheets
         // are the core's own mapping, quoted here for the specimen only: `TempoPose.name(for:)` gives walk for a day in
         // rhythm, sleep for a sealed day, worried for a store problem and meditate for a paused one. The real pose arrives on
         // the day the core sends, so this sheet proves the drawing, not the mapping.
-        view.Tempo = Cadence.UI.Components.TempoView.For(
-            state switch
-            {
-                DayState.InRhythm => "walk",
-                DayState.Sealed => "sleep",
-                DayState.StoreProblem => "worried",
-                DayState.Paused => "meditate",
-                _ => null,
-            },
-            dark: false);
+        view.Tempo = discreet
+            ? null
+            : Cadence.UI.Components.TempoView.For(
+                state switch
+                {
+                    DayState.InRhythm => "walk",
+                    DayState.Sealed => "sleep",
+                    DayState.StoreProblem => "worried",
+                    DayState.Paused => "meditate",
+                    _ => null,
+                },
+                dark: false);
 
         var host = new StackPanel { Padding = new Thickness(CadenceSpace.S24) };
         host.Children.Add(view);

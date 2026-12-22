@@ -8,8 +8,8 @@ namespace Cadence.DesignSystem.Tests;
 
 /// <summary>
 /// The panel as data, pinned against the Mac's own <c>Panel/PanelContent.swift</c> and the panel table of docs/SPEC.md
-/// section 4.2. The Windows panel's view is not written yet; these are the decisions it will read, so they can be
-/// checked before it exists.
+/// section 4.2. The view reads these decisions, so a state's words, its action and its count are checked here rather than
+/// against a picture.
 /// </summary>
 public sealed class PanelContentTests
 {
