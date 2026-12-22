@@ -185,7 +185,8 @@ public sealed class SettingsSection : UserControl, ISection
             Cadence.DesignSystem.Settings.SettingsChips.Shown(WrapPresets, config.WrapTimes),
             config.NotificationTitles,
             config.DayBoundaryHour,
-            config.DayBoundaryMinute),
+            config.DayBoundaryMinute,
+            config.Reminders),
         new Cadence.DesignSystem.Settings.SettingsHintRow("Changes are saved as you pick them."),
         // What will actually happen when a reminder is due, on this machine. A machine without toasts says so here rather than
         // leaving the buttons to go missing silently.

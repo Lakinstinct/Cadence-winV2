@@ -117,8 +117,13 @@ parity:
   values because the core owns those rules and this build has nothing to change about them. The lock-screen switch is stated
   rather than offered: the Mac can honour it because it knows when the screen is locked, and this build cannot tell yet, so a
   switch here would change nothing.
-- **Reminders** gained the Mac's titles switch and its "Day ends at" row on 22 December. The plan prompt and the weekend
-  switch are still missing.
+- **Reminders** gained the Mac's titles switch, its "Day ends at" row and its plan prompt on 22 December. The plan prompt is
+  said the way the Mac says it: "Off" with no plan reminder, a clock when the config holds a time, "N hours after your day
+  starts" for a relative rule. The weekend switch is **not** drawn, and this is a deliberate departure: the Mac stores
+  `preferences.remindOnWeekends` and nothing reads it - `grep` over `Sources/` finds it only in `AppPreferences`,
+  `SettingsRows` and `SettingsModel`, and the notification planner never consults it - so on the Mac it is a switch that
+  changes nothing. Copying it would put a dead control in this build. If he wants weekend reminders to actually work, that is
+  a core change, not a row.
 - **The source sheet** shows the command a collector runs, the variables it will be given, and what it reads. That closed
   `CORE-UI-127` on 22 December; the environment values themselves are never shown, only their names.
 - **Reminders** has the wrap-time chips and Add time; the Mac's plan-prompt, day-ends-at, weekend and notification-title rows
