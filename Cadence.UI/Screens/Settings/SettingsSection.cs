@@ -334,13 +334,14 @@ public sealed class SettingsSection : UserControl, ISection
     /// </summary>
     private IReadOnlyList<SettingsRow> CaptureRows(ConfigDto config)
     {
-        List<SettingsRow> rows = [.. HotkeyRows.From(config.HotkeyCapture, config.HotkeyQuickNote, config.HotkeyDiscreet)];
+        List<SettingsRow> rows = [.. Cadence.DesignSystem.Settings.CapturePane.Rows(
+            HotkeyRows.From(config.HotkeyCapture, config.HotkeyQuickNote, config.HotkeyDiscreet))];
         if (_paneNotice is { } notice && notice.Pane == CapturePane)
         {
-            rows.Add(new SettingsStatusRow("hotkey", notice.Text, notice.Good));
+            // The refusal goes above the two stated rows, beside the shortcut it is about.
+            rows.Insert(3, new SettingsStatusRow("hotkey", notice.Text, notice.Good));
         }
 
-        rows.Add(new SettingsHintRow("Press a shortcut to record a new one. Escape leaves it as it was."));
         return rows;
     }
 

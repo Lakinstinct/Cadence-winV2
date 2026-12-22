@@ -86,6 +86,29 @@ Twenty of them moved on 22 December, and each names what runs on Windows today:
 
 The remaining 77 rows stay `NOT_STARTED` because they are the shell's own work, and much of it is built but not yet rowed.
 
+### Mac Settings controls that are stored, drawn and never read, 22 December
+
+Found while deciding what to build, and worth its own list: these are places where the Mac's own build is thinner than its
+Settings pane suggests. Each was checked by grepping the Mac clone at `b720f22` for the preference or key and looking for a
+reader outside the settings code itself.
+
+| Control | Where the Mac stores it | Where it is drawn | Who reads it | What this build does |
+|---|---|---|---|---|
+| "Remind me on weekends" | `AppPreferences.swift:13,41,60,70` (`cadence.reminders.weekends`) | `SettingsRows.swift:257` | nobody: the notification planner never consults it | not drawn. Weekend reminders that actually work are a planner change, not a row |
+| "Hide titles on the lock screen" | `AppPreferences.swift:15,42,61,71` | `SettingsRows.swift:392` | nobody | stated in a sentence in Privacy, with the Mac's own line when titles are off |
+
+Two more Capture rows look like controls and are not, which is honest on the Mac and is replicated here:
+
+- **"Mark entries added after wrap-up"** is a switch drawn `isOn: true, enabled: false` (`SettingsRows.swift:288`), and the
+  model's own `case .afterWrapUp: break` (`SettingsModel.swift:99`) confirms it cannot move. This build draws the same
+  on-and-disabled switch.
+- **"Default kind"** is a value row hardcoded to "Note" on the Mac. It is true here for a reason rather than by copying: the
+  core's parser gives a line that names no kind `.note` (`CaptureParser.swift:275`), so the row states the core's default.
+
+Everything else the Mac's Settings panes draw is read by something: `showTempo`, `showStreak` and `agentSound` by
+`SettingsWiring.swift:61-63`, the hotkeys by `main.swift`, `setupFinished` by first run and the day, and
+`privacy.notificationTitles` by the planner.
+
 ### The window's notices, 22 December
 
 The Mac's window shows two banners above its content (Window/IssueBanner.swift): a write that did not land, and "Notifications
