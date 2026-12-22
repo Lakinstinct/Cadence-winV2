@@ -23,16 +23,26 @@ internal static class TreeCheck
 {
     public sealed record Result(IReadOnlyList<string> Failures, IReadOnlyList<string> Warnings);
 
-    public static Result Check(FrameworkElement root, IReadOnlyList<string>? expectedNames = null)
+    public static Result Check(
+        FrameworkElement root,
+        IReadOnlyList<string>? expectedNames = null,
+        IReadOnlyList<string>? requires = null,
+        IReadOnlyList<string>? forbids = null,
+        IReadOnlyList<string>? absent = null)
     {
         var failures = new List<string>();
         var warnings = new List<string>();
         var found = new HashSet<string>(StringComparer.Ordinal);
+        var spoken = new List<string>();
         var width = root.ActualWidth;
         var height = root.ActualHeight;
         Walk(root, element =>
         {
             if (element is not FrameworkElement visual || visual.Visibility != Visibility.Visible) return;
+
+            // Every word on the sheet, for the two rules that are about words rather than about layout.
+            if (element is TextBlock words && words.Text.Length > 0) spoken.Add(words.Text);
+            if (element is Button labelled && labelled.Content is string caption && caption.Length > 0) spoken.Add(caption);
 
             var own = AutomationProperties.GetName(visual);
             if (!string.IsNullOrEmpty(own)) found.Add(own);
@@ -81,6 +91,33 @@ internal static class TreeCheck
         foreach (var expected in expectedNames ?? [])
         {
             if (!found.Contains(expected)) failures.Add($"the sheet should contain \"{expected}\" and does not");
+        }
+
+        // 4b. Names the sheet must not contain. Discreet mode's Tempo is a picture with no words on it, so the only thing a run
+        // can check about its absence is that the element is not in the tree under the name it announces.
+        foreach (var unexpected in absent ?? [])
+        {
+            if (found.Contains(unexpected)) failures.Add($"the sheet must not contain \"{unexpected}\" and does");
+        }
+
+        // 5. Words the sheet must carry, and words it must not. Discreet mode is the case these exist for: a title must appear in
+        // its placeholder form, a link must appear as "Link 1", and the real address must appear nowhere at all - which is a claim
+        // about the whole sheet that a picture cannot make.
+        foreach (var required in requires ?? [])
+        {
+            if (!spoken.Any(text => text.Contains(required, StringComparison.Ordinal)))
+            {
+                failures.Add($"the sheet should say \"{required}\" and does not");
+            }
+        }
+
+        foreach (var forbidden in forbids ?? [])
+        {
+            var where = spoken.FirstOrDefault(text => text.Contains(forbidden, StringComparison.Ordinal));
+            if (where is not null)
+            {
+                failures.Add($"the sheet must not say \"{forbidden}\" and says it in \"{Trim(where)}\"");
+            }
         }
 
         return new Result(failures, warnings);

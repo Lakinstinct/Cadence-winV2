@@ -43,6 +43,17 @@ public sealed class LogDetail : UserControl
         };
     }
 
+    /// <summary>
+    /// Discreet mode (docs/SPEC.md 6.7): the title becomes "Item n", a link becomes "Link n", and no address is printed. The
+    /// index is the row's place in its day, which the list knows and hands over.
+    /// </summary>
+    public bool Discreet { get; set; }
+
+    /// <summary>The row's place in its day, so a discreet title matches the row that opened this.</summary>
+    public int RowIndex { get; set; }
+
+    private Cadence.DesignSystem.Privacy.Discreet Privacy => new(Discreet);
+
     /// <summary>Draws one entry. `versions` is the core's own history, oldest first; an empty list says so rather than
     /// pretending the entry has none.</summary>
     public void Show(EntryDto entry, IReadOnlyList<EntryVersionDto> versions)
@@ -50,7 +61,7 @@ public sealed class LogDetail : UserControl
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(versions);
 
-        _title.Text = entry.Title;
+        _title.Text = Privacy.Title(entry.Title, RowIndex);
         // The words, not the enum's names: "PR merged", "AI", not "PrMerged", "Ai".
         var family = EntryWords.FamilyName(entry.Family);
         var kind = EntryWords.KindName(entry.Kind);
@@ -60,12 +71,16 @@ public sealed class LogDetail : UserControl
 
         _rows.Children.Clear();
         Row("Origin", EntryWords.OriginName(entry.Origin));
-        if (entry.Ticket is { } ticket) Row("Ticket", ticket.SelfInitiated ? $"{ticket.Key} (self-started)" : ticket.Key);
+        if (Privacy.Ticket(entry.Ticket?.Key) is { } key)
+        {
+            Row("Ticket", entry.Ticket!.SelfInitiated ? $"{key} (self-started)" : key);
+        }
         if (!string.IsNullOrEmpty(entry.Note)) Row("Note", entry.Note!);
         Row("Status", EntryWords.StatusName(entry.Status));
         if (entry.Links.Count > 0)
         {
-            Row("Links", string.Join(", ", entry.Links.Select(l => string.IsNullOrEmpty(l.Title) ? l.Url : l.Title!)));
+            // A link is "Link 1" in discreet mode and its address is nowhere: not in the row, and not in a tooltip either.
+            Row("Links", string.Join(", ", entry.Links.Select((l, i) => Privacy.LinkName(l.Title, l.Url, i))));
         }
 
         _versions.Children.Clear();

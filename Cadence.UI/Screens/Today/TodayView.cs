@@ -35,6 +35,16 @@ public sealed class TodayView : UserControl
     public bool ShowTempo { get; set; } = true;
 
     /// <summary>
+    /// Discreet mode (docs/SPEC.md 6.7): a plan title is "Task 1", an entry's title is "Item 1", a ticket key is not printed,
+    /// and Tempo is not drawn even when it is switched on. One flag for the page, because a page that hid some of its words and
+    /// showed others is worse than one that hid none.
+    /// </summary>
+    public bool Discreet { get; set; }
+
+    /// <summary>The rules, from the one place the Log uses too.</summary>
+    private Cadence.DesignSystem.Privacy.Discreet Privacy => new(Discreet);
+
+    /// <summary>
     /// Whether the page scrolls. A window scrolls; a capture does not, because a scroller measured without a height reports
     /// the height it was given rather than the height of what it holds, and a sheet taller than its own ink is a sheet that
     /// is hard to judge.
@@ -141,9 +151,14 @@ public sealed class TodayView : UserControl
         heroRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var words = new StackPanel { Spacing = CadenceSpace.S4 };
         heroRow.Children.Add(words);
-        _tempo = ShowTempo ? TempoView.For(story.Pose, CadenceTheme.Current.IsDark) : null;
+        // Discreet mode is the reason this is a decision rather than a flag: Tempo is a face, and a face on a shared screen
+        // says more about the day than the words do.
+        _tempo = Privacy.Tempo(ShowTempo) ? TempoView.For(story.Pose, CadenceTheme.Current.IsDark) : null;
         if (_tempo is not null)
         {
+            // Named, so a run can check that discreet mode leaves it out of the tree. A face on a shared screen is a picture
+            // with no words on it, which is exactly the kind of thing a text-only check would miss.
+            AutomationProperties.SetName(_tempo, "Tempo");
             _tempo.VerticalAlignment = VerticalAlignment.Top;
             Grid.SetColumn(_tempo, 1);
             heroRow.Children.Add(_tempo);
@@ -275,9 +290,10 @@ public sealed class TodayView : UserControl
                 }
                 else
                 {
-                    foreach (var task in day.Tasks)
+                    // The index is what a discreet title is: the row's place in the plan, not the words on it.
+                    for (var i = 0; i < day.Tasks.Count; i++)
                     {
-                        _planRows.Children.Add(Row(task));
+                        _planRows.Children.Add(Row(day.Tasks[i], i));
                     }
                 }
 
@@ -350,6 +366,7 @@ public sealed class TodayView : UserControl
     private UIElement FoundRows(IReadOnlyList<EntryDto> entries)
     {
         var stack = new StackPanel { Spacing = CadenceSpace.S4 };
+        var index = 0;
         foreach (var entry in entries.Take(5))
         {
             var row = new Grid { ColumnSpacing = CadenceSpace.S8, Height = Cadence.DesignSystem.Geometry.CadenceSize.FoundRow };
@@ -373,21 +390,23 @@ public sealed class TodayView : UserControl
             Grid.SetColumn(time, 1);
             row.Children.Add(time);
 
-            var title = Text(CadenceType.Body, entry.Title, CadenceColor.Ink);
+            var title = Text(CadenceType.Body, Privacy.Title(entry.Title, index), CadenceColor.Ink);
             title.VerticalAlignment = VerticalAlignment.Center;
             title.TextTrimming = TextTrimming.CharacterEllipsis;
             Grid.SetColumn(title, 2);
             row.Children.Add(title);
 
-            if (entry.Ticket is { } ticket)
+            // A key the title already carries is not shown twice, and discreet mode hides it either way.
+            if (Privacy.Ticket(entry.Ticket?.Key) is { } key)
             {
-                var chip = Text(CadenceType.Body, ticket.Key, CadenceColor.Ink2);
+                var chip = Text(CadenceType.Body, key, CadenceColor.Ink2);
                 chip.VerticalAlignment = VerticalAlignment.Center;
                 Grid.SetColumn(chip, 3);
                 row.Children.Add(chip);
             }
 
             stack.Children.Add(row);
+            index++;
         }
 
         if (entries.Count > 5)
@@ -463,17 +482,6 @@ public sealed class TodayView : UserControl
         return stack;
     }
 
-    private static UIElement EntriesLine(IReadOnlyList<EntryDto> entries)
-    {
-        var stack = new StackPanel { Spacing = CadenceSpace.S4 };
-        foreach (var entry in entries)
-        {
-            stack.Children.Add(Text(CadenceType.Body, entry.Title, CadenceColor.Ink));
-        }
-
-        return stack;
-    }
-
     /// <summary>
     /// The star field: a canvas with one small circle per star, placed by the Mac's own arithmetic so the pattern is a design
     /// rather than a scatter, and marked decorative for a screen reader.
@@ -532,7 +540,7 @@ public sealed class TodayView : UserControl
     private enum TodayLayout { FirstRun, StoreProblem, DayOff, Unplanned, Full }
 
     /// <summary>One plan row: its title, and its state in the words the Mac uses for that state.</summary>
-    private UIElement Row(PlanTaskDto task)
+    private UIElement Row(PlanTaskDto task, int index)
     {
         var row = new Grid { Height = CadenceSize.TaskRow, ColumnSpacing = CadenceSpace.S8 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -551,7 +559,8 @@ public sealed class TodayView : UserControl
         Grid.SetColumn(bead, 0);
         row.Children.Add(bead);
 
-        var title = Text(CadenceType.Body, task.Title, CadenceColor.Ink);
+        var shown = Privacy.Title(task.Title, index, "Task");
+        var title = Text(CadenceType.Body, shown, CadenceColor.Ink);
         title.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(title, 1);
         row.Children.Add(title);
@@ -572,7 +581,7 @@ public sealed class TodayView : UserControl
                 Height = CadenceSize.ControlSecondary,
                 VerticalAlignment = VerticalAlignment.Center,
             };
-            AutomationProperties.SetName(tick, $"Done: {task.Title}");
+            AutomationProperties.SetName(tick, $"Done: {shown}");
             tick.Click += (_, _) => Tick(task);
             Grid.SetColumn(tick, 3);
             row.Children.Add(tick);

@@ -149,7 +149,7 @@ internal static class Harness
                 CadenceTheme.Current.Refresh();
 
                 // What a person was being asked to check by eye, checked by the run instead.
-                var tree = TreeCheck.Check(root, sheet.Expected);
+                var tree = TreeCheck.Check(root, sheet.Expected, sheet.Words, sheet.Forbidden, sheet.Absences);
                 foreach (var failure in tree.Failures)
                 {
                     Console.Error.WriteLine($"{name}: {failure}");
@@ -236,6 +236,26 @@ internal static class Harness
             }
         }
 
+        // A discreet sheet must differ from its non-discreet twin, and for the right reason: the words the flag hides are gone
+        // and the placeholders are there, both asserted above from the tree. This is the other half - a flag that reached
+        // nothing draws the same picture twice, which is the same defect as a dark sheet that is not dark.
+        foreach (var (name, discreet) in drawn)
+        {
+            if (!name.Contains("-discreet", StringComparison.Ordinal)) continue;
+            var twinName = name.Replace("-discreet", string.Empty, StringComparison.Ordinal);
+            if (!drawn.TryGetValue(twinName, out var plain)) continue;
+            if (discreet.Hash == plain.Hash)
+            {
+                verdict.Add($"{name}: FAILED - identical to {twinName}; the flag reached nothing");
+                Console.Error.WriteLine($"{name}: identical to {twinName}");
+                failures++;
+            }
+            else
+            {
+                verdict.Add($"{name}: differs from {twinName} as the rule says");
+            }
+        }
+
         // The rows this run proves, one per line: row id, the sheet that proves it, and the sheet's size. tools/apply-proven.py
         // reads this and moves the rows, so a run that passes moves the ledger without anybody's eyes.
         await File.WriteAllLinesAsync(Path.Combine(output, "proven-rows.txt"), proven);
@@ -304,7 +324,10 @@ internal sealed record Sheet(
     IReadOnlyList<string>? Proves = null,
     IReadOnlyList<string>? Expects = null,
     Func<FrameworkElement>? Build = null,
-    IReadOnlyList<(int X, int Y, string Hex)>? ExpectsPixels = null)
+    IReadOnlyList<(int X, int Y, string Hex)>? ExpectsPixels = null,
+    IReadOnlyList<string>? Requires = null,
+    IReadOnlyList<string>? Forbids = null,
+    IReadOnlyList<string>? Absent = null)
 {
     /// <summary>
     /// The ledger rows this sheet is evidence for, when the run's own checks are enough to prove them. A row named here moves to
@@ -329,6 +352,15 @@ internal sealed record Sheet(
     /// it. The point is in the sheet's own coordinates before the pixel scale is applied.
     /// </summary>
     public IReadOnlyList<(int X, int Y, string Hex)> Pixels => ExpectsPixels ?? [];
+
+    /// <summary>Words the sheet must carry.</summary>
+    public IReadOnlyList<string> Words => Requires ?? [];
+
+    /// <summary>Words the sheet must not carry anywhere: a real title, an address, a name.</summary>
+    public IReadOnlyList<string> Forbidden => Forbids ?? [];
+
+    /// <summary>Automation names the sheet must not contain: a drawing with no words on it, such as Tempo.</summary>
+    public IReadOnlyList<string> Absences => Absent ?? [];
 }
 
 internal static class Sheets
@@ -454,6 +486,38 @@ internal static class Sheets
             yield return new Sheet($"empty-inbox-{theme}-100", new Grid(), ground, 1, dark, Build: () => Inbox(empty: true));
             yield return new Sheet($"empty-inbox-{theme}-200", new Grid(), ground, 2, dark, Build: () => Inbox(empty: true));
         }
+        // Discreet mode, drawn rather than described: the same specimen day and the same entries twice, with the flag off and
+        // on, in both themes. Each discreet sheet is held to the four rules by the run itself - the title in its placeholder
+        // form, every real title and the link's address absent from every word on the sheet, Tempo not in the tree even though
+        // the page was built with it switched on, and a picture that differs from its own non-discreet twin. A sheet that shows
+        // a real title fails the run; there is no way for it to pass and be wrong.
+        foreach (var dark in new[] { false, true })
+        {
+            var theme = dark ? "dark" : "light";
+            var ground = dark ? CadenceColor.Canvas.Value(true) : CadenceColor.Canvas.Value(false);
+            var day = Specimen(DayState.InRhythm, [], 0, withPlan: true);
+            var tasks = new[] { "Ship the retry budget for the capture path", "Review the ADR for the pipe", "Write the migration note" };
+            yield return new Sheet($"today-words-{theme}", TodayFor(day), ground, 2, dark);
+            yield return new Sheet(
+                $"today-words-{theme}-discreet", TodayFor(day, discreet: true), ground, 2, dark,
+                Requires: ["Task 1", "Task 2", "Task 3"], Forbids: tasks, Absent: ["Tempo"]);
+
+            var titles = new[]
+            {
+                "Merged the retry budget for the capture path", "Reviewed the ADR for the pipe",
+                "On call: paged twice, both resolved", "Claude Code session on the migration",
+            };
+            yield return new Sheet($"log-words-{theme}", Log(), ground, 2, dark);
+            yield return new Sheet(
+                $"log-words-{theme}-discreet", Log(discreet: true), ground, 2, dark,
+                Requires: ["Item 1", "Item 2"], Forbids: titles);
+
+            yield return new Sheet($"log-detail-words-{theme}", LogWithDetail(), ground, 2, dark);
+            yield return new Sheet(
+                $"log-detail-words-{theme}-discreet", LogWithDetail(discreet: true), ground, 2, dark,
+                Requires: ["Link 1"], Forbids: ["https://example.invalid/pull/88", "PR #88"]);
+        }
+
         // Settings, one sheet per pane: a pane is what a person judges, and the whole window at once is too small to see
         // whether a chip lines up with its row. A sheet that draws nothing fails the run, so a picture here is evidence
         // that the pane draws rather than a claim that it does.
@@ -663,9 +727,10 @@ internal static class Sheets
     }
 
     /// <summary>The Log with a few entries, one per family so every colour is on the sheet.</summary>
-    private static FrameworkElement Log(LogFilterState? filter = null, bool withLate = false, double width = 720, bool empty = false)
+    private static FrameworkElement Log(
+        LogFilterState? filter = null, bool withLate = false, double width = 720, bool empty = false, bool discreet = false)
     {
-        var view = new LogView { Width = width };
+        var view = new LogView { Width = width, Discreet = discreet };
         if (filter is not null) view.ApplyFilter(filter);
         var entries = empty ? [] : LogEntries(withLate);
         view.Show(filter is { IsClear: false } ? entries.Where(e => Matches(e, filter)).ToList() : entries);
@@ -745,16 +810,22 @@ internal static class Sheets
     }
 
     /// <summary>The Log with one entry open, which is the detail beside the list.</summary>
-    private static FrameworkElement LogWithDetail()
+    private static FrameworkElement LogWithDetail(bool discreet = false)
     {
-        var entry = LogEntries().First();
+        // The first entry carries a link, because the detail's link row is the one place an address could reach a sheet.
+        var entry = LogEntries().First() with
+        {
+            Links = [new LinkDto("https://example.invalid/pull/88", "PR #88")],
+        };
+        var entries = LogEntries();
+        entries[0] = entry;
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var list = new LogView { Width = 460 };
-        list.Show(LogEntries());
+        var list = new LogView { Width = 460, Discreet = discreet };
+        list.Show(entries);
         grid.Children.Add(list);
-        var detail = new LogDetail { Width = 300 };
+        var detail = new LogDetail { Width = 300, Discreet = discreet };
         detail.Show(entry,
         [
             new EntryVersionDto(entry.Id, 1, new DateTimeOffset(2026, 10, 30, 14, 2, 0, TimeSpan.FromHours(5.5)), "self-reported", "Logged"),
@@ -1120,7 +1191,8 @@ internal static class Sheets
     /// <summary>Today with a day in it. The specimen is the Mac's own ACME example, not a production path.</summary>
     private static FrameworkElement Today() => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true));
 
-    private static FrameworkElement TodayFor(DayStateDto day, double width = 720, StoreFailureKind failure = StoreFailureKind.Other)
+    private static FrameworkElement TodayFor(
+        DayStateDto day, double width = 720, StoreFailureKind failure = StoreFailureKind.Other, bool discreet = false)
     {
         // A capture does not scroll: the sheet is the page's own height, the same rule for every state.
         var view = new TodayView
@@ -1133,6 +1205,7 @@ internal static class Sheets
             Action = TodaySection.ActionFor(day),
             RunAction = _ => { },
             Tick = _ => { },
+            Discreet = discreet,
         };
         view.Show(day);
         return view;

@@ -84,6 +84,15 @@ public sealed class LogView : UserControl
         Content = root;
     }
 
+    /// <summary>
+    /// Discreet mode (docs/SPEC.md 6.7): each day's titles become "Item 1", "Item 2" in that day's own order. The numbering
+    /// restarts per day, as the Mac's does, because the count a person reads is "which one of today's".
+    /// </summary>
+    public bool Discreet { get; set; }
+
+    /// <summary>The rules, from the one place Today uses too.</summary>
+    private Cadence.DesignSystem.Privacy.Discreet Privacy => new(Discreet);
+
     /// <summary>The filter the list is showing, and the one the core was asked about.</summary>
     public LogFilterState Filter { get; private set; } = new();
 
@@ -113,14 +122,18 @@ public sealed class LogView : UserControl
         // grouping is done here from the day the core gave each entry rather than by reading a second time.
         var today = DateOnly.FromDateTime(DateTime.Now);
         DateOnly? showing = null;
+        var index = 0;
         foreach (var entry in entries.OrderByDescending(e => e.Day))
         {
             if (showing != entry.Day)
             {
                 _rows.Children.Add(DayHead(entry.Day, today, first: showing is null));
                 showing = entry.Day;
+                // A discreet title counts within its day, so the numbering starts again at each heading.
+                index = 0;
             }
-            _rows.Children.Add(Row(entry));
+            _rows.Children.Add(Row(entry, index));
+            index++;
         }
     }
 
@@ -202,7 +215,7 @@ public sealed class LogView : UserControl
     /// <summary>Raised when a row is opened, so the section can show the entry's detail and its versions.</summary>
     public event Action<EntryDto>? EntrySelected;
 
-    private UIElement Row(EntryDto entry)
+    private UIElement Row(EntryDto entry, int index)
     {
         var row = new Grid { ColumnSpacing = CadenceSpace.S8, Padding = new Thickness(0, CadenceSpace.S6, 0, CadenceSpace.S6) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -227,7 +240,8 @@ public sealed class LogView : UserControl
         var line = new Grid { ColumnSpacing = CadenceSpace.S6, VerticalAlignment = VerticalAlignment.Center };
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var title = Text(CadenceType.Body, entry.Title, CadenceColor.Ink);
+        var shown = Privacy.Title(entry.Title, index);
+        var title = Text(CadenceType.Body, shown, CadenceColor.Ink);
         title.VerticalAlignment = VerticalAlignment.Center;
         title.TextWrapping = TextWrapping.NoWrap;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
