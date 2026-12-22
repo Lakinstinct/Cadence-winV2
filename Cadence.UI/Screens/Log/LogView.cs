@@ -122,18 +122,46 @@ public sealed class LogView : UserControl
         // grouping is done here from the day the core gave each entry rather than by reading a second time.
         var today = DateOnly.FromDateTime(DateTime.Now);
         DateOnly? showing = null;
+        StackPanel? group = null;
         var index = 0;
-        foreach (var entry in entries.OrderByDescending(e => e.Day))
+        var inDay = 0;
+        var inDayCount = 0;
+        foreach (var entry in entries.OrderByDescending(e => e.Day).ThenByDescending(e => e.OccurredAt))
         {
             if (showing != entry.Day)
             {
                 _rows.Children.Add(DayHead(entry.Day, today, first: showing is null));
+                // The Mac's LogDayRows: one card per day, ruled by hairlines, clipped to the inner-control corner. A card per
+                // row, which is what this used to be, draws a rounded outline round every row and reads as a stack of brackets.
+                group = new StackPanel { Spacing = 0 };
+                _rows.Children.Add(new Border
+                {
+                    Background = CadenceTheme.Current.Brush(CadenceColor.Card),
+                    CornerRadius = new CornerRadius(CadenceRadius.Control),
+                    BorderThickness = new Thickness(0),
+                    Child = group,
+                });
                 showing = entry.Day;
                 // A discreet title counts within its day, so the numbering starts again at each heading.
                 index = 0;
+                inDay = 0;
+                inDayCount = entries.Count(e => e.Day == entry.Day);
             }
-            _rows.Children.Add(Row(entry, index));
+
+            // The rule between two rows of the same day, never above the first or below the last.
+            if (inDay > 0)
+            {
+                group!.Children.Add(new Border
+                {
+                    Height = 1,
+                    Background = CadenceTheme.Current.Brush(CadenceColor.Line),
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                });
+            }
+
+            group!.Children.Add(Row(entry, index, first: inDay == 0, last: inDay == inDayCount - 1));
             index++;
+            inDay++;
         }
     }
 
@@ -215,17 +243,26 @@ public sealed class LogView : UserControl
     /// <summary>Raised when a row is opened, so the section can show the entry's detail and its versions.</summary>
     public event Action<EntryDto>? EntrySelected;
 
-    private UIElement Row(EntryDto entry, int index)
+    private UIElement Row(EntryDto entry, int index, bool first, bool last)
     {
-        var row = new Grid { ColumnSpacing = CadenceSpace.S8, Padding = new Thickness(0, CadenceSpace.S6, 0, CadenceSpace.S6) };
+        // The Mac's row: ListMetrics.row high, rowInset to each side, and the group's own corner on the first and last row so
+        // the run reads as one card. Height rather than vertical padding, because a row that grows with its title makes a list
+        // whose rows no longer line up down the page.
+        var row = new Grid
+        {
+            ColumnSpacing = CadenceSpace.S8,
+            Height = CadenceSize.TaskRow,
+            Padding = new Thickness(CadenceSpace.S12, 0, CadenceSpace.S12, 0),
+        };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
+        // A work-colour dot in a list is 9 points, the Mac's own familyDot; the larger one leads an Inbox card.
         var dot = new Ellipse
         {
-            Width = 8,
-            Height = 8,
+            Width = 9,
+            Height = 9,
             Fill = CadenceTheme.Current.Brush(ColourFor(entry.Family)),
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -268,23 +305,30 @@ public sealed class LogView : UserControl
         // A row is a button that happens to look like a row: the platform then supplies focus, the keyboard and the
         // automation peer, and the paint comes from the template's own brush names so Windows' grey never shows.
         var theme = CadenceTheme.Current;
+        // Transparent, not card: the card belongs to the day's group, so a row that paints its own background paints over the
+        // hairline above it and every row gets an outline again. The corner is the group's, on the rows that are its ends.
+        var corner = new CornerRadius(
+            first ? CadenceRadius.Control : 0,
+            first ? CadenceRadius.Control : 0,
+            last ? CadenceRadius.Control : 0,
+            last ? CadenceRadius.Control : 0);
         var button = new Button
         {
             Content = row,
-            Background = theme.Brush(CadenceColor.Card),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(CadenceRadius.Small),
-            Padding = new Thickness(CadenceSpace.S8, 0, CadenceSpace.S8, 0),
+            CornerRadius = corner,
+            Padding = new Thickness(0),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             UseSystemFocusVisuals = true,
         };
-        button.Resources["ButtonBackground"] = theme.Brush(CadenceColor.Card);
+        button.Resources["ButtonBackground"] = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         button.Resources["ButtonBackgroundPointerOver"] = theme.Brush(CadenceColor.Track);
         button.Resources["ButtonBackgroundPressed"] = theme.Brush(CadenceColor.Track);
-        button.Resources["ButtonBorderBrush"] = theme.Brush(CadenceColor.Line);
-        button.Resources["ButtonBorderBrushPointerOver"] = theme.Brush(CadenceColor.Line);
-        button.Resources["ButtonBorderBrushPressed"] = theme.Brush(CadenceColor.Line);
+        button.Resources["ButtonBorderBrush"] = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        button.Resources["ButtonBorderBrushPointerOver"] = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        button.Resources["ButtonBorderBrushPressed"] = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         button.Click += (_, _) => EntrySelected?.Invoke(entry);
         return button;
     }
