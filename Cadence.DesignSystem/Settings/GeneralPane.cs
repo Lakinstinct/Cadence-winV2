@@ -54,15 +54,17 @@ public static class GeneralPane
                 "The agent's own sound, on top of the level. Off until you ask for it.",
                 snapshot.AgentSound,
                 true),
-            new SettingsHintRow(
-                "Discreet mode is a Mac setting: it hides titles and Tempo for screen sharing, toggled by its shortcut. This "
-                    + "build has no discreet mode yet, so the setting is not offered."),
             new SettingsLevelRow(snapshot.Sounds),
             new SettingsHintRow(
                 "Sound plays for all six of the Mac's moments: a captured line that is saved, a plan that is committed, the "
                     + "day starting, an agent logging work, the ring closing when the day is sealed, and a streak milestone at "
                     + "5, 10, 20, 50, 100 and 200 workdays, once each."),
             new SettingsValueRow("trayIcon", "Tray icon", null, "Icon only"),
+            // At the very foot: a sentence about a setting that does not exist here is a footnote. In the middle of the list it
+            // read as a caption for the row above it.
+            new SettingsHintRow(
+                "Discreet mode is a Mac setting: it hides titles and Tempo for screen sharing, toggled by its shortcut. This "
+                    + "build has no discreet mode yet, so the setting is not offered."),
         ];
     }
 

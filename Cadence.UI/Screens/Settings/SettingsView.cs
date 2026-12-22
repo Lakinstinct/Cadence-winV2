@@ -184,6 +184,9 @@ public sealed class SettingsView : UserControl
             OnContent = string.Empty,
             OffContent = string.Empty,
             VerticalAlignment = VerticalAlignment.Center,
+            // Trailing edge, as the Mac's rows put it: every control in the pane ends on the same line, so the right side
+            // reads as one column rather than as rows that each stop wherever their content happens to end.
+            HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 0, -CadenceSpace.S12, 0),
         };
         toggle.Toggled += (_, _) => handlers.Toggle(row, toggle.IsOn);
@@ -200,7 +203,7 @@ public sealed class SettingsView : UserControl
     private UIElement LevelRow(SettingsLevelRow row, Handlers handlers)
     {
         var grid = LabelAndControl("Sound level", null);
-        var chips = new CadenceWrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
+        var chips = new CadenceWrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
 
         foreach (var level in new[] { SoundLevel.Off, SoundLevel.Subtle, SoundLevel.Full })
         {
@@ -226,7 +229,7 @@ public sealed class SettingsView : UserControl
     private UIElement WrapTimesRow(SettingsWrapTimesRow row, Handlers handlers)
     {
         var grid = LabelAndControl("Wrap-up reminders", null);
-        var chips = new CadenceWrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
+        var chips = new CadenceWrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
 
         foreach (var time in row.Shown)
         {
@@ -369,6 +372,7 @@ public sealed class SettingsView : UserControl
 
         var answer = Text(mono ? CadenceType.SettingsCode : CadenceType.SettingsValue, value, CadenceColor.Ink);
         answer.VerticalAlignment = VerticalAlignment.Center;
+        answer.HorizontalAlignment = HorizontalAlignment.Right;
         Grid.SetColumn(answer, 1);
         grid.Children.Add(answer);
         return grid;

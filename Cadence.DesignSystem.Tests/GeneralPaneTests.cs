@@ -65,6 +65,15 @@ public sealed class GeneralPaneTests
         Assert.Contains(rows, row => row is SettingsToggleRow toggle && toggle.Key == "agentSound" && toggle.Enabled);
         Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Discreet mode is a Mac setting", StringComparison.Ordinal));
         Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Sound plays for all six of the Mac's moments", StringComparison.Ordinal));
+
+        // The discreet-mode sentence is a footnote, so it sits at the foot of the pane: after the rows it explains, and after
+        // the level sentence. On 22 December it was still between the agent-sound switch and the level row, where it read as a
+        // caption for the switch above it.
+        var discreet = rows.ToList().FindIndex(row => row is SettingsHintRow hint && hint.Text.StartsWith("Discreet mode is a Mac setting", StringComparison.Ordinal));
+        var levelRow = rows.ToList().FindIndex(row => row is SettingsLevelRow);
+        var trayRow = rows.ToList().FindIndex(row => row is SettingsValueRow value && value.Key == "trayIcon");
+        Assert.True(discreet > levelRow && discreet > trayRow, $"the discreet sentence is at {discreet}, the level row at {levelRow}, the tray row at {trayRow}");
+        Assert.Equal(rows.Count - 1, discreet);
     }
 
     [Fact]
@@ -89,7 +98,9 @@ public sealed class GeneralPaneTests
     [Fact]
     public void TheTrayIconIsStatedTheWayTheMacStatesItsMenuBarIcon()
     {
-        var row = Assert.IsType<SettingsValueRow>(GeneralPane.Rows(Snapshot())[^1]);
+        // Found by key, not by position: on 22 December the discreet-mode sentence moved to the foot of the pane and became the
+        // last row, so "the last row" stopped meaning the tray row.
+        var row = Assert.IsType<SettingsValueRow>(GeneralPane.Rows(Snapshot()).Single(r => r is SettingsValueRow value && value.Key == "trayIcon"));
         Assert.Equal("value.trayIcon", row.Id);
         Assert.Equal("Icon only", row.Value);
     }
