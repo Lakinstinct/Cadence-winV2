@@ -33,6 +33,7 @@ public sealed class SettingsSection : UserControl, ISection
     private Action? _sheetPrimary;
     private IReadOnlyList<CollectorStatusDto> _collectors = [];
     private StoreFactsDto? _store;
+    private PrivacyFactsDto? _privacy;
 
     public SettingsSection(ICadenceBridge bridge)
     {
@@ -71,6 +72,7 @@ public sealed class SettingsSection : UserControl, ISection
         var store = await _bridge.GetStoreFactsAsync(new PlainRequest(Guid.NewGuid().ToString("N")));
         _collectors = collectors.Value ?? [];
         _store = store.Value;
+        _privacy = privacy.Value;
 
         var problems = new List<string>();
         if (!config.IsOk) problems.Add(config.Error!.Message);
@@ -122,12 +124,7 @@ public sealed class SettingsSection : UserControl, ISection
                 ("Encrypted at rest", s.EncryptedAtRest ? "Yes" : "No"),
             ]
             : [("Store", NotAnswered)];
-        panes["About"] =
-        [
-            ("Version", typeof(SettingsSection).Assembly.GetName().Version?.ToString() ?? NotAnswered),
-            ("Licence", "Apache-2.0"),
-            ("Port of", "Cadence by Ashwin Gopalsamy, b720f224"),
-        ];
+
 
         var open = (_host.Content as SettingsView)?.CurrentPane;
         var view = new SettingsView(Panes, panes);
@@ -141,6 +138,7 @@ public sealed class SettingsSection : UserControl, ISection
         {
             [SourcesPane] = SourcesRows(config.IsOk ? (collectors.IsOk ? null : collectors.Error!.Message) : config.Error!.Message),
             [DataPaneName] = DataRows(),
+            [AboutPaneName] = AboutRows(),
         };
         if (c is not null)
         {
@@ -167,6 +165,9 @@ public sealed class SettingsSection : UserControl, ISection
 
     /// <summary>The pane that backs up, shows the folder and explains restoring.</summary>
     private const string DataPaneName = "Data";
+
+    /// <summary>The pane that says what this build talks to.</summary>
+    private const string AboutPaneName = "About";
 
     /// <summary>A refusal or a failure from a pane's own control, shown in that pane rather than at the top of the window.</summary>
     private (string Pane, string Text, bool Good)? _paneNotice;
@@ -345,6 +346,13 @@ public sealed class SettingsSection : UserControl, ISection
 
         await LoadAsync();
     }
+
+    /// <summary>
+    /// The About pane: the version, then what this build can reach. The network answers are the core's measurements, so a
+    /// read that failed shows a dash on every row it would have answered rather than claiming the app talks to nothing.
+    /// </summary>
+    private IReadOnlyList<SettingsRow> AboutRows() =>
+        [.. AboutPane.Rows(_privacy, AboutPane.Version(typeof(SettingsSection).Assembly.GetName().Version))];
 
     /// <summary>The Data pane: the folder, the size, the newest backup, the three buttons and the Mac's hint.</summary>
     private IReadOnlyList<SettingsRow> DataRows()
