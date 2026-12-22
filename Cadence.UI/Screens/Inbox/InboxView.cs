@@ -48,10 +48,20 @@ public sealed class InboxView : UserControl
     {
         ArgumentNullException.ThrowIfNull(items);
         _rows.Children.Clear();
-        _count.Text = items.Count == 1 ? "1 PROPOSAL" : $"{items.Count} PROPOSALS";
+        // The count line is the Mac's own: one entry waiting, several, or all clear.
+        _count.Text = items.Count switch
+        {
+            0 => "All clear.",
+            1 => "1 entry waiting for you.",
+            _ => $"{items.Count} entries waiting for you.",
+        };
+
         if (items.Count == 0)
         {
-            _rows.Children.Add(Text(CadenceType.Body, "Nothing is waiting for you.", CadenceColor.Ink3));
+            // The empty state is two lines, in the Mac's words: the title, then the line that says what would appear here.
+            _rows.Children.Add(Text(CadenceType.Claim, "Nothing to review.", CadenceColor.Ink));
+            _rows.Children.Add(Text(
+                CadenceType.Body, "Entries from agents, dictation and backfill wait here for your yes.", CadenceColor.Ink3));
             return;
         }
 

@@ -233,6 +233,8 @@ internal static class Sheets
         // inferred from the detail sheet's column.
         yield return new Sheet("log-narrow-chips", Log(width: 340), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("inbox-proposals", Inbox(), CadenceColor.Canvas.Value(false), 2);
+        // The inbox with nothing waiting: two lines in the Mac's own words rather than a blank page.
+        yield return new Sheet("inbox-empty", Inbox(empty: true), CadenceColor.Canvas.Value(false), 2);
         // Settings, one sheet per pane: a pane is what a person judges, and the whole window at once is too small to see
         // whether a chip lines up with its row. A sheet that draws nothing fails the run, so a picture here is evidence
         // that the pane draws rather than a claim that it does.
@@ -547,10 +549,16 @@ internal static class Sheets
             Origin.SelfReported, null, null, EntryStatus.Accepted, false, afterSeal, ExportPolicy.TitlesAndKeys);
 
     /// <summary>The Inbox with two proposals: what a collector saw, and why it thought it counted.</summary>
-    private static FrameworkElement Inbox()
+    private static FrameworkElement Inbox(bool empty = false)
     {
         var day = new DateOnly(2026, 10, 30);
         var view = new InboxView { Width = 720 };
+        if (empty)
+        {
+            view.Show([]);
+            return view;
+        }
+
         view.Show(
         [
             new InboxItemDto("01JA0000000000000000000021", Family.Delivery, "Merged the retry budget for the capture path",
