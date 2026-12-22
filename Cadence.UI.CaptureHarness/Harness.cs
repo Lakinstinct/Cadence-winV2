@@ -202,6 +202,16 @@ internal static class Sheets
         // The frame with Today in it: the toolbar and the section host, which is what the app opens on.
         yield return new Sheet("window-frame", Frame(), CadenceColor.Canvas.Value(false), 2);
         // The other layouts Today draws, each from the state that decides it.
+        // The hero in every day state, one sheet per row of the table: a state is what a person judges, and a sheet per
+        // state means a row moves on its own picture rather than on a sheet of all twenty-three at once.
+        foreach (var state in Enum.GetValues<DayState>())
+        {
+            yield return new Sheet(
+                $"today-{Kebab(state.ToString())}",
+                TodayFor(Specimen(state, [], state is DayState.Sealed or DayState.EditedAfterWrapUp ? 3 : 0, withPlan: HasPlan(state))),
+                CadenceColor.Canvas.Value(false), 2);
+        }
+
         yield return new Sheet("today-unplanned", TodayFor(Specimen(DayState.NothingLogged, [], 0)), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("today-day-off", TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("today-store-problem", TodayFor(Specimen(DayState.StoreProblem, [], 0)), CadenceColor.Canvas.Value(false), 2);
@@ -858,6 +868,25 @@ internal static class Sheets
         view.Show(day);
         return view;
     }
+
+    /// <summary>A state's name as a sheet name: "EditedAfterWrapUp" becomes "edited-after-wrap-up".</summary>
+    private static string Kebab(string name)
+    {
+        var text = new System.Text.StringBuilder();
+        for (var index = 0; index < name.Length; index++)
+        {
+            if (char.IsUpper(name[index]) && index > 0) text.Append('-');
+            text.Append(char.ToLowerInvariant(name[index]));
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>Whether a state's specimen carries a plan: the states that are about a planned day do, the rest do not.</summary>
+    private static bool HasPlan(DayState state) => state is
+        DayState.InRhythm or DayState.MoreThanUsual or DayState.FewerThanUsual or DayState.Planned or DayState.PlanSettled
+        or DayState.WrapUpDue or DayState.Sealed or DayState.EditedAfterWrapUp or DayState.Paused or DayState.SourceBehind
+        or DayState.OnCall or DayState.ClosedUnsealed or DayState.YesterdayOpen or DayState.NothingLogged;
 
     /// <summary>One specimen day. <paramref name="withPlan"/> adds the three tasks and the ring the populated sheet shows.</summary>
     private static DayStateDto Specimen(DayState state, IReadOnlyList<EntryDto> entries, int sealedThisWeek, bool withPlan = false)
