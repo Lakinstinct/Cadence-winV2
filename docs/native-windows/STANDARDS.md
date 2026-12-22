@@ -35,6 +35,20 @@ opinion. Every number below was counted in this tree, not remembered.
 - Every `CadenceButton` names itself for a screen reader, from its own label. One place, every button.
 - The gate compiles every project in the tree by glob, not a hand-kept list. `Cadence.Collectors` had never been compiled locally before this.
 
+## How a picture gets looked at
+
+A capture only counts as evidence when somebody has opened it and said what it shows. That used to need a credential, because
+the sheets were published as a workflow artifact and an artifact download requires one. So a row waiting on a picture waited for
+a person, and the pile of built-but-unlooked-at work grew.
+
+The sheets are published to a `captures` branch now, replaced wholesale on every run so the repository does not grow by a hundred
+PNGs a push. The branch is as public as the repository, so a sheet can be opened by path:
+
+    https://raw.githubusercontent.com/Lakinstinct/Cadence-winV2/captures/<sheet-name>.png
+
+and `HEAD-SHA.txt` on the same branch says which commit the set was drawn from. That is the route every picture check takes from
+here: name the sheet, open it, say what it shows, move the row or fix the defect.
+
 ## What is open, in the order it should be closed
 
 1. Keyboard access: access keys on the panel's and Today's actions, a declared focus order, and focus returned to the opener when a sheet closes.
