@@ -21,6 +21,8 @@ public sealed class InsightsSection : UserControl, ISection
     private readonly ICadenceBridge _bridge;
     private readonly InsightsView _view = new();
     private readonly TextBlock _notice;
+    private readonly InsightsSkeleton _skeleton = new() { Visibility = Visibility.Collapsed };
+    private int _reads;
 
     public InsightsSection(ICadenceBridge bridge)
     {
@@ -36,8 +38,14 @@ public sealed class InsightsSection : UserControl, ISection
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         Grid.SetRow(_notice, 0);
         root.Children.Add(_notice);
-        Grid.SetRow(_view, 1);
-        root.Children.Add(_view);
+        // The skeleton sits where the page will: a read that outlives a blink draws it, and a read that lands inside one never
+        // does, so the page does not flash a placeholder it did not need (InsightsView.swift:415; the 100 ms threshold is the
+        // Mac's own).
+        var page = new Grid();
+        page.Children.Add(_view);
+        page.Children.Add(_skeleton);
+        Grid.SetRow(page, 1);
+        root.Children.Add(page);
         Content = root;
 
         // The segment asks for a range and the section reads it: the view draws, the bridge is asked, and the two cannot drift
@@ -47,6 +55,18 @@ public sealed class InsightsSection : UserControl, ISection
             _view.SetRange(range);
             _ = ShowAsync(range);
         };
+    }
+
+    /// <summary>
+    /// Draws the skeleton when a read outlives a blink, and not before: a placeholder shown for a read that took forty
+    /// milliseconds is a flicker, and the Mac's threshold for it is 100 ms.
+    /// </summary>
+    private async Task ShowSkeletonIfSlowAsync(int token)
+    {
+        await Task.Delay(100);
+        if (token != _reads) return;
+        _skeleton.Visibility = Visibility.Visible;
+        _view.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>The page showing, once the bridge has answered.</summary>
@@ -67,7 +87,13 @@ public sealed class InsightsSection : UserControl, ISection
         // The range's own days are the core's rule, ported to InsightsRanges: a week from Monday, a month from the first, a
         // cycle from the review cycle's start. Nothing here counts back a number of days.
         var range = Range.ToRange(DateOnly.FromDateTime(DateTime.Now));
+        var token = ++_reads;
+        _ = ShowSkeletonIfSlowAsync(token);
         var result = await _bridge.GetInsightsAsync(new RangeRequest(Guid.NewGuid().ToString("N"), range));
+        // Whatever the read did, the page is what shows once it is back: a skeleton left up over a page is worse than the
+        // blink it was there to cover.
+        _skeleton.Visibility = Visibility.Collapsed;
+        _view.Visibility = Visibility.Visible;
         if (result is { IsOk: true, Value: { } insights })
         {
             Insights = insights;

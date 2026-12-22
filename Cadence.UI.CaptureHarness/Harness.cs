@@ -556,6 +556,21 @@ internal static class Sheets
         yield return new Sheet("inbox-proposals", () => Inbox(), CadenceColor.Canvas.Value(false), 2);
         // The inbox with nothing waiting: two lines in the Mac's own words rather than a blank page.
         yield return new Sheet("inbox-empty", () => Inbox(empty: true), CadenceColor.Canvas.Value(false), 2);
+        foreach (var dark in new[] { false, true })
+        {
+            var theme = dark ? "dark" : "light";
+            var ground = dark ? CadenceColor.Canvas.Value(true) : CadenceColor.Canvas.Value(false);
+            yield return new Sheet($"inbox-words-{theme}", () => Inbox(), ground, 2, dark);
+            yield return new Sheet(
+                $"inbox-words-{theme}-discreet",
+                () => Inbox(discreet: true),
+                ground,
+                2,
+                dark,
+                Proves: ["CORE-UI-154"],
+                Requires: ["Item 1", "Item 2"],
+                Forbids: ["Merged the retry budget for the capture path", "Reviewed the ADR for the pipe"]);
+        }
 
         // The two empty states the frontend agent built, drawn at both scales and in both themes: at 200 percent the 40-point
         // vertical padding and the wrap of the hint line are what can be judged, and a dark sheet is the only way dark is
@@ -727,6 +742,30 @@ internal static class Sheets
         yield return new Sheet("plan-sheet", () => PlanSheet(planned: 2), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("plan-sheet-quiet-note", () => PlanSheet(planned: 9), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("wrapup-task", () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Task), CadenceColor.Canvas.Value(false), 2);
+        // Yesterday, still inside its grace window: the sheet says which day, leads with the late seal, and has no tiles.
+        yield return new Sheet(
+            "wrapup-yesterday",
+            () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Task, yesterday: true),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-055"],
+            Requires: ["Wrap up Thursday", Cadence.DesignSystem.Sheets.WrapUpFlow.LateSeal],
+            Forbids: ["Anything else today?"]);
+        // The two loading states: Insights' skeleton lines, and the section placeholder a section with no model draws.
+        yield return new Sheet(
+            "insights-skeleton",
+            () => new Cadence.UI.Screens.Insights.InsightsSkeleton { Width = 720 },
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-151"]);
+        yield return new Sheet(
+            "section-placeholder",
+            () => new Cadence.UI.Screens.Insights.SectionPlaceholder("Insights") { Width = 720 },
+            CadenceColor.Canvas.Value(false),
+            2,
+            // No Proves: nothing draws this placeholder yet, and a sheet that named a row would be claiming a person sees it.
+            // It is here so the component's own drawing is on record; the row moves when a section actually shows it.
+            Requires: ["Cadence could not find where it keeps your work log"]);
         yield return new Sheet("wrapup-signals", () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Signals), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("wrapup-ready", () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Ready), CadenceColor.Canvas.Value(false), 2);
         // The sealing moment, in the two frames worth having: half way through the sweep, when the circle has covered the
@@ -943,10 +982,10 @@ internal static class Sheets
             Origin.SelfReported, null, null, EntryStatus.Accepted, false, afterSeal, ExportPolicy.TitlesAndKeys);
 
     /// <summary>The Inbox with two proposals: what a collector saw, and why it thought it counted.</summary>
-    private static FrameworkElement Inbox(bool empty = false)
+    private static FrameworkElement Inbox(bool empty = false, bool discreet = false)
     {
         var day = new DateOnly(2026, 10, 30);
-        var view = new InboxView { Width = 720 };
+        var view = new InboxView { Width = 720, Discreet = discreet };
         if (empty)
         {
             view.Show([]);
@@ -1743,7 +1782,7 @@ internal static class Sheets
     }
 
     /// <summary>The wrap-up at one of its steps, from the same flow the product drives.</summary>
-    private static FrameworkElement WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind step)
+    private static FrameworkElement WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind step, bool yesterday = false)
     {
         var day = new DateOnly(2026, 10, 29);
         var tasks = new List<PlanTaskDto>
@@ -1753,8 +1792,11 @@ internal static class Sheets
             new("t3", day, 2, "Ship the capture fix", Origin.Observed, TaskStatus.Open),
         };
 
+        // Yesterday's wrap-up is the same sheet with the day before as the day and this one as today, which is the whole of
+        // what makes it late: no tiles, no stand-up, and the late-seal lead (WrapUpSheet.swift:13-37).
         var flow = new Cadence.DesignSystem.Sheets.WrapUpFlow(
-            new Cadence.DesignSystem.Sheets.WrapUpDay(day, day, tasks, 9, new HashSet<string> { "ACME-481207" }));
+            new Cadence.DesignSystem.Sheets.WrapUpDay(
+                yesterday ? day.AddDays(-1) : day, day, tasks, 9, new HashSet<string> { "ACME-481207" }));
 
         switch (step)
         {
