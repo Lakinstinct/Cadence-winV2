@@ -20,7 +20,24 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 work=${TMPDIR:-/tmp}/cadence-harness-check
 rm -rf "$work"
 mkdir -p "$work"
-cp "$root/Cadence.UI.CaptureHarness/Harness.cs" "$work/"
+# Every source in the harness project, by glob rather than by name: a second file added to the harness was invisible to this check
+# until it was named here, which is the same hand-kept-list failure as the project list in app-check.
+cp "$root"/Cadence.UI.CaptureHarness/*.cs "$work/"
+# The harness's own App is a XAML partial, so its InitializeComponent is generated on Windows and not here. The stub stands in for
+# exactly that one member, which is the trick app-check uses for the app.
+rm -f "$work/App.xaml.cs"
+cat > "$work/AppStub.cs" <<'STUB'
+using Microsoft.UI.Xaml;
+
+namespace Cadence.UI.CaptureHarness;
+
+public sealed partial class HarnessApp : Application
+{
+    public HarnessApp() { }
+
+    private void InitializeComponent() { }
+}
+STUB
 
 cat > "$work/hc.csproj" <<PROJECT
 <Project Sdk="Microsoft.NET.Sdk">

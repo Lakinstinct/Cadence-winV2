@@ -315,7 +315,7 @@ public sealed class PanelView : UserControl
         // The count is a live region, so a tick is announced instead of only changing on screen: "Done, 3 of 5" reaches a
         // screen reader as a polite announcement, which is the Mac's VoiceOver behaviour for the same number. The name carries
         // the word "Done" because the visible text is a bare fraction, and a fraction read on its own says nothing.
-        AutomationProperties.SetName(text, $"Done, {count.Text}");
+        AutomationProperties.SetName(text, $"Done, {count.Done} of {count.Planned}");
         AutomationProperties.SetLiveSetting(text, AutomationLiveSetting.Polite);
         text.Loaded += (_, _) => FrameworkElementAutomationPeer.FromElement(text)?
             .RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);

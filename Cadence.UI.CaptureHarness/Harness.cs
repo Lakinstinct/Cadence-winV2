@@ -41,7 +41,13 @@ internal static class Harness
 
         var verdict = new List<string>();
         var exceptions = new List<string>();
+        var proven = new List<string>();
         var failures = 0;
+
+        // What each sheet actually drew, so a pair that is supposed to differ can be held to it. Mean brightness and a hash of the
+        // pixels: a theme that was accepted and then ignored shows up as two names with one picture, which is what happened to the
+        // first dark sheets - byte-identical to their light twins.
+        var drawn = new Dictionary<string, (double Mean, string Hash)>(StringComparer.Ordinal);
 
         // One sheet, at one pixel scale. Its own try/catch: one bad sheet must not cost the others, and a failure here is
         // recorded with the whole exception so a run can be diagnosed from the artifact alone.
@@ -56,34 +62,56 @@ internal static class Harness
                 CadenceTheme.Current.ForcedDark = sheet.Dark ? true : null;
                 CadenceTheme.Current.Refresh();
                 host.Background = new SolidColorBrush(CadenceTheme.ToColour(sheet.Background));
-                host.Children.Add(sheet.Root);
+
+                // Built here, after the theme is forced: a view resolves every token into a brush when it is constructed, so a tree
+                // built while the machine was light stays light whatever the flag says afterwards.
+                var root = sheet.Root2;
+                host.Children.Add(root);
 
                 // Size the window to the sheet before rendering, so nothing is cut off at the window's edge, and give the
                 // root an explicit size so the layout does not depend on the window's own default.
                 // The sheet is measured on its own, not through the host: a Grid stretches its child to the window, so a host
                 // measured while the window was still large reported the window's height rather than the ink's, and the sheet
                 // came out several times taller than what was drawn on it.
-                sheet.Root.HorizontalAlignment = HorizontalAlignment.Left;
-                sheet.Root.VerticalAlignment = VerticalAlignment.Top;
+                root.HorizontalAlignment = HorizontalAlignment.Left;
+                root.VerticalAlignment = VerticalAlignment.Top;
                 host.Width = double.NaN;
                 host.Height = double.NaN;
-                sheet.Root.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-                var desired = sheet.Root.DesiredSize;
+                root.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+                var desired = root.DesiredSize;
                 var raster = host.XamlRoot?.RasterizationScale ?? 1.0;
                 window.AppWindow.Resize(new SizeInt32(
                     Math.Max(1, (int)Math.Ceiling(desired.Width * raster)),
                     Math.Max(1, (int)Math.Ceiling(desired.Height * raster))));
-                if (double.IsNaN(sheet.Root.Width)) sheet.Root.Width = desired.Width;
-                if (double.IsNaN(sheet.Root.Height)) sheet.Root.Height = desired.Height;
-                host.Width = sheet.Root.Width;
-                host.Height = sheet.Root.Height;
-                await Settle(sheet.Root);
+                if (double.IsNaN(root.Width)) root.Width = desired.Width;
+                if (double.IsNaN(root.Height)) root.Height = desired.Height;
+                host.Width = root.Width;
+                host.Height = root.Height;
+                await Settle(root);
 
                 var path = Path.Combine(output, name + ".png");
-                var (width, height, pixels) = await Capture(sheet.Root, path, scale);
+                var (width, height, pixels) = await Capture(root, path, scale);
                 var check = PixelCheck.Check(width, height, pixels);
+                drawn[name] = (MeanBrightness(pixels), Hash(pixels));
                 CadenceTheme.Current.ForcedDark = null;
                 CadenceTheme.Current.Refresh();
+
+                // What a person was being asked to check by eye, checked by the run instead.
+                var tree = TreeCheck.Check(root, sheet.Expected);
+                foreach (var failure in tree.Failures)
+                {
+                    Console.Error.WriteLine($"{name}: {failure}");
+                    verdict.Add($"{name}: FAILED - {failure}");
+                    failures++;
+                }
+
+                foreach (var warning in tree.Warnings) verdict.Add($"{name}: note - {warning}");
+
+                // A sheet that drew and passed every check proves the rows it names, and says so in a file the ledger can read.
+                if (tree.Failures.Count == 0 && check.Passed)
+                {
+                    foreach (var row in sheet.Rows) proven.Add($"{row}\t{name}\t{width}x{height} at {scale:0.##}x");
+                }
 
                 var line = $"{name}: {width}x{height} at {scale:0.##}x, {check.DistinctColours} colours, " +
                            $"{check.InkFraction:P1} drawn, {(check.Passed ? "drawn" : "FAILED")}" +
@@ -128,10 +156,58 @@ internal static class Harness
         {
             await File.WriteAllLinesAsync(Path.Combine(output, "exceptions.txt"), exceptions);
         }
+        // A pair that must differ, held to it: every "-dark-" sheet against its "-light-" twin. Equal pixels, or a mean brightness
+        // that moved by less than ten, is a theme that was accepted and then dropped between the flag and the drawing.
+        foreach (var (name, dark) in drawn)
+        {
+            var marker = "-dark-";
+            var at = name.IndexOf(marker, StringComparison.Ordinal);
+            if (at < 0) continue;
+            var twinName = name[..at] + "-light-" + name[(at + marker.Length)..];
+            if (!drawn.TryGetValue(twinName, out var light)) continue;
+
+            if (dark.Hash == light.Hash)
+            {
+                verdict.Add($"{name}: FAILED - identical to {twinName}; the sheet claims a theme it does not have");
+                Console.Error.WriteLine($"{name}: identical to {twinName}");
+                failures++;
+            }
+            else if (Math.Abs(dark.Mean - light.Mean) < 10)
+            {
+                verdict.Add($"{name}: FAILED - {dark.Mean:0.0} mean brightness against {twinName}'s {light.Mean:0.0}; a theme is more than a rounding");
+                Console.Error.WriteLine($"{name}: mean {dark.Mean:0.0} vs {light.Mean:0.0}");
+                failures++;
+            }
+            else
+            {
+                verdict.Add($"{name}: {dark.Mean:0.0} mean brightness against {twinName}'s {light.Mean:0.0} - the pair differs as a theme");
+            }
+        }
+
+        // The rows this run proves, one per line: row id, the sheet that proves it, and the sheet's size. tools/apply-proven.py
+        // reads this and moves the rows, so a run that passes moves the ledger without anybody's eyes.
+        await File.WriteAllLinesAsync(Path.Combine(output, "proven-rows.txt"), proven);
+
         var summary = Path.Combine(output, "verdict.txt");
         await File.WriteAllLinesAsync(summary, verdict.Prepend(
             failures == 0 ? $"all {verdict.Count} sheets drawn" : $"{failures} of {verdict.Count} sheets failed"));
         return failures == 0 ? 0 : 1;
+    }
+
+    /// <summary>The mean of every channel of every pixel, 0 to 255: one number that says how light a sheet is.</summary>
+    private static double MeanBrightness(byte[] bgra)
+    {
+        if (bgra.Length == 0) return 0;
+        long total = 0;
+        for (var i = 0; i < bgra.Length; i += 4) total += bgra[i] + bgra[i + 1] + bgra[i + 2];
+        return total / (double)(bgra.Length / 4 * 3);
+    }
+
+    /// <summary>A hash of the pixels, so "the same picture under two names" is a comparison rather than a guess.</summary>
+    private static string Hash(byte[] pixels)
+    {
+        using var sha = System.Security.Cryptography.SHA256.Create();
+        return Convert.ToHexString(sha.ComputeHash(pixels));
     }
 
     private static async Task Settle(FrameworkElement element)
@@ -167,7 +243,33 @@ internal static class Harness
 }
 
 /// <summary>One picture to draw: its name, what to draw, the ground it is drawn on, and how many pixels per point.</summary>
-internal sealed record Sheet(string Name, FrameworkElement Root, Rgba Background, double Scale, bool Dark = false);
+internal sealed record Sheet(
+    string Name,
+    FrameworkElement Root,
+    Rgba Background,
+    double Scale,
+    bool Dark = false,
+    IReadOnlyList<string>? Proves = null,
+    IReadOnlyList<string>? Expects = null,
+    Func<FrameworkElement>? Build = null)
+{
+    /// <summary>
+    /// The ledger rows this sheet is evidence for, when the run's own checks are enough to prove them. A row named here moves to
+    /// DONE from the run's output rather than from somebody remembering to look, which is the only way the ledger keeps up.
+    /// </summary>
+    public IReadOnlyList<string> Rows => Proves ?? [];
+
+    /// <summary>The automation names this sheet must contain for the rows it proves to be proven.</summary>
+    public IReadOnlyList<string> Expected => Expects ?? [];
+
+    /// <summary>
+    /// Builds the sheet under whatever theme is current at this moment. A sheet that has to be drawn dark must be built after the
+    /// theme is forced, not before: every colour in a view is resolved into a brush when the view is constructed, so a tree built
+    /// while the machine was light stays light however the flag is set afterwards. That is exactly how eight "dark" sheets came out
+    /// byte-identical to their light twins.
+    /// </summary>
+    public FrameworkElement Root2 => Build is null ? Root : Build();
+}
 
 internal static class Sheets
 {
@@ -276,10 +378,11 @@ internal static class Sheets
         foreach (var dark in new[] { false, true })
         {
             var theme = dark ? "dark" : "light";
-            yield return new Sheet($"empty-log-{theme}-100", Log(empty: true), dark ? CadenceColor.Canvas.Value(true) : CadenceColor.Canvas.Value(false), 1, dark);
-            yield return new Sheet($"empty-log-{theme}-200", Log(empty: true), dark ? CadenceColor.Canvas.Value(true) : CadenceColor.Canvas.Value(false), 2, dark);
-            yield return new Sheet($"empty-inbox-{theme}-100", Inbox(empty: true), dark ? CadenceColor.Canvas.Value(true) : CadenceColor.Canvas.Value(false), 1, dark);
-            yield return new Sheet($"empty-inbox-{theme}-200", Inbox(empty: true), dark ? CadenceColor.Canvas.Value(true) : CadenceColor.Canvas.Value(false), 2, dark);
+            var ground = dark ? CadenceColor.Canvas.Value(true) : CadenceColor.Canvas.Value(false);
+            yield return new Sheet($"empty-log-{theme}-100", new Grid(), ground, 1, dark, Build: () => Log(empty: true));
+            yield return new Sheet($"empty-log-{theme}-200", new Grid(), ground, 2, dark, Build: () => Log(empty: true));
+            yield return new Sheet($"empty-inbox-{theme}-100", new Grid(), ground, 1, dark, Build: () => Inbox(empty: true));
+            yield return new Sheet($"empty-inbox-{theme}-200", new Grid(), ground, 2, dark, Build: () => Inbox(empty: true));
         }
         // Settings, one sheet per pane: a pane is what a person judges, and the whole window at once is too small to see
         // whether a chip lines up with its row. A sheet that draws nothing fails the run, so a picture here is evidence
