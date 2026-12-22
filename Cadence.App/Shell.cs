@@ -36,6 +36,13 @@ public sealed class Shell : IDisposable
         _instance = instance;
         _bridge = bridge;
         _log = log;
+        // The identity Windows needs before it will show this app's notifications: written here rather than only by the
+        // installer, so a build run from a folder and an install whose shortcut was deleted both end up able to show one.
+        var shortcut = StartMenuShortcut.Ensure(
+            Environment.ProcessPath ?? System.IO.Path.Combine(AppContext.BaseDirectory, AppIdentity.AppExecutable),
+            AppIdentity.NotificationAppUserModelId);
+        log.LogInformation("start menu shortcut: {Detail}", shortcut.Detail);
+
         Notifications = Cadence.UI.Notifications.ToastChannel.Probe();
         log.LogInformation("{Notifications}", Notifications.Describe());
         Sounds = new Cadence.UI.Sound.SoundPlayer(Cadence.UI.Sound.SoundPlayer.DefaultFolder, SoundSettings);
