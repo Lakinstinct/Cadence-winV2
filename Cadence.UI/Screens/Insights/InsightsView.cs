@@ -1,11 +1,13 @@
 using Cadence.Contracts;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Geometry;
+using Cadence.DesignSystem.Insights;
 using Cadence.DesignSystem.Type;
 using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace Cadence.UI.Screens.Insights;
 
@@ -20,12 +22,32 @@ public sealed class InsightsView : UserControl
 {
     private readonly StackPanel _column = new() { Spacing = CadenceSpace.S16 };
     private readonly TextBlock _range;
+    private readonly StackPanel _segment = new()
+    {
+        Orientation = Orientation.Horizontal,
+        Spacing = CadenceSpace.S2,
+        Height = 28,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    /// <summary>Raised when the segment asks for another range. The section answers it, because the read is the bridge's.</summary>
+    public event EventHandler<Cadence.DesignSystem.Insights.InsightsRange>? RangeChosen;
+
+    /// <summary>The range the segment is showing, so the chosen one reads as chosen.</summary>
+    public Cadence.DesignSystem.Insights.InsightsRange Range { get; private set; } =
+        Cadence.DesignSystem.Insights.InsightsRange.Month;
 
     public InsightsView()
     {
         _range = CadenceTypeface.Current.Block(CadenceType.Label);
         _range.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink3);
-        _column.Children.Add(_range);
+
+        // The segment is the Mac's own: Week, Month, Cycle, 28 high, with the chosen one in ink and the others quiet.
+        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S12 };
+        head.Children.Add(_segment);
+        head.Children.Add(_range);
+        _column.Children.Add(head);
+        DrawSegment();
         Content = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -35,13 +57,47 @@ public sealed class InsightsView : UserControl
         };
     }
 
+    /// <summary>Draws the segment: one button per range, the chosen one in ink.</summary>
+    private void DrawSegment()
+    {
+        _segment.Children.Clear();
+        foreach (var range in Cadence.DesignSystem.Insights.InsightsRanges.All)
+        {
+            var chosen = range == Range;
+            var button = new Button
+            {
+                Content = range.Title(),
+                Height = 24,
+                Padding = new Thickness(CadenceSpace.S8, 0, CadenceSpace.S8, 0),
+                Background = chosen
+                    ? CadenceTheme.Current.Brush(CadenceColor.Line)
+                    : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                Foreground = CadenceTheme.Current.Brush(chosen ? CadenceColor.Ink : CadenceColor.Ink2),
+            };
+            var picked = range;
+            button.Click += (_, _) => RangeChosen?.Invoke(this, picked);
+            _segment.Children.Add(button);
+        }
+    }
+
+    /// <summary>Marks the range the page is showing, so the segment and the chapters cannot disagree.</summary>
+    public void SetRange(Cadence.DesignSystem.Insights.InsightsRange range)
+    {
+        Range = range;
+        DrawSegment();
+    }
+
     /// <summary>Draws the page. A range with too few workdays says so in the core's own note instead of drawing chapters.</summary>
     public void Show(InsightsDto insights)
     {
         ArgumentNullException.ThrowIfNull(insights);
         _column.Children.Clear();
         _range.Text = insights.Range.Label.ToUpperInvariant();
-        _column.Children.Add(_range);
+        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S12 };
+        head.Children.Add(_segment);
+        head.Children.Add(_range);
+        _column.Children.Add(head);
 
         if (insights.Forming)
         {

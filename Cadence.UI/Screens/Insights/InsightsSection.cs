@@ -1,4 +1,5 @@
 using Cadence.Contracts;
+using Cadence.DesignSystem.Insights;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Type;
@@ -38,16 +39,34 @@ public sealed class InsightsSection : UserControl, ISection
         Grid.SetRow(_view, 1);
         root.Children.Add(_view);
         Content = root;
+
+        // The segment asks for a range and the section reads it: the view draws, the bridge is asked, and the two cannot drift
+        // apart because the range the page shows comes back from the core with its own label.
+        _view.RangeChosen += (_, range) =>
+        {
+            _view.SetRange(range);
+            _ = ShowAsync(range);
+        };
     }
 
     /// <summary>The page showing, once the bridge has answered.</summary>
     public InsightsDto? Insights { get; private set; }
 
+    /// <summary>The range the page is showing, from the segment's own choice. Month is the Mac's opening range.</summary>
+    public Cadence.DesignSystem.Insights.InsightsRange Range { get; private set; } = Cadence.DesignSystem.Insights.InsightsRange.Month;
+
+    /// <summary>Switches the range and reads it again, which is what the segment's three choices do.</summary>
+    public Task ShowAsync(Cadence.DesignSystem.Insights.InsightsRange range)
+    {
+        Range = range;
+        return LoadAsync();
+    }
+
     public async Task LoadAsync()
     {
-        var to = DateOnly.FromDateTime(DateTime.Now);
-        var from = to.AddDays(-DaysBack);
-        var range = new RangeDto(RangeKind.Cycle, from, to, $"{from:d MMM} to {to:d MMM}");
+        // The range's own days are the core's rule, ported to InsightsRanges: a week from Monday, a month from the first, a
+        // cycle from the review cycle's start. Nothing here counts back a number of days.
+        var range = Range.ToRange(DateOnly.FromDateTime(DateTime.Now));
         var result = await _bridge.GetInsightsAsync(new RangeRequest(Guid.NewGuid().ToString("N"), range));
         if (result is { IsOk: true, Value: { } insights })
         {
