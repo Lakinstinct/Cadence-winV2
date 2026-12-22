@@ -120,15 +120,23 @@ Corrected 22 December 2026, and again the same day. This line said "0 of 98 feat
 it was written; it is not true now. On `v1-one-tree` the shell and the core are one tree: eight screens are built and
 registered (Today, Log, Insights, Recap, Proof, Inbox, Panel, Settings), first run is built and opens before the day on a
 fresh install, the tray icon, the flyout panel and its click-away hook are wired, the three global shortcuts are registered at
-start and every refusal is logged, Tempo is drawn from the core's own pose and "Show Tempo" changes whether it is, and the six
-sounds are computed, shipped and played for four of their six moments. 426 C# tests run in CI - 296 design system, 10
-contracts, 120 shell - beside the Swift core's own suites in the same workflow.
+start and every refusal is logged, Tempo is drawn from the core's own pose and "Show Tempo" changes whether it is, and all six
+of the Mac's sounds are computed, shipped and played. 461 C# tests run in CI - 323 design system, 10 contracts, 128 shell -
+beside the Swift core's own suites in the same workflow.
 
-What is still not implemented, named rather than counted: notifications (the plan and its reply rules exist; the surface that
-shows them waits on the packaging decision below), the two sound cues that need the sealing flow and a milestone detector, and
-the packaging and signing decision. `FEATURE-PARITY.csv` and `UI-PARITY.csv` rows are still marked
-`NOT_STARTED`; moving a row is its own job and has not been done, so the rows are now behind the code rather than ahead of
-it. `PARITY-GAP-AUDIT.md` carries the dated re-audit with the evidence for each item.
+Notifications exist as of 22 December and are not yet proven on a real install. The core still plans and words every
+reminder (`notifications.plan`); the shell now builds the toast, registers the app id and its Start-menu shortcut in the
+installer, asks Windows at startup whether a toast can actually be delivered, and says in Settings what this machine will do
+instead of leaving the buttons to vanish. On the CI runner that check reports that notifications are turned off for the app,
+so the toast path has been exercised as far as a runner allows and no further.
+
+What is still not implemented, named rather than counted: the packaging and signing decision (the installer is unpackaged
+NSIS today, and a packaged MSIX would join it), and the proof that needs a real desktop - a toast, a tray icon after an
+Explorer restart, a chord from a real keyboard, BitLocker state for a standard user. `FEATURE-PARITY.csv` rows are still
+marked `NOT_STARTED`: moving one is its own job and has not been done. `UI-PARITY.csv` has started to move - 9 `DONE`, 46
+`BUILT_UNVERIFIED` naming the capture sheet and test behind each row, 288 `NOT_STARTED` - so the settings, first-run and
+notification rows are no longer behind the code. `PARITY-GAP-AUDIT.md` carries the dated re-audit with the evidence for each
+item, and the list of what the Settings panes still lack.
 
 ## Visual parity
 

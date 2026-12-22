@@ -66,8 +66,36 @@ again, and it names the evidence for each item that moved. Items not named here 
 | 6 | Tray, hotkey, floating panel, login, notifications, housekeeping, sounds | PARTIAL | **PARTIAL** | Closed since: the tray icon, the flyout panel, the click-away hook, the logon task (`StartupTask`), the panel section, and the global shortcuts - `HotkeyCenter` registers the three chords from `windows.json` through a message-only window that receives `WM_HOTKEY`, and every refusal is logged rather than lost. Sounds: the six are computed as WAV by the core's own maths, shipped beside the executable, and played at the chosen level for four of the six moments (day starting, agent logging work, capture saved, plan committed). Still open: notifications (the plan and the reply rules exist; the surface waits on the packaging decision), and the two cues that need the sealing flow and a milestone detector |
 | 17 | README agreeing with the state | PARTIAL | **PARTIAL** | `docs/native-windows/DEVELOPMENT-STATUS.md` has been corrected twice on 22 December: it no longer says "0 of 98 feature rows implemented", it names what is built and what is not, and its test numbers match the suites. `FEATURE-PARITY.csv` and `UI-PARITY.csv` rows are still `NOT_STARTED`, which is the remaining part of this item |
 
-Two numbers for the tests, because the item above is about them: 426 C# tests run in CI - 296 design system, 10 contracts,
-120 shell - and the Swift core's own suites run beside them in the same workflow.
+Two numbers for the tests, because the item above is about them: 461 C# tests run in CI - 323 design system, 10 contracts,
+128 shell - and the Swift core's own suites run beside them in the same workflow.
+
+### The Settings panes, 22 December
+
+Nineteen of the Settings rows moved from `NOT_STARTED` to `BUILT_UNVERIFIED` in `UI-PARITY.csv` on 22 December, and each
+one now names what proves it: the capture sheet the harness draws (every settings pane and both sheets have one), and the
+test that covers the behaviour. They are not `DONE` because nothing here has been checked by a person on a real desktop,
+and because several of the Mac's rows are still missing. What the panes still lack, so the number is not mistaken for
+parity:
+
+- **Tickets** is read-only. The key pattern, the self-initiated rule and the title window are shown, and none of them can be
+  edited, so there is no classifier-after-edit test to run. `CORE-UI-128` and `UI-SET-08` stay `NOT_STARTED`.
+- **Privacy** reads the store rather than editing it. Private notes, hiding titles and presence are values here, not
+  switches. `CORE-UI-129` stays `NOT_STARTED`.
+- **The source sheet** shows the command a collector runs and what it reads, not its environment keys, so `CORE-UI-127` stays
+  `NOT_STARTED`.
+- **Reminders** has the wrap-time chips and Add time; the Mac's plan-prompt, day-ends-at, weekend and notification-title rows
+  are not there.
+- **Discreet mode** is a sentence in General, not a switch, because this build has no discreet mode to switch.
+- **The row states** - rest, hover, pressed, focus, disabled - are drawn from the tokens and are not compared to a baseline,
+  so `UI-SET-14` stays `NOT_STARTED`.
+
+The widths are the Mac's now, not approximations: the side list is `CadenceSpace.s40 * 4` (160) and the body stops at
+`CadenceSpace.s48 * 15` (720), both in `Cadence.DesignSystem.Settings.SettingsMetrics` with tests, because the side list was
+168 with nothing behind it and the body had no cap at all.
+
+Row 19 of the 20 December table is stale and this section supersedes it: `core/NOTICE` names the repository `Cadence-winV2`
+and points at `docs/native-windows/CORE-PARITY-AUDIT.md` and `docs/native-windows/NOTICE-DEVIATIONS.md`, both of which
+exist. The `Cadence-win` and `docs/PORTING.md` references it describes are gone.
 
 What this re-audit does not establish: that any screen looks right. Every one of them is compiled and unit-tested, and the
 captures show what they draw, but a capture is not a person using it.
