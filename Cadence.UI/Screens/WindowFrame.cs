@@ -6,6 +6,8 @@ using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Automation;
 
 namespace Cadence.UI.Screens;
 
@@ -44,6 +46,7 @@ public sealed class WindowFrame : UserControl
     };
     private readonly Dictionary<string, Func<UIElement>> _sections = [];
     private readonly Dictionary<string, Button> _buttons = [];
+    private readonly CadenceButton _gear;
     private string? _open;
 
     public WindowFrame()
@@ -53,6 +56,27 @@ public sealed class WindowFrame : UserControl
         toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         Grid.SetColumn(_segments, 0);
         toolbar.Children.Add(_segments);
+
+        // The gear sits at the trailing edge, always in the same place, and it opens Settings from anywhere. Ctrl+, does the
+        // same thing, which is what a Windows user reaches for.
+        _gear = new CadenceButton { Kind = ButtonKind.Quiet, Label = "\u2699", Height = CadenceSize.ControlToolbar };
+        AutomationProperties.SetName(_gear, "Settings");
+        AutomationProperties.SetHelpText(_gear, "Ctrl+,");
+        _gear.Click += (_, _) => Open("Settings");
+        var gearKey = new KeyboardAccelerator
+        {
+            Key = (Windows.System.VirtualKey)0xBC, // VK_OEM_COMMA, which the VirtualKey enum does not name
+            Modifiers = Windows.System.VirtualKeyModifiers.Control,
+        };
+        gearKey.Invoked += (_, args) =>
+        {
+            args.Handled = true;
+            Open("Settings");
+        };
+        _gear.KeyboardAccelerators.Add(gearKey);
+        _gear.HorizontalAlignment = HorizontalAlignment.Right;
+        Grid.SetColumn(_gear, 1);
+        toolbar.Children.Add(_gear);
 
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -96,6 +120,26 @@ public sealed class WindowFrame : UserControl
             Height = CadenceSize.ControlToolbar,
         };
         button.Click += (_, _) => Open(title);
+
+        // Ctrl+1 to Ctrl+5 (and on through the registered order) open a section, which is the Mac's own shortcut set
+        // (docs/SPEC.md's toolbar section). The accelerator is attached to the button so it works wherever the keyboard is
+        // inside the window, and the button's own tooltip carries the key so the shortcut is discoverable.
+        if (_sections.Count <= 9)
+        {
+            var accelerator = new KeyboardAccelerator
+            {
+                Key = Windows.System.VirtualKey.Number0 + _sections.Count,
+                Modifiers = Windows.System.VirtualKeyModifiers.Control,
+            };
+            accelerator.Invoked += (_, args) =>
+            {
+                args.Handled = true;
+                Open(title);
+            };
+            button.KeyboardAccelerators.Add(accelerator);
+            AutomationProperties.SetHelpText(button, $"Ctrl+{_sections.Count}");
+        }
+
         _buttons[title] = button;
         _segments.Children.Add(button);
     }
