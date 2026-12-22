@@ -43,7 +43,7 @@ public sealed class FirstRunView : UserControl
 {
     private const double ArtShare = 5;
     private const double MainShare = 7;
-    private const double MinHeight = CadenceSpace.S40 * 14;
+    private const double CardMinHeight = CadenceSpace.S40 * 14;
     private const double TopPadding = CadenceSpace.S48;
     private const double PoseSize = (CadenceSpace.S40 * 4) + CadenceSpace.S32 - CadenceSpace.S2;
     private const double BarHeight = CadenceSpace.S4;
@@ -69,7 +69,7 @@ public sealed class FirstRunView : UserControl
 
         var card = new Grid
         {
-            MinHeight = MinHeight,
+            MinHeight = CardMinHeight,
             CornerRadius = new CornerRadius(CadenceRadius.Card),
             Background = CadenceTheme.Current.Brush(CadenceColor.Card),
             BorderThickness = new Thickness(0),
