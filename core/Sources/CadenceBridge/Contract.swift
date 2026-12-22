@@ -98,8 +98,8 @@ public enum Contract {
         ]
     }
 
-    /// `DayMetricDto`: one of the day's four metric cards. The picture is not sent yet - the shell has no chart for it - so
-    /// the card is its words, its value and its table twin, and the row for it says the picture is still missing.
+    /// `DayMetricDto`: one of the day's four metric cards, with the picture the Mac draws under its words. The picture is a
+    /// closed set of three shapes rather than a free drawing: a card that could carry anything would leave the shell guessing.
     private static func metric(_ card: TodayMetric) -> JSONValue {
         [
             "label": .string(card.label),
@@ -110,7 +110,43 @@ public enum Contract {
             "comparison": .string(card.comparison),
             "table_rows": .array(card.rows.map { .array($0.map { .string($0) }) }),
             "voice": .string(card.voice),
+            "picture": picture(card.picture),
         ]
+    }
+
+    /// `MetricPictureDto`: which of the three shapes it is, and the fields that shape uses. The others are null rather than
+    /// zero, so a shell cannot draw a block count it was never given.
+    private static func picture(_ picture: TodayMetric.Picture) -> JSONValue {
+        switch picture {
+        case .blocks(let family, let count):
+            return .object([
+                "kind": .string("blocks"),
+                "family": .string(family.rawValue),
+                "count": .int(Int64(count)),
+                "share_permille": .null,
+                "legend": .null,
+            ])
+        case .span(let share):
+            return .object([
+                "kind": .string("span"),
+                "family": .null,
+                "count": .null,
+                // Permille, not a fraction: canonical JSON admits integers only, so the share crosses the bridge as
+                // thousandths and the shell divides. A float here would be a value that survives one parser and not the next.
+                "share_permille": share.map { .int(Int64(($0 * 1000).rounded())) } ?? .null,
+                "legend": .null,
+            ])
+        case .legend(let items):
+            return .object([
+                "kind": .string("legend"),
+                "family": .null,
+                "count": .null,
+                "share_permille": .null,
+                "legend": .array(items.map { item in
+                    ["family": .string(item.family.rawValue), "text": .string(item.text)]
+                }),
+            ])
+        }
     }
 
     /// `DayStoryDto`, for the one surface that asks for the story alone.

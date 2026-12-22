@@ -81,7 +81,44 @@ public sealed record DayMetricDto(
     IReadOnlyList<DayMetricPartDto> Value,
     string Comparison,
     IReadOnlyList<IReadOnlyList<string>> TableRows,
-    string Voice);
+    string Voice,
+    MetricPictureDto? Picture = null);
+
+/// <summary>
+/// The picture a metric card draws under its words (the Mac's <c>TodayMetric.Picture</c>): a closed set of three, because a
+/// card that could draw anything is a card the view has to guess at.
+/// </summary>
+public enum MetricPictureKind
+{
+    /// <summary>One square per item, in a family's colour.</summary>
+    Blocks,
+    /// <summary>First activity to now, as the share of a bar it fills. A null share draws the empty track.</summary>
+    Span,
+    /// <summary>Counts by family, as words beside each colour.</summary>
+    Legend,
+}
+
+/// <summary>
+/// One card's picture. <see cref="Kind"/> says which of the fields mean anything: <see cref="Family"/> and
+/// <see cref="Count"/> for blocks, <see cref="SharePermille"/> for the span, <see cref="Legend"/> for the legend. The other
+/// fields are null rather than zero, so a view cannot draw a block count it was never given.
+///
+/// The span crosses as thousandths because canonical JSON admits integers only: a fraction sent as a float is a value that
+/// survives one parser and not the next. <see cref="Share"/> is that number as the 0-to-1 share the view draws with.
+/// </summary>
+public sealed record MetricPictureDto(
+    MetricPictureKind Kind,
+    Family? Family = null,
+    int? Count = null,
+    int? SharePermille = null,
+    IReadOnlyList<MetricLegendItemDto>? Legend = null)
+{
+    /// <summary>The share a span fills, 0 to 1, or null when the core had no first activity to measure from.</summary>
+    public double? Share => SharePermille is { } permille ? Math.Clamp(permille / 1000.0, 0, 1) : null;
+}
+
+/// <summary>One entry of a legend picture: the family and the words beside its colour.</summary>
+public sealed record MetricLegendItemDto(Family Family, string Text);
 
 /// <summary>One point of the rhythm band: a counted workday's items, and the usual range as it stood on that date.</summary>
 public sealed record BandPointDto(DateOnly Date, int Items, int? UsualLow, int? UsualHigh, bool Inside);
