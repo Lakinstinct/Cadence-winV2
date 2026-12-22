@@ -39,5 +39,7 @@ passes or it does not.
 
 | 19 | CORE-UI-045, 046, 048 | Press the capture shortcut, type a line, press Ctrl+Enter; then press Up on the empty field and save; then press the quick-note shortcut and type a note | Ctrl+Enter saves the line and leaves the bar open with the field empty; Up puts the last line logged today back in the field and saving it leaves one entry rather than two; the quick-note shortcut opens the bar with the kind chip already reading Note |
 
+| 20 | CORE-UI-051 | Open the plan sheet from the panel and press Not working today, Leave; then open it again and press Later; then Start the day with one row ticked | Leave declares the day off and the sheet closes; Later closes and writes nothing; Start the day commits the picked rows and the sheet closes with the plan showing |
+
 Anything that fails, note the step number and what you saw; each step names the row it moves, so a failure is a row that stays
 unproven rather than a vague report.
