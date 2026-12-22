@@ -69,6 +69,23 @@ again, and it names the evidence for each item that moved. Items not named here 
 Two numbers for the tests, because the item above is about them: 461 C# tests run in CI - 323 design system, 10 contracts,
 128 shell - and the Swift core's own suites run beside them in the same workflow.
 
+### The core's feature rows, 22 December
+
+`FEATURE-PARITY.csv` had all 98 rows at `NOT_STARTED`, which contradicted the audit's own `DONE` items 9, 10, 11, 14 and 15.
+Twenty of them moved on 22 December, and each names what runs on Windows today:
+
+- **`DONE`, six rows.** Canonical JSON, SHA-256 hashing, ULIDs, the proof export verified by the Mac's own verifier, the
+  proof verifier against the 25 fixtures, and the witness checkpoint. The tests behind them (`CanonicalJSONTests`,
+  `EventHashingTests`, `ULIDTests`, `ProofVerifierTests`, `WitnessTests`) run in the Windows core job, and the CI step that
+  verifies a Windows proof with the Mac's `verify_proof.py` runs on every push.
+- **`BUILT_UNVERIFIED`, fourteen rows.** The code is the Mac's, byte-identical where it was compared (`Store/Schema.swift`,
+  `Schema.sql`, `Migrations.swift`, `cadence/Output.swift`, `tools/verify_proof.py` all `cmp` clean on 22 December), and the
+  suites run, but the row's own verification asks for something CI has not done: a five-process concurrent writer, the NTFS
+  ACL read back as the current SID, a newer store refused by an older binary, retention at 14 and 8 asserted on Windows, a
+  cross-platform rebuild diff, a real Claude Code session, or the reverse direction of proof compatibility.
+
+The remaining 77 rows stay `NOT_STARTED` because they are the shell's own work, and much of it is built but not yet rowed.
+
 ### The Settings panes, 22 December
 
 Nineteen of the Settings rows moved from `NOT_STARTED` to `BUILT_UNVERIFIED` in `UI-PARITY.csv` on 22 December, and each
