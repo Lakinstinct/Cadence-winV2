@@ -786,6 +786,12 @@ public sealed class TodayView : UserControl
         // nothing to twin, so it gets no toggle rather than a dead one.
         if (!TodayMetrics.HasTwin(card)) return stack;
 
+        // The card's picture, when the core sent one: the twin replaces it rather than stacking under it, which is the Mac's
+        // own arrangement (TodayCards.swift:180-216) - a card showing its chart and its table at once is a card that says
+        // everything twice.
+        FrameworkElement? picture = card.Picture is { } shape ? MetricPicture(shape) : null;
+        if (picture is not null) stack.Children.Add(picture);
+
         var showsTable = false;
         var table = TwinTable(card.TableRows);
         table.Visibility = Visibility.Collapsed;
@@ -803,11 +809,154 @@ public sealed class TodayView : UserControl
         {
             showsTable = !showsTable;
             table.Visibility = showsTable ? Visibility.Visible : Visibility.Collapsed;
+            if (picture is not null) picture.Visibility = showsTable ? Visibility.Collapsed : Visibility.Visible;
             toggle.Label = TodayMetrics.ToggleLabel(showsTable);
             AutomationProperties.SetName(toggle, TodayMetrics.ToggleVoice(showsTable));
         };
         stack.Children.Add(toggle);
         return stack;
+    }
+
+    /// <summary>
+    /// A metric card's picture, from the core's closed set (TodayCards.swift:180-216): one square per item eight to a row, the
+    /// day's span as a bar filled to its share, or the counts by family as words beside their colours. Each is marked
+    /// decorative, because the card's own voice already says what it shows.
+    /// </summary>
+    private static FrameworkElement MetricPicture(MetricPictureDto picture)
+    {
+        FrameworkElement drawn = picture.Kind switch
+        {
+            MetricPictureKind.Blocks => Blocks(picture),
+            MetricPictureKind.Span => SpanBar(picture),
+            _ => Legend(picture),
+        };
+        AutomationProperties.SetAccessibilityView(
+            drawn, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        drawn.Margin = new Thickness(0, CadenceSpace.S4, 0, 0);
+        return drawn;
+    }
+
+    /// <summary>
+    /// A work family's colour. The contract's <c>Family</c> and the design system's <c>WorkFamily</c> are two closed sets with
+    /// the same members, kept apart so the contract does not depend on the drawing; this is the one place they meet.
+    /// </summary>
+    private static ColorToken FamilyColour(Cadence.Contracts.Family family) => family switch
+    {
+        Cadence.Contracts.Family.Delivery => CadenceColor.Delivery,
+        Cadence.Contracts.Family.Review => CadenceColor.Review,
+        Cadence.Contracts.Family.Initiative => CadenceColor.Initiative,
+        Cadence.Contracts.Family.Ownership => CadenceColor.Ownership,
+        Cadence.Contracts.Family.Leadership => CadenceColor.Leadership,
+        Cadence.Contracts.Family.Ai => CadenceColor.Ai,
+        _ => CadenceColor.Ink3,
+    };
+
+    /// <summary>One square per item, eight to a row, in the family's colour (TodayCards.swift:219-235).</summary>
+    private static FrameworkElement Blocks(MetricPictureDto picture)
+    {
+        // Eight to a row and a four-point gap, the Mac's own numbers: a grid that reflowed with the width would put the same
+        // count on a different shape at every window size.
+        const int columns = 8;
+        const double size = 12;
+        var count = Math.Max(0, picture.Count ?? 0);
+        var grid = new Grid { ColumnSpacing = CadenceSpace.S4, RowSpacing = CadenceSpace.S4, HorizontalAlignment = HorizontalAlignment.Left };
+        for (var column = 0; column < columns; column++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(size) });
+        }
+
+        for (var i = 0; i < count; i++)
+        {
+            if (i % columns == 0) grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(size) });
+            var square = new Border
+            {
+                Width = size,
+                Height = size,
+                CornerRadius = new CornerRadius(CadenceRadius.Small / 2),
+                Background = CadenceTheme.Current.Brush(FamilyColour(picture.Family ?? Cadence.Contracts.Family.Delivery)),
+            };
+            Grid.SetRow(square, i / columns);
+            Grid.SetColumn(square, i % columns);
+            grid.Children.Add(square);
+        }
+
+        return grid;
+    }
+
+    /// <summary>
+    /// The day's span: the track, and the share of it the day has filled, starting seven per cent in as the Mac's spanStart
+    /// does so a bar at zero still reads as a bar (TodayCards.swift:188-204).
+    /// </summary>
+    private static FrameworkElement SpanBar(MetricPictureDto picture)
+    {
+        const double height = 16;
+        // The Mac's spanStart: the fill begins seven per cent in, so a day at zero still reads as a bar rather than a line.
+        const double start = 0.07;
+        var track = new Grid { Height = height, HorizontalAlignment = HorizontalAlignment.Stretch };
+        track.Children.Add(new Border
+        {
+            CornerRadius = new CornerRadius(height / 2),
+            Background = CadenceTheme.Current.Brush(CadenceColor.Track),
+        });
+
+        if (picture.Share is { } share && share > 0)
+        {
+            var fill = new Border
+            {
+                CornerRadius = new CornerRadius(height / 2),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Background = new LinearGradientBrush
+                {
+                    StartPoint = new Windows.Foundation.Point(0, 0.5),
+                    EndPoint = new Windows.Foundation.Point(1, 0.5),
+                    GradientStops =
+                    {
+                        new GradientStop { Color = CadenceTheme.Current.Brush(CadenceColor.Ownership).Color, Offset = 0 },
+                        new GradientStop { Color = CadenceTheme.Current.Brush(CadenceColor.Initiative).Color, Offset = 0.5 },
+                        new GradientStop { Color = CadenceTheme.Current.Brush(CadenceColor.Leadership).Color, Offset = 1 },
+                    },
+                },
+            };
+            track.Children.Add(fill);
+
+            // Measured rather than assumed: the bar's width is the card's, and a share of it means nothing until the card has
+            // one. The fill starts seven per cent in and covers the share of the room that is left, so a full day fills the bar
+            // instead of overflowing it.
+            void Place(double width)
+            {
+                var inset = width * start;
+                fill.Margin = new Thickness(inset, 0, 0, 0);
+                fill.Width = Math.Max(0, (width - inset) * Math.Clamp(share, 0, 1));
+            }
+
+            Place(track.ActualWidth);
+            track.SizeChanged += (_, size) => Place(size.NewSize.Width);
+        }
+
+        return track;
+    }
+
+    /// <summary>Counts by family as words beside their colours (TodayCards.swift:205-215).</summary>
+    private static FrameworkElement Legend(MetricPictureDto picture)
+    {
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S16 };
+        foreach (var item in picture.Legend ?? [])
+        {
+            var pair = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S6, VerticalAlignment = VerticalAlignment.Center };
+            pair.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse
+            {
+                Width = 9,
+                Height = 9,
+                Fill = CadenceTheme.Current.Brush(FamilyColour(item.Family)),
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+            var words = Text(CadenceType.Body, item.Text, CadenceColor.Ink);
+            words.MaxLines = 1;
+            pair.Children.Add(words);
+            line.Children.Add(pair);
+        }
+
+        return line;
     }
 
     /// <summary>
