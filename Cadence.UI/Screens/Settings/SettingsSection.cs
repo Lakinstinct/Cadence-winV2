@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Cadence.Contracts;
+using Cadence.Platform;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Settings;
@@ -26,6 +27,7 @@ public sealed class SettingsSection : UserControl, ISection
         ["General", "Reminders", "Capture", "Sources", "Tickets", "Privacy", "Data", "About"];
 
     private readonly ICadenceBridge _bridge;
+    private readonly SettingsSurface _surface;
     private readonly ContentControl _host = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly TextBlock _notice;
     private readonly Grid _overlay = new() { Visibility = Visibility.Collapsed };
@@ -35,9 +37,10 @@ public sealed class SettingsSection : UserControl, ISection
     private StoreFactsDto? _store;
     private PrivacyFactsDto? _privacy;
 
-    public SettingsSection(ICadenceBridge bridge)
+    public SettingsSection(ICadenceBridge bridge, SettingsSurface? surface = null)
     {
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
+        _surface = surface ?? new SettingsSurface();
         _notice = CadenceTypeface.Current.Block(CadenceType.Body);
         _notice.Foreground = CadenceTheme.Current.Brush(CadenceColor.Warn);
         _notice.TextWrapping = TextWrapping.Wrap;
@@ -139,6 +142,7 @@ public sealed class SettingsSection : UserControl, ISection
             [SourcesPane] = SourcesRows(config.IsOk ? (collectors.IsOk ? null : collectors.Error!.Message) : config.Error!.Message),
             [DataPaneName] = DataRows(),
             [AboutPaneName] = AboutRows(),
+            [GeneralPaneName] = GeneralRows(),
         };
         if (c is not null)
         {
@@ -168,6 +172,9 @@ public sealed class SettingsSection : UserControl, ISection
 
     /// <summary>The pane that says what this build talks to.</summary>
     private const string AboutPaneName = "About";
+
+    /// <summary>The pane whose switches are the login item and the streak.</summary>
+    private const string GeneralPaneName = "General";
 
     /// <summary>A refusal or a failure from a pane's own control, shown in that pane rather than at the top of the window.</summary>
     private (string Pane, string Text, bool Good)? _paneNotice;
@@ -199,6 +206,11 @@ public sealed class SettingsSection : UserControl, ISection
         },
         Source = OpenSource,
         Button = (row, label) => Press(label),
+        Toggle = (row, isOn) =>
+        {
+            if (row.Key == "openAtLogin") _ = SetLoginAsync(isOn);
+            else if (row.Key == "showStreak") SavePreferences(preferences => preferences with { ShowStreak = isOn });
+        },
     };
 
     /// <summary>The Sources pane: the rule, a problem if there is one, every source, then what the last action said.</summary>
@@ -329,7 +341,7 @@ public sealed class SettingsSection : UserControl, ISection
             .Select(row => row.Binding)
             .ToList();
 
-        var result = Hotkeys.Set(held, binding);
+        var result = Cadence.DesignSystem.Settings.Hotkeys.Set(held, binding);
         if (!result.Accepted)
         {
             _paneNotice = (CapturePane, result.Clash ?? "That shortcut is already in use.", false);
@@ -345,6 +357,44 @@ public sealed class SettingsSection : UserControl, ISection
             : null;
 
         await LoadAsync();
+    }
+
+    /// <summary>
+    /// The General pane. Its two switches are the settings this build has a surface for; the rest are sentences, because a
+    /// switch that changed nothing would be worse than saying so.
+    /// </summary>
+    private IReadOnlyList<SettingsRow> GeneralRows()
+    {
+        var preferences = _surface.Preferences();
+        var snapshot = new GeneralSnapshot(
+            _surface.LoginItem(), preferences.ShowTempo, preferences.ShowStreak, preferences.AgentSound, preferences.Discreet, SoundLevel.Subtle);
+
+        List<SettingsRow> rows = [.. GeneralPane.Rows(snapshot)];
+        if (_paneNotice is { } notice && notice.Pane == GeneralPaneName)
+        {
+            rows.Add(new SettingsStatusRow("notice", notice.Text, notice.Good));
+        }
+
+        return rows;
+    }
+
+    /// <summary>
+    /// Turns the login item on or off through the app's own startup task. A refusal is the pane's note, and the pane then
+    /// re-reads the login item, so a switch that did not take stays where the task actually is.
+    /// </summary>
+    private async Task SetLoginAsync(bool on)
+    {
+        var failure = _surface.SetLoginItem(on);
+        _paneNotice = failure is null ? null : (GeneralPaneName, GeneralPane.LoginFailure(failure), false);
+        await LoadAsync();
+    }
+
+    /// <summary>Saves a Windows preference and re-reads it, so the switch shows what was written rather than what was asked.</summary>
+    private void SavePreferences(Func<WindowsPreferences, WindowsPreferences> change)
+    {
+        var failure = _surface.SavePreferences(change(_surface.Preferences()));
+        _paneNotice = failure is null ? null : (GeneralPaneName, failure, false);
+        _ = LoadAsync();
     }
 
     /// <summary>

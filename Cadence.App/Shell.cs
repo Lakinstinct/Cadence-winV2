@@ -39,8 +39,19 @@ public sealed class Shell : IDisposable
     }
 
     public DataFolders Folders { get; }
-    public WindowsSettings Settings { get; }
+    public WindowsSettings Settings { get; private set; }
     public ICadenceBridge Bridge => _bridge;
+
+    /// <summary>
+    /// Writes the Windows preferences and keeps the shell's copy in step, so a surface that reads the preference after the
+    /// switch was pressed sees the new answer rather than the one from start-up.
+    /// </summary>
+    public void SavePreferences(WindowsPreferences preferences)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+        Settings = Settings with { Preferences = preferences };
+        Settings.Save(Folders);
+    }
     public bool IsAnotherInstance => !_instance.IsFirst;
     public bool IsCoreRunning => _bridge.IsCoreRunning;
     public string LogPath => _file.Path;

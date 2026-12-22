@@ -16,11 +16,20 @@ public sealed class StartupTask
 
     private readonly string _executable;
     private readonly Func<string, string[], (int Code, string Output)> _run;
+    private readonly Func<bool> _isWindows;
 
-    public StartupTask(string executable, Func<string, string[], (int Code, string Output)>? run = null)
+    /// <summary>
+    /// <paramref name="isWindows"/> exists so the register, read-back and remove behaviour can be tested off Windows: without
+    /// the seam the guards below short-circuit before any of it runs, and the only thing a test could prove is the guard.
+    /// </summary>
+    public StartupTask(
+        string executable,
+        Func<string, string[], (int Code, string Output)>? run = null,
+        Func<bool>? isWindows = null)
     {
         _executable = executable ?? throw new ArgumentNullException(nameof(executable));
         _run = run ?? Schtasks;
+        _isWindows = isWindows ?? OperatingSystem.IsWindows;
     }
 
     /// <summary>The command a person could run themselves, so the app never does something it cannot explain.</summary>
@@ -31,7 +40,7 @@ public sealed class StartupTask
 
     public StartupTaskResult Register()
     {
-        if (!OperatingSystem.IsWindows()) return new StartupTaskResult(false, "Task Scheduler is not available on this platform.", UnsupportedPlatform: true);
+        if (!_isWindows()) return new StartupTaskResult(false, "Task Scheduler is not available on this platform.", UnsupportedPlatform: true);
         if (!Path.IsPathFullyQualified(_executable)) return new StartupTaskResult(false, "the app's path is not absolute, so a logon task would not find it");
         var (code, output) = _run("schtasks.exe", CreateArguments(_executable));
         if (code != 0) return new StartupTaskResult(false, $"schtasks exited {code}: {output.Trim()}");
@@ -41,7 +50,7 @@ public sealed class StartupTask
 
     public StartupTaskResult Query()
     {
-        if (!OperatingSystem.IsWindows()) return new StartupTaskResult(false, "Task Scheduler is not available on this platform.", UnsupportedPlatform: true);
+        if (!_isWindows()) return new StartupTaskResult(false, "Task Scheduler is not available on this platform.", UnsupportedPlatform: true);
         var (code, output) = _run("schtasks.exe", new[] { "/Query", "/TN", TaskName });
         return code == 0
             ? new StartupTaskResult(true, "present")
@@ -50,7 +59,7 @@ public sealed class StartupTask
 
     public StartupTaskResult Remove()
     {
-        if (!OperatingSystem.IsWindows()) return new StartupTaskResult(false, "Task Scheduler is not available on this platform.", UnsupportedPlatform: true);
+        if (!_isWindows()) return new StartupTaskResult(false, "Task Scheduler is not available on this platform.", UnsupportedPlatform: true);
         var (code, output) = _run("schtasks.exe", new[] { "/Delete", "/F", "/TN", TaskName });
         return code == 0
             ? new StartupTaskResult(true, "removed")

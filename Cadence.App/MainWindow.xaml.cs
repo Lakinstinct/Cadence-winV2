@@ -1,3 +1,4 @@
+using Cadence.Platform;
 using Cadence.UI.Screens;
 using Cadence.UI.Screens.Inbox;
 using Cadence.UI.Screens.Insights;
@@ -48,16 +49,52 @@ public sealed partial class MainWindow : Window
     private void ShowApp()
     {
         var frame = new WindowFrame();
-        frame.Register("Today", () => new TodaySection(_shell.Bridge));
+        frame.Register("Today", () => new TodaySection(_shell.Bridge, () => _shell.Settings.EffectivePreferences.ShowStreak));
         frame.Register("Log", () => new LogSection(_shell.Bridge));
         frame.Register("Insights", () => new InsightsSection(_shell.Bridge));
         frame.Register("Recap", () => new RecapSection(_shell.Bridge));
         frame.Register("Panel", () => new Cadence.UI.Screens.Panel.PanelSection(_shell.Bridge));
         frame.Register("Proof", () => new ProofSection(_shell.Bridge));
         frame.Register("Inbox", () => new InboxSection(_shell.Bridge));
-        frame.Register("Settings", () => new SettingsSection(_shell.Bridge));
+        frame.Register("Settings", () => new SettingsSection(_shell.Bridge, SettingsFor()));
         frame.Open("Today");
         Content = frame;
+    }
+
+    /// <summary>
+    /// What the Settings panes may ask of the app: whether Cadence starts at login, which is the logon task, and the Windows
+    /// preferences, which live in windows.json. A task that cannot be read on this platform answers null, so the pane says
+    /// Windows did not say rather than that the setting is off.
+    /// </summary>
+    private SettingsSurface SettingsFor()
+    {
+        var login = new StartupTask(Environment.ProcessPath ?? AppContext.BaseDirectory);
+        return new SettingsSurface
+        {
+            LoginItem = () =>
+            {
+                var query = login.Query();
+                return query.UnsupportedPlatform ? null : query.Ok;
+            },
+            SetLoginItem = on =>
+            {
+                var result = on ? login.Register() : login.Remove();
+                return result.Ok ? null : result.Detail;
+            },
+            Preferences = () => _shell.Settings.EffectivePreferences,
+            SavePreferences = preferences =>
+            {
+                try
+                {
+                    _shell.SavePreferences(preferences);
+                    return null;
+                }
+                catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+                {
+                    return failure.Message;
+                }
+            },
+        };
     }
 
     private void Refresh()

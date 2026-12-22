@@ -1,0 +1,69 @@
+using Cadence.Contracts;
+
+namespace Cadence.DesignSystem.Settings;
+
+/// <summary>
+/// What the General pane knows when it draws (the Mac's <c>SettingsRows.general</c>): the login item as Windows answered it,
+/// the four preferences, and the sound level.
+/// </summary>
+public sealed record GeneralSnapshot(
+    bool? OpenAtLogin,
+    bool ShowTempo,
+    bool ShowStreak,
+    bool AgentSound,
+    bool Discreet,
+    SoundLevel Sounds);
+
+/// <summary>
+/// The General pane. It draws a switch only where this build has a surface the setting actually changes - open at login,
+/// which is a logon task, and the streak, which Today draws - and states the rest as facts: what the setting does on the
+/// Mac, and that it does not apply here yet. A switch that changed nothing would be worse than a sentence that says so.
+/// </summary>
+public static class GeneralPane
+{
+    public static IReadOnlyList<SettingsRow> Rows(GeneralSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        return
+        [
+            new SettingsToggleRow(
+                "openAtLogin",
+                "Open Cadence at login",
+                snapshot.OpenAtLogin is null
+                    ? "Windows did not say whether Cadence starts at login."
+                    : "Cadence keeps your day running in the background.",
+                snapshot.OpenAtLogin ?? false,
+                snapshot.OpenAtLogin is not null),
+            new SettingsToggleRow(
+                "showStreak",
+                "Show my streak",
+                "Appears only in Today. Reminders never mention it.",
+                snapshot.ShowStreak,
+                true),
+            new SettingsHintRow(
+                "Show Tempo is a Mac setting: it hides the little metronome beside the day. This build draws no Tempo yet, "
+                    + "so the setting is not offered."),
+            new SettingsHintRow(
+                "Sound when an agent logs work is a Mac setting. Nothing on this side plays a sound for an agent's entry yet, "
+                    + "so the setting is not offered."),
+            new SettingsHintRow(
+                "Discreet mode is a Mac setting: it hides titles and Tempo for screen sharing, toggled by its shortcut. This "
+                    + "build has no discreet mode yet, so the setting is not offered."),
+        ];
+    }
+
+    /// <summary>
+    /// Whether Today shows a streak. Both have to be true: the person asked for it, and there is a streak to show. The view
+    /// asks this rather than deciding it, so the setting is tested where it can be.
+    /// </summary>
+    public static bool StreakVisible(bool showStreak, StreakDto? streak) => showStreak && streak is not null;
+
+    /// <summary>
+    /// What to say when the login item could not be set. A switch that moved and then snapped back needs a reason beside it.
+    /// </summary>
+    public static string LoginFailure(string? detail) =>
+        string.IsNullOrWhiteSpace(detail)
+            ? "Cadence could not change whether it starts at login."
+            : $"Cadence could not change whether it starts at login: {detail}";
+}

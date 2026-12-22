@@ -2,6 +2,7 @@ using Cadence.Contracts;
 using TaskStatus = Cadence.Contracts.TaskStatus;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Geometry;
+using Cadence.DesignSystem.Settings;
 using Cadence.DesignSystem.Type;
 using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
@@ -23,6 +24,9 @@ namespace Cadence.UI.Screens.Today;
 /// </summary>
 public sealed class TodayView : UserControl
 {
+    /// <summary>Whether the streak is drawn at all, from the General pane's preference. Today asks, it does not decide.</summary>
+    public bool ShowStreak { get; set; } = true;
+
     private readonly StackPanel _column = new() { Spacing = CadenceSpace.S16 };
     private readonly StackPanel _hero = new() { Spacing = CadenceSpace.S4 };
     private readonly StackPanel _planRows = new() { Spacing = CadenceSpace.S8 };
@@ -58,7 +62,7 @@ public sealed class TodayView : UserControl
             $"{ring.Done} of {ring.Planned} done · {ring.Slipped} slipped · {ring.Dropped} dropped",
             CadenceColor.Ink3));
 
-        if (day.Streak is { } streak)
+        if (GeneralPane.StreakVisible(ShowStreak, day.Streak) && day.Streak is { } streak)
         {
             _hero.Children.Add(Text(
                 CadenceType.Comparison,
