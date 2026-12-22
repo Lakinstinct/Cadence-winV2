@@ -52,11 +52,18 @@ public sealed partial class MainWindow : Window
     private void ShowApp()
     {
         var frame = new WindowFrame();
-        frame.Register("Today", () => new TodaySection(
-            _shell.Bridge,
-            () => _shell.Settings.EffectivePreferences.ShowStreak,
-            () => _shell.Settings.EffectivePreferences.ShowTempo,
-            frame.Open));
+        frame.Register("Today", () =>
+        {
+            var today = new TodaySection(
+                _shell.Bridge,
+                () => _shell.Settings.EffectivePreferences.ShowStreak,
+                () => _shell.Settings.EffectivePreferences.ShowTempo,
+                frame.Open);
+            // A write that fails is the window's to say: Today asks the frame for its notice row instead of drawing a second
+            // banner under the toolbar.
+            today.Notice = frame.ShowNotice;
+            return today;
+        });
         frame.Register("Log", () => new LogSection(_shell.Bridge));
         frame.Register("Insights", () => new InsightsSection(_shell.Bridge));
         frame.Register("Recap", () => new RecapSection(_shell.Bridge));

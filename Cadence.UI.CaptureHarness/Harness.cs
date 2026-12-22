@@ -265,6 +265,10 @@ internal static class Sheets
         // The window's own notice when Windows will not deliver notifications, so the one state that only appears on a machine
         // with them turned off is still judged from a capture.
         yield return new Sheet("window-notifications-off", NotificationsOff(), CadenceColor.Canvas.Value(false), 2);
+        // The issue banner: a write that did not land, with the text still copyable and one way to put it away. Two sheets,
+        // because the banner has two shapes - with the text to copy and without it.
+        yield return new Sheet("window-issue-banner", IssueBanner(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("window-issue-banner-no-text", IssueBanner(canCopy: false), CadenceColor.Canvas.Value(false), 2);
         // The floating capture bar, with a line the core's parser would have chipped: the one surface that is a window rather
         // than a section, so a capture is the only way to judge it without a desktop.
         yield return new Sheet("capture-bar", CaptureBar(), CadenceColor.Canvas.Value(false), 2);
@@ -723,6 +727,19 @@ internal static class Sheets
         if (text is { } line) bar.SetText(line);
         return bar;
     }
+
+    private static FrameworkElement IssueBanner(bool canCopy = true) => new StackPanel
+    {
+        Width = 760,
+        Children =
+        {
+            new Cadence.UI.Screens.IssueBanner(
+                new Cadence.Contracts.CadenceError(Cadence.Contracts.CadenceErrorKind.Busy, "The log is busy right now.", "timeout: log.entry"),
+                canCopy,
+                copy: () => { },
+                dismiss: () => { }),
+        },
+    };
 
     private static FrameworkElement NotificationsOff() => new StackPanel
     {

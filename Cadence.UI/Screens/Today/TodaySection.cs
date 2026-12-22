@@ -5,6 +5,7 @@ using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Today;
 using Cadence.DesignSystem.Type;
 using Cadence.UI.Components;
+using Cadence.UI.Screens;
 using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -35,7 +36,25 @@ public sealed class TodaySection : UserControl, ISection
         {
             var result = await _bridge.LogEntryAsync(
                 new CaptureRequestDto(Guid.NewGuid().ToString("N"), text, Day: DateOnly.FromDateTime(DateTime.Now)));
-            if (result is { IsOk: false }) return result.Error?.Message ?? "The line was not saved.";
+            if (result is { IsOk: false })
+            {
+                // A write that did not land is the window's to say, once, at the top: the Mac's IssueBanner, with the reason,
+                // the text that is still safe in the field, and the two things a person can do about it.
+                var error = result.Error ?? CadenceError.Other("The line was not saved.");
+                Notice?.Invoke(new IssueBanner(
+                    error,
+                    canCopy: text.Length > 0,
+                    copy: () =>
+                    {
+                        var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+                        package.SetText(text);
+                        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+                    },
+                    dismiss: () => Notice?.Invoke(null)));
+                return error.Message;
+            }
+
+            Notice?.Invoke(null);
             await LoadAsync();
             return null;
         };
@@ -58,6 +77,12 @@ public sealed class TodaySection : UserControl, ISection
 
     /// <summary>The day showing, once the bridge has answered.</summary>
     public DayStateDto? Day { get; private set; }
+
+    /// <summary>
+    /// Where the window shows a banner, or null to take one away. The frame owns the notice row, so the section asks it rather
+    /// than drawing a second banner of its own.
+    /// </summary>
+    public Action<UIElement?>? Notice { get; set; }
 
     /// <summary>The frame's way in: load today.</summary>
     public Task LoadAsync() => LoadAsync(null);
