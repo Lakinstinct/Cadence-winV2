@@ -49,6 +49,9 @@ public sealed class BandBlock : StackPanel
         header.Children.Add(label);
 
         var toggle = new TwinToggle(_ink, CadenceColor.Track) { HorizontalAlignment = HorizontalAlignment.Right };
+        // A block that opens on its table must say so on its own pill: a toggle reading "Table" while the table is showing is a
+        // control that lies about what pressing it does. Set before the handler is wired, so opening the table is not a press.
+        toggle.IsTable = showTable;
         toggle.Toggled += table =>
         {
             _chart.Visibility = table ? Visibility.Collapsed : Visibility.Visible;

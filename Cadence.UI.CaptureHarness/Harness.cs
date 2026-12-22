@@ -791,14 +791,25 @@ internal static class Sheets
         yield return new Sheet("plan-sheet-quiet-note", () => PlanSheet(planned: 9), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("wrapup-task", () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Task), CadenceColor.Canvas.Value(false), 2);
         // Yesterday, still inside its grace window: the sheet says which day, leads with the late seal, and has no tiles.
+        // Yesterday's wrap-up in the two places it says something different. The task step names the day it belongs to; the
+        // ready step is where the late-seal sentence is drawn (WrapUpSheetView.ReadyStep), so that is the sheet that can prove
+        // it. The specimen day is Thursday 29 October, so yesterday is Wednesday the 28th - the earlier sheet asserted
+        // "Thursday", which was the assertion being wrong rather than the sheet.
         yield return new Sheet(
             "wrapup-yesterday",
             () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Task, yesterday: true),
             CadenceColor.Canvas.Value(false),
             2,
             Proves: ["CORE-UI-055"],
-            Requires: ["Wrap up Thursday", Cadence.DesignSystem.Sheets.WrapUpFlow.LateSeal],
+            Requires: ["Wrap up Wednesday, 2 left"],
             Forbids: ["Anything else today?"]);
+        yield return new Sheet(
+            "wrapup-yesterday-ready",
+            () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Ready, yesterday: true),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-055"],
+            Requires: ["Ready to close Wednesday", Cadence.DesignSystem.Sheets.WrapUpFlow.LateSeal, "Seal Wednesday"]);
         // The two loading states: Insights' skeleton lines, and the section placeholder a section with no model draws.
         yield return new Sheet(
             "insights-skeleton",
@@ -1544,7 +1555,22 @@ internal static class Sheets
             null,
             voice,
             "Usual day: 4 to 9. Usual by 13:32: 3 to 7. Hollow dots were outside the usual.",
-            []);
+            // The table twin's rows, as the core's own rows(locale:) builds them: the day, the items, and that day's usual range
+            // with "-" where there was none. A band specimen without them draws a table with heads and nothing under them.
+            [.. history.Select(point => (IReadOnlyList<string>)
+                [
+                    point.Date.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture),
+                    point.Items.ToString(System.Globalization.CultureInfo.CurrentCulture),
+                    point.UsualLow is { } low && point.UsualHigh is { } high
+                        ? string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0} to {1}", low, high)
+                        : "-",
+                ]),
+                (IReadOnlyList<string>)
+                [
+                    day.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture),
+                    todayItems.ToString(System.Globalization.CultureInfo.CurrentCulture),
+                    "4 to 9",
+                ]]);
     }
 
     /// <summary>
