@@ -213,6 +213,12 @@ internal static class Sheets
         }
 
         yield return new Sheet("today-unplanned", TodayFor(Specimen(DayState.NothingLogged, [], 0)), CadenceColor.Canvas.Value(false), 2);
+
+        // The three designed widths, from the same populated day: the wide layout puts the plan beside the metrics, the narrow
+        // one stacks them, and the compact one drops Tempo and tightens the hero's inset.
+        yield return new Sheet("today-width-wide", TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 1000), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("today-width-narrow", TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 760), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("today-width-compact", TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 420), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("today-day-off", TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("today-store-problem", TodayFor(Specimen(DayState.StoreProblem, [], 0)), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("log-entries", Log(), CadenceColor.Canvas.Value(false), 2);
@@ -862,10 +868,10 @@ internal static class Sheets
     /// <summary>Today with a day in it. The specimen is the Mac's own ACME example, not a production path.</summary>
     private static FrameworkElement Today() => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true));
 
-    private static FrameworkElement TodayFor(DayStateDto day)
+    private static FrameworkElement TodayFor(DayStateDto day, double width = 720)
     {
         // A capture does not scroll: the sheet is the page's own height, the same rule for every state.
-        var view = new TodayView { Width = 720, Scrolls = false };
+        var view = new TodayView { Width = width, Scrolls = false };
         view.Show(day);
         return view;
     }
