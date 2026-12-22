@@ -899,6 +899,11 @@ jobs:
           # The whole report, not its first dozen lines: the notification and access lines are what a machine with no
           # notification area has to say about itself, and they were past the cut.
           Get-Content $report
+          # And the notification answer again as a notice, because a job's log needs a credential to read while its annotations
+          # do not: without this, whether this machine can show a reminder is written down and still unreadable.
+          Select-String -Path $report -Pattern '^notifications:' | ForEach-Object {
+            Write-Host ("::notice title=Notifications on this machine::" + $_.Line)
+          }
           # And remove it, keeping the data by answering the way the silent default does.
           # The shell does not start the core: Cadence.CoreBridge only connects to the pipe, and the bridge is created with
           # no CoreExecutable. The one thing that runs cadence-core.exe in this flow is the uninstaller's own startup-task
