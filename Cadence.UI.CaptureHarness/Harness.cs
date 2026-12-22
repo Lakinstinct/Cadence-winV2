@@ -531,6 +531,24 @@ internal static class Sheets
         // one stacks them, and the compact one drops Tempo and tightens the hero's inset.
         // The band's table twin: the same figures the picture prints, as a table. A chart with no twin is a picture some
         // people cannot read, so the sheet requires the three heads the table draws.
+        // An earlier day offers the way back, and a sealed day offers to be reopened: two quiet pills on the hero's own ink,
+        // which is the only place on the page that says which day is being looked at.
+        yield return new Sheet(
+            "today-earlier-day",
+            () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), earlier: true),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-TODAY-11"],
+            Requires: ["Back to today"]);
+        yield return new Sheet(
+            "today-sealed-day",
+            () => TodayFor(
+                Specimen(DayState.Sealed, [], 3, withPlan: true),
+                sealedAt: new DateTimeOffset(2026, 10, 30, 18, 12, 0, TimeSpan.FromHours(5.5))),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-TODAY-11"],
+            Requires: ["Reopen day"]);
         yield return new Sheet(
             "today-band-table",
             () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), bandTable: true),
@@ -1348,8 +1366,9 @@ internal static class Sheets
 
     private static FrameworkElement TodayFor(
         DayStateDto day, double width = 720, StoreFailureKind failure = StoreFailureKind.Other, bool discreet = false,
-        bool bandTable = false)
+        bool bandTable = false, bool earlier = false, DateTimeOffset? sealedAt = null)
     {
+        if (sealedAt is not null) day = day with { SealedAt = sealedAt };
         // A capture does not scroll: the sheet is the page's own height, the same rule for every state.
         var view = new TodayView
         {
@@ -1363,6 +1382,7 @@ internal static class Sheets
             Tick = _ => { },
             Discreet = discreet,
             BandAsTable = bandTable,
+            EarlierDay = earlier,
         };
         view.Show(day);
         return view;

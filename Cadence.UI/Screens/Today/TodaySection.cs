@@ -50,6 +50,7 @@ public sealed class TodaySection : UserControl, ISection
         _view.Discreet = _discreet;
         _view.StepRequested += by => _ = StepAsync(by);
         _view.BackToTodayRequested += () => _ = BackToTodayAsync();
+        _view.ReopenRequested += () => _ = ReopenAsync();
 
         // Today's own field saves through the same call the panel uses, and its found card leads to the Log rather than to a
         // second list. Both are the host's, so this section stays a reader of the bridge and a drawer of the day.
@@ -122,6 +123,26 @@ public sealed class TodaySection : UserControl, ISection
         _browser.Follow(today);
         if (!_browser.Step(by, today)) return;
         await LoadAsync(_browser.Shown(today));
+    }
+
+    /// <summary>
+    /// Reopens the sealed day on the page, so it can be changed and sealed again. The core decides whether that is allowed; a
+    /// refusal is the window's notice rather than a page that pretends the day opened.
+    /// </summary>
+    private async Task ReopenAsync()
+    {
+        if (Day is not { } day) return;
+        var result = await _bridge.ReopenDayAsync(new DayRequest(Guid.NewGuid().ToString("N"), day.Date));
+        if (result is { IsOk: true, Value: { } reopened })
+        {
+            Day = reopened;
+            _view.Action = ActionFor(reopened);
+            _view.Show(reopened);
+            return;
+        }
+
+        var error = result.Error ?? CadenceError.Other("The day was not reopened.");
+        Notice?.Invoke(new IssueBanner(error, canCopy: false, copy: () => { }, dismiss: () => Notice?.Invoke(null)));
     }
 
     /// <summary>Escape, or leaving the page: the live day comes back.</summary>
@@ -291,6 +312,8 @@ public sealed class TodaySection : UserControl, ISection
             _view.Action = ActionFor(state);
             _view.RunAction = RunAction;
             _view.Tick = Tick;
+            // The page is told which day it is looking at, because the way back is the page's to draw and the section's to know.
+            _view.EarlierDay = state.Date != DateOnly.FromDateTime(DateTime.Now);
             _view.Show(state);
             return;
         }

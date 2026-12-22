@@ -106,6 +106,15 @@ public sealed class TodayView : UserControl
     /// <summary>Left and right step a day; the page asks for it rather than deciding what an earlier day is.</summary>
     public event Action<int>? StepRequested;
 
+    /// <summary>Reopen puts a sealed day back into play, so it can be changed and sealed again.</summary>
+    public event Action? ReopenRequested;
+
+    /// <summary>
+    /// Whether the day on the page is an earlier one. The section knows, because it is the one that asked the core for that
+    /// day; the page only draws the way back (TodayHero.swift:78-95).
+    /// </summary>
+    public bool EarlierDay { get; set; }
+
     /// <summary>Escape puts the live day back, as leaving the page does.</summary>
     public event Action? BackToTodayRequested;
 
@@ -215,6 +224,29 @@ public sealed class TodayView : UserControl
         kicker.TextWrapping = TextWrapping.NoWrap;
         kicker.TextTrimming = TextTrimming.CharacterEllipsis;
         words.Children.Add(kicker);
+
+        // An earlier day says how to get back, and a sealed one offers to be reopened. Both are quiet pills on the hero's own
+        // ink, because the hero is the only part of the page that changes colour with the day.
+        var ways = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S6 };
+        if (EarlierDay)
+        {
+            var back = HeroPill("Back to today", "Back to today (esc)");
+            back.Click += (_, _) => BackToTodayRequested?.Invoke();
+            ways.Children.Add(back);
+        }
+
+        if (day.SealedAt is not null)
+        {
+            var reopen = HeroPill("Reopen day", "Reopen day, so it can be changed and sealed again");
+            reopen.Click += (_, _) => ReopenRequested?.Invoke();
+            ways.Children.Add(reopen);
+        }
+
+        if (ways.Children.Count > 0)
+        {
+            ways.Margin = new Thickness(0, CadenceSpace.S6, 0, 0);
+            words.Children.Add(ways);
+        }
 
         var headline = CadenceTypeface.Current.Block(
             Cadence.DesignSystem.Today.TodayGeometry.Of(_windowWidth) == Cadence.DesignSystem.Today.TodayWidth.Wide
@@ -630,6 +662,29 @@ public sealed class TodayView : UserControl
         }
 
         return row;
+    }
+
+    /// <summary>
+    /// A quiet pill on the hero's ground: the Mac's capsule at the chip height, in the world's ink at its own tint, with the
+    /// shortcut in its help text rather than its label.
+    /// </summary>
+    private CadenceButton HeroPill(string label, string help)
+    {
+        var pill = new CadenceButton
+        {
+            Kind = ButtonKind.Quiet,
+            Label = label,
+            Height = CadenceSize.Chip,
+        };
+        // The world's ink at the Mac's onWorldTint over the hero's ground: the same brush the dots and the bracket use.
+        var ink = CadenceTheme.Current.Brush(_ink).Color;
+        pill.Background = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(28, ink.R, ink.G, ink.B));
+        pill.Foreground = CadenceTheme.Current.Brush(_ink);
+        pill.Resources["ButtonBackground"] = pill.Background;
+        pill.Resources["ButtonBackgroundPointerOver"] = pill.Background;
+        pill.Resources["ButtonBackgroundPressed"] = pill.Background;
+        AutomationProperties.SetHelpText(pill, help);
+        return pill;
     }
 
     /// <summary>The word for a task's state, the same set the Mac shows beside a plan row.</summary>
