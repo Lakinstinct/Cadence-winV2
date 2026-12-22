@@ -33,8 +33,16 @@ public sealed class StartupTaskTests
         }
     }
 
+    /// <summary>
+    /// The app's path, built so it is fully qualified on whatever platform the tests run on. A Unix-shaped fixture such as
+    /// /opt/cadence/Cadence.exe is rooted but not fully qualified on Windows - it has no drive - so Register refuses it there
+    /// and accepts it here, which is exactly how this test passed locally and failed on the runner.
+    /// </summary>
+    private static readonly string AppPath =
+        Path.GetFullPath(Path.Combine(Path.GetTempPath(), "cadence", "Cadence.exe"));
+
     private static StartupTask Task(Machine machine, Func<bool>? isWindows = null) =>
-        new("/opt/cadence/Cadence.exe", machine.Run, isWindows ?? (() => true));
+        new(AppPath, machine.Run, isWindows ?? (() => true));
 
     [Fact]
     public void TurningItOnCreatesTheTaskAndReadsItBack()
@@ -48,7 +56,7 @@ public sealed class StartupTaskTests
         Assert.Contains("/Create", machine.Commands[0]);
         Assert.Contains("/SC ONLOGON", machine.Commands[0]);
         Assert.Contains("/TN Cadence", machine.Commands[0]);
-        Assert.Contains("\"/opt/cadence/Cadence.exe\"", machine.Commands[0]);
+        Assert.Contains($"\"{AppPath}\"", machine.Commands[0]);
         Assert.Contains("/Query", machine.Commands[1]);
     }
 
