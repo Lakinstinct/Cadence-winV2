@@ -60,9 +60,25 @@ public sealed class SettingsView : UserControl
         if (paneNames.Count > 0) Open(paneNames[0]);
     }
 
+    /// <summary>
+    /// Panes drawn from the row union, which is the panes that have controls. A pane here takes the control path; a pane that
+    /// is not here keeps the read-only one, so the panes can move across one at a time.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<SettingsRow>> Controls { get; set; } =
+        new Dictionary<string, IReadOnlyList<SettingsRow>>(StringComparer.Ordinal);
+
+    /// <summary>What the controls in those panes do.</summary>
+    public Handlers ControlHandlers { get; set; } = new();
+
     /// <summary>Shows one pane. A pane with no rows says so rather than showing an empty card.</summary>
     public void Open(string pane)
     {
+        if (Controls.TryGetValue(pane, out var controlled))
+        {
+            Show(pane, controlled, ControlHandlers);
+            return;
+        }
+
         _heading.Text = pane;
         _rows.Children.Clear();
         foreach (var (name, button) in _navButtons) button.IsEnabled = name != pane;

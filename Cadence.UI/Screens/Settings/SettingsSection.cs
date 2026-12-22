@@ -108,9 +108,60 @@ public sealed class SettingsSection : UserControl, ISection
             ("Port of", "Cadence by Ashwin Gopalsamy, b720f224"),
         ];
 
-        _host.Content = new SettingsView(Panes, panes);
+        var view = new SettingsView(Panes, panes);
+
+        // The Reminders pane is the first with a control: the wrap-up times are chips, and each change is written as a patch
+        // and then read back, so the pane shows the file rather than what was asked for.
+        if (c is not null)
+        {
+            view.ControlHandlers = ReminderHandlers(c);
+            view.Controls = new Dictionary<string, IReadOnlyList<Cadence.DesignSystem.Settings.SettingsRow>>(StringComparer.Ordinal)
+            {
+                ["Reminders"] = ReminderRows(c),
+            };
+        }
+
+        _host.Content = view;
     }
 
     /// <summary>The words a pane uses when the core had nothing to say about a row. Never a plausible default.</summary>
     private const string NotAnswered = "not answered by the core";
+
+    /// <summary>The reminder times the pane offers before any it finds in the config.</summary>
+    private static readonly string[] WrapPresets = ["17:00", "17:30", "18:00"];
+
+    private static IReadOnlyList<Cadence.DesignSystem.Settings.SettingsRow> ReminderRows(ConfigDto config) =>
+    [
+        new Cadence.DesignSystem.Settings.SettingsWrapTimesRow(
+            config.WrapTimes,
+            Cadence.DesignSystem.Settings.SettingsChips.Shown(WrapPresets, config.WrapTimes)),
+        new Cadence.DesignSystem.Settings.SettingsHintRow("Changes are saved as you pick them."),
+    ];
+
+    private SettingsView.Handlers ReminderHandlers(ConfigDto config) => new()
+    {
+        RemoveTime = time => _ = SetWrapTimesAsync(Cadence.DesignSystem.Settings.WrapTimes.Toggle(config.WrapTimes, time)),
+        AddTime = (hour, minute) => _ = SetWrapTimesAsync(Cadence.DesignSystem.Settings.WrapTimes.Add(config.WrapTimes, hour, minute)),
+    };
+
+    /// <summary>Writes the whole list of times, because a reminder list is a list and a patch of one time would race another.</summary>
+    private async Task SetWrapTimesAsync(IReadOnlyList<string> times)
+    {
+        var reminders = times.Select(time => new ReminderDto(ReminderKind.Wrap, At: time)).ToList();
+        var result = await _bridge.SetConfigAsync(new SetConfigRequest(
+            Guid.NewGuid().ToString("N"),
+            new ConfigPatchDto(Reminders: reminders, WrapTimes: times)));
+
+        if (result is { IsOk: false })
+        {
+            _notice.Text = result.Error?.Message ?? "The reminder times were not saved.";
+            _notice.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _notice.Visibility = Visibility.Collapsed;
+        }
+
+        await LoadAsync();
+    }
 }
