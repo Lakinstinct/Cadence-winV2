@@ -66,7 +66,18 @@ internal static class Harness
                 // Built here, after the theme is forced: a view resolves every token into a brush when it is constructed, so a tree
                 // built while the machine was light stays light whatever the flag says afterwards.
                 var root = sheet.Root2;
-                host.Children.Add(root);
+
+                // The sheet is captured with its ground, not through the host. A view is transparent where it draws nothing, and a
+                // transparent capture on a black bitmap is a black sheet: the light empty states came out at a mean brightness of
+                // 1.0 for that reason. The frame carries the ground and the view sits in it.
+                var frame = new Border
+                {
+                    Background = new SolidColorBrush(CadenceTheme.ToColour(sheet.Background)),
+                    Child = root,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top,
+                };
+                host.Children.Add(frame);
 
                 // Size the window to the sheet before rendering, so nothing is cut off at the window's edge, and give the
                 // root an explicit size so the layout does not depend on the window's own default.
@@ -77,22 +88,38 @@ internal static class Harness
                 root.VerticalAlignment = VerticalAlignment.Top;
                 host.Width = double.NaN;
                 host.Height = double.NaN;
-                root.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-                var desired = root.DesiredSize;
+                frame.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+                var desired = frame.DesiredSize;
                 var raster = host.XamlRoot?.RasterizationScale ?? 1.0;
                 window.AppWindow.Resize(new SizeInt32(
                     Math.Max(1, (int)Math.Ceiling(desired.Width * raster)),
                     Math.Max(1, (int)Math.Ceiling(desired.Height * raster))));
                 if (double.IsNaN(root.Width)) root.Width = desired.Width;
+                frame.Width = desired.Width;
                 if (double.IsNaN(root.Height)) root.Height = desired.Height;
-                host.Width = root.Width;
-                host.Height = root.Height;
-                await Settle(root);
+                frame.Height = desired.Height;
+                host.Width = frame.Width;
+                host.Height = frame.Height;
+                await Settle(frame);
 
                 var path = Path.Combine(output, name + ".png");
-                var (width, height, pixels) = await Capture(root, path, scale);
+                var (width, height, pixels) = await Capture(frame, path, scale);
                 var check = PixelCheck.Check(width, height, pixels);
                 drawn[name] = (MeanBrightness(pixels), Hash(pixels));
+
+                // The sheet's own ground, at a corner: a capture taken without it is a black sheet whatever the theme says, which
+                // is how the light empty states came out at a mean brightness of 1.0. Reported rather than failed, because a sheet
+                // whose content reaches the corner legitimately differs there.
+                var corner = (1 * width + 1) * 4;
+                var ground = sheet.Background;
+                var groundOff = Math.Max(
+                    Math.Abs(pixels[corner + 2] - (int)Math.Round((double)ground.R * 255)),
+                    Math.Max(Math.Abs(pixels[corner + 1] - (int)Math.Round((double)ground.G * 255)),
+                        Math.Abs(pixels[corner] - (int)Math.Round((double)ground.B * 255))));
+                if (groundOff > 6)
+                {
+                    verdict.Add($"{name}: note - the corner is not the sheet's ground (off by {groundOff}); the content may cover it, or the ground may be missing");
+                }
 
                 // The colours this sheet says it draws, at the points it says they are at.
                 foreach (var (px, py, hex) in sheet.Pixels)
