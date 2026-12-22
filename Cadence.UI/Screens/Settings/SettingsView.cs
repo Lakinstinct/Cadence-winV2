@@ -187,23 +187,13 @@ public sealed class SettingsView : UserControl
     private UIElement ToggleRow(SettingsToggleRow row, Handlers handlers)
     {
         var grid = LabelAndControl(row.Title, row.Detail);
-        var toggle = new ToggleSwitch
-        {
-            IsOn = row.IsOn,
-            IsEnabled = row.Enabled,
-            OnContent = string.Empty,
-            OffContent = string.Empty,
-            VerticalAlignment = VerticalAlignment.Center,
-            // WinUI's ToggleSwitch reserves 154 points for its own box and draws the track at the left of it, so an empty
-            // On/Off pair left about 180 points of nothing between the switch and the row's edge. Both are dropped so the
-            // box is the track, and the track ends where every other control in the pane ends.
-            MinWidth = 0,
-            Padding = new Thickness(0),
-            // Trailing edge, as the Mac's rows put it: every control in the pane ends on the same line, so the right side
-            // reads as one column rather than as rows that each stop wherever their content happens to end.
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 0, -CadenceSpace.S12, 0),
-        };
+        // The designed switch, not a bare ToggleSwitch: the bare one paints Windows' accent blue, which is the system's palette
+        // and not this app's. CadenceToggle keeps the platform control for keyboard and automation and paints it brand.
+        var toggle = CadenceToggle.Create();
+        toggle.IsOn = row.IsOn;
+        toggle.IsEnabled = row.Enabled;
+        toggle.VerticalAlignment = VerticalAlignment.Center;
+        toggle.Margin = new Thickness(0, 0, -CadenceSpace.S12, 0);
         toggle.Toggled += (_, _) => handlers.Toggle(row, toggle.IsOn);
         Grid.SetColumn(toggle, 1);
         grid.Children.Add(toggle);

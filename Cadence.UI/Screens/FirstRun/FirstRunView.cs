@@ -297,16 +297,13 @@ public sealed class FirstRunView : UserControl
         labels.Children.Add(detail);
         row.Children.Add(labels);
 
-        var toggle = new ToggleSwitch
-        {
-            IsOn = _facts.OpenAtLogin ?? false,
-            // Windows did not say, so the switch is disabled rather than shown as off: an off switch would be a claim.
-            IsEnabled = _facts.OpenAtLogin is not null,
-            OnContent = null,
-            OffContent = null,
-            MinWidth = 0,
-            Margin = new Thickness(CadenceSpace.S12, 0, 0, 0),
-        };
+        // The designed switch: a bare ToggleSwitch paints Windows' accent blue, which is not this app's palette.
+        var toggle = CadenceToggle.Create();
+        toggle.IsOn = _facts.OpenAtLogin ?? false;
+        // Windows did not say, so the switch is disabled rather than shown as off: an off switch would be a claim.
+        toggle.IsEnabled = _facts.OpenAtLogin is not null;
+        toggle.Margin = new Thickness(CadenceSpace.S12, 0, 0, 0);
+        toggle.HorizontalAlignment = HorizontalAlignment.Left;
         AutomationProperties.SetName(toggle, "Open Cadence at login");
         toggle.Toggled += (_, _) => OpenAtLoginChanged?.Invoke(toggle.IsOn);
         Grid.SetColumn(toggle, 1);
