@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.UI.ViewManagement;
@@ -537,6 +538,7 @@ public sealed class PanelView : UserControl
         {
             var field = new TextBox
             {
+                AccessKey = Cadence.DesignSystem.Panel.AccessKeys.PanelLog,
                 PlaceholderText = _logged ? PanelContent.LoggedPlaceholder : PanelContent.LogPlaceholder,
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
                 BorderThickness = new Thickness(0),
@@ -644,7 +646,21 @@ public sealed class PanelView : UserControl
 
         surface.Tapped += (_, _) => _handlers.Action(action);
         AutomationProperties.SetName(surface, action.Title);
-        AutomationProperties.SetHelpText(surface, "Ctrl+Enter");
+        AutomationProperties.SetHelpText(surface, $"Ctrl+Enter, Alt+{Cadence.DesignSystem.Panel.AccessKeys.PanelAction}");
+
+        // The action is a Border rather than a Button, so it has no access key of its own: an Alt accelerator on the panel is the
+        // same promise to a keyboard user, and it works wherever the keyboard is inside the panel.
+        var key = new KeyboardAccelerator
+        {
+            Key = Windows.System.VirtualKey.A,
+            Modifiers = Windows.System.VirtualKeyModifiers.Menu,
+        };
+        key.Invoked += (_, args) =>
+        {
+            args.Handled = true;
+            _handlers.Action(action);
+        };
+        KeyboardAccelerators.Add(key);
 
         if (new UISettings().AnimationsEnabled)
         {

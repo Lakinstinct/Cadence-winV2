@@ -412,6 +412,7 @@ public sealed class TodayView : UserControl
         var stack = new StackPanel { Spacing = CadenceSpace.S4 };
         var field = new TextBox
         {
+            AccessKey = Cadence.DesignSystem.Panel.AccessKeys.TodayLog,
             PlaceholderText = "Log something",
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
@@ -493,8 +494,9 @@ public sealed class TodayView : UserControl
             Label = action.Title,
             Margin = new Thickness(0, CadenceSpace.S12, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Left,
+            AccessKey = Cadence.DesignSystem.Panel.AccessKeys.TodayAction,
         };
-        AutomationProperties.SetHelpText(button, "Ctrl+Enter");
+        AutomationProperties.SetHelpText(button, $"Ctrl+Enter, Alt+{Cadence.DesignSystem.Panel.AccessKeys.TodayAction}");
         button.Click += (_, _) => RunAction?.Invoke(action);
         return button;
     }

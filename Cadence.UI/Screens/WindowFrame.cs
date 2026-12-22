@@ -51,6 +51,7 @@ public sealed class WindowFrame : UserControl
     private readonly Border _scrim;
     private readonly ContentControl _sheet;
     private KeyboardAccelerator? _sheetEscape;
+    private Control? _sheetOpener;
     private string? _open;
 
     public WindowFrame()
@@ -66,7 +67,13 @@ public sealed class WindowFrame : UserControl
         // The label is the word, not a gear character. A glyph standing in for an icon is a placeholder icon set with one
         // member, which is the thing the design bar rules out; the word is honest until a real icon exists, and the tooltip
         // carries the shortcut either way.
-        _gear = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Settings", Height = CadenceSize.ControlToolbar };
+        _gear = new CadenceButton
+        {
+            Kind = ButtonKind.Quiet,
+            Label = "Settings",
+            Height = CadenceSize.ControlToolbar,
+            AccessKey = Cadence.DesignSystem.Panel.AccessKeys.Settings,
+        };
         AutomationProperties.SetName(_gear, "Settings");
         AutomationProperties.SetHelpText(_gear, "Ctrl+,");
         _gear.Click += (_, _) => Open("Settings");
@@ -135,6 +142,11 @@ public sealed class WindowFrame : UserControl
     public void ShowSheet(UIElement sheet)
     {
         ArgumentNullException.ThrowIfNull(sheet);
+
+        // Remember what had the keyboard, so closing the sheet puts it back where the person left it rather than at the top of
+        // the window. A sheet that loses the focus it borrowed is a sheet that moves the person's place on the page.
+        _sheetOpener = FocusManager.GetFocusedElement(XamlRoot) as Control;
+
         _sheet.Content = sheet;
         _sheet.Visibility = Visibility.Visible;
         _scrim.Visibility = Visibility.Visible;
@@ -157,6 +169,12 @@ public sealed class WindowFrame : UserControl
         _sheet.Visibility = Visibility.Collapsed;
         _scrim.Visibility = Visibility.Collapsed;
         _sheet.Content = null;
+
+        if (_sheetOpener is { } opener)
+        {
+            opener.Focus(FocusState.Programmatic);
+            _sheetOpener = null;
+        }
     }
 
     /// <summary>The section that is showing, or null before the first one is opened.</summary>
