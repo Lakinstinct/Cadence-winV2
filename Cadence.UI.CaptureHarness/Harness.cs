@@ -232,6 +232,9 @@ internal static class Sheets
         // The window's own notice when Windows will not deliver notifications, so the one state that only appears on a machine
         // with them turned off is still judged from a capture.
         yield return new Sheet("window-notifications-off", NotificationsOff(), CadenceColor.Canvas.Value(false), 2);
+        // The floating capture bar, with a line the core's parser would have chipped: the one surface that is a window rather
+        // than a section, so a capture is the only way to judge it without a desktop.
+        yield return new Sheet("capture-bar", CaptureBar(), CadenceColor.Canvas.Value(false), 2);
         // First run, at the three steps that carry something besides words: the store's own facts, a command to approve, and
         // the one permission that exists on this side.
         yield return new Sheet("first-run-welcome", FirstRun(FirstRunStep.Welcome), CadenceColor.Canvas.Value(false), 2);
@@ -569,6 +572,23 @@ internal static class Sheets
     /// <summary>The approval sheet, as it looks for a source waiting to be approved.</summary>
     private static FrameworkElement SourceSheet() =>
         new SourceSheetView(SourcePane.Row(SourceSpecimen(CollectorState.NeedsApproval, SourceAction.Approve, "Needs approval"))) { Width = 820, Height = 420 };
+
+    private static FrameworkElement CaptureBar()
+    {
+        var bar = new Cadence.UI.Screens.Capture.CaptureBarView
+        {
+            Width = Cadence.DesignSystem.Capture.CaptureBar.BarWidth,
+            Parse = _ => Task.FromResult<CaptureParseDto?>(new CaptureParseDto(
+                [
+                    new CaptureChipDto(CaptureChipType.Kind, "kind", "Shipped", Editable: true),
+                    new CaptureChipDto(CaptureChipType.Ticket, "ticket", "ACME-482913", Editable: true, Detail: "assigned"),
+                    new CaptureChipDto(CaptureChipType.Duration, "for", "45m", Editable: true, IsFigure: true),
+                ],
+                [])),
+        };
+        bar.SetText("shipped the parser ACME-482913 for 45m");
+        return bar;
+    }
 
     private static FrameworkElement NotificationsOff() => new StackPanel
     {

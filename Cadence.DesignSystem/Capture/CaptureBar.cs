@@ -11,6 +11,9 @@ namespace Cadence.DesignSystem.Capture;
 /// </summary>
 public static class CaptureBar
 {
+    /// <summary>The bar's width (the Mac's 620, docs/SPEC.md 4.8), named once so the window and a capture agree.</summary>
+    public const int BarWidth = 620;
+
     /// <summary>What the bar says when there is nothing to save yet, in the Mac's words.</summary>
     public const string EmptyMessage = "Write a few words first, and I will work out the rest";
 

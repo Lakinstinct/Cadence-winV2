@@ -19,6 +19,7 @@ public partial class App : Application
     private Window? _window;
     private Cadence.UI.Screens.Panel.PanelSection? _panel;
     private Cadence.UI.Shell.PanelFlyout? _flyout;
+    private CaptureBarWindow? _capture;
     private Cadence.UI.Shell.TrayIcon? _tray;
     private Cadence.UI.Notifications.ReminderSurface? _reminders;
     private readonly Cadence.DesignSystem.Notifications.NotificationSnoozes _snoozes = new();
@@ -100,13 +101,15 @@ public partial class App : Application
             Log = WritePanelLog,
         };
 
-        // The shortcuts open the same panel the tray does. Discreet mode has no surface on this side yet, so its shortcut is
-        // registered and does nothing until there is something for it to hide.
+        // The capture shortcuts open the floating bar, which is what the Mac does: the bar takes a line without bringing the
+        // window forward. The tray and the panel stay where they were. Discreet mode has no surface on this side yet, so its
+        // shortcut is registered and does nothing until there is something for it to hide.
+        _capture = new CaptureBarWindow(_shell.Bridge, cue => _shell.Sounds.Play(cue));
         _shell.HotkeyPressed += action =>
         {
             if (action is Cadence.Platform.GlobalHotkeyAction.Capture or Cadence.Platform.GlobalHotkeyAction.QuickNote)
             {
-                _ = ShowPanelAsync();
+                _capture.ShowBar();
             }
         };
 
