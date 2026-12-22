@@ -208,6 +208,10 @@ public sealed class SettingsSection : UserControl, ISection
         },
         Source = OpenSource,
         Button = (row, label) => Press(label),
+        Level = level =>
+        {
+            if (config is not null) _ = SetSoundLevelAsync(level);
+        },
         Toggle = (row, isOn) =>
         {
             if (row.Key == "openAtLogin") _ = SetLoginAsync(isOn);
@@ -492,6 +496,23 @@ public sealed class SettingsSection : UserControl, ISection
     }
 
     /// <summary>Writes the whole list of times, because a reminder list is a list and a patch of one time would race another.</summary>
+    /// <summary>
+    /// Saves the sound level to <c>config.json</c>, which is where the Mac keeps it and where the player reads it. A refusal is
+    /// the pane's notice, not a silent revert: the chips re-read the config, so they show what is actually stored.
+    /// </summary>
+    private async Task SetSoundLevelAsync(SoundLevel level)
+    {
+        var result = await _bridge.SetConfigAsync(new SetConfigRequest(
+            Guid.NewGuid().ToString("N"),
+            new ConfigPatchDto(Sounds: level)));
+
+        _notice.Text = result is { IsOk: false }
+            ? result.Error?.Message ?? "The sound level was not saved."
+            : "";
+        _notice.Visibility = result is { IsOk: false } ? Visibility.Visible : Visibility.Collapsed;
+        await LoadAsync();
+    }
+
     private async Task SetWrapTimesAsync(IReadOnlyList<string> times)
     {
         var reminders = times.Select(time => new ReminderDto(ReminderKind.Wrap, At: time)).ToList();

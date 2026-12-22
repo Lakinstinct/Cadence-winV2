@@ -58,8 +58,9 @@ again, and it names the evidence for each item that moved. Items not named here 
 - **Sound.** All six of the Mac's cues are wired: the day starting and an agent logging work (heard on the panel's read, once
   per moment), a captured line that is saved, a plan that is committed, the ring closing when the wrap-up seals the day, and a
   streak milestone at 5, 10, 20, 50, 100 and 200 workdays. The milestones already heard are kept in `windows.json`, so a
-  milestone plays once however often the day is read, and a sound turned on later does not replay a morning already had. What is
-  still not offered is the level picker: the level is obeyed, and there is no control to change it from Settings yet.
+  milestone plays once however often the day is read, and a sound turned on later does not replay a morning already had. The
+  level itself is a row of three choices in General - off, subtle or full - written to `config.json`, which is where the Mac
+  keeps it and where the player reads it.
 
 | 5 | Parity rows move only with a capture | MISSING | **PARTIAL** | `UI-PARITY.csv` rows are still `NOT_STARTED`; the sheets that would move them now exist and are named after the surface they draw |
 | 6 | Tray, hotkey, floating panel, login, notifications, housekeeping, sounds | PARTIAL | **PARTIAL** | Closed since: the tray icon, the flyout panel, the click-away hook, the logon task (`StartupTask`), the panel section, and the global shortcuts - `HotkeyCenter` registers the three chords from `windows.json` through a message-only window that receives `WM_HOTKEY`, and every refusal is logged rather than lost. Sounds: the six are computed as WAV by the core's own maths, shipped beside the executable, and played at the chosen level for four of the six moments (day starting, agent logging work, capture saved, plan committed). Still open: notifications (the plan and the reply rules exist; the surface waits on the packaging decision), and the two cues that need the sealing flow and a milestone detector |

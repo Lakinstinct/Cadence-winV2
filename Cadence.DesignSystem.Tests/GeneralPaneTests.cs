@@ -58,6 +58,9 @@ public sealed class GeneralPaneTests
         // the read that sees a new agent entry, so the row became a switch that changes what the app does. Discreet mode and
         // the level picker are still sentences, because neither has a surface here yet.
         Assert.Equal(2, rows.Count(row => row is SettingsHintRow));
+        // The sound level is a row of choices now, not a sentence about the Mac's.
+        var level = Assert.IsType<SettingsLevelRow>(rows.Single(row => row is SettingsLevelRow));
+        Assert.Equal(Snapshot().Sounds, level.Selected);
         Assert.DoesNotContain(rows, row => row.Id is "toggle.discreet");
         Assert.Contains(rows, row => row is SettingsToggleRow toggle && toggle.Key == "agentSound" && toggle.Enabled);
         Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Discreet mode is a Mac setting", StringComparison.Ordinal));

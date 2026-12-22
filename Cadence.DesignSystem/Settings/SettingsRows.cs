@@ -21,6 +21,12 @@ public sealed record SettingsValueRow(string Key, string Title, string? Detail, 
 public sealed record SettingsSoundRow(string Level) : SettingsRow("sound");
 
 /// <summary>
+/// The sound level, as three choices rather than a sentence: off, subtle or full. It is a row of its own so the pane can offer
+/// the choice where the Mac does, and so a test can see the level the config holds rather than a word about it.
+/// </summary>
+public sealed record SettingsLevelRow(SoundLevel Selected) : SettingsRow("soundLevel");
+
+/// <summary>
 /// Wrap-up reminder times as chips: the presets first, then any other time the config holds, and the Add time control.
 /// <paramref name="Selected"/> is what the config has; <paramref name="Shown"/> is every chip the pane draws.
 /// </summary>

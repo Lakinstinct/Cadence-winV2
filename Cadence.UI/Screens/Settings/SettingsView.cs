@@ -130,6 +130,9 @@ public sealed class SettingsView : UserControl
         public Action<SettingsButtonRow, string> Button { get; set; } = (_, _) => { };
         public Action<SettingsSourceRowData> Source { get; set; } = _ => { };
         public Action<SettingsHotkeyRow, HotkeyBinding> Record { get; set; } = (_, _) => { };
+
+        /// <summary>A sound level was chosen. Null until a host wires it, so a capture draws the chips without pretending.</summary>
+        public Action<SoundLevel>? Level { get; set; }
     }
 
     /// <summary>
@@ -160,6 +163,7 @@ public sealed class SettingsView : UserControl
         SettingsToggleRow toggle => ToggleRow(toggle, handlers),
         SettingsValueRow value => Row(value.Title, value.Value, value.Mono),
         SettingsSoundRow sound => Row("Sounds", sound.Level),
+        SettingsLevelRow level => LevelRow(level, handlers),
         SettingsWrapTimesRow times => WrapTimesRow(times, handlers),
         SettingsHotkeyRow hotkey => HotkeyRow(hotkey, handlers),
         SettingsStatusRow status => StatusRow(status),
@@ -189,6 +193,36 @@ public sealed class SettingsView : UserControl
     }
 
     /// <summary>The reminder chips: the presets and any configured time, each a chip that removes itself, then Add time.</summary>
+    /// <summary>
+    /// The sound level as three chips: off, subtle or full. The chip that matches the config is on, and pressing one asks the
+    /// host to save it - the row does not decide whether the write landed.
+    /// </summary>
+    private UIElement LevelRow(SettingsLevelRow row, Handlers handlers)
+    {
+        var grid = LabelAndControl("Sound level", null);
+        var chips = new CadenceWrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
+
+        foreach (var level in new[] { SoundLevel.Off, SoundLevel.Subtle, SoundLevel.Full })
+        {
+            var chip = new CadenceFilterChip { Label = LevelName(level), IsOn = row.Selected == level };
+            var chosen = level;
+            chip.Click += (_, _) => handlers.Level?.Invoke(chosen);
+            chips.Children.Add(chip);
+        }
+
+        Grid.SetColumn(chips, 1);
+        grid.Children.Add(chips);
+        return grid;
+    }
+
+    /// <summary>The Mac's three words for the level.</summary>
+    public static string LevelName(SoundLevel level) => level switch
+    {
+        SoundLevel.Off => "Off",
+        SoundLevel.Full => "Full",
+        _ => "Subtle",
+    };
+
     private UIElement WrapTimesRow(SettingsWrapTimesRow row, Handlers handlers)
     {
         var grid = LabelAndControl("Wrap-up reminders", null);
