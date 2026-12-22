@@ -60,11 +60,11 @@ again, and it names the evidence for each item that moved. Items not named here 
   rather than implying all six.
 
 | 5 | Parity rows move only with a capture | MISSING | **PARTIAL** | `UI-PARITY.csv` rows are still `NOT_STARTED`; the sheets that would move them now exist and are named after the surface they draw |
-| 6 | Tray, hotkey, floating panel, login, notifications, housekeeping, sounds | PARTIAL | **PARTIAL** | Closed since: the tray icon, the flyout panel, the click-away hook, the logon task (`StartupTask`) and the panel section are built and wired in `Cadence.App`. Still open: a global hotkey host (the parser exists, nothing registers), notifications, and the sound cues - `config.sounds` is read by nothing on this side |
-| 17 | README agreeing with the state | PARTIAL | **PARTIAL** | `docs/native-windows/DEVELOPMENT-STATUS.md` still says "0 of 98 feature rows implemented", which was true when written and is now false |
+| 6 | Tray, hotkey, floating panel, login, notifications, housekeeping, sounds | PARTIAL | **PARTIAL** | Closed since: the tray icon, the flyout panel, the click-away hook, the logon task (`StartupTask`), the panel section, and the global shortcuts - `HotkeyCenter` registers the three chords from `windows.json` through a message-only window that receives `WM_HOTKEY`, and every refusal is logged rather than lost. Sounds: the six are computed as WAV by the core's own maths, shipped beside the executable, and played at the chosen level for four of the six moments (day starting, agent logging work, capture saved, plan committed). Still open: notifications (the plan and the reply rules exist; the surface waits on the packaging decision), and the two cues that need the sealing flow and a milestone detector |
+| 17 | README agreeing with the state | PARTIAL | **PARTIAL** | `docs/native-windows/DEVELOPMENT-STATUS.md` has been corrected twice on 22 December: it no longer says "0 of 98 feature rows implemented", it names what is built and what is not, and its test numbers match the suites. `FEATURE-PARITY.csv` and `UI-PARITY.csv` rows are still `NOT_STARTED`, which is the remaining part of this item |
 
-Two numbers for the tests, because the item above is about them: 341 C# tests run in CI - 227 design system, 10 contracts,
-104 shell - and the Swift core's own suites run beside them in the same workflow.
+Two numbers for the tests, because the item above is about them: 426 C# tests run in CI - 296 design system, 10 contracts,
+120 shell - and the Swift core's own suites run beside them in the same workflow.
 
 What this re-audit does not establish: that any screen looks right. Every one of them is compiled and unit-tested, and the
 captures show what they draw, but a capture is not a person using it.
