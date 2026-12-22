@@ -64,9 +64,12 @@ public sealed class CaptureBarView : UserControl
         _hint.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink3);
         _hint.TextWrapping = TextWrapping.Wrap;
 
-        _message = CadenceTypeface.Current.Block(CadenceType.Comparison, CaptureBar.EmptyMessage);
+        // The status line starts empty. It used to start holding the empty-line message, so the bar told a person with a line
+        // typed in it to write a few words first. The message belongs to the moment a save is refused, not to the bar's birth.
+        _message = CadenceTypeface.Current.Block(CadenceType.Comparison, string.Empty);
         _message.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink3);
         _message.TextWrapping = TextWrapping.Wrap;
+        _message.Visibility = Visibility.Collapsed;
 
         // The duplicate offer, between the field and the chips: the core's own sentence, and the two answers it names.
         _offerText = CadenceTypeface.Current.Block(CadenceType.Comparison, string.Empty);
