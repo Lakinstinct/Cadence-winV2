@@ -505,7 +505,7 @@ internal static class Sheets
 
     /// <summary>The approval sheet, as it looks for a source waiting to be approved.</summary>
     private static FrameworkElement SourceSheet() =>
-        new SourceSheetView(SourceSpecimen(CollectorState.NeedsApproval, SourceAction.Approve, "Needs approval")) { Width = 820, Height = 420 };
+        new SourceSheetView(SourcePane.Row(SourceSpecimen(CollectorState.NeedsApproval, SourceAction.Approve, "Needs approval"))) { Width = 820, Height = 420 };
 
     /// <summary>The restore sheet, which lists the backups and restores nothing.</summary>
     private static FrameworkElement RestoreSheet()
