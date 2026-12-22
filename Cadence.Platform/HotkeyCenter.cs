@@ -26,6 +26,28 @@ public sealed record GlobalHotkeyClash(GlobalHotkey Binding, int Status)
 public delegate (bool Ok, int Status) HotkeyRegistrar(int id, HotkeyChord chord);
 
 /// <summary>
+/// The three shortcuts as <c>windows.json</c> holds them, turned into what the system registers. Text that is not a chord is
+/// left out rather than guessed at: a shortcut the parser refuses is not a shortcut, and registering something else in its
+/// place would be a different shortcut from the one a person wrote.
+/// </summary>
+public static class HotkeySettingsMap
+{
+    public static IReadOnlyList<GlobalHotkey> From(HotkeySettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return
+        [
+            .. Binding(GlobalHotkeyAction.Capture, settings.Capture),
+            .. Binding(GlobalHotkeyAction.QuickNote, settings.QuickNote),
+            .. Binding(GlobalHotkeyAction.Discreet, settings.Discreet),
+        ];
+    }
+
+    private static IEnumerable<GlobalHotkey> Binding(GlobalHotkeyAction action, string? text) =>
+        Hotkeys.TryParse(text, out var chord) ? [new GlobalHotkey(action, chord)] : [];
+}
+
+/// <summary>
 /// The three global shortcuts, held together so Settings can replace them (the Mac's <c>HotkeyCenter</c>).
 ///
 /// Each shortcut registers on its own, so one that another app holds leaves the other two working and is reported rather

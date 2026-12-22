@@ -60,6 +60,15 @@ public sealed class Shell : IDisposable
     /// <summary>Raised when a later launch asked this instance to show itself.</summary>
     public event Action? BringToFrontRequested;
 
+    /// <summary>A global shortcut was pressed. Raised on the UI thread, where the window that owns the shortcut lives.</summary>
+    public event Action<GlobalHotkeyAction>? HotkeyPressed;
+
+    /// <summary>
+    /// The shortcuts the app holds, or null when the window that receives them could not be made. A shortcut host that does
+    /// not exist is a fact the app records in its log rather than a reason not to start.
+    /// </summary>
+    public HotkeyWindow? Hotkeys { get; private set; }
+
     /// <summary>
     /// Builds the shell. The order matters: folders first, because everything else lives in them; the log second, so a
     /// failure in anything after it can be recorded; the crash reporter third, so an unhandled exception is captured
@@ -99,7 +108,32 @@ public sealed class Shell : IDisposable
 
         var shell = new Shell(store, file, crashes, settings, instance, bridge, provider, log);
         instance.ActivationRequested += () => shell.BringToFrontRequested?.Invoke();
+        shell.StartHotkeys(log);
         return shell;
+    }
+
+    /// <summary>
+    /// Makes the window that receives the global shortcuts and registers the three the settings file names. A chord another
+    /// app already holds is logged with the system's own reason: the shortcut does not work, and the person can change it in
+    /// Settings rather than wondering why nothing happened.
+    /// </summary>
+    private void StartHotkeys(ILogger log)
+    {
+        var window = HotkeyWindow.Create();
+        if (window.Center is null)
+        {
+            log.LogWarning("global shortcuts are off: {Reason}", window.Failure ?? "the shortcut window could not be made");
+            window.Dispose();
+            return;
+        }
+
+        window.Pressed += action => HotkeyPressed?.Invoke(action);
+        foreach (var clash in window.Apply(HotkeySettingsMap.From(Settings.Hotkeys ?? WindowsSettings.DefaultHotkeys)))
+        {
+            log.LogWarning("shortcut refused: {Message}", clash.Message);
+        }
+
+        Hotkeys = window;
     }
 
     /// <summary>Writes a crash report for a failure the app caught itself, and returns where it went.</summary>
@@ -171,6 +205,9 @@ public sealed class Shell : IDisposable
 
     public void Dispose()
     {
+        Hotkeys?.Dispose();
+        Hotkeys = null;
+
         if (_disposed) return;
         _disposed = true;
         _instance.Dispose();

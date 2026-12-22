@@ -115,6 +115,26 @@ public sealed class HotkeyCenterTests
     }
 
     [Fact]
+    public void TheSettingsFileTurnsIntoTheThreeShortcuts()
+    {
+        var bindings = HotkeySettingsMap.From(new HotkeySettings("Ctrl+Alt+L", "Ctrl+Alt+N", "Ctrl+Alt+D"));
+
+        Assert.Equal(3, bindings.Count);
+        Assert.Equal(GlobalHotkeyAction.Capture, bindings[0].Action);
+        Assert.Equal("Ctrl+Alt+L", Hotkeys.Format(bindings[0].Chord));
+        Assert.Equal(GlobalHotkeyAction.Discreet, bindings[2].Action);
+    }
+
+    [Fact]
+    public void AShortcutTheParserRefusesIsLeftOutRatherThanGuessedAt()
+    {
+        var bindings = HotkeySettingsMap.From(new HotkeySettings("Ctrl+Alt+L", "not a chord", ""));
+
+        var only = Assert.Single(bindings);
+        Assert.Equal(GlobalHotkeyAction.Capture, only.Action);
+    }
+
+    [Fact]
     public void ReleasingLetsEveryShortcutGo()
     {
         var system = new System();

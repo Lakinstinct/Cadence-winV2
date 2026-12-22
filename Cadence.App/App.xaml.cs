@@ -89,6 +89,16 @@ public partial class App : Application
             Log = WritePanelLog,
         };
 
+        // The shortcuts open the same panel the tray does. Discreet mode has no surface on this side yet, so its shortcut is
+        // registered and does nothing until there is something for it to hide.
+        _shell.HotkeyPressed += action =>
+        {
+            if (action is Cadence.Platform.GlobalHotkeyAction.Capture or Cadence.Platform.GlobalHotkeyAction.QuickNote)
+            {
+                _ = ShowPanelAsync();
+            }
+        };
+
         _tray = Cadence.UI.Shell.TrayIcon.Stock("Cadence");
         _tray.Clicked += () => _ = ShowPanelAsync();
         _tray.OpenRequested += () => _window?.Activate();
