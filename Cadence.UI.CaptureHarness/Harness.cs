@@ -55,20 +55,27 @@ internal static class Harness
 
                 // Size the window to the sheet before rendering, so nothing is cut off at the window's edge, and give the
                 // root an explicit size so the layout does not depend on the window's own default.
+                // The sheet is measured on its own, not through the host: a Grid stretches its child to the window, so a host
+                // measured while the window was still large reported the window's height rather than the ink's, and the sheet
+                // came out several times taller than what was drawn on it.
+                sheet.Root.HorizontalAlignment = HorizontalAlignment.Left;
+                sheet.Root.VerticalAlignment = VerticalAlignment.Top;
                 host.Width = double.NaN;
                 host.Height = double.NaN;
-                host.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-                var desired = host.DesiredSize;
+                sheet.Root.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+                var desired = sheet.Root.DesiredSize;
                 var raster = host.XamlRoot?.RasterizationScale ?? 1.0;
                 window.AppWindow.Resize(new SizeInt32(
                     Math.Max(1, (int)Math.Ceiling(desired.Width * raster)),
                     Math.Max(1, (int)Math.Ceiling(desired.Height * raster))));
-                host.Width = desired.Width;
-                host.Height = desired.Height;
-                await Settle(host);
+                if (double.IsNaN(sheet.Root.Width)) sheet.Root.Width = desired.Width;
+                if (double.IsNaN(sheet.Root.Height)) sheet.Root.Height = desired.Height;
+                host.Width = sheet.Root.Width;
+                host.Height = sheet.Root.Height;
+                await Settle(sheet.Root);
 
                 var path = Path.Combine(output, name + ".png");
-                var (width, height, pixels) = await Capture(host, path, scale);
+                var (width, height, pixels) = await Capture(sheet.Root, path, scale);
                 var check = PixelCheck.Check(width, height, pixels);
                 var line = $"{name}: {width}x{height} at {scale:0.##}x, {check.DistinctColours} colours, " +
                            $"{check.InkFraction:P1} drawn, {(check.Passed ? "drawn" : "FAILED")}" +

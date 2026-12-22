@@ -126,13 +126,23 @@ public sealed class TodayView : UserControl
         words.Children.Add(Text(CadenceType.Answer, story.Headline, CadenceColor.Ink));
         _sentence = Text(CadenceType.Sentence, story.Sentence, CadenceColor.Ink2);
         words.Children.Add(_sentence);
-        words.Children.Add(Text(CadenceType.Body, story.Voice, CadenceColor.Ink3));
 
-        var ring = day.Ring;
-        words.Children.Add(Text(
-            CadenceType.Label,
-            $"{ring.Done} of {ring.Planned} done · {ring.Slipped} slipped · {ring.Dropped} dropped",
-            CadenceColor.Ink3));
+        // The story's voice is what a screen reader says, not a third line on the page: the Mac hands it to
+        // accessibilityLabel and never draws it (TodayBandModel.swift's band.voice, TodayCards.swift's metric.voice). Drawn,
+        // it repeated the headline in smaller type, which is exactly what it is not for.
+        AutomationProperties.SetName(words, $"{story.Headline} {story.Sentence} {story.Voice}".Trim());
+
+        // The counts are the day's own facts, so they are drawn only for a day that has them: a store that could not be read
+        // cannot know that nothing is planned, and "0 of 0 done" on the failure sheet read as "nothing done" at the moment the
+        // app should have said nothing at all.
+        if (LayoutOf(day) is not (TodayLayout.StoreProblem or TodayLayout.FirstRun))
+        {
+            var ring = day.Ring;
+            words.Children.Add(Text(
+                CadenceType.Label,
+                $"{ring.Done} of {ring.Planned} done · {ring.Slipped} slipped · {ring.Dropped} dropped",
+                CadenceColor.Ink3));
+        }
 
         if (GeneralPane.StreakVisible(ShowStreak, day.Streak) && day.Streak is { } streak)
         {
