@@ -533,6 +533,16 @@ internal static class Sheets
         // people cannot read, so the sheet requires the three heads the table draws.
         // An earlier day offers the way back, and a sealed day offers to be reopened: two quiet pills on the hero's own ink,
         // which is the only place on the page that says which day is being looked at.
+        // The four metric cards with the pictures the core sends: blocks per item, the day's span, and a legend. The pictures
+        // are drawings with no words on them, so the run's handle on them is the twin's toggle, which only a card that has a
+        // picture and rows carries.
+        yield return new Sheet(
+            "today-metrics-pictures",
+            () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 1000),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-TODAY-15", "UI-TODAY-16"],
+            Requires: ["Table"]);
         yield return new Sheet(
             "today-earlier-day",
             () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), earlier: true),
@@ -1480,16 +1490,23 @@ internal static class Sheets
                 [
                     new DayMetricDto(
                         "Delivery", "You have shipped", [new DayMetricPartDto("2")], "More than usual",
-                        [["Merges", "2"]], "Delivery. You have merged two things."),
+                        [["Merges", "2"]], "Delivery. You have merged two things.",
+                        new MetricPictureDto(MetricPictureKind.Blocks, Cadence.Contracts.Family.Delivery, Count: 2)),
                     new DayMetricDto(
                         "Reviews", "You have given", [new DayMetricPartDto("3", "reviews")], "About usual",
-                        [["Code reviews", "2"], ["Document reviews", "1"]], "Reviews. You have given three reviews."),
+                        [["Code reviews", "2"], ["Document reviews", "1"]], "Reviews. You have given three reviews.",
+                        new MetricPictureDto(MetricPictureKind.Blocks, Cadence.Contracts.Family.Review, Count: 3)),
                     new DayMetricDto(
                         "Day length", "Your day so far", [new DayMetricPartDto("4", "h"), new DayMetricPartDto("20", "m")],
-                        "Within your usual range", [["First activity", "09:12"], ["Now", "13:32"]], "Day length. Four hours and twenty minutes."),
+                        "Within your usual range", [["First activity", "09:12"], ["Now", "13:32"]],
+                        "Day length. Four hours and twenty minutes.",
+                        new MetricPictureDto(MetricPictureKind.Span, SharePermille: 625)),
                     new DayMetricDto(
                         "Beyond the plan", "Logged that was not planned", [new DayMetricPartDto("1")], "About usual",
-                        [["Unplanned items", "1"]], "Beyond the plan. One item."),
+                        [["Unplanned items", "1"]], "Beyond the plan. One item.",
+                        new MetricPictureDto(
+                            MetricPictureKind.Legend,
+                            Legend: [new MetricLegendItemDto(Cadence.Contracts.Family.Ownership, "1 unplanned")])),
                 ],
         };
     }
