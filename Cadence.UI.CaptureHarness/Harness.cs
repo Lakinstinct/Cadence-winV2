@@ -235,6 +235,15 @@ internal static class Sheets
         yield return new Sheet("today-store-newer-schema", TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.NewerSchema), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("today-store-corrupt", TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.Corrupt), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("today-store-denied", TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.Denied), CadenceColor.Canvas.Value(false), 2);
+
+        // Every day state the core can name, drawn. The Mac has a twenty-three-state matrix and the hero's colour world, its
+        // kicker and its cards all change with the state, so a state with no sheet is a state nobody has looked at. The store
+        // problem is left out of the loop because its five kinds have their own sheets above.
+        foreach (var state in Enum.GetValues<Cadence.Contracts.DayState>())
+        {
+            if (state == Cadence.Contracts.DayState.StoreProblem) continue;
+            yield return new Sheet($"today-state-{Kebab(state.ToString())}", TodayFor(Specimen(state, [], 0, withPlan: true)), CadenceColor.Canvas.Value(false), 2);
+        }
         yield return new Sheet("log-entries", Log(), CadenceColor.Canvas.Value(false), 2);
         // The Log narrowed by a chip and a search, and the Log with nothing matching: two different facts, two sentences.
         yield return new Sheet("log-filtered", Log(new LogFilterState("retry", Family.Delivery)), CadenceColor.Canvas.Value(false), 2);
