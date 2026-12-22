@@ -1,3 +1,4 @@
+using System.Globalization;
 using Cadence.Contracts;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Geometry;
@@ -48,6 +49,8 @@ public sealed class WindowFrame : UserControl
     private readonly Dictionary<string, Func<UIElement>> _sections = [];
     private readonly Dictionary<string, Button> _buttons = [];
     private readonly CadenceButton _gear;
+    private CadenceButton? _inbox;
+    private int? _inboxCount;
     private readonly Border _scrim;
     private readonly ContentControl _sheet;
     private KeyboardAccelerator? _sheetEscape;
@@ -126,6 +129,51 @@ public sealed class WindowFrame : UserControl
     }
 
     /// <summary>
+    /// The count waiting in the Inbox, or null when it is not known yet. Null and zero both draw no badge: a badge reading
+    /// "0" would say the list is clear when the store may not have been read.
+    /// </summary>
+    public void SetInboxCount(int? count)
+    {
+        _inboxCount = count;
+        ShowInboxCount();
+    }
+
+    private void ShowInboxCount()
+    {
+        if (_inbox is null) return;
+        var waiting = _inboxCount is > 0 ? _inboxCount.Value : (int?)null;
+
+        var line = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = CadenceSpace.S6,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        // The same role the segment's own label is set in, so the word does not change size when a count appears beside it.
+        var word = CadenceTypeface.Current.Block(CadenceType.PanelAction, "Inbox");
+        word.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink2);
+        word.VerticalAlignment = VerticalAlignment.Center;
+        line.Children.Add(word);
+        if (waiting is { } count)
+        {
+            var badge = CadenceTypeface.Current.Block(CadenceType.Label, count.ToString(CultureInfo.InvariantCulture));
+            badge.Foreground = CadenceTheme.Current.Brush(CadenceColor.Canvas);
+            line.Children.Add(new Border
+            {
+                Background = CadenceTheme.Current.Brush(CadenceColor.Ink2),
+                CornerRadius = new CornerRadius(CadenceSize.Ticket / 2),
+                Padding = new Thickness(CadenceSpace.S4, 0, CadenceSpace.S4, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = badge,
+            });
+        }
+
+        _inbox.Content = line;
+        // The name is what a screen reader says, and the count is part of it: the badge is a picture of a number otherwise.
+        AutomationProperties.SetName(_inbox, waiting is { } waiting_count ? $"Inbox, {waiting_count} waiting" : "Inbox");
+    }
+
+    /// <summary>
     /// Puts a notice above the section, or takes it away with null. A notice is the window speaking, not the section, so it
     /// stays put when the person moves between sections.
     /// </summary>
@@ -195,6 +243,16 @@ public sealed class WindowFrame : UserControl
             Height = CadenceSize.ControlToolbar,
         };
         button.Click += (_, _) => Open(title);
+
+        // The Inbox segment carries the count of what is waiting, which is the Mac's tray symbol with its badge
+        // (WindowRoot.swift:291-311): a count when something waits, nothing when the list is clear, and nothing before the
+        // store has been read - a badge that says "0" is a badge that means "not read".
+        if (string.Equals(title, "Inbox", StringComparison.Ordinal))
+        {
+            _inbox = button;
+            ShowInboxCount();
+        }
+
 
         // Ctrl+1 to Ctrl+5 (and on through the registered order) open a section, which is the Mac's own shortcut set
         // (docs/SPEC.md's toolbar section). The accelerator is attached to the button so it works wherever the keyboard is

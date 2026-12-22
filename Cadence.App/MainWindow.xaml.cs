@@ -89,6 +89,12 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
+    /// The count waiting in the Inbox, on the toolbar's own segment. The app already reads the day for the tray mark, and the
+    /// count is part of that same read, so the badge and the Inbox page cannot disagree about how much is waiting.
+    /// </summary>
+    public void SetInboxCount(int? count) => _frame?.SetInboxCount(count);
+
+    /// <summary>
     /// Rebuilds the section that is showing. Discreet mode changes while the window is open - it is the mode you turn on with a
     /// call starting - so the page on screen has to be redacted now rather than the next time it is opened. Sections are built
     /// from their factories on every open, so re-opening is the whole rebuild.

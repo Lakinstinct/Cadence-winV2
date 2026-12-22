@@ -46,5 +46,7 @@ passes or it does not.
 | 22 | Packaging, signing | On a clean Windows machine with a browser that has never seen this file, download the unsigned installer and run it | Record the exact wording of the download warning and of the SmartScreen dialog, and whether the publisher line says "Unknown publisher". The installer is not signed, so the record is of what an unsigned build shows; the signed comparison needs a certificate this repository does not hold, and is step 23 |
 | 23 | Packaging, signing | With a certificate in hand, sign the installer with `build.ps1 -CertificatePath`, then repeat step 22 on another clean machine | The publisher line names the certificate's subject, `signtool verify /pa` passes, and the record says whether SmartScreen still held it behind "More info". Whether it does is Microsoft's decision at the time, not something this repository can assert |
 
+| 24 | UI-WIN-06 | Move between a section that scrolls (Log with many entries) and one that does not (Today with a short plan) | The content's left edge does not move. WinUI's scrollbars are overlay and take no layout room, which is the Mac's own condition for a zero gutter, so this is the platform behaviour the row depends on rather than a gutter drawn here |
+
 Anything that fails, note the step number and what you saw; each step names the row it moves, so a failure is a row that stays
 unproven rather than a vague report.

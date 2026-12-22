@@ -508,6 +508,15 @@ internal static class Sheets
             ExpectsPixels: [(8, 8, "#FF9A6B")]);
         // The frame with Today in it: the toolbar and the section host, which is what the app opens on.
         yield return new Sheet("window-frame", () => Frame(), CadenceColor.Canvas.Value(false), 2);
+        // The Inbox segment with its count, which is the Mac's tray symbol and badge. The number is a picture of a number, so
+        // the sheet requires the announced name rather than hunting for a glyph.
+        yield return new Sheet(
+            "window-frame-inbox-badge",
+            () => Frame(inbox: 3),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-WIN-03"],
+            Expects: ["Inbox, 3 waiting"]);
         // The other layouts Today draws, each from the state that decides it.
         // The hero in every day state, one sheet per row of the table: a state is what a person judges, and a sheet per
         // state means a row moves on its own picture rather than on a sheet of all twenty-three at once.
@@ -1311,10 +1320,14 @@ internal static class Sheets
         ]);
 
     /// <summary>The window's frame with Today registered, which is the app's own shape.</summary>
-    private static FrameworkElement Frame()
+    private static FrameworkElement Frame(int? inbox = null)
     {
         var frame = new WindowFrame { Width = 960, Height = 600 };
         frame.Register("Today", () => Today());
+        frame.Register("Inbox", () => Inbox());
+        // The count is what the toolbar's Inbox segment carries: a badge when something waits, nothing when the list is clear
+        // and nothing before the store has been read.
+        frame.SetInboxCount(inbox);
         frame.Open("Today");
         return frame;
     }

@@ -243,6 +243,9 @@ public partial class App : Application
         var form = Cadence.DesignSystem.Mark.MarkForm.ForState(
             day.Story.State, level, allResolved, discreet: _shell.Settings.EffectivePreferences.Discreet);
         _markHeadline = day.Story.Headline;
+        // The same read carries the Inbox count, so the toolbar's badge is the day's own number rather than a second query
+        // that could answer differently.
+        (_window as MainWindow)?.SetInboxCount(day.Context?.InboxCount);
 
         var state = day.Story.State.ToString();
         var stateChanged = state != _markState;
