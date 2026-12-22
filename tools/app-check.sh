@@ -47,6 +47,17 @@ public sealed partial class MainWindow
 }
 STUB
 
+# Every project the app can reach, by glob rather than by a list kept here: a hand-kept list is how a gate stops seeing a project
+# nobody remembered to add, which is the same failure as naming two projection assemblies by hand. The app's own project is left
+# out because its XAML is the thing this check exists to avoid, and the test projects because they are not the app's tree.
+references=$(cd "$root" && find . -maxdepth 2 -name '*.csproj' \
+    -not -path './Cadence.App/*' \
+    -not -path './Cadence.Tests/*' -not -path './Cadence.Contracts.Tests/*' \
+    -not -path './Cadence.DesignSystem.Tests/*' -not -path './Cadence.UITests/*' \
+    -not -path './Cadence.UI.CaptureHarness/*' -not -path './Cadence.Preview/*' \
+    -not -path './Cadence.TempoCompare/*' \
+  | sed "s|^\./|    <ProjectReference Include=\"$root/|; s|$|\" />|" | sort)
+
 cat > "$work/ac.csproj" <<PROJECT
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -67,15 +78,7 @@ cat > "$work/ac.csproj" <<PROJECT
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="$root/Cadence.UI/Cadence.UI.csproj" />
-    <ProjectReference Include="$root/Cadence.Capture/Cadence.Capture.csproj" />
-    <ProjectReference Include="$root/Cadence.DesignSystem/Cadence.DesignSystem.csproj" />
-    <ProjectReference Include="$root/Cadence.Platform/Cadence.Platform.csproj" />
-    <ProjectReference Include="$root/Cadence.Contracts/Cadence.Contracts.csproj" />
-    <ProjectReference Include="$root/Cadence.CoreBridge/Cadence.CoreBridge.csproj" />
-    <ProjectReference Include="$root/Cadence.Diagnostics/Cadence.Diagnostics.csproj" />
-    <ProjectReference Include="$root/Cadence.Presence/Cadence.Presence.csproj" />
-    <ProjectReference Include="$root/Cadence.Security/Cadence.Security.csproj" />
+$references
   </ItemGroup>
 </Project>
 PROJECT
