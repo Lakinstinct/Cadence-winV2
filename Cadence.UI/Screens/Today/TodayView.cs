@@ -103,6 +103,14 @@ public sealed class TodayView : UserControl
                 CadenceColor.Ink3));
         }
 
+        // The hero's chart slot: while the app is still learning the rhythm there is no band, so it draws the dots and the
+        // caption that says how many workdays are left (the Mac's HeroChart.learning).
+        if (story.State == DayState.Learning && day.Context?.Rhythm is { } rhythm)
+        {
+            var done = TodayLearning.DoneFor(rhythm.CountedDays, firstSync: false);
+            _hero.Children.Add(LearningDots(done));
+        }
+
         ApplyWidth(_windowWidth);
 
         _column.Children.Add(_hero);
@@ -265,6 +273,43 @@ public sealed class TodayView : UserControl
         block.Foreground = CadenceTheme.Current.Brush(colour);
         block.TextWrapping = TextWrapping.Wrap;
         return block;
+    }
+
+    /// <summary>
+    /// The learning dots: one circle per workday, filled for the days counted, ringed for the rest, with the Mac's caption
+    /// underneath. The count is the core's own <c>countedWorkdays</c>; this only draws it.
+    /// </summary>
+    private static UIElement LearningDots(int done)
+    {
+        var of = TodayLearning.MinimumDays;
+        var row = new CadenceWrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
+        for (var i = 0; i < of; i++)
+        {
+            var filled = i < done;
+            row.Children.Add(new Border
+            {
+                Width = Cadence.DesignSystem.Today.TodayGeometry.LearnDot,
+                Height = Cadence.DesignSystem.Today.TodayGeometry.LearnDot,
+                CornerRadius = new CornerRadius(Cadence.DesignSystem.Today.TodayGeometry.LearnDot / 2),
+                Background = filled ? CadenceTheme.Current.Brush(CadenceColor.Ink) : null,
+                BorderBrush = CadenceTheme.Current.Brush(CadenceColor.Ink),
+                BorderThickness = new Thickness(filled ? 0 : Cadence.DesignSystem.Today.TodayGeometry.LearnRing),
+                Margin = new Thickness(0, 0, Cadence.DesignSystem.Today.TodayGeometry.LearnGap, 0),
+            });
+        }
+
+        var stack = new StackPanel
+        {
+            Spacing = CadenceSpace.S6,
+            MinHeight = Cadence.DesignSystem.Today.TodayGeometry.EmptyChart,
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+        stack.Children.Add(row);
+        var caption = Text(CadenceType.Body, TodayLearning.Caption(done, firstSync: false), CadenceColor.Ink2);
+        caption.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        stack.Children.Add(caption);
+        AutomationProperties.SetName(stack, $"{done} of {of} workdays. {TodayLearning.Caption(done, firstSync: false)}");
+        return stack;
     }
 
     /// <summary>

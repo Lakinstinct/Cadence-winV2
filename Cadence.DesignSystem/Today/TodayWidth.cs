@@ -35,6 +35,18 @@ public static class TodayGeometry
     /// <summary>How wide the day's sentence may run before it wraps.</summary>
     public const double SentenceMaxWidth = 544;
 
+    /// <summary>A learning dot's diameter (the Mac's <c>learnDot</c>).</summary>
+    public const double LearnDot = 22;
+
+    /// <summary>The ring on a dot that is not filled yet (the Mac's <c>learnRing</c>).</summary>
+    public const double LearnRing = 2;
+
+    /// <summary>The space between learning dots.</summary>
+    public const double LearnGap = 6;
+
+    /// <summary>The hero's chart slot's height, which the learning dots occupy when there is no band (the Mac's <c>emptyChart</c>).</summary>
+    public const double EmptyChart = 48;
+
     /// <summary>Tempo's slot in the hero at the wide width (the Mac's <c>tempoWide</c>).</summary>
     public const double TempoWide = 150;
 
