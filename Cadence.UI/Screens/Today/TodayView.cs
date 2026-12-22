@@ -780,7 +780,61 @@ public sealed class TodayView : UserControl
         if (card.Sentence.Length > 0) stack.Children.Add(Text(CadenceType.Body, card.Sentence, CadenceColor.Ink2));
         if (card.Comparison.Length > 0) stack.Children.Add(Text(CadenceType.Comparison, card.Comparison, CadenceColor.Ink3));
         AutomationProperties.SetName(stack, card.Voice);
+
+        // Every card has a table twin (TodayCards.swift:154-172): the same numbers as rows, reached by the toggle in the card's
+        // own corner, whose word is what pressing it shows rather than what is showing. A card the core sent no rows for has
+        // nothing to twin, so it gets no toggle rather than a dead one.
+        if (!TodayMetrics.HasTwin(card)) return stack;
+
+        var showsTable = false;
+        var table = TwinTable(card.TableRows);
+        table.Visibility = Visibility.Collapsed;
+        stack.Children.Add(table);
+
+        var toggle = new CadenceButton
+        {
+            Kind = ButtonKind.Quiet,
+            Label = TodayMetrics.ToggleLabel(showsTable: false),
+            Height = CadenceSize.ControlSecondary,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        AutomationProperties.SetName(toggle, TodayMetrics.ToggleVoice(showsTable: false));
+        toggle.Click += (_, _) =>
+        {
+            showsTable = !showsTable;
+            table.Visibility = showsTable ? Visibility.Visible : Visibility.Collapsed;
+            toggle.Label = TodayMetrics.ToggleLabel(showsTable);
+            AutomationProperties.SetName(toggle, TodayMetrics.ToggleVoice(showsTable));
+        };
+        stack.Children.Add(toggle);
         return stack;
+    }
+
+    /// <summary>
+    /// The Mac's <c>TwinTable</c> (TodayCards.swift:238-253): the words on the left in the quieter ink and the figure on the
+    /// right in the ink, eight apart across and four between rows.
+    /// </summary>
+    private static UIElement TwinTable(IReadOnlyList<IReadOnlyList<string>> rows)
+    {
+        var grid = new Grid { ColumnSpacing = CadenceSpace.S8, RowSpacing = CadenceSpace.S4 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        for (var i = 0; i < rows.Count; i++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var (left, right) = TodayMetrics.Cells(rows[i]);
+            var words = Text(CadenceType.Comparison, left, CadenceColor.Ink2);
+            var figure = Text(CadenceType.Comparison, right, CadenceColor.Ink);
+            figure.HorizontalAlignment = HorizontalAlignment.Right;
+            Grid.SetRow(words, i);
+            Grid.SetColumn(words, 0);
+            Grid.SetRow(figure, i);
+            Grid.SetColumn(figure, 1);
+            grid.Children.Add(words);
+            grid.Children.Add(figure);
+        }
+
+        return grid;
     }
 
     private static CadenceSurface Card(string label, UIElement content)

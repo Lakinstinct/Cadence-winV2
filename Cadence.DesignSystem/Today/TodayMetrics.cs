@@ -65,4 +65,27 @@ public static class TodayMetrics
 
         return ordered;
     }
+
+    /// <summary>
+    /// Whether a card has a table twin. The Mac's picture carries one unless the picture is words already, and the core says
+    /// which cards do by sending rows (TodayCards.swift:154-172, TodayInput.swift:232-233).
+    /// </summary>
+    public static bool HasTwin(DayMetricDto card) => card.TableRows.Count > 0;
+
+    /// <summary>The toggle's own word: what pressing it will show, not what is showing (TodayControls.swift:72-90).</summary>
+    public static string ToggleLabel(bool showsTable) => showsTable ? "Chart" : "Table";
+
+    /// <summary>What the toggle says to a screen reader, since its visible word is the destination rather than the state.</summary>
+    public static string ToggleVoice(bool showsTable) => showsTable ? "Show the chart" : "Show the table";
+
+    /// <summary>
+    /// One row of the twin as two cells: the words on the left in the quieter ink and the figure on the right in the ink, which
+    /// is the Mac's arrangement in TwinTable (TodayCards.swift:238-253). A row with one cell has nothing on the right.
+    /// </summary>
+    public static (string Left, string Right) Cells(IReadOnlyList<string> row) => row.Count switch
+    {
+        0 => (string.Empty, string.Empty),
+        1 => (row[0], string.Empty),
+        _ => (row[0], row[1]),
+    };
 }

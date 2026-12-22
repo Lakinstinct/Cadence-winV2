@@ -52,4 +52,36 @@ public sealed class TodayMetricsTests
         Assert.Empty(TodayMetrics.InOrder(null));
         Assert.Empty(TodayMetrics.InOrder([]));
     }
+
+    private static DayMetricDto Card(params string[][] rows) =>
+        new("Merged", "Two merged today.", [], "One more than usual", rows, "Merged, 2");
+
+    [Fact]
+    public void ACardWithRowsHasATableTwin()
+    {
+        Assert.True(TodayMetrics.HasTwin(Card(["Mon", "2"], ["Tue", "3"])));
+    }
+
+    [Fact]
+    public void ACardWithoutRowsHasNothingToToggleTo()
+    {
+        Assert.False(TodayMetrics.HasTwin(Card()));
+    }
+
+    [Fact]
+    public void TheToggleNamesWhatPressingItShows()
+    {
+        Assert.Equal("Table", TodayMetrics.ToggleLabel(showsTable: false));
+        Assert.Equal("Chart", TodayMetrics.ToggleLabel(showsTable: true));
+        Assert.Equal("Show the table", TodayMetrics.ToggleVoice(showsTable: false));
+        Assert.Equal("Show the chart", TodayMetrics.ToggleVoice(showsTable: true));
+    }
+
+    [Fact]
+    public void ARowIsTheWordsThenTheFigure()
+    {
+        Assert.Equal(("Mon", "2"), TodayMetrics.Cells(["Mon", "2"]));
+        Assert.Equal(("Mon", string.Empty), TodayMetrics.Cells(["Mon"]));
+        Assert.Equal((string.Empty, string.Empty), TodayMetrics.Cells([]));
+    }
 }
