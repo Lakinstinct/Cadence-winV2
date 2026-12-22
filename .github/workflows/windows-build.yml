@@ -896,7 +896,9 @@ jobs:
               $result.code, $result.code, (Clean ($importReport -join ' | ')), (Clean $result.err), (Clean $traceTail))
           }
           if (-not (Test-Path $report)) { Fail "the installed shell did not write its diagnostics" }
-          Get-Content $report | Select-Object -First 12
+          # The whole report, not its first dozen lines: the notification and access lines are what a machine with no
+          # notification area has to say about itself, and they were past the cut.
+          Get-Content $report
           # And remove it, keeping the data by answering the way the silent default does.
           # The shell does not start the core: Cadence.CoreBridge only connects to the pipe, and the bridge is created with
           # no CoreExecutable. The one thing that runs cadence-core.exe in this flow is the uninstaller's own startup-task

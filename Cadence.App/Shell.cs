@@ -207,6 +207,9 @@ public sealed class Shell : IDisposable
         builder.AppendLine($"last crash: {_crashes.LastCrashPath ?? "none this session"}");
         builder.AppendLine($"core: {(_bridge.IsCoreRunning ? "connected" : "not running")}");
         builder.AppendLine($"isolation: {Settings.Isolation}");
+        // What this machine can do about reminders, in the diagnostics text, so a build run on a machine nobody can sit in front
+        // of says whether a toast would be delivered rather than leaving it to be discovered when one is due.
+        builder.AppendLine($"notifications: {Notifications.Describe()}");
         var access = OwnerOnlyAcl.CheckDirectory(Folders.Root);
         builder.AppendLine($"store access: {access.Result} ({access.Detail})");
         return builder.ToString();
