@@ -63,12 +63,20 @@ public sealed class BandScale
     /// band of n counted days has n + 1 slots and today's mark is the last of them. Today used to be placed one step past the
     /// last slot when it had a count, which put it off the end of the band.
     /// </summary>
-    public static double X(int index, int slots, double width)
+    /// <summary>
+    /// Where a dot's centre sits across the band. The first dot is a radius in from the left edge and the last a radius in from
+    /// the right, so no dot is ever cut in half by the canvas: a XAML Canvas does not clip its children, so a dot centred on
+    /// zero drew as a half disc hanging off the band.
+    /// </summary>
+    public static double X(int index, int slots, double width, double radius = Dot)
     {
-        if (slots <= 1) return 0;
-        var usable = Math.Max(0, width - Inset);
-        return index * (usable / (slots - 1));
+        if (slots <= 1) return radius;
+        var usable = Math.Max(0, width - (2 * radius) - Inset);
+        return radius + (index * (usable / (slots - 1)));
     }
+
+    /// <summary>A dot's radius, which is what the band keeps clear at each end.</summary>
+    public const double Dot = 4;
 
     /// <summary>How many slots a band has: one per counted workday, plus today.</summary>
     public static int Slots(TodayBandDto band)

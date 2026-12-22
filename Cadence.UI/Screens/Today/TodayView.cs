@@ -44,7 +44,10 @@ public sealed class TodayView : UserControl
         set
         {
             _scroller.VerticalScrollBarVisibility = value ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
-            _scroller.VerticalAlignment = value ? VerticalAlignment.Stretch : VerticalAlignment.Top;
+
+            // A capture holds the page itself rather than a scroller around it: a ScrollViewer measured without a height still
+            // reports a viewport, and the sheet came out two to four times taller than the ink on it.
+            Content = value ? _scroller : _column;
         }
     }
 

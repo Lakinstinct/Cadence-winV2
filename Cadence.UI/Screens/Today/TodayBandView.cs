@@ -75,9 +75,11 @@ public sealed class TodayBandView : Canvas
         }
 
         // Today: filled when it has a count, a hollow ring when nothing is logged yet, so a day in progress never reads as zero.
+        // The pending ring sits on the band's own floor rather than at a count of zero: zero is below the floor, and a Canvas
+        // does not clip, so it used to hang under the band in empty space.
         var last = BandScale.X(slots - 1, slots, width);
         if (_band.Today is { } today) AddDot(last, _scale.Y(today), filled: true, strong, ink);
-        else AddDot(last, _scale.Y(0), filled: false, strong, ink);
+        else AddDot(last, Math.Min(_scale.Y(0), _scale.Y(_scale.Range.Bottom)), filled: false, strong, ink);
 
         // The usual range as a bracket at the trailing edge, from the low to the high of the usual day.
         var top = _scale.Y(_band.UsualHigh);

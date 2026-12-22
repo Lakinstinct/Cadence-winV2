@@ -55,10 +55,12 @@ public sealed class BandScaleTests
         // Eight counted days and today is nine slots; today sits on the last one, at the band's own width less its inset.
         var band = Band(1, 2, 3, 4, 5, 6, 7, 8);
         Assert.Equal(9, BandScale.Slots(band));
-        Assert.Equal(0, BandScale.X(0, 9, 600));
-        Assert.Equal(592, BandScale.X(8, 9, 600));
+        // A dot is a radius in from each edge, so the first and last are whole discs rather than halves, and the band keeps its
+        // own inset at the trailing edge as it always did.
+        Assert.Equal(BandScale.Dot, BandScale.X(0, 9, 600));
+        Assert.Equal(600 - BandScale.Inset - BandScale.Dot, BandScale.X(8, 9, 600));
         // And with nothing logged today the slot is still there, which is why the placeholder lands in the same place.
         Assert.Equal(9, BandScale.Slots(band with { Today = null }));
-        Assert.Equal(592, BandScale.X(8, 9, 600));
+        Assert.Equal(600 - BandScale.Inset - BandScale.Dot, BandScale.X(8, 9, 600));
     }
 }

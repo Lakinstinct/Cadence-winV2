@@ -212,8 +212,6 @@ internal static class Sheets
                 CadenceColor.Canvas.Value(false), 2);
         }
 
-        yield return new Sheet("today-unplanned", TodayFor(Specimen(DayState.NothingLogged, [], 0)), CadenceColor.Canvas.Value(false), 2);
-
         // The three designed widths, from the same populated day: the wide layout puts the plan beside the metrics, the narrow
         // one stacks them, and the compact one drops Tempo and tightens the hero's inset.
         yield return new Sheet("today-width-wide", TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 1000), CadenceColor.Canvas.Value(false), 2);
@@ -929,6 +927,7 @@ internal static class Sheets
               }
             : Array.Empty<PlanTaskDto>();
         var counts = RingFor(state);
+        var words = WordsFor(state);
         var ring = withPlan
             ? new DayRingDto(3, counts.Done, counts.Slipped, counts.Dropped, new[] { TaskStatus.Done, TaskStatus.Slipped, TaskStatus.Open })
             : new DayRingDto(0, 0, 0, 0, Array.Empty<TaskStatus>());
@@ -946,17 +945,18 @@ internal static class Sheets
             null,
             tasks,
             ring,
-            new StreakDto(12, day.AddDays(-1)),
-            new DayStoryDto(
-                state,
-                "steady",
-                HeadlineFor(state),
-                SentenceFor(state),
-                VoiceFor(state)),
+            // A store that cannot be read has no streak to report, so the specimen does not invent one.
+            state == DayState.StoreProblem ? null : new StreakDto(12, day.AddDays(-1)),
+            new DayStoryDto(state, "steady", words.Headline, words.Sentence, words.Voice),
             new DayContextDto(entries, Array.Empty<PresenceSpanDto>(), null, null, Array.Empty<FindingDto>(), null, null, week, 0))
         {
             // The four metric cards as the core sends them, so the capture shows what the wide layout puts beside the plan.
-            Band = state is DayState.Weekend or DayState.StoreProblem ? null : BandSpecimen(day, entries.Count),
+            // A band needs a usual range to draw against. A first run, a first sync and a day still being learned have none, so
+            // they draw no band rather than eight specimen workdays that the day itself does not have.
+            Band = state is DayState.Weekend or DayState.StoreProblem or DayState.FirstRun or DayState.FirstSync
+                or DayState.Learning
+                ? null
+                : BandSpecimen(day, entries.Count),
             Metrics = state is DayState.Weekend or DayState.StoreProblem
                 ? []
                 :
@@ -1014,54 +1014,80 @@ internal static class Sheets
     }
 
     /// <summary>
-    /// The hero's sentence for a state. The core writes this per state; the specimen must not say the same thing on a day off
-    /// as on a planned day, because then the sheet contradicts its own counts.
+    /// The day's words for a state, taken from the core's own table (<c>DayStory.words</c>) rather than written here: the
+    /// headline, the sentence and the voice line a sheet shows are the ones the app shows for that state. Counts are fixed
+    /// specimens, so a template's numbers are the sheet's numbers.
     /// </summary>
-    private static string SentenceFor(DayState state) => state switch
+    private static (string Headline, string Sentence, string Voice) WordsFor(DayState state) => state switch
     {
-        DayState.FirstRun => "Nothing has been read yet, so there is nothing to show.",
-        DayState.FirstSync => "Reading today for the first time.",
-        DayState.Learning => "Five more workdays and the usual range will be yours.",
-        DayState.Morning => "Nothing planned yet, and nothing logged.",
-        DayState.Planned => "Three planned. None started.",
-        DayState.InRhythm => "One of three done, and it is not noon yet.",
-        DayState.MoreThanUsual => "More than a usual day, and it is not noon yet.",
-        DayState.FewerThanUsual => "Quieter than usual so far.",
-        DayState.PlanSettled => "All three planned, none resolved.",
-        DayState.WrapUpDue => "Two of three done, and the day is nearly over.",
-        DayState.Sealed => "Three done and the day is sealed.",
-        DayState.EditedAfterWrapUp => "Sealed at 18:12, and edited since.",
-        DayState.YesterdayOpen => "Yesterday was never sealed.",
-        DayState.ClosedUnsealed => "Yesterday closed without a seal.",
-        DayState.OnCall => "On call today, so the day is a lower bound.",
-        DayState.Leave => "Nothing is expected today.",
-        DayState.Sick => "Nothing is expected today.",
-        DayState.Holiday => "Nothing is expected today.",
-        DayState.Weekend => "Nothing is expected today.",
-        DayState.Paused => "Capture is paused, so this is what was already logged.",
-        DayState.SourceBehind => "GitHub last synced at 13:40, so every count is a lower bound.",
-        DayState.NothingLogged => "Nothing logged today.",
-        DayState.StoreProblem => "Nothing can be saved until this is fixed.",
-        _ => "One of three done, and it is not noon yet.",
-    };
-
-    /// <summary>The hero's voice line for a state, which is the core's own words.</summary>
-    private static string VoiceFor(DayState state) => state switch
-    {
-        DayState.Weekend or DayState.Leave or DayState.Sick or DayState.Holiday => "Enjoy the day.",
-        DayState.StoreProblem => "Open Cadence to fix it.",
-        DayState.Paused => "Resume from the panel.",
-        DayState.NothingLogged => "Log it while it is fresh.",
-        _ => "Log it while it is fresh.",
-    };
-
-    /// <summary>The hero's headline for a state, as the core writes it.</summary>
-    private static string HeadlineFor(DayState state) => state switch
-    {
-        DayState.NothingLogged => "Nothing yet today.",
-        DayState.Weekend => "A day off.",
-        DayState.StoreProblem => "The store cannot be read.",
-        _ => "Right in your rhythm.",
+        DayState.StoreProblem => (
+            "I cannot read your log.",
+            "Your data is still on disk and nothing has been changed. Here is what to try.",
+            "Cadence needs attention"),
+        DayState.Paused => (
+            "Capture is paused.",
+            "Presence and collectors are off until you resume. Anything you log by hand still counts.",
+            "Capture paused"),
+        DayState.Sealed => ("Day sealed.", "Three done, one moved, one dropped. The stand-up is ready to copy.", "Sealed"),
+        DayState.EditedAfterWrapUp => ("Sealed, then edited.", "The seal stands and the log keeps the change.", "Sealed, edited since"),
+        DayState.YesterdayOpen => ("Yesterday is still open.", "It never got sealed. You can close it now, or carry on.", "Yesterday still open"),
+        DayState.ClosedUnsealed => ("Yesterday closed without a seal.", "The day ended and was never wrapped up.", "Yesterday closed"),
+        DayState.Leave => ("You are on leave.", "Nothing is expected today.", "On leave"),
+        DayState.Sick => ("You are off sick.", "Nothing is expected today. Rest up.", "Off sick"),
+        DayState.Holiday => ("It is a holiday.", "Nothing is expected today.", "Holiday"),
+        DayState.Weekend => (
+            "It is the weekend.",
+            "Anything you log shows as a small mark, and it never counts toward your workdays.",
+            "Weekend"),
+        DayState.FirstRun => (
+            "Hello. I keep time for your work.",
+            "Your work log lives on this machine. A few steps and we are ready.",
+            "Cadence, set up needed"),
+        DayState.FirstSync => ("Reading today for the first time.", "This takes a moment, and nothing is changed.", "First sync running"),
+        DayState.Learning => (
+            "Still learning your rhythm.",
+            "Five more workdays and the usual range will be yours.",
+            "Still learning"),
+        DayState.SourceBehind => (
+            "A source is behind.",
+            "GitHub last synced at 13:40, so every count here is a lower bound.",
+            "A source is behind"),
+        DayState.OnCall => (
+            "On call today.",
+            "Incidents get logged as they happen. Seven so far, and your plan can wait if it needs to.",
+            "On call"),
+        DayState.WrapUpDue => (
+            "Time to wrap up.",
+            "It is past your 17:30 reminder. Two tasks are still open. It takes under a minute.",
+            "Wrap-up due"),
+        DayState.NothingLogged => (
+            "Nothing logged today.",
+            "That can be true, or a source may be off. You can seal it as it is, or mark today as not working.",
+            "Nothing logged today"),
+        DayState.PlanSettled => (
+            "Your plan is settled.",
+            "Everything you planned is done or moved. Wrap up whenever you are ready.",
+            "Plan settled"),
+        DayState.Morning => (
+            "Friday is wide open.",
+            "Two tasks carried from yesterday. Pick what matters and the rest gets logged for you.",
+            "Plan your day"),
+        DayState.Planned => (
+            "Your plan is set.",
+            "Three tasks for today, and nothing logged yet. Merges, reviews and sessions appear as they happen.",
+            "Three tasks planned"),
+        DayState.InRhythm => (
+            "Right in your rhythm.",
+            "Six logged, about your usual for now. One task is still open.",
+            "1 of 3 planned done, 6 logged"),
+        DayState.MoreThanUsual => (
+            "More logged than usual.",
+            "Eleven so far, and a usual day is 4 to 9. That is a count, not a verdict. One task is still open.",
+            "11 logged, more than usual"),
+        _ => (
+            "Fewer items logged so far.",
+            "Three, and a usual day is 4 to 9. Long-running work does not show here.",
+            "3 logged"),
     };
 
     /// <summary>Every day state's mark on one bar, at tray size and at four times it, so a stroke can be judged and counted.</summary>
