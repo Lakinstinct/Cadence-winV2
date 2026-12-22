@@ -57,7 +57,9 @@ public sealed partial class MainWindow : Window
         frame.Register("Panel", () => new Cadence.UI.Screens.Panel.PanelSection(
             _shell.Bridge,
             () => _shell.Settings.EffectivePreferences.ShowTempo,
-            cue => _shell.Sounds.Play(cue)));
+            cue => _shell.Sounds.Play(cue),
+            () => _shell.MilestonesPlayed(),
+            played => _shell.RecordMilestones(played)));
         frame.Register("Proof", () => new ProofSection(_shell.Bridge));
         frame.Register("Inbox", () => new InboxSection(_shell.Bridge));
         frame.Register("Settings", () => new SettingsSection(_shell.Bridge, SettingsFor()));

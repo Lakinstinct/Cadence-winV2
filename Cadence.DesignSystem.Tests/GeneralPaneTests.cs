@@ -61,7 +61,7 @@ public sealed class GeneralPaneTests
         Assert.DoesNotContain(rows, row => row.Id is "toggle.discreet");
         Assert.Contains(rows, row => row is SettingsToggleRow toggle && toggle.Key == "agentSound" && toggle.Enabled);
         Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Discreet mode is a Mac setting", StringComparison.Ordinal));
-        Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Sound plays for two of the Mac's six moments", StringComparison.Ordinal));
+        Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Sound plays for all six of the Mac's moments", StringComparison.Ordinal));
     }
 
     [Fact]

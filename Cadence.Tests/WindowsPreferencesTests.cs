@@ -78,3 +78,51 @@ public sealed class WindowsPreferencesTests
         Assert.Equal(new WindowsPreferences(), loaded.EffectivePreferences);
     }
 }
+
+/// <summary>
+/// The milestones whose sound has played, kept in <c>windows.json</c> beside the other Windows-only state. A file that loses
+/// them replays a sound the person has already heard, so they are read back exactly.
+/// </summary>
+public sealed class MilestoneStoreTests
+{
+    private static string Folder()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "cadence-milestones-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        return root;
+    }
+
+    [Fact]
+    public void AFreshFileHasPlayedNone()
+    {
+        Assert.Empty(WindowsSettings.Load(DataFolders.At(Folder())).MilestonesPlayed ?? []);
+    }
+
+    [Fact]
+    public void TheMilestonesComeBackExactlyAndInOrder()
+    {
+        var folders = DataFolders.At(Folder());
+        new WindowsSettings(MilestonesPlayed: [20, 5, 10]).Save(folders);
+
+        Assert.Equal([5, 10, 20], WindowsSettings.Load(folders).MilestonesPlayed);
+    }
+
+    [Fact]
+    public void AFileThatNeverPlayedOneWritesNoKey()
+    {
+        var folders = DataFolders.At(Folder());
+        new WindowsSettings().Save(folders);
+        Assert.DoesNotContain("milestonesPlayed", File.ReadAllText(folders.WindowsSettings));
+    }
+
+    [Fact]
+    public void AValueThatIsNotANumberIsDroppedRatherThanFailingTheFile()
+    {
+        var folders = DataFolders.At(Folder());
+        new WindowsSettings().Save(folders);
+        var text = File.ReadAllText(folders.WindowsSettings).Replace("\"fontFace\"", "\"milestonesPlayed\":[5,\"ten\",10],\n  \"fontFace\"");
+        File.WriteAllText(folders.WindowsSettings, text);
+
+        Assert.Equal([5, 10], WindowsSettings.Load(folders).MilestonesPlayed);
+    }
+}

@@ -64,6 +64,20 @@ public sealed class Shell : IDisposable
         Settings = Settings with { Preferences = preferences };
         Settings.Save(Folders);
     }
+    /// <summary>The streak milestones whose sound has already played, kept in <c>windows.json</c>.</summary>
+    public IReadOnlySet<int> MilestonesPlayed() => (Settings.MilestonesPlayed ?? []).ToHashSet();
+
+    /// <summary>
+    /// Records the milestones whose sound has played. Written immediately: a milestone replayed on the next launch because the
+    /// file was not written yet would be a sound the person has already heard for a morning they have already had.
+    /// </summary>
+    public void RecordMilestones(IReadOnlySet<int> played)
+    {
+        ArgumentNullException.ThrowIfNull(played);
+        Settings = Settings with { MilestonesPlayed = played.OrderBy(value => value).ToList() };
+        Settings.Save(Folders);
+    }
+
     /// <summary>
     /// Records that first run was finished, so the next launch opens the day rather than setup again. Written only after the
     /// person reached the end: a flag set on the way in would skip setup for someone who closed the window.

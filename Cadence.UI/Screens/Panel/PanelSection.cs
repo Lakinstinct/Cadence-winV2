@@ -27,6 +27,8 @@ public sealed class PanelSection : UserControl, ISection
     private readonly Grid _root = new();
     private readonly Cadence.DesignSystem.Sound.SoundCueTracker _cues = new();
     private readonly Action<Cadence.DesignSystem.Sound.CadenceSound>? _play;
+    private readonly Func<IReadOnlySet<int>>? _playedMilestones;
+    private readonly Action<IReadOnlySet<int>>? _recordMilestones;
 
     /// <summary>
     /// <paramref name="play"/> is where a cue goes: the app's player, or nothing when a host has no sound. The two moments the
@@ -36,11 +38,15 @@ public sealed class PanelSection : UserControl, ISection
     public PanelSection(
         ICadenceBridge bridge,
         Func<bool>? showTempo = null,
-        Action<Cadence.DesignSystem.Sound.CadenceSound>? play = null)
+        Action<Cadence.DesignSystem.Sound.CadenceSound>? play = null,
+        Func<IReadOnlySet<int>>? playedMilestones = null,
+        Action<IReadOnlySet<int>>? recordMilestones = null)
     {
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
         _showTempo = showTempo ?? (() => true);
         _play = play;
+        _playedMilestones = playedMilestones;
+        _recordMilestones = recordMilestones;
         Content = _root;
     }
 
@@ -104,6 +110,18 @@ public sealed class PanelSection : UserControl, ISection
 
         // The read is also the moment the two store cues can be heard: the day starting, or an agent logging work.
         foreach (var cue in _cues.Heard(Day)) _play?.Invoke(cue);
+
+        // And the streak's milestone, which plays once however often the day is read: the milestones already heard are recorded
+        // whether or not the level let this one be, so turning sound on later never replays a morning already had.
+        if (Day?.Streak is { } streak && _playedMilestones is { } played && _recordMilestones is { } record)
+        {
+            var already = played();
+            if (Cadence.DesignSystem.Sound.StreakMilestones.Reached(streak.SealedWorkdays, already) is not null)
+            {
+                record(already.Concat(Cadence.DesignSystem.Sound.StreakMilestones.ReachedBy(streak.SealedWorkdays)).ToHashSet());
+                _play?.Invoke(Cadence.DesignSystem.Sound.CadenceSound.StreakMilestone);
+            }
+        }
 
         var input = InputFrom(Day, today);
         var content = new PanelContent(input);

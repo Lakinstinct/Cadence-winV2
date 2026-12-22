@@ -43,7 +43,8 @@ public sealed record WindowsSettings(
     IsolationMode Isolation = IsolationMode.Unproven,
     string? LastVersion = null,
     WindowsPreferences? Preferences = null,
-    bool SetupCompleted = false)
+    bool SetupCompleted = false,
+    IReadOnlyList<int>? MilestonesPlayed = null)
 {
     public static HotkeySettings DefaultHotkeys { get; } = HotkeySettings.Default;
 
@@ -80,7 +81,8 @@ public sealed record WindowsSettings(
                 isolation,
                 root["lastVersion"]?.GetValue<string>(),
                 PreferencesFrom(root["preferences"] as JsonObject),
-                root["setupCompleted"]?.GetValue<bool>() ?? false);
+                root["setupCompleted"]?.GetValue<bool>() ?? false,
+                Milestones(root["milestonesPlayed"] as JsonArray));
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
@@ -116,6 +118,13 @@ public sealed record WindowsSettings(
         if (LastVersion is { } version) root["lastVersion"] = version;
         // Written only when it is true: a file that never finished setup says nothing, and a missing key means not yet.
         if (SetupCompleted) root["setupCompleted"] = true;
+        // Which streak milestones have already had their sound. Written only when some have, so a fresh file says nothing.
+        if (MilestonesPlayed is { Count: > 0 } played)
+        {
+            var array = new JsonArray();
+            foreach (var milestone in played.OrderBy(value => value)) array.Add(milestone);
+            root["milestonesPlayed"] = array;
+        }
         AtomicFile.WriteAllText(folders.WindowsSettings, root.ToJsonString(ConfigStore.Options), accountName);
     }
 
@@ -133,6 +142,25 @@ public sealed record WindowsSettings(
             Flag(block, "showStreak", defaults.ShowStreak),
             Flag(block, "agentSound", defaults.AgentSound),
             Flag(block, "discreet", defaults.Discreet));
+    }
+
+    /// <summary>The milestones already played, from the file. A value that is not a number is dropped rather than failing it.</summary>
+    private static IReadOnlyList<int> Milestones(JsonArray? array)
+    {
+        if (array is null) return [];
+        var played = new List<int>();
+        foreach (var node in array)
+        {
+            try
+            {
+                if (node is not null && node.GetValue<int>() is var value) played.Add(value);
+            }
+            catch (Exception failure) when (failure is InvalidOperationException or FormatException)
+            {
+                // A milestone that cannot be read is one that may play once more; it is not a reason to lose the file.
+            }
+        }
+        return played;
     }
 
     private static bool Flag(JsonObject block, string name, bool fallback)
