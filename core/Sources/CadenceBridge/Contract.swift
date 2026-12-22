@@ -51,6 +51,38 @@ public enum Contract {
             // The day's four metric cards, from the logic layer's own `TodayInput.metrics`: the shell draws them and does not
             // recompute them, so the numbers on Today cannot disagree with the ones Insights shows.
             "metrics": .array(input.metrics.map(metric)),
+            // The rhythm band, when there is a usual range to draw it against. Nil is a real answer - the app is still
+            // learning, or nothing has been counted - so it is null rather than an empty band that would draw as one.
+            "band": input.band.map(band) ?? .null,
+        ]
+    }
+
+    /// `TodayBandDto`: the rhythm band as values, from the logic layer's own `TodayBand`. The shell draws it; the numbers,
+    /// the usual range as it stood on each date, and the words are all the core's.
+    private static func band(_ value: TodayBand) -> JSONValue {
+        let history: [JSONValue] = value.history.map { point in
+            [
+                "date": .string(point.date.description),
+                "items": .int(Int64(point.items)),
+                "usual_low": point.usual.map { .int(Int64($0.low)) } ?? .null,
+                "usual_high": point.usual.map { .int(Int64($0.high)) } ?? .null,
+                "inside": .bool(point.inside),
+            ]
+        }
+        return [
+            "history": .array(history),
+            "date": .string(value.date.description),
+            "today": value.today.map { .int(Int64($0)) } ?? .null,
+            "usual_low": .int(Int64(value.usual.low)),
+            "usual_high": .int(Int64(value.usual.high)),
+            "by_now_low": value.byNow.map { .int(Int64($0.low)) } ?? .null,
+            "by_now_high": value.byNow.map { .int(Int64($0.high)) } ?? .null,
+            "stale": .bool(value.stale),
+            "clock": .string(value.clock),
+            "name": value.name.map { .string($0) } ?? .null,
+            "voice": .string(value.voice),
+            "legend": .string(value.legend),
+            "table_rows": .array(value.rows(locale: .current).map { .array($0.map { .string($0) }) }),
         ]
     }
 

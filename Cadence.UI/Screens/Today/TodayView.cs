@@ -103,9 +103,14 @@ public sealed class TodayView : UserControl
                 CadenceColor.Ink3));
         }
 
-        // The hero's chart slot: while the app is still learning the rhythm there is no band, so it draws the dots and the
-        // caption that says how many workdays are left (the Mac's HeroChart.learning).
-        if (story.State == DayState.Learning && day.Context?.Rhythm is { } rhythm)
+        // The hero's chart slot. A band when there is a usual range to draw it against; otherwise, while the app is still
+        // learning the rhythm, the dots and the caption that says how many workdays are left (the Mac's HeroChart).
+        if (day.Band is { } band)
+        {
+            _hero.Children.Add(new TodayBandView(band));
+            _hero.Children.Add(Text(CadenceType.Comparison, band.Legend, CadenceColor.Ink3));
+        }
+        else if (story.State == DayState.Learning && day.Context?.Rhythm is { } rhythm)
         {
             var done = TodayLearning.DoneFor(rhythm.CountedDays, firstSync: false);
             _hero.Children.Add(LearningDots(done));

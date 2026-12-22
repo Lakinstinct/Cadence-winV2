@@ -1,0 +1,114 @@
+using Cadence.Contracts;
+using Cadence.DesignSystem;
+using Cadence.DesignSystem.Colour;
+using Cadence.DesignSystem.Geometry;
+using Cadence.DesignSystem.Today;
+using Cadence.DesignSystem.Type;
+using Cadence.UI.DesignSystem;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
+
+namespace Cadence.UI.Screens.Today;
+
+/// <summary>
+/// The rhythm band (the Mac's <c>TodayBandView</c>): one dot per counted workday, the usual range as a bracket, ticks where the
+/// numbers are, today's own mark, and the legend underneath.
+///
+/// Every value comes from the core's <see cref="TodayBandDto"/>; the vertical scale is <see cref="BandScale"/>, which is tested
+/// on its own. This draws into a canvas and re-draws when the hero changes width, because a band that only fits one width is not
+/// a band.
+/// </summary>
+public sealed class TodayBandView : Canvas
+{
+    private readonly TodayBandDto _band;
+    private readonly BandScale _scale;
+
+    public TodayBandView(TodayBandDto band)
+    {
+        ArgumentNullException.ThrowIfNull(band);
+        _band = band;
+        _scale = new BandScale(band);
+        Height = BandScale.Height;
+        SizeChanged += (_, _) => Draw();
+        AutomationProperties.SetName(this, band.Voice);
+    }
+
+    private void Draw()
+    {
+        Children.Clear();
+        var width = ActualWidth;
+        if (width <= 0) return;
+
+        var ink = CadenceTheme.Current.Brush(CadenceColor.Ink3);
+        var strong = CadenceTheme.Current.Brush(CadenceColor.Ink);
+
+        // The ticks: a hairline and its number, only where the band's own range can show them.
+        foreach (var tick in BandScale.Ticks)
+        {
+            if (!_scale.ShowsTick(tick)) continue;
+            var y = _scale.Y(tick);
+            var line = new Line
+            {
+                X1 = 0, X2 = width, Y1 = y, Y2 = y,
+                Stroke = ink,
+                StrokeThickness = 1,
+                Opacity = 0.25,
+            };
+            Children.Add(line);
+            var label = new TextBlock { Text = tick.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+            label.FontFamily = new FontFamily(CadenceTypeface.Current.FamilyFor(Face.Mono));
+            label.FontSize = CadenceType.Comparison.Size;
+            label.Foreground = ink;
+            SetLeft(label, 0);
+            SetTop(label, Math.Max(0, y - label.FontSize - 2));
+            Children.Add(label);
+        }
+
+        var points = _band.History.Count + (_band.Today is null ? 1 : 0);
+        var step = points > 1 ? (width - BandScale.Inset) / (points - 1) : 0;
+
+        for (var i = 0; i < _band.History.Count; i++)
+        {
+            var point = _band.History[i];
+            AddDot(i * step, _scale.Y(point.Items), filled: point.Inside, strong, ink);
+        }
+
+        // Today: filled when it has a count, a hollow ring when nothing is logged yet, so a day in progress never reads as zero.
+        var last = _band.History.Count * step;
+        if (_band.Today is { } today) AddDot(last, _scale.Y(today), filled: true, strong, ink);
+        else AddDot(last, _scale.Y(0), filled: false, strong, ink);
+
+        // The usual range as a bracket at the trailing edge, from the low to the high of the usual day.
+        var top = _scale.Y(_band.UsualHigh);
+        var bottom = _scale.Y(_band.UsualLow);
+        var bracket = new Rectangle
+        {
+            Width = 2,
+            Height = Math.Max(2, bottom - top),
+            Fill = ink,
+            Opacity = 0.5,
+        };
+        SetLeft(bracket, width - 2);
+        SetTop(bracket, top);
+        Children.Add(bracket);
+    }
+
+    private void AddDot(double x, double y, bool filled, Brush strong, Brush ink)
+    {
+        const double size = 7;
+        var dot = new Ellipse
+        {
+            Width = size,
+            Height = size,
+            Fill = filled ? strong : null,
+            Stroke = ink,
+            StrokeThickness = filled ? 0 : 1.5,
+        };
+        SetLeft(dot, x - (size / 2));
+        SetTop(dot, y - (size / 2));
+        Children.Add(dot);
+    }
+}

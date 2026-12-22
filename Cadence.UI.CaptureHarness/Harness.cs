@@ -814,6 +814,7 @@ internal static class Sheets
             new DayContextDto(entries, Array.Empty<PresenceSpanDto>(), null, null, Array.Empty<FindingDto>(), null, null, week, 0))
         {
             // The four metric cards as the core sends them, so the capture shows what the wide layout puts beside the plan.
+            Band = state is DayState.Weekend or DayState.StoreProblem ? null : BandSpecimen(day),
             Metrics = state is DayState.Weekend or DayState.StoreProblem
                 ? []
                 :
@@ -832,6 +833,36 @@ internal static class Sheets
                         [["Unplanned items", "1"]], "Beyond the plan. One item."),
                 ],
         };
+    }
+
+    /// <summary>
+    /// A rhythm band as the core would send it: eight counted workdays before today and today's own count, against a usual day
+    /// of four to nine. The numbers are specimens, and they are the only numbers in this file that are.
+    /// </summary>
+    private static TodayBandDto BandSpecimen(DateOnly day)
+    {
+        int[] items = [5, 7, 4, 9, 3, 6, 8, 5];
+        var history = new List<BandPointDto>();
+        for (var i = 0; i < items.Length; i++)
+        {
+            var date = day.AddDays(-(items.Length - i));
+            history.Add(new BandPointDto(date, items[i], 4, 9, items[i] >= 4 && items[i] <= 9));
+        }
+
+        return new TodayBandDto(
+            history,
+            day,
+            6,
+            4,
+            9,
+            3,
+            7,
+            false,
+            "13:32",
+            null,
+            "Six items logged today. A usual day is 4 to 9, and usually 3 to 7 by 13:32.",
+            "Usual day: 4 to 9. Usual by 13:32: 3 to 7. Hollow dots were outside the usual.",
+            []);
     }
 
     /// <summary>The hero's headline for a state, as the core writes it.</summary>

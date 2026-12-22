@@ -58,7 +58,8 @@ public sealed record DayStateDto(
     StreakDto? Streak,
     DayStoryDto Story,
     DayContextDto? Context = null,
-    IReadOnlyList<DayMetricDto>? Metrics = null);
+    IReadOnlyList<DayMetricDto>? Metrics = null,
+    TodayBandDto? Band = null);
 
 /// <summary>One part of a metric's value: a number and its small unit, as the numeral role sets it.</summary>
 public sealed record DayMetricPartDto(string Number, string Unit = "");
@@ -75,6 +76,29 @@ public sealed record DayMetricDto(
     string Comparison,
     IReadOnlyList<IReadOnlyList<string>> TableRows,
     string Voice);
+
+/// <summary>One point of the rhythm band: a counted workday's items, and the usual range as it stood on that date.</summary>
+public sealed record BandPointDto(DateOnly Date, int Items, int? UsualLow, int? UsualHigh, bool Inside);
+
+/// <summary>
+/// The rhythm band as values (the Mac's <c>TodayBand</c>): counted workdays before today, today's own count when there is one,
+/// the usual range and the usual-by-now range, and the words that go with it. Null on the day means there is no band to draw,
+/// which is not the same as an empty one.
+/// </summary>
+public sealed record TodayBandDto(
+    IReadOnlyList<BandPointDto> History,
+    DateOnly Date,
+    int? Today,
+    int UsualLow,
+    int UsualHigh,
+    int? ByNowLow,
+    int? ByNowHigh,
+    bool Stale,
+    string Clock,
+    string? Name,
+    string Voice,
+    string Legend,
+    IReadOnlyList<IReadOnlyList<string>> TableRows);
 
 /// <summary>The usual range: a fact about a count, computed from counted workdays only.</summary>
 public sealed record RhythmDto(
