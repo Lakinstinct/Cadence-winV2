@@ -42,6 +42,11 @@ public sealed class TodayBandView : Canvas
         var width = ActualWidth;
         if (width <= 0) return;
 
+        // The band clips itself. A Canvas does not clip its children, which is how a point below the floor ended up drawn in the
+        // empty space under the band: the floor clamp keeps it in, and this makes "outside the band" impossible rather than
+        // unlikely.
+        Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, width, BandScale.Height) };
+
         var ink = CadenceTheme.Current.Brush(CadenceColor.Ink3);
         var strong = CadenceTheme.Current.Brush(CadenceColor.Ink);
 

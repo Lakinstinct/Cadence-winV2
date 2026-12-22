@@ -953,7 +953,18 @@ internal static class Sheets
             // A store that cannot be read has no streak to report, so the specimen does not invent one.
             state == DayState.StoreProblem ? null : new StreakDto(12, day.AddDays(-1)),
             new DayStoryDto(state, "steady", words.Headline, words.Sentence, words.Voice),
-            new DayContextDto(entries, Array.Empty<PresenceSpanDto>(), null, null, Array.Empty<FindingDto>(), null, null, week, 0))
+            new DayContextDto(
+                entries,
+                Array.Empty<PresenceSpanDto>(),
+                null,
+                // A learning day has no usual range yet, but it does have counted days, which is what the hero's dots count
+                // towards ten. Without them the learning sheet drew no chart at all.
+                state is DayState.Learning or DayState.FirstSync ? new RhythmDto(5, null, null, null, null) : null,
+                Array.Empty<FindingDto>(),
+                null,
+                null,
+                week,
+                0))
         {
             // The four metric cards as the core sends them, so the capture shows what the wide layout puts beside the plan.
             // A band needs a usual range to draw against. A first run, a first sync and a day still being learned have none, so

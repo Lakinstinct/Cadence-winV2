@@ -22,6 +22,7 @@ public sealed class InsightsView : UserControl
 {
     private readonly StackPanel _column = new() { Spacing = CadenceSpace.S16 };
     private readonly TextBlock _range;
+    private readonly StackPanel _head = new() { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S12 };
     private readonly StackPanel _segment = new()
     {
         Orientation = Orientation.Horizontal,
@@ -42,11 +43,12 @@ public sealed class InsightsView : UserControl
         _range = CadenceTypeface.Current.Block(CadenceType.Label);
         _range.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink3);
 
-        // The segment is the Mac's own: Week, Month, Cycle, 28 high, with the chosen one in ink and the others quiet.
-        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S12 };
-        head.Children.Add(_segment);
-        head.Children.Add(_range);
-        _column.Children.Add(head);
+        // The segment is the Mac's own: Week, Month, Cycle, 28 high, with the chosen one in ink and the others quiet. The row
+        // that holds it is built once and kept: a UIElement has one parent, so a fresh row on every draw would take the segment
+        // away from the row it already belongs to and the collection would refuse it.
+        _head.Children.Add(_segment);
+        _head.Children.Add(_range);
+        _column.Children.Add(_head);
         DrawSegment();
         Content = new ScrollViewer
         {
@@ -94,10 +96,7 @@ public sealed class InsightsView : UserControl
         ArgumentNullException.ThrowIfNull(insights);
         _column.Children.Clear();
         _range.Text = insights.Range.Label.ToUpperInvariant();
-        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S12 };
-        head.Children.Add(_segment);
-        head.Children.Add(_range);
-        _column.Children.Add(head);
+        _column.Children.Add(_head);
 
         if (insights.Forming)
         {
