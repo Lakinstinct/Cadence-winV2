@@ -58,6 +58,8 @@ public sealed class TodayView : UserControl
 
     private readonly StackPanel _column = new() { Spacing = CadenceSpace.S16 };
     private readonly StackPanel _hero = new() { Spacing = CadenceSpace.S4 };
+    private readonly Border _heroCard = new() { BorderThickness = new Thickness(0) };
+    private ColorToken _ink = CadenceColor.Ink;
     private readonly StackPanel _planRows = new() { Spacing = CadenceSpace.S8 };
 
     private TextBlock? _sentence;
@@ -119,6 +121,19 @@ public sealed class TodayView : UserControl
 
         var story = day.Story;
 
+        // The hero's ground: the day's colour world, full bleed inside the card radius, with the world's own ink. It is the one
+        // surface on the page that changes colour with the day (TodayHero.swift), and without it the page looks the same at
+        // nine in the morning and nine at night.
+        var world = Cadence.DesignSystem.Colour.ColorWorld.For(story.State);
+        _heroCard.Background = CadenceTheme.Current.Brush(world.Bg);
+        _heroCard.CornerRadius = new CornerRadius(CadenceRadius.Card);
+        _heroCard.Padding = new Thickness(
+            Cadence.DesignSystem.Today.TodayGeometry.SideFor(Cadence.DesignSystem.Today.TodayGeometry.Of(_windowWidth)),
+            CadenceSpace.S20,
+            Cadence.DesignSystem.Today.TodayGeometry.SideFor(Cadence.DesignSystem.Today.TodayGeometry.Of(_windowWidth)),
+            CadenceSpace.S20);
+        _ink = world.Ink;
+
         // The Mac's hero puts Tempo at the trailing edge of the day's words (TodayHero.swift), so the two share a row rather
         // than Tempo sitting under the sentence. The pose is the core's own choice; an empty one draws nothing at all.
         var heroRow = new Grid { ColumnSpacing = CadenceSpace.S16 };
@@ -134,11 +149,36 @@ public sealed class TodayView : UserControl
             heroRow.Children.Add(_tempo);
         }
 
-        _hero.Children.Add(heroRow);
+        // The kicker: the date, the first activity and on call, in the Mac's own line, above the headline.
+        var kicker = CadenceTypeface.Current.Block(CadenceType.Label, TodayKicker.For(
+            day.Date,
+            day.StartedAt is { } started ? TimeOnly.FromDateTime(started.ToLocalTime().DateTime) : null,
+            day.OnCall is not null));
+        kicker.Foreground = CadenceTheme.Current.Brush(_ink);
+        kicker.TextWrapping = TextWrapping.NoWrap;
+        kicker.TextTrimming = TextTrimming.CharacterEllipsis;
+        words.Children.Add(kicker);
 
-        words.Children.Add(Text(CadenceType.Answer, story.Headline, CadenceColor.Ink));
-        _sentence = Text(CadenceType.Sentence, story.Sentence, CadenceColor.Ink2);
+        var headline = CadenceTypeface.Current.Block(
+            Cadence.DesignSystem.Today.TodayGeometry.Of(_windowWidth) == Cadence.DesignSystem.Today.TodayWidth.Wide
+                ? CadenceType.Answer
+                : CadenceType.Claim,
+            story.Headline);
+        headline.Foreground = CadenceTheme.Current.Brush(_ink);
+        // One line, as the Mac has it: a headline that wraps is a headline that pushes the band down the page.
+        headline.TextWrapping = TextWrapping.NoWrap;
+        headline.TextTrimming = TextTrimming.CharacterEllipsis;
+        headline.Margin = new Thickness(0, CadenceSpace.S4, 0, CadenceSpace.S4);
+        words.Children.Add(headline);
+
+        _sentence = Text(CadenceType.Sentence, story.Sentence, _ink);
+        _sentence.MaxLines = 2;
+        // Two lines reserved, so the hero never changes height with the words (TodayHero.swift).
+        _sentence.MinHeight = 2 * CadenceType.Sentence.LineHeight;
         words.Children.Add(_sentence);
+
+        _hero.Children.Add(_heroCard);
+        _heroCard.Child = heroRow;
 
         // The story's voice is what a screen reader says, not a third line on the page: the Mac hands it to
         // accessibilityLabel and never draws it (TodayBandModel.swift's band.voice, TodayCards.swift's metric.voice). Drawn,
@@ -154,7 +194,7 @@ public sealed class TodayView : UserControl
             words.Children.Add(Text(
                 CadenceType.Label,
                 $"{ring.Done} of {ring.Planned} done · {ring.Slipped} slipped · {ring.Dropped} dropped",
-                CadenceColor.Ink3));
+                _ink));
         }
 
         if (GeneralPane.StreakVisible(ShowStreak, day.Streak) && day.Streak is { } streak)
@@ -162,7 +202,7 @@ public sealed class TodayView : UserControl
             words.Children.Add(Text(
                 CadenceType.Comparison,
                 streak.SealedWorkdays == 1 ? "1 sealed workday" : $"{streak.SealedWorkdays} sealed workdays",
-                CadenceColor.Ink3));
+                _ink));
         }
 
         // The hero's chart slot. A band when there is a usual range to draw it against; otherwise, while the app is still
@@ -606,7 +646,9 @@ public sealed class TodayView : UserControl
         _windowWidth = windowWidth;
         var width = Cadence.DesignSystem.Today.TodayGeometry.Of(windowWidth);
         var side = Cadence.DesignSystem.Today.TodayGeometry.SideFor(width);
-        _hero.Margin = new Thickness(side - CadenceSpace.WindowContent, 0, side - CadenceSpace.WindowContent, 0);
+        // The hero is full bleed: the card itself carries the side inset, so the page does not inset it a second time.
+        _hero.Margin = new Thickness(-CadenceSpace.WindowContent, 0, -CadenceSpace.WindowContent, 0);
+        _heroCard.Padding = new Thickness(side, CadenceSpace.S20, side, CadenceSpace.S20);
 
         if (_sentence is not null)
         {

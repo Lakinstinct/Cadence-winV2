@@ -50,6 +50,27 @@ public sealed record ColorWorld
         Lilac, Butter, Coral, Sage, Mint, Rose, Forest, Plum, Teal, Sky, Stone, InkWorld,
     ];
 
+    /// <summary>
+    /// The world a day's state lives in, exactly the Mac's table (<c>TodayWorld.world(for:)</c>): every state has one, so the
+    /// hero always has a ground and the page changes colour as the day changes rather than looking the same all day.
+    /// </summary>
+    public static ColorWorld For(Cadence.Contracts.DayState state) => state switch
+    {
+        Cadence.Contracts.DayState.FirstRun or Cadence.Contracts.DayState.FirstSync or Cadence.Contracts.DayState.Learning => Lilac,
+        Cadence.Contracts.DayState.Morning or Cadence.Contracts.DayState.Planned => Butter,
+        Cadence.Contracts.DayState.InRhythm or Cadence.Contracts.DayState.MoreThanUsual => Coral,
+        Cadence.Contracts.DayState.FewerThanUsual or Cadence.Contracts.DayState.Weekend => Sage,
+        Cadence.Contracts.DayState.PlanSettled => Mint,
+        Cadence.Contracts.DayState.WrapUpDue => Rose,
+        Cadence.Contracts.DayState.Sealed or Cadence.Contracts.DayState.EditedAfterWrapUp => Forest,
+        Cadence.Contracts.DayState.YesterdayOpen or Cadence.Contracts.DayState.ClosedUnsealed => Plum,
+        Cadence.Contracts.DayState.OnCall => Teal,
+        Cadence.Contracts.DayState.Leave or Cadence.Contracts.DayState.Sick or Cadence.Contracts.DayState.Holiday => Sky,
+        Cadence.Contracts.DayState.Paused or Cadence.Contracts.DayState.SourceBehind or Cadence.Contracts.DayState.NothingLogged => Stone,
+        Cadence.Contracts.DayState.StoreProblem => InkWorld,
+        _ => Stone,
+    };
+
     public static ColorWorld ByName(string name) =>
         All.FirstOrDefault(w => w.Name == name) ?? throw new ArgumentOutOfRangeException(nameof(name), name, "No such colour world.");
 }
