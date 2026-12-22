@@ -76,9 +76,11 @@ public sealed partial class MainWindow : Window
             () => _shell.Settings.EffectivePreferences.ShowTempo,
             cue => _shell.Sounds.Play(cue),
             () => _shell.MilestonesPlayed(),
-            played => _shell.RecordMilestones(played)));
+            played => _shell.RecordMilestones(played),
+            () => _shell.Settings.EffectivePreferences.Discreet));
         frame.Register("Proof", () => new ProofSection(_shell.Bridge));
-        frame.Register("Inbox", () => new InboxSection(_shell.Bridge));
+        frame.Register("Inbox", () => new InboxSection(
+            _shell.Bridge, () => _shell.Settings.EffectivePreferences.Discreet));
         frame.Register("Settings", () => new SettingsSection(_shell.Bridge, SettingsFor()));
         frame.Open("Today");
         _frame = frame;

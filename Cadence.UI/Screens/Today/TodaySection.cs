@@ -27,6 +27,9 @@ public sealed class TodaySection : UserControl, ISection
     private readonly TextBlock _notice;
     private Action<string>? _openSection;
 
+    /// <summary>Whether this build of the page is redacted, kept so the sheets it opens read the same way the page does.</summary>
+    private readonly bool _discreet;
+
     public TodaySection(
         ICadenceBridge bridge, Func<bool>? showStreak = null, Func<bool>? showTempo = null, Action<string>? openSection = null,
         Func<bool>? discreet = null)
@@ -36,7 +39,8 @@ public sealed class TodaySection : UserControl, ISection
         _view.ShowTempo = showTempo?.Invoke() ?? true;
         // Read once, when the section is built: the frame rebuilds a section on every open, so a mode that changes while the
         // window is open reaches the page the next time it is opened rather than never.
-        _view.Discreet = discreet?.Invoke() ?? false;
+        _discreet = discreet?.Invoke() ?? false;
+        _view.Discreet = _discreet;
 
         // Today's own field saves through the same call the panel uses, and its found card leads to the Log rather than to a
         // second list. Both are the host's, so this section stays a reader of the bridge and a drawer of the day.
@@ -142,7 +146,10 @@ public sealed class TodaySection : UserControl, ISection
                     added: day.Tasks.Select(task => new Cadence.DesignSystem.Sheets.PlanRow(task.Id, Cadence.DesignSystem.Sheets.PlanRowGroup.Added, task.Title, task.Ticket, TaskId: task.Id)).ToList(),
                     usual: null);
 
-                var sheet = new PlanSheetView(model);
+                var sheet = new PlanSheetView(model)
+                {
+                    Title = (text, index) => new Cadence.DesignSystem.Privacy.Discreet(_discreet).Title(text, index, "Task"),
+                };
                 sheet.Started += async () =>
                 {
                     var committed = await _bridge.CommitPlanAsync(new DayRequest(Guid.NewGuid().ToString("N"), day.Date));
@@ -164,7 +171,11 @@ public sealed class TodaySection : UserControl, ISection
                     .ToHashSet();
                 var flow = new WrapUpFlow(new WrapUpDay(day.Date, day.Date, day.Tasks, day.Context?.Entries.Count ?? 0, merged));
                 var writer = new BridgeWrapUpWriter(_bridge, () => { });
-                var sheet = new WrapUpSheetView(flow, writer);
+                var sheet = new WrapUpSheetView(flow, writer)
+                {
+                    Title = (text, index) => new Cadence.DesignSystem.Privacy.Discreet(_discreet).Title(text, index, "Task"),
+                    DiscreetMode = _discreet,
+                };
                 sheet.Closed += async () =>
                 {
                     SheetClosed?.Invoke();

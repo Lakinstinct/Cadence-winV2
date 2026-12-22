@@ -24,6 +24,13 @@ public sealed class PanelSection : UserControl, ISection
 {
     private readonly ICadenceBridge _bridge;
     private readonly Func<bool> _showTempo;
+
+    /// <summary>
+    /// Discreet mode, asked of the host each time the panel is drawn. Titles reach PanelContent already fit to show, so they
+    /// are renamed here, before the content is built: the tray's menu reads that same content, and it must not say more than
+    /// the panel does (PanelContent.cs line 9).
+    /// </summary>
+    private readonly Func<bool> _discreet;
     private readonly Grid _root = new();
     private readonly Cadence.DesignSystem.Sound.SoundCueTracker _cues = new();
     private readonly Action<Cadence.DesignSystem.Sound.CadenceSound>? _play;
@@ -43,10 +50,12 @@ public sealed class PanelSection : UserControl, ISection
         Func<bool>? showTempo = null,
         Action<Cadence.DesignSystem.Sound.CadenceSound>? play = null,
         Func<IReadOnlySet<int>>? playedMilestones = null,
-        Action<IReadOnlySet<int>>? recordMilestones = null)
+        Action<IReadOnlySet<int>>? recordMilestones = null,
+        Func<bool>? discreet = null)
     {
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
         _showTempo = showTempo ?? (() => true);
+        _discreet = discreet ?? (() => false);
         _play = play;
         _playedMilestones = playedMilestones;
         _recordMilestones = recordMilestones;
@@ -58,6 +67,20 @@ public sealed class PanelSection : UserControl, ISection
     /// the day a second time and possibly disagreeing with it.
     /// </summary>
     public PanelContent? LastContent { get; private set; }
+
+    /// <summary>The day's tasks with their titles as the panel may show them.</summary>
+    private IReadOnlyList<PlanTaskDto> Shown(IReadOnlyList<PlanTaskDto> tasks)
+    {
+        var discreet = new Cadence.DesignSystem.Privacy.Discreet(_discreet());
+        if (!discreet.Enabled) return tasks;
+        var shown = new List<PlanTaskDto>(tasks.Count);
+        for (var index = 0; index < tasks.Count; index++)
+        {
+            shown.Add(tasks[index] with { Title = discreet.Title(tasks[index].Title, index, "Task") });
+        }
+
+        return shown;
+    }
 
     /// <summary>The day the panel is drawn from, once the core has answered.</summary>
     public DayStateDto? Day { get; private set; }
@@ -213,7 +236,10 @@ public sealed class PanelSection : UserControl, ISection
                     added: day.Tasks.Select(task => new Cadence.DesignSystem.Sheets.PlanRow(task.Id, Cadence.DesignSystem.Sheets.PlanRowGroup.Added, task.Title, task.Ticket, TaskId: task.Id)).ToList(),
                     usual: null);
 
-                var sheet = new PlanSheetView(model);
+                var sheet = new PlanSheetView(model)
+                {
+                    Title = (text, index) => new Cadence.DesignSystem.Privacy.Discreet(_discreet()).Title(text, index, "Task"),
+                };
                 sheet.Started += async () =>
                 {
                     var committed = await _bridge.CommitPlanAsync(new DayRequest(Guid.NewGuid().ToString("N"), day.Date));
@@ -252,7 +278,11 @@ public sealed class PanelSection : UserControl, ISection
 
                 var flow = new WrapUpFlow(new WrapUpDay(day.Date, day.Date, day.Tasks, day.Context?.Entries.Count ?? 0, merged));
                 var writer = new BridgeWrapUpWriter(_bridge, () => _play?.Invoke(Cadence.DesignSystem.Sound.CadenceSound.RingClosed));
-                var sheet = new WrapUpSheetView(flow, writer);
+                var sheet = new WrapUpSheetView(flow, writer)
+                {
+                    Title = (text, index) => new Cadence.DesignSystem.Privacy.Discreet(_discreet()).Title(text, index, "Task"),
+                    DiscreetMode = _discreet(),
+                };
                 sheet.Closed += async () =>
                 {
                     SheetClosed?.Invoke();
@@ -296,10 +326,10 @@ public sealed class PanelSection : UserControl, ISection
             // until the window passes.
             Held = _tick.Task,
             PausedUntil = _pause is { Paused: true } pause ? Clock(pause.Until) : null,
-            Plan = day?.Tasks ?? [],
+            Plan = Shown(day?.Tasks ?? []),
             // The tasks carried in from the last workday, which the core sends apart from the plan so the panel can draw
             // them under their own heading.
-            Carried = day?.Carried ?? [],
+            Carried = Shown(day?.Carried ?? []),
             // The source that is behind, and whether a wrap-up reminder has gone today: both come from the day, so the note
             // and the action are the core's answer rather than a guess about a collector.
             Behind = day?.Behind is { } behind ? new PanelBehind(behind.Source, behind.LastSync) : null,

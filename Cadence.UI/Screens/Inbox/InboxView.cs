@@ -18,6 +18,15 @@ namespace Cadence.UI.Screens.Inbox;
 public sealed class InboxView : UserControl
 {
     private readonly StackPanel _rows = new() { Spacing = CadenceSpace.S8 };
+
+    /// <summary>
+    /// Discreet mode (docs/SPEC.md section 6.7). An inbox title is "Item 1", "Item 2" in the order shown, which is the Mac's
+    /// own rule for this list (InboxContent.swift:35-44): the collector's words about a thing are as telling as the thing.
+    /// </summary>
+    public bool Discreet { get; set; }
+
+    /// <summary>The rules, from the one place the Log and Today use too.</summary>
+    private Cadence.DesignSystem.Privacy.Discreet Privacy => new(Discreet);
     private readonly TextBlock _count;
 
     public InboxView()
@@ -66,13 +75,15 @@ public sealed class InboxView : UserControl
             return;
         }
 
+        var place = 0;
         foreach (var item in items)
         {
-            _rows.Children.Add(Card(item));
+            _rows.Children.Add(Card(item, place));
+            place++;
         }
     }
 
-    private CadenceSurface Card(InboxItemDto item)
+    private CadenceSurface Card(InboxItemDto item, int place)
     {
         var stack = new StackPanel { Spacing = CadenceSpace.S8 };
 
@@ -88,7 +99,7 @@ public sealed class InboxView : UserControl
         };
         Grid.SetColumn(dot, 0);
         head.Children.Add(dot);
-        var title = Text(CadenceType.Claim, item.Title, CadenceColor.Ink);
+        var title = Text(CadenceType.Claim, Privacy.Title(item.Title, place), CadenceColor.Ink);
         Grid.SetColumn(title, 1);
         head.Children.Add(title);
         stack.Children.Add(head);

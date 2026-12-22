@@ -113,6 +113,9 @@ public sealed class WrapUpFlow
     public const string LateSeal = "This will show as sealed the next morning, on your log and in any proof.";
     public const string StandupLead = "Your stand-up is ready. Sent to your team, its last line shows this log existed today.";
 
+    /// <summary>The stand-up said to be hidden rather than drawn, because it is made of the day's titles (WrapUpSheet.swift:614).</summary>
+    public const string StandupHidden = "The stand-up is hidden while discreet mode is on.";
+
     private readonly Dictionary<string, WrapUpAnswer> _answers = new(StringComparer.Ordinal);
     private readonly Dictionary<WrapUpSignal, int> _counts = [];
     private readonly Dictionary<WrapUpSignal, string> _notes = [];

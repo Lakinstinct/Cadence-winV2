@@ -59,6 +59,12 @@ public sealed class WrapUpSheetView : UserControl
     /// <summary>The stand-up as it reads now, without a witness code. Reads only; the seal adds the code.</summary>
     public Func<DateOnly, Task<string?>>? Preview { get; set; }
 
+    /// <summary>
+    /// Discreet mode. The stand-up is made of the day's titles, so it is said to be hidden rather than drawn back
+    /// (WrapUpSheet.swift:603-614).
+    /// </summary>
+    public bool DiscreetMode { get; set; }
+
     /// <summary>The stand-up with its code, when the seal asked for one and returned it.</summary>
     public Action<string>? Copy { get; set; }
 
@@ -291,12 +297,12 @@ public sealed class WrapUpSheetView : UserControl
         if (!_flow.Day.IsYesterday && _flow.Preview is { Length: > 0 } preview)
         {
             Lead(WrapUpFlow.StandupLead, CadenceColor.Ink2);
-            var standup = Block(CadenceType.Body, preview);
+            var standup = Block(CadenceType.Body, DiscreetMode ? WrapUpFlow.StandupHidden : preview);
             standup.Foreground = Theme.Brush(CadenceColor.Ink);
             standup.TextWrapping = TextWrapping.Wrap;
             standup.Margin = new Thickness(0, CadenceSpace.S8, 0, 0);
             _body.Children.Add(standup);
-            Lead(WrapUpFlow.CopyHint, CadenceColor.Ink3);
+            if (!DiscreetMode) Lead(WrapUpFlow.CopyHint, CadenceColor.Ink3);
         }
 
         var primary = Choice(_flow.SealLabel, "Ctrl+Enter", primary: true, () => _ = Seal(copy: !_flow.Day.IsYesterday));

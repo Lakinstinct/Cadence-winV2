@@ -17,11 +17,18 @@ public sealed class InboxSection : UserControl, ISection
 {
     private readonly ICadenceBridge _bridge;
     private readonly InboxView _view = new();
+
+    /// <summary>Whether this build of the screen is redacted, so the window can tell a stale one from a current one.</summary>
+    public bool Discreet { get; }
     private readonly TextBlock _notice;
 
-    public InboxSection(ICadenceBridge bridge)
+    public InboxSection(ICadenceBridge bridge, Func<bool>? discreet = null)
     {
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
+        // Read when the section is built: the frame builds a section again on every open, so turning the mode on and coming
+        // back is a fresh build rather than a list that has to remember to redraw itself.
+        Discreet = discreet?.Invoke() ?? false;
+        _view.Discreet = Discreet;
         _notice = CadenceTypeface.Current.Block(CadenceType.Body);
         _notice.Foreground = CadenceTheme.Current.Brush(CadenceColor.Warn);
         _notice.TextWrapping = TextWrapping.Wrap;
