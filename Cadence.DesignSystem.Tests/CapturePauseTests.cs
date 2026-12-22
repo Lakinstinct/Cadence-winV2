@@ -6,8 +6,10 @@ namespace Cadence.DesignSystem.Tests;
 /// <summary>A pause runs to the top of the hour after next, as the Mac's suggested end does.</summary>
 public sealed class CapturePauseTests
 {
+    // The instant is built in the machine's own zone, because the menu shows a clock time in that zone. A fixed offset here
+    // made the test depend on where it ran: on a runner in UTC, 15:00 at +05:30 is 09:30 on the clock and the assertion failed.
     private static DateTimeOffset At(int hour, int minute) =>
-        new(2026, 12, 22, hour, minute, 0, TimeSpan.FromHours(5.5));
+        new(2026, 12, 22, hour, minute, 0, TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 12, 22, hour, minute, 0)));
 
     [Theory]
     [InlineData(13, 32, 15, 0)]

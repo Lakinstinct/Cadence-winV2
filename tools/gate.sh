@@ -26,10 +26,13 @@ dotnet build Cadence.UI/Cadence.UI.csproj -c Release -v q --nologo \
   -p:EnableWindowsTargeting=true -p:AppxGeneratePriEnabled=false -p:EnableMsixTooling=false || {
   echo "FAILED: the interface did not build"; exit 1; }
 
+# The tests run in UTC, which is the runner's zone. Two tests compared a clock time built at a fixed offset with one the code
+# converted to the machine's zone, so they passed here and failed on the runner: a green gate that only holds in one timezone
+# is not a gate. TZ is set for the test processes only, and an explicit TZ in the environment still wins.
 if [ "$QUICK" -eq 0 ]; then
   for suite in Cadence.DesignSystem.Tests Cadence.Contracts.Tests Cadence.Tests; do
     step "$suite"
-    dotnet test "$suite/$suite.csproj" -c Release --nologo -v q || {
+    TZ=${TZ:-UTC} dotnet test "$suite/$suite.csproj" -c Release --nologo -v q || {
       echo "FAILED: $suite"; exit 1; }
   done
 fi

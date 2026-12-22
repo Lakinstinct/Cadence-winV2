@@ -1,3 +1,4 @@
+using System.Globalization;
 using Cadence.Contracts;
 
 namespace Cadence.DesignSystem.Capture;
@@ -79,8 +80,9 @@ public static class CaptureBar
         if (entry.Ticket is { } ticket && !entry.Title.Contains(ticket.Key, StringComparison.Ordinal)) parts.Add(ticket.Key);
         if (entry.OccurredAt is { } at)
         {
-            var clock = at.ToLocalTime().ToString("HH:mm");
-            parts.Add("@" + clock);
+            // The clock time the entry was recorded at, in its own offset, which is the Mac's rule: it takes the timestamp's
+            // own clock part rather than converting it, so a line reads the same on any machine.
+            parts.Add("@" + at.ToString("HH:mm", CultureInfo.InvariantCulture));
         }
 
         if (entry.DurationSeconds is { } seconds) parts.Add("~" + DurationText(seconds));
