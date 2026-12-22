@@ -135,7 +135,7 @@ public sealed class SettingsSection : UserControl, ISection
             [DataPaneName] = DataRows(),
             [AboutPaneName] = AboutRows(),
             [GeneralPaneName] = GeneralRows(),
-            [PrivacyPaneName] = PrivacyRows(),
+            [PrivacyPaneName] = PrivacyRows(c),
         };
         if (c is not null)
         {
@@ -180,9 +180,12 @@ public sealed class SettingsSection : UserControl, ISection
 
     private IReadOnlyList<Cadence.DesignSystem.Settings.SettingsRow> ReminderRows(ConfigDto config) =>
     [
-        new Cadence.DesignSystem.Settings.SettingsWrapTimesRow(
+        .. Cadence.DesignSystem.Settings.ReminderPane.Rows(
             config.WrapTimes,
-            Cadence.DesignSystem.Settings.SettingsChips.Shown(WrapPresets, config.WrapTimes)),
+            Cadence.DesignSystem.Settings.SettingsChips.Shown(WrapPresets, config.WrapTimes),
+            config.NotificationTitles,
+            config.DayBoundaryHour,
+            config.DayBoundaryMinute),
         new Cadence.DesignSystem.Settings.SettingsHintRow("Changes are saved as you pick them."),
         // What will actually happen when a reminder is due, on this machine. A machine without toasts says so here rather than
         // leaving the buttons to go missing silently.
@@ -218,6 +221,7 @@ public sealed class SettingsSection : UserControl, ISection
             else if (row.Key == "showStreak") SavePreferences(preferences => preferences with { ShowStreak = isOn });
             else if (row.Key == "showTempo") SavePreferences(preferences => preferences with { ShowTempo = isOn });
             else if (row.Key == "agentSound") SavePreferences(preferences => preferences with { AgentSound = isOn });
+            else if (row.Key == "notificationTitles") _ = SetNotificationTitlesAsync(isOn);
         },
     };
 
@@ -371,7 +375,7 @@ public sealed class SettingsSection : UserControl, ISection
     /// The Privacy pane: what is private by design, what presence records, and whether the log is encrypted at rest. The
     /// network facts stay on About, where the Mac keeps them.
     /// </summary>
-    private IReadOnlyList<SettingsRow> PrivacyRows() => [.. PrivacyPane.Rows(_store)];
+    private IReadOnlyList<SettingsRow> PrivacyRows(ConfigDto? config) => [.. PrivacyPane.Rows(_store, config?.NotificationTitles)];
 
     /// <summary>
     /// The General pane. Its two switches are the settings this build has a surface for; the rest are sentences, because a
@@ -510,6 +514,25 @@ public sealed class SettingsSection : UserControl, ISection
             ? result.Error?.Message ?? "The sound level was not saved."
             : "";
         _notice.Visibility = result is { IsOk: false } ? Visibility.Visible : Visibility.Collapsed;
+        await LoadAsync();
+    }
+
+    private async Task SetNotificationTitlesAsync(bool shown)
+    {
+        var result = await _bridge.SetConfigAsync(new SetConfigRequest(
+            Guid.NewGuid().ToString("N"),
+            new ConfigPatchDto(NotificationTitles: shown)));
+
+        if (result is { IsOk: false })
+        {
+            _notice.Text = result.Error?.Message ?? "Whether reminders name things was not saved.";
+            _notice.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _notice.Visibility = Visibility.Collapsed;
+        }
+
         await LoadAsync();
     }
 

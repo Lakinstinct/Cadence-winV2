@@ -48,10 +48,29 @@ public sealed class PrivacyPaneTests
     }
 
     [Fact]
-    public void TheLockScreenSwitchIsStatedRatherThanOffered()
+    public void TheLockScreenSwitchIsStatedRatherThanOfferedAndSaysWhy()
     {
-        var rows = PrivacyPane.Rows(Store(encrypted: true));
-        Assert.DoesNotContain(rows, row => row is SettingsToggleRow);
-        Assert.Contains(rows, row => row is SettingsHintRow hint && hint.Text.StartsWith("Hiding titles on the lock screen", StringComparison.Ordinal));
+        // This test asserted the opposite for an hour on 22 December: a switch was drawn here, then removed when the Mac's own
+        // row turned out to be a preference backed by knowing when the screen is locked, which this build cannot do yet. A
+        // switch that changed nothing would have been worse than a sentence.
+        var titlesOn = PrivacyPane.Rows(Store(encrypted: true), notificationTitles: true);
+        Assert.DoesNotContain(titlesOn, row => row is SettingsToggleRow);
+        Assert.Contains(
+            titlesOn,
+            row => row is SettingsHintRow hint && hint.Text.StartsWith("Hiding titles while the screen is locked", StringComparison.Ordinal));
+
+        // With titles off there is nothing to hide, and the pane uses the Mac's own line for that case.
+        var titlesOff = PrivacyPane.Rows(Store(encrypted: true), notificationTitles: false);
+        Assert.Contains(
+            titlesOff,
+            row => row is SettingsHintRow hint && hint.Text == "Notifications show counts only, so there is nothing to hide.");
+    }
+
+    [Fact]
+    public void APaneThatWasNotToldWhetherRemindersNameTasksSaysSo()
+    {
+        Assert.Equal(
+            "The core did not say whether reminders name tasks, so this pane will not guess.",
+            PrivacyPane.LockScreenSentence(null));
     }
 }

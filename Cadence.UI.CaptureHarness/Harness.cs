@@ -537,7 +537,7 @@ internal static class Sheets
             action,
             stateText);
 
-    private static IReadOnlyList<SettingsRow> PrivacyRows() => PrivacyPane.Rows(StoreSpecimen());
+    private static IReadOnlyList<SettingsRow> PrivacyRows() => PrivacyPane.Rows(StoreSpecimen(), notificationTitles: false);
 
     private static IReadOnlyList<SettingsRow> DataRows() => DataPane.Rows(StoreSpecimen(), new DateOnly(2026, 12, 22));
 

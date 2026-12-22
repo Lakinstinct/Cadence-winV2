@@ -96,8 +96,12 @@ parity:
 
 - **Tickets** is read-only. The key pattern, the self-initiated rule and the title window are shown, and none of them can be
   edited, so there is no classifier-after-edit test to run. `CORE-UI-128` and `UI-SET-08` stay `NOT_STARTED`.
-- **Privacy** reads the store rather than editing it. Private notes, hiding titles and presence are values here, not
-  switches. `CORE-UI-129` stays `NOT_STARTED`.
+- **Privacy** reads the store rather than editing it, so `CORE-UI-129` stays `NOT_STARTED`. Private notes and presence are
+  values because the core owns those rules and this build has nothing to change about them. The lock-screen switch is stated
+  rather than offered: the Mac can honour it because it knows when the screen is locked, and this build cannot tell yet, so a
+  switch here would change nothing.
+- **Reminders** gained the Mac's titles switch and its "Day ends at" row on 22 December. The plan prompt and the weekend
+  switch are still missing.
 - **The source sheet** shows the command a collector runs, the variables it will be given, and what it reads. That closed
   `CORE-UI-127` on 22 December; the environment values themselves are never shown, only their names.
 - **Reminders** has the wrap-time chips and Add time; the Mac's plan-prompt, day-ends-at, weekend and notification-title rows
