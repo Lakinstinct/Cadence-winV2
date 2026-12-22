@@ -48,6 +48,19 @@ public sealed class ProofSection : UserControl, ISection
             await LoadAsync();
         };
         _view.ExportRequested += async () => await ExportAsync();
+
+        // The codes card's own button: the codes as text, so they can be pasted where they are needed. The clipboard is the
+        // host's, so the section does it and the view only asks.
+        _view.CopyCodesRequested += (_, _) =>
+        {
+            var codes = string.Join(
+                Environment.NewLine,
+                _witnesses.Select(witness => $"{witness.Day:yyyy-MM-dd} {witness.Code}"));
+            if (codes.Length == 0) return;
+            var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            package.SetText(codes);
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+        };
         _view.CheckFileRequested += async () => await CheckAsync();
     }
 
@@ -66,7 +79,8 @@ public sealed class ProofSection : UserControl, ISection
 
         Coverage = coverage;
         var witnesses = await _bridge.ListWitnessesAsync(new RangeRequest(Guid.NewGuid().ToString("N"), _range));
-        _view.Show(coverage, witnesses is { IsOk: true, Value: { } list } ? list : new List<WitnessDto>());
+        _witnesses = witnesses is { IsOk: true, Value: { } list } ? list : [];
+        _view.Show(coverage, _witnesses);
 
         // What leaves this Mac names the collectors the core says are on, from the config it holds.
         var config = await _bridge.GetConfigAsync(new PlainRequest(Guid.NewGuid().ToString("N")));
@@ -75,6 +89,9 @@ public sealed class ProofSection : UserControl, ISection
             _view.ShowSources(held.Collectors.Where(c => c.Enabled).Select(c => c.Name).ToList());
         }
     }
+
+    /// <summary>The codes the page is showing, kept so the card's button can copy them without reading the range again.</summary>
+    private IReadOnlyList<WitnessDto> _witnesses = [];
 
     /// <summary>Exports the range to the file the person picks, then reports what the core's own verifier said.</summary>
     private async Task ExportAsync()

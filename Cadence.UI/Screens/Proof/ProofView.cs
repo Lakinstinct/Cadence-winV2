@@ -98,7 +98,9 @@ public sealed class ProofView : UserControl
         // would re-parent the same panels and throw.
         _coverageCard = Card("Coverage", _coverageBody);
         _managerCard = Card("What your manager sees", _managerBody);
-        _codesCard = Card("Codes you copied", _codesBody);
+        var copyCodes = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Copy codes" };
+        copyCodes.Click += (_, _) => CopyCodesRequested?.Invoke(this, EventArgs.Empty);
+        _codesCard = Card("Codes you copied", _codesBody, copyCodes);
         _leavesCard = Card("What leaves this Mac", _leavesBody);
         AddCard(_coverageCard, 0, 0);
         AddCard(_managerCard, 0, 1);
@@ -368,12 +370,27 @@ public sealed class ProofView : UserControl
 
     // ---- Parts -----------------------------------------------------------------------------------------------------
 
-    private static CadenceSurface Card(string label, StackPanel body)
+    private static CadenceSurface Card(string label, StackPanel body, FrameworkElement? action = null)
     {
         var stack = new StackPanel { Spacing = 0 };
         var kicker = Block(CadenceType.Label, label.ToUpperInvariant(), CadenceColor.Ink3);
         kicker.Margin = new Thickness(0, 0, 0, CadenceSpace.S4);
-        stack.Children.Add(kicker);
+        if (action is null)
+        {
+            stack.Children.Add(kicker);
+        }
+        else
+        {
+            // The card's own action sits beside its label, which is where the Mac puts a card's one button.
+            var head = new Grid { ColumnSpacing = CadenceSpace.S8 };
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.Children.Add(kicker);
+            Grid.SetColumn(action, 1);
+            head.Children.Add(action);
+            stack.Children.Add(head);
+        }
+
         stack.Children.Add(body);
         // The surface's content goes in Inner; Content is the ground it paints.
         return new CadenceSurface
@@ -461,6 +478,9 @@ public sealed class ProofView : UserControl
         grid.Children.Add(origin);
         return grid;
     }
+
+    /// <summary>Raised when the codes are to be put on the clipboard. The section owns that, because the clipboard is the host's.</summary>
+    public event EventHandler? CopyCodesRequested;
 
     private static FrameworkElement CodeRow(WitnessDto witness)
     {

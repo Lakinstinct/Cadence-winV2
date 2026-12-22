@@ -41,5 +41,7 @@ passes or it does not.
 
 | 20 | CORE-UI-051 | Open the plan sheet from the panel and press Not working today, Leave; then open it again and press Later; then Start the day with one row ticked | Leave declares the day off and the sheet closes; Later closes and writes nothing; Start the day commits the picked rows and the sheet closes with the plan showing |
 
+| 21 | CORE-UI-120, 121, 122 | Open Proof, press **Copy codes** and paste somewhere; then press **Export and check** and pick a file; then press **Check a file** and pick that same file | The clipboard holds the codes, one a line, as day and code; the export writes a file and the page shows what the core's verifier said about it; checking the same file passes without changing the ledger |
+
 Anything that fails, note the step number and what you saw; each step names the row it moves, so a failure is a row that stays
 unproven rather than a vague report.
