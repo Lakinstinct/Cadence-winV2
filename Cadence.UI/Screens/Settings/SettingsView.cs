@@ -70,6 +70,9 @@ public sealed class SettingsView : UserControl
     /// <summary>What the controls in those panes do.</summary>
     public Handlers ControlHandlers { get; set; } = new();
 
+    /// <summary>Which pane is showing, so a pane that re-reads its facts can come back to where the person was.</summary>
+    public string? CurrentPane { get; private set; }
+
     /// <summary>Shows one pane. A pane with no rows says so rather than showing an empty card.</summary>
     public void Open(string pane)
     {
@@ -80,6 +83,7 @@ public sealed class SettingsView : UserControl
         }
 
         _heading.Text = pane;
+        CurrentPane = pane;
         _rows.Children.Clear();
         foreach (var (name, button) in _navButtons) button.IsEnabled = name != pane;
 
@@ -124,7 +128,7 @@ public sealed class SettingsView : UserControl
         public Action<int, int> AddTime { get; set; } = (_, _) => { };
         public Action<SettingsButtonRow, string> Button { get; set; } = (_, _) => { };
         public Action<SettingsSourceRowData> Source { get; set; } = _ => { };
-        public Action<SettingsHotkeyRow> Record { get; set; } = _ => { };
+        public Action<SettingsHotkeyRow, HotkeyBinding> Record { get; set; } = (_, _) => { };
     }
 
     /// <summary>
@@ -137,6 +141,7 @@ public sealed class SettingsView : UserControl
         var acts = handlers ?? new Handlers();
 
         _heading.Text = pane;
+        CurrentPane = pane;
         _rows.Children.Clear();
         foreach (var (name, button) in _navButtons) button.IsEnabled = name != pane;
 
@@ -155,7 +160,7 @@ public sealed class SettingsView : UserControl
         SettingsValueRow value => Row(value.Title, value.Value, value.Mono),
         SettingsSoundRow sound => Row("Sounds", sound.Level),
         SettingsWrapTimesRow times => WrapTimesRow(times, handlers),
-        SettingsHotkeyRow hotkey => Row(hotkey.Title, hotkey.Binding.Display),
+        SettingsHotkeyRow hotkey => HotkeyRow(hotkey, handlers),
         SettingsStatusRow status => StatusRow(status),
         SettingsHintRow hint => HintRow(hint),
         SettingsSourceRowData source => SourceRow(source, handlers),
@@ -202,6 +207,22 @@ public sealed class SettingsView : UserControl
 
         Grid.SetColumn(chips, 1);
         grid.Children.Add(chips);
+        return grid;
+    }
+
+    /// <summary>
+    /// A shortcut, as the recorder: the chip shows the chord the config holds and takes a new one when it is pressed. The
+    /// recorder reports the chord; whether it may be used is the rule's answer, not the chip's.
+    /// </summary>
+    private static UIElement HotkeyRow(SettingsHotkeyRow row, Handlers handlers)
+    {
+        var grid = LabelAndControl(row.Title, null);
+        var recorder = new HotkeyRecorder(row.Binding.Action, row.Title, row.Binding.Display, binding => handlers.Record(row, binding))
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(recorder, 1);
+        grid.Children.Add(recorder);
         return grid;
     }
 

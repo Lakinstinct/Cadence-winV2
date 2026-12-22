@@ -1,6 +1,7 @@
 using Cadence.Contracts;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Geometry;
+using Cadence.DesignSystem.Settings;
 using Cadence.DesignSystem.Type;
 using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
@@ -108,24 +109,35 @@ public sealed class SettingsSection : UserControl, ISection
             ("Port of", "Cadence by Ashwin Gopalsamy, b720f224"),
         ];
 
+        var open = (_host.Content as SettingsView)?.CurrentPane;
         var view = new SettingsView(Panes, panes);
 
-        // The Reminders pane is the first with a control: the wrap-up times are chips, and each change is written as a patch
-        // and then read back, so the pane shows the file rather than what was asked for.
+        // Two panes have their controls: the wrap-up times are chips and the shortcuts are recorders. Each change is written
+        // through the bridge and read back, so the pane shows the file rather than what was asked for.
         if (c is not null)
         {
-            view.ControlHandlers = ReminderHandlers(c);
-            view.Controls = new Dictionary<string, IReadOnlyList<Cadence.DesignSystem.Settings.SettingsRow>>(StringComparer.Ordinal)
+            view.ControlHandlers = Handlers(c);
+            view.Controls = new Dictionary<string, IReadOnlyList<SettingsRow>>(StringComparer.Ordinal)
             {
                 ["Reminders"] = ReminderRows(c),
+                [CapturePane] = CaptureRows(c),
             };
         }
+
+        // A change re-reads the config, so the pane a person is working in is the pane they come back to.
+        if (open is not null && Panes.Contains(open)) view.Open(open);
 
         _host.Content = view;
     }
 
     /// <summary>The words a pane uses when the core had nothing to say about a row. Never a plausible default.</summary>
     private const string NotAnswered = "not answered by the core";
+
+    /// <summary>The pane whose controls write a shortcut, and so the pane a refusal belongs to.</summary>
+    private const string CapturePane = "Capture";
+
+    /// <summary>A refusal or a failure from a pane's own control, shown in that pane rather than at the top of the window.</summary>
+    private (string Pane, string Text, bool Good)? _paneNotice;
 
     /// <summary>The reminder times the pane offers before any it finds in the config.</summary>
     private static readonly string[] WrapPresets = ["17:00", "17:30", "18:00"];
@@ -138,11 +150,58 @@ public sealed class SettingsSection : UserControl, ISection
         new Cadence.DesignSystem.Settings.SettingsHintRow("Changes are saved as you pick them."),
     ];
 
-    private SettingsView.Handlers ReminderHandlers(ConfigDto config) => new()
+    private SettingsView.Handlers Handlers(ConfigDto config) => new()
     {
-        RemoveTime = time => _ = SetWrapTimesAsync(Cadence.DesignSystem.Settings.WrapTimes.Toggle(config.WrapTimes, time)),
-        AddTime = (hour, minute) => _ = SetWrapTimesAsync(Cadence.DesignSystem.Settings.WrapTimes.Add(config.WrapTimes, hour, minute)),
+        RemoveTime = time => _ = SetWrapTimesAsync(WrapTimes.Toggle(config.WrapTimes, time)),
+        AddTime = (hour, minute) => _ = SetWrapTimesAsync(WrapTimes.Add(config.WrapTimes, hour, minute)),
+        Record = (row, binding) => { _ = SetHotkeyAsync(config, binding); },
     };
+
+    /// <summary>
+    /// The Capture pane: the three shortcuts as recorders, then whatever the last attempt to change one had to say. The
+    /// Mac's own two rows after the shortcuts - a statement that entries added after wrap-up are always marked, and the
+    /// default kind - are not drawn here: nothing on this side has answered for either of them yet, and a pane is not the
+    /// place to state a behaviour the core has not been asked about.
+    /// </summary>
+    private IReadOnlyList<SettingsRow> CaptureRows(ConfigDto config)
+    {
+        List<SettingsRow> rows = [.. HotkeyRows.From(config.HotkeyCapture, config.HotkeyQuickNote, config.HotkeyDiscreet)];
+        if (_paneNotice is { } notice && notice.Pane == CapturePane)
+        {
+            rows.Add(new SettingsStatusRow("hotkey", notice.Text, notice.Good));
+        }
+
+        rows.Add(new SettingsHintRow("Press a shortcut to record a new one. Escape leaves it as it was."));
+        return rows;
+    }
+
+    /// <summary>
+    /// A new shortcut from the recorder. The rule refuses one that another action already holds, and the refusal is the
+    /// pane's own note: a shortcut kept in two places would do the wrong thing at random, so nothing is written.
+    /// </summary>
+    private async Task SetHotkeyAsync(ConfigDto config, HotkeyBinding binding)
+    {
+        var held = HotkeyRows.From(config.HotkeyCapture, config.HotkeyQuickNote, config.HotkeyDiscreet)
+            .Select(row => row.Binding)
+            .ToList();
+
+        var result = Hotkeys.Set(held, binding);
+        if (!result.Accepted)
+        {
+            _paneNotice = (CapturePane, result.Clash ?? "That shortcut is already in use.", false);
+            await LoadAsync();
+            return;
+        }
+
+        var written = await _bridge.SetConfigAsync(
+            new SetConfigRequest(Guid.NewGuid().ToString("N"), HotkeyRows.Patch(binding.Action, binding.Display)));
+
+        _paneNotice = written is { IsOk: false }
+            ? (CapturePane, written.Error?.Message ?? "The shortcut was not saved.", false)
+            : null;
+
+        await LoadAsync();
+    }
 
     /// <summary>Writes the whole list of times, because a reminder list is a list and a patch of one time would race another.</summary>
     private async Task SetWrapTimesAsync(IReadOnlyList<string> times)

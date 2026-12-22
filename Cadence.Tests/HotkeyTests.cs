@@ -54,4 +54,23 @@ public class HotkeyTests
         Assert.Equal("Ctrl+Alt+D", defaults.Discreet);
         Assert.All(new[] { defaults.Capture, defaults.QuickNote, defaults.Discreet }, text => Assert.True(Hotkeys.TryParse(text, out _)));
     }
+
+    [Theory]
+    [InlineData(0x4Cu, Hotkeys.Control | Hotkeys.Alt, "Ctrl+Alt+L")]
+    [InlineData(0x4Eu, Hotkeys.Control | Hotkeys.Alt | Hotkeys.Shift, "Ctrl+Alt+Shift+N")]
+    [InlineData(0x37u, Hotkeys.Win | Hotkeys.Alt, "Win+Alt+7")]
+    [InlineData(0x7Bu, Hotkeys.Control, "Ctrl+F12")]
+    public void ARecordedChordAndTheConfigTextAreTheSameShortcut(uint virtualKey, uint modifiers, string text)
+    {
+        // The recorder builds a chord from the key and the modifiers held; the pane reads the config's own text back through
+        // the parser. The two have to agree on the key code and the modifiers, or a shortcut could be recorded twice and
+        // never be seen to clash, which is the one thing the refusal exists to prevent.
+        var recorded = new HotkeyChord(modifiers | Hotkeys.NoRepeat, virtualKey);
+        Assert.True(Hotkeys.TryParse(text, out var fromText));
+        Assert.Equal(fromText.Modifiers, recorded.Modifiers);
+        Assert.Equal(fromText.VirtualKey, recorded.VirtualKey);
+        // Written back, the two are the same words. The text in the theory is not always in the formatter's own order
+        // ("Win+Alt+7" is written "Alt+Win+7"), which is why this compares the two formats rather than the text.
+        Assert.Equal(Hotkeys.Format(fromText), Hotkeys.Format(recorded));
+    }
 }

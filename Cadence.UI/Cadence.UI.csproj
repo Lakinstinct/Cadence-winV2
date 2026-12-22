@@ -29,5 +29,10 @@
       the same character that can drift from it.
     -->
     <ProjectReference Include="../Cadence.Capture/Cadence.Capture.csproj" />
+    <!--
+      The recorder reads and writes a chord with the same parser and formatter the config and the hotkey host use, so the
+      pane cannot hold a shortcut in a shape nothing else understands.
+    -->
+    <ProjectReference Include="../Cadence.Platform/Cadence.Platform.csproj" />
   </ItemGroup>
 </Project>
