@@ -18,6 +18,7 @@ using Cadence.UI.Screens.Log;
 using Cadence.UI.Screens.Proof;
 using Cadence.UI.Screens.Recap;
 using Cadence.UI.Screens.FirstRun;
+using Cadence.UI.Screens.Sheets;
 using Cadence.UI.Screens.Settings;
 using Cadence.UI.Screens.Today;
 using Microsoft.UI.Xaml;
@@ -728,7 +729,23 @@ internal static class Sheets
         yield return new Sheet("wrapup-task", () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Task), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("wrapup-signals", () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Signals), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("wrapup-ready", () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Ready), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("sealing", () => Sealing(), ColorWorld.Forest.Bg.Value(false), 2);
+        // The sealing moment, in the two frames worth having: half way through the sweep, when the circle has covered the
+        // ground the sheet was read on but not its words, and the end state it holds. A sheet of the end state alone could not
+        // tell a sweep from a cut.
+        yield return new Sheet(
+            "sealing-mid-sweep",
+            () => Sealing(0.5),
+            ColorWorld.Forest.Bg.Value(false),
+            2,
+            Proves: ["CORE-UI-056"],
+            Expects: [$"{SealingView.Headline} {SealingView.Line}"]);
+        yield return new Sheet(
+            "sealing",
+            () => Sealing(),
+            ColorWorld.Forest.Bg.Value(false),
+            2,
+            Proves: ["CORE-UI-056"],
+            Expects: [$"{SealingView.Headline} {SealingView.Line}"]);
         // The recap story, which had never been captured: its first frame, over the world it is drawn on.
         yield return new Sheet("recap-story", () => RecapStory(), CadenceColor.Canvas.Value(false), 2);
         // One sheet per frame of the story, so each frame's row can be judged on its own page rather than on the first one.
@@ -1762,7 +1779,8 @@ internal static class Sheets
     }
 
     /// <summary>The sealing moment's end state, which needs no animation to be photographed.</summary>
-    private static FrameworkElement Sealing() => new Cadence.UI.Screens.Sheets.SealingView(tempo: null, settled: true);
+    private static FrameworkElement Sealing(double? freezeAt = null) =>
+        new Cadence.UI.Screens.Sheets.SealingView(tempo: null, settled: true, freezeAt: freezeAt);
 
     /// <summary>
     /// The recap story's first frame, which is what a person reads before paging.

@@ -47,8 +47,16 @@ public sealed class SealingView : UserControl
 
     private static CadenceTheme Theme => CadenceTheme.Current;
 
-    public SealingView(FrameworkElement? tempo = null, bool settled = false)
+    /// <summary>
+    /// The frame the sweep is stopped on, for a capture. Null plays the moment as a person sees it; a number between 0 and 1
+    /// draws exactly that frame and nothing else, using the same arithmetic the animation uses, so a sheet of "half way"
+    /// is half way rather than a second drawing that merely resembles it.
+    /// </summary>
+    private readonly double? _freezeAt;
+
+    public SealingView(FrameworkElement? tempo = null, bool settled = false, double? freezeAt = null)
     {
+        _freezeAt = freezeAt;
         var world = ColorWorld.Forest;
 
         _words.Spacing = 0;
@@ -86,7 +94,11 @@ public sealed class SealingView : UserControl
         AutomationProperties.SetLiveSetting(this, AutomationLiveSetting.Assertive);
 
         var reduce = !new UISettings().AnimationsEnabled;
-        if (settled || reduce)
+        if (_freezeAt is { } frame)
+        {
+            Loaded += (_, _) => Freeze(frame);
+        }
+        else if (settled || reduce)
         {
             EndState();
         }
@@ -147,6 +159,36 @@ public sealed class SealingView : UserControl
         _words.Opacity = 0;
         storyboard.Begin();
         Finish(Duration(reduceMotion: false));
+    }
+
+    /// <summary>
+    /// Draws the sweep at <paramref name="progress"/> (0 to 1) and stops: the same circle, the same easing, the same words.
+    /// The radius is the animation's own key frame evaluated at that point, and the words take the cubic ease-in-out the
+    /// storyboard applies, so a sheet taken here is the frame a person would have seen.
+    /// </summary>
+    public void Freeze(double progress)
+    {
+        var width = _root.ActualWidth;
+        var height = _root.ActualHeight;
+        if (width <= 0 || height <= 0)
+        {
+            EndState();
+            return;
+        }
+
+        var step = Math.Clamp(progress, 0, 1);
+        var reach = (float)(Math.Sqrt(width / 2 * (width / 2) + height * height) * 2);
+        var visual = ElementCompositionPreview.GetElementVisual(_ground);
+        var compositor = visual.Compositor;
+        var ellipse = compositor.CreateEllipseGeometry();
+        ellipse.Center = new Vector2((float)(width / 2), (float)height);
+        ellipse.Radius = new Vector2(reach / 2 * (float)step, reach / 2 * (float)step);
+        visual.Clip = compositor.CreateGeometricClip(ellipse);
+
+        // CubicEase, EaseInOut: the same curve the storyboard's DoubleAnimations use for the words.
+        var eased = step < 0.5 ? 4 * step * step * step : 1 - Math.Pow(-2 * step + 2, 3) / 2;
+        _words.Opacity = eased;
+        _words.RenderTransform = new TranslateTransform { Y = CadenceSpace.S12 * (1 - eased) };
     }
 
     private void EndState()
