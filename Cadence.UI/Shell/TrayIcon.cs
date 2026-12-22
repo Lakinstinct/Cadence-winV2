@@ -219,6 +219,18 @@ public sealed class TrayIcon : IDisposable
     private static TrayIcon? Current { get; set; }
 
     /// <summary>Puts the icon in the tray, or tells the shell it changed, so a new mark reaches the tray without a flicker.</summary>
+    /// <summary>
+    /// Puts the icon back after the shell that held it went away, with the mark it was last given. This runs inside a window
+    /// procedure, where a throw has nowhere to go, so a shell that refuses the icon is recorded rather than thrown: the next
+    /// state change tries again through <see cref="AddOrModify"/>.
+    /// </summary>
+    private void Restore()
+    {
+        _added = false;
+        var data = Data();
+        _added = Shell_NotifyIcon(NIM_ADD, ref data);
+    }
+
     private void AddOrModify()
     {
         if (!_added)
@@ -289,9 +301,35 @@ public sealed class TrayIcon : IDisposable
         return new ScreenRect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
     }
 
+    /// <summary>
+    /// The message Explorer broadcasts after it starts or restarts. A tray icon does not survive its taskbar: the shell forgets
+    /// every icon when it goes down, and the only way back is to put it there again when this arrives. Registered once, because
+    /// the id is the shell's and asking twice is how two ids end up compared against one message.
+    /// </summary>
+    private static uint TaskbarCreatedMessage
+    {
+        get
+        {
+            if (_taskbarCreated == 0) _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
+            return _taskbarCreated;
+        }
+    }
+
+    private static uint _taskbarCreated;
+
     private static IntPtr WindowProc(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam)
     {
         var tray = Current;
+
+        // Explorer restarted: the icon is gone from the tray even though this object still believes it is there, so the
+        // "already added" state is cleared and the same icon is put back. This is the one message that arrives without being
+        // asked for and that has to be answered.
+        if (message != 0 && message == TaskbarCreatedMessage)
+        {
+            tray?.Restore();
+            return IntPtr.Zero;
+        }
+
         if (tray is not null && message == tray._callback)
         {
             switch ((int)lParam)
@@ -469,6 +507,9 @@ public sealed class TrayIcon : IDisposable
     private delegate IntPtr WndProcDelegate(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
 
     private static readonly IntPtr HWND_MESSAGE = new(-3);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint RegisterWindowMessage(string message);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern ushort RegisterClassEx(ref WINDOWCLASSEX windowClass);
