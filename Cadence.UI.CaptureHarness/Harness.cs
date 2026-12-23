@@ -1063,8 +1063,12 @@ internal static class Sheets
             CadenceColor.Canvas.Value(false),
             2,
             // From the picture: the question, the three groups, the field's own button, the quiet note and the two footer actions.
-            Proves: ["UI-SHEET-01", "UI-SHEET-02", "UI-SHEET-03", "UI-SHEET-04"],
-            Requires: ["What matters today?", "Carried over", "Suggested from your sources", "Added by you", "Start the day", "Later"]);
+            Proves: ["UI-SHEET-01", "UI-SHEET-02", "UI-SHEET-03", "UI-SHEET-04", "UI-SHEET-06"],
+            Requires:
+            [
+                "What matters today?", "Carried over", "Suggested from your sources", "Added by you",
+                "Start the day", "Later", "Not working today:", "Leave", "Sick", "Holiday", "Weekend",
+            ]);
         // Eleven planned: a quiet note under the field rather than a block, and Start the day still there. The words are read off
         // its own picture on run 51230862979.
         yield return new Sheet(
@@ -1088,7 +1092,8 @@ internal static class Sheets
             CadenceColor.Canvas.Value(false),
             2,
             // The words are the ones the sheet carries, read off its own picture on run 51230862979 rather than assumed.
-            Proves: ["UI-SHEET-08", "UI-SHEET-12"],
+            // One question at a time, with the step bar above it, is UI-SHEET-07: the picture shows one task and four steps.
+            Proves: ["UI-SHEET-07", "UI-SHEET-08", "UI-SHEET-12"],
             Requires: ["How did this one go?", "Done", "Move to tomorrow", "Drop it", "Not yet"]);
         // Yesterday, still inside its grace window: the sheet says which day, leads with the late seal, and has no tiles.
         // Yesterday's wrap-up in the two places it says something different. The task step names the day it belongs to; the
