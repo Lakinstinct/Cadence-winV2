@@ -293,3 +293,4 @@ UI-WIN-05	today-width-narrow
 UI-WIN-05	today-width-compact
 UI-PANEL-16	panel-log-typed
 UI-TODAY-18	today-log-typed
+UI-SHEET-13	sealing-mid-sweep

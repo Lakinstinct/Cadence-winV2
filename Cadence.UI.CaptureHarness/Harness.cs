@@ -2049,8 +2049,11 @@ internal static class Sheets
             () => Sealing(0.5),
             ColorWorld.Forest.Bg.Value(false),
             2,
-            Proves: ["CORE-UI-056"],
-            Expects: [$"{SealingView.Headline} {SealingView.Line}"]);
+            // UI-SHEET-13 is this frame: the sweep, with Tempo tucked in under its blanket and the words over it. The words are required
+            // by name as well as expected as a set, so a sheet that lost one of them fails for the row and not only for the set.
+            Proves: ["CORE-UI-056", "UI-SHEET-13"],
+            Expects: [$"{SealingView.Headline} {SealingView.Line}"],
+            Requires: ["Sealed.", "Everything is accounted for. Rest well."]);
         yield return new Sheet(
             "sealing",
             () => Sealing(),
