@@ -452,6 +452,10 @@ internal static class Sheets
 
     public static IEnumerable<Sheet> All()
     {
+        // The specimen the bridged sheets read, handed to the bridge once: the bridge cannot build it, because the gate
+        // compiles that file on its own, so the harness gives it the same DTOs the bare-view sheets draw.
+        FakeBridge.Insights = InsightsSpecimen();
+
         // A sheet that must fail, so a run can be shown going red on purpose instead of on trust. The colour it declares is not
         // the colour it draws, so the check that catches it is the sheet disagreeing with itself rather than an assertion about
         // the app. It is drawn only when the workflow is asked for it, so a green run afterwards is the same code without it.

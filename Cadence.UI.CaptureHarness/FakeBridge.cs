@@ -152,8 +152,22 @@ public sealed class FakeBridge : ICadenceBridge
     /// <summary>Not answered by this fake yet: a row that needs it names it here before the sheet can be trusted.</summary>
     public Task<CadenceResult<IReadOnlyList<FindingDto>>> GetFindingsAsync(RangeRequest request) => Unanswered<IReadOnlyList<FindingDto>>("GetFindingsAsync");
 
-    /// <summary>Not answered by this fake yet: a row that needs it names it here before the sheet can be trusted.</summary>
-    public Task<CadenceResult<InsightsDto>> GetInsightsAsync(RangeRequest request) => Unanswered<InsightsDto>("GetInsightsAsync");
+    /// <summary>
+    /// The Insights page, answered from the specimen the harness hands over before the sheets are built. Held here rather than
+    /// built here because the gate compiles this file on its own, so a bridge that reached into the harness would not compile:
+    /// the specimen is given to the bridge, and a bridge given nothing answers its named failure rather than an empty page.
+    /// </summary>
+    public static InsightsDto? Insights { get; set; }
+
+    public Task<CadenceResult<InsightsDto>> GetInsightsAsync(RangeRequest request) => Current switch
+    {
+        Mode.Fails => Task.FromResult(CadenceResult<InsightsDto>.Fail(
+            CadenceError.Other("The store refused the Insights.", "fake bridge: GetInsightsAsync"))),
+        Mode.Empty when Insights is { } empty => Task.FromResult(CadenceResult<InsightsDto>.Ok(
+            empty with { Chapters = new List<InsightsChapterDto>() })),
+        _ when Insights is { } page => Task.FromResult(CadenceResult<InsightsDto>.Ok(page)),
+        _ => Unanswered<InsightsDto>("GetInsightsAsync"),
+    };
 
     /// <summary>Not answered by this fake yet: a row that needs it names it here before the sheet can be trusted.</summary>
     public Task<CadenceResult<RecapDto>> GetRecapAsync(RecapRequest request) => Unanswered<RecapDto>("GetRecapAsync");
