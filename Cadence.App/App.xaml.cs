@@ -30,7 +30,10 @@ public partial class App : Application
     private Cadence.DesignSystem.Mark.MarkForm? _breathForm;
     private bool _reduceMotion;
     private string? _markState;
-    private string _markHeadline = "Cadence";
+    // The words the tray carries, which are the state's voice line rather than its headline: the Mac sets both the
+    // accessibility label and the tooltip from story.voice (StatusItemController.swift:195-196) and announces only when
+    // the voice changes (:203). The headline is the sentence the page draws; the voice is the one that says the state.
+    private string _markVoice = "Cadence";
 
     public App() => InitializeComponent();
 
@@ -256,7 +259,7 @@ public partial class App : Application
         _markDay = day;
         var form = Cadence.DesignSystem.Mark.MarkForm.ForState(
             day.Story.State, level, allResolved, discreet: _shell.Settings.EffectivePreferences.Discreet);
-        _markHeadline = day.Story.Headline;
+        _markVoice = day.Story.Voice;
         // The same read carries the Inbox count, so the toolbar's badge is the day's own number rather than a second query
         // that could answer differently.
         (_window as MainWindow)?.SetInboxCount(day.Context?.InboxCount);
@@ -284,7 +287,7 @@ public partial class App : Application
         var bar = Cadence.Platform.SystemContrast.HighContrast
             ? new Cadence.DesignSystem.Mark.MarkDrawing.BarStyle(Cadence.DesignSystem.Colour.Bar.LightMore, Cadence.DesignSystem.Mark.MarkDrawing.LightBar.Ink)
             : Cadence.DesignSystem.Mark.MarkDrawing.LightBar;
-        _tray.ShowMark(Cadence.DesignSystem.Mark.MarkDrawing.Of(form, bar, motion), _markHeadline);
+        _tray.ShowMark(Cadence.DesignSystem.Mark.MarkDrawing.Of(form, bar, motion), _markVoice);
     }
 
     /// <summary>
