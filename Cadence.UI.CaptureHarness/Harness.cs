@@ -1428,7 +1428,7 @@ internal static class Sheets
             () => Panel(DayState.NothingLogged),
             CadenceColor.Canvas.Value(false),
             2,
-            ExpectsPixels: [(32, 60, CadenceColor.Panel.Value(false).ToHex())],
+            ExpectsPixels: [(32, 60, CadenceTheme.ReducedGlassValue(false).ToHexRgb())],
             Reduced: true);
         yield return new Sheet(
             "panel-sealed", () => Panel(

@@ -103,7 +103,7 @@ public sealed class PanelView : UserControl
         Content = new Border
         {
             CornerRadius = new CornerRadius(CadenceRadius.Card),
-            Background = Theme.ReduceTransparency ? Theme.Brush(CadenceColor.Panel) : Theme.Brush(CadenceColor.Card),
+            Background = Theme.ReduceTransparency ? Theme.ReducedGlass : Theme.Brush(CadenceColor.Card),
             Child = root,
         };
 

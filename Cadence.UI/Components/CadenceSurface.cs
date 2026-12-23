@@ -98,7 +98,7 @@ public class CadenceSurface : ContentControl
             case SurfaceKind.Floating:
                 // Glass under Reduce Transparency is the opaque panel colour; the design says so, and Windows reports the
                 // setting, so the app follows it rather than pretending the blur is always there.
-                _border.Background = theme.Brush(CadenceColor.Panel);
+                _border.Background = theme.ReduceTransparency ? theme.ReducedGlass : theme.Brush(CadenceColor.Panel);
                 _hairline.BorderBrush = theme.Brush(CadenceColor.Line);
                 _hairline.BorderThickness = new Thickness(CadenceStroke.Hair);
                 break;

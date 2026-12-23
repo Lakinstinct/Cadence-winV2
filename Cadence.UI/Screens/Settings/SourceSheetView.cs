@@ -94,7 +94,7 @@ public sealed class SourceSheetView : UserControl
             Width = SheetLayout.Width,
             CornerRadius = new CornerRadius(SheetLayout.Radius),
             Background = CadenceTheme.Current.ReduceTransparency
-                ? CadenceTheme.Current.Brush(CadenceColor.Panel)
+                ? CadenceTheme.Current.ReducedGlass
                 : CadenceTheme.Current.Brush(CadenceColor.Card),
             Padding = new Thickness(SheetLayout.Padding),
             HorizontalAlignment = HorizontalAlignment.Center,

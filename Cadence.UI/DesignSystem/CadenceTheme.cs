@@ -129,6 +129,37 @@ public sealed class CadenceTheme
         return brush;
     }
 
+    /// <summary>
+    /// The reduced-transparency ground: the panel colour at alpha 1. The spec says that is what Reduce Transparency draws -
+    /// "Glass fallback under Reduce Transparency is the same colour, opaque" (docs/SPEC.md section 6.2) and "opaque
+    /// fallback is the same colour at alpha 1" (docs/native-windows/DESIGN-TOKENS.md) - but the token carries alpha 0xDE
+    /// because it is also the glass colour, so a brush built straight from it draws 87% opaque. Six surfaces did, and run
+    /// 51248237036 measured one of them: the reduced panel drew #F3F3F6 where the spec says #F4F4F6. Every reduced ground
+    /// goes through this, so a seventh surface cannot reach the translucent colour by accident.
+    /// </summary>
+    public SolidColorBrush ReducedGlass
+    {
+        get
+        {
+            var key = $"{CadenceColor.Panel.Name}|opaque|{IsDark}|{IncreaseContrast}";
+            if (_brushes.TryGetValue(key, out var brush)) return brush;
+            brush = new SolidColorBrush(ToColour(ReducedGlassValue(IsDark, IncreaseContrast)));
+            _brushes[key] = brush;
+            return brush;
+        }
+    }
+
+    /// <summary>
+    /// The same ground as a value, for a sheet that has to state the colour it expects a pixel to be. A capture is a PNG,
+    /// so a pixel comes back composited and carries no alpha: a sheet expecting the token's eight-digit literal could never
+    /// pass, even against a correct opaque panel.
+    /// </summary>
+    public static Rgba ReducedGlassValue(bool dark, bool increaseContrast = false)
+    {
+        var colour = CadenceColor.Panel.Value(dark, increaseContrast);
+        return new Rgba(colour.R, colour.G, colour.B, 255);
+    }
+
     /// <summary>The brush for a menu-bar hue on the bar it sits on.</summary>
     public SolidColorBrush BarBrush(BarHue hue, Bar bar) => new(ToColour(hue.On(bar, IncreaseContrast)));
 

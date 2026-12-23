@@ -147,7 +147,7 @@ public sealed class PlanSheetView : UserControl
         {
             Width = SheetLayout.Width,
             CornerRadius = new CornerRadius(SheetLayout.Radius),
-            Background = Theme.ReduceTransparency ? Theme.Brush(CadenceColor.Panel) : Theme.Brush(CadenceColor.Card),
+            Background = Theme.ReduceTransparency ? Theme.ReducedGlass : Theme.Brush(CadenceColor.Card),
             Padding = new Thickness(SheetLayout.Padding),
             HorizontalAlignment = HorizontalAlignment.Left,
             Child = frame,

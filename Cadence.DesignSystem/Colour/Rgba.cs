@@ -23,6 +23,12 @@ public readonly record struct Rgba(byte R, byte G, byte B, byte A = 255)
 
     public string ToHex() => $"#{R:X2}{G:X2}{B:X2}{A:X2}";
 
+    /// <summary>
+    /// The colour as #rrggbb. This is the form a capture can be held to: a pixel read back out of a PNG is composited and
+    /// carries no alpha, so an eight-digit literal can never equal one, however right the colour is.
+    /// </summary>
+    public string ToHexRgb() => $"#{R:X2}{G:X2}{B:X2}";
+
     /// <summary>The colour mixed toward black by <paramref name="amount"/> of its own value, as the design's dark rule does.</summary>
     public Rgba TowardBlack(double amount)
     {
