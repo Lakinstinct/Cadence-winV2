@@ -2347,7 +2347,7 @@ internal static class Sheets
     /// <summary>Recap's hub, built the way the core answers one.</summary>
     private static FrameworkElement Recap(bool discreet = false)
     {
-        var view = new RecapView { Width = 900, Discreet = discreet };
+        var view = new RecapView { Width = 1000, Discreet = discreet };
         RecapDto Card(RecapKind kind, string name, string title, string span, DateOnly from, DateOnly to, int percent, string note) =>
             new(kind, new RangeDto(RangeKind.Week, from, to, title), Frames(title), name, title, span, percent, null, note);
 
@@ -2455,7 +2455,7 @@ internal static class Sheets
     /// <summary>Proof's four cards, from a range built the way the core answers one.</summary>
     private static FrameworkElement Proof(bool withOutcome = false, bool discreet = false)
     {
-        var view = new ProofView { Width = 900, Discreet = discreet };
+        var view = new ProofView { Width = 960, Discreet = discreet };
         var range = new RangeDto(RangeKind.Month, new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 30), "1 to 30 Oct");
         var day = new DateOnly(2026, 10, 29);
         List<ProofPreviewItemDto> preview =
@@ -2615,7 +2615,7 @@ internal static class Sheets
     private static FrameworkElement Inbox(bool empty = false, bool discreet = false, string? editing = null)
     {
         var day = new DateOnly(2026, 10, 30);
-        var view = new InboxView { Width = 720, Discreet = discreet };
+        var view = new InboxView { Width = 680, Discreet = discreet };
         if (empty)
         {
             view.Show([]);
@@ -2662,14 +2662,14 @@ internal static class Sheets
                 "Every 30 minutes.",
                 Approved: false),
             OpenAtLogin: true);
-        return new FirstRunView(facts, new FirstRunFlow(step)) { Width = 900 };
+        return new FirstRunView(facts, new FirstRunFlow(step)) { Width = 760 };
     }
 
     private static FrameworkElement SettingsPane(string pane, IReadOnlyList<SettingsRow> rows, int height = 560)
     {
         var view = new SettingsView(PaneNames, new Dictionary<string, IReadOnlyList<(string Label, string Value)>>(StringComparer.Ordinal))
         {
-            Width = 820,
+            Width = 860,
             Height = height,
         };
         view.Show(pane, rows);
@@ -2832,7 +2832,7 @@ internal static class Sheets
     /// </summary>
     private static FrameworkElement Insights(ChartKind? only = null, bool showStreak = true)
     {
-        var view = new InsightsView { Width = 720, ShowsStreak = showStreak };
+        var view = new InsightsView { Width = 876, ShowsStreak = showStreak };
         view.Show(InsightsSpecimen(only));
         return view;
     }
@@ -2997,7 +2997,7 @@ internal static class Sheets
     private static FrameworkElement Today() => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true));
 
     private static FrameworkElement TodayFor(
-        DayStateDto day, double width = 720, StoreFailureKind failure = StoreFailureKind.Other, bool discreet = false,
+        DayStateDto day, double width = 1200, StoreFailureKind failure = StoreFailureKind.Other, bool discreet = false,
         bool bandTable = false, bool earlier = false, DateTimeOffset? sealedAt = null, string? typed = null)
     {
         if (sealedAt is not null) day = day with { SealedAt = sealedAt };
