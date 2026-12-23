@@ -454,4 +454,24 @@ public class WireTests
         Assert.Equal("A steady week. 8 of 13 planned.", recap.PlainText);
         Assert.Equal("**A steady week.** 8 of 13 planned.", recap.Markdown);
     }
+
+    [Fact]
+    public void AnEntryVersionsActorCrossesTheWire()
+    {
+        // The last of the value-visible keys: the actor on an entry's history line, which the Log's detail prints as "v2 . Person . Mon 22
+        // Dec 14:10". A dropped actor leaves the line saying a version changed without saying who changed it.
+        const string payload = """
+        [
+          {"entry_id": "e1", "version": 1, "at": "2026-12-22T14:10:00+05:30", "actor": "Person"},
+          {"entry_id": "e1", "version": 2, "at": "2026-12-22T15:02:00+05:30", "actor": "Cadence"}
+        ]
+        """;
+
+        var versions = Wire.FromJson<IReadOnlyList<EntryVersionDto>>(payload);
+
+        Assert.Equal(2, versions.Count);
+        Assert.Equal("Person", versions[0].Actor);
+        Assert.Equal("Cadence", versions[1].Actor);
+        Assert.Equal(2, versions[1].Version);
+    }
 }

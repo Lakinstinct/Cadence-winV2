@@ -24,8 +24,13 @@ notices immediately and a sheet with a specimen will never show.
   The privacy pane's sentences.
 - `hotkey_capture`, `hotkey_discreet`, `hotkey_quick_note` - **covered since `CAD0521G`**, mutation-proved on the discreet shortcut. The three
   shortcuts as the settings rows print them.
+- `actor` - **covered since `CAD0523J`**, mutation-proved. The actor on an entry's history line, which the Log's detail prints as "v2 . Person
+  . Mon 22 Dec 14:10".
 - `self_initiated`, `builtin` - **covered since `CAD0522H`**, mutation-proved on both. The word a ticket class is called by, and the name of a
-  collector a person did not write. `actor` is not: it is a word on a finding, not a settings row, and it is next.
+  collector a person did not write.
+
+Every key in the first tier is now covered by a test that has been seen to fail when the field is dropped. The second and third tiers are
+untouched, and the parent's instruction stands: ten proven beats twenty-five asserted.
 
 ## Second: a number or a state a person reads
 
