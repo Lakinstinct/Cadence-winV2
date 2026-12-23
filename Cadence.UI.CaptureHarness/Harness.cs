@@ -976,7 +976,26 @@ internal static class Sheets
                 "Discreet mode",
                 "Ctrl+Alt+D",
             ]);
-        yield return new Sheet("settings-sources", () => SettingsPane("Sources", SourceRows()), CadenceColor.Canvas.Value(false), 2);
+        // Read off settings-sources.png on run 51236931415: the rule at the top, a source waiting for approval with its exact
+        // command, and a source that has synced with its own words.
+        yield return new Sheet(
+            "settings-sources",
+            () => SettingsPane("Sources", SourceRows()),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-126"],
+            Requires:
+            [
+                "Sources",
+                "A source only runs after you approve its exact command.",
+                "GitHub",
+                "gh pr list --author @me",
+                "Pull requests you own",
+                "Needs approval",
+                "Approve",
+                "Synced 2 hours ago",
+                "Details",
+            ]);
         yield return new Sheet("settings-tickets", () => SettingsPane("Tickets", TicketRows()), CadenceColor.Canvas.Value(false), 2,
             Proves: ["UI-SET-08"]);
         yield return new Sheet("settings-privacy", () => SettingsPane("Privacy", PrivacyRows()), CadenceColor.Canvas.Value(false), 2);
