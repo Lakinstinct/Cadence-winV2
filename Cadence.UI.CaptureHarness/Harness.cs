@@ -662,7 +662,7 @@ internal static class Sheets
             CadenceColor.Canvas.Value(false),
             2,
             Proves: ["UI-INBOX-03", "UI-INBOX-02"],
-            Requires: ["Proposed entries count for nothing until you accept them.", "Accept all", "Edit"]);
+            Requires: ["Proposed entries count for nothing until you accept them.", "Accept all", "Edit", "INBOX"]);
         // The inbox with nothing waiting: two lines in the Mac's own words rather than a blank page.
         yield return new Sheet("inbox-empty", () => Inbox(empty: true), CadenceColor.Canvas.Value(false), 2);
         // Today and the Log, as sections: the page the app opens, fed by a bridge, so the read path above the view is what

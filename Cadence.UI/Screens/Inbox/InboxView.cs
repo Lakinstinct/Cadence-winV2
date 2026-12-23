@@ -34,17 +34,22 @@ public sealed class InboxView : UserControl
 
     public InboxView()
     {
-        _count = CadenceTypeface.Current.Block(CadenceType.Label);
-        _count.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink3);
+        // The headline is the page's title, not a small caption: the Mac's SectionHead puts the label and the control on the
+        // first line and the title on the second, and the title here is what is waiting (InboxView.swift:96-106,
+        // InboxContent.swift:60-65).
+        _count = CadenceTypeface.Current.Block(CadenceType.Section);
+        _count.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink);
+        _count.TextTrimming = TextTrimming.CharacterEllipsis;
+        _count.MaxLines = 1;
 
         // Accept all sits beside the count and only when something is waiting (InboxView.swift:96-106), because a button that
         // accepts nothing is a control that does nothing.
         _acceptAll = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Accept all", Visibility = Visibility.Collapsed };
         AutomationProperties.SetName(_acceptAll, "Accept all");
         _acceptAll.Click += (_, _) => AcceptAllRequested?.Invoke(this, EventArgs.Empty);
-        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S8 };
+        var head = new StackPanel { Spacing = 0 };
+        head.Children.Add(new CadenceSectionHead { Label = "INBOX", Action = _acceptAll });
         head.Children.Add(_count);
-        head.Children.Add(_acceptAll);
 
         var column = new StackPanel { Spacing = CadenceSpace.S12 };
         column.Children.Add(head);
