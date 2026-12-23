@@ -295,10 +295,12 @@ public sealed class PlanSheetView : UserControl
 
         foreach (var (state, title) in new[]
                  {
+                     // Three, because the Mac offers three (PlanSheet.swift:293-295). Weekend is a state the day reads off
+                     // its own kind, never a thing a person chooses, and a fourth button here made the Windows sheet look
+                     // like parity while offering a declaration the Mac has no way to make.
                      (DayState.Leave, "Leave"),
                      (DayState.Sick, "Sick"),
                      (DayState.Holiday, "Holiday"),
-                     (DayState.Weekend, "Weekend"),
                  })
         {
             var button = Small(title);
