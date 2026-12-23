@@ -984,9 +984,37 @@ internal static class Sheets
         yield return new Sheet("capture-bar-duplicate", () => CaptureBar(duplicate: true), CadenceColor.Canvas.Value(false), 2);
         // First run, at the three steps that carry something besides words: the store's own facts, a command to approve, and
         // the one permission that exists on this side.
-        yield return new Sheet("first-run-welcome", () => FirstRun(FirstRunStep.Welcome), CadenceColor.Canvas.Value(false), 2);
+        // The words are read off this sheet's own picture (first-run-welcome.png on run 51236931415): the headline, the promise
+        // that the log stays on this PC, and the two things the step says about what it sends.
+        yield return new Sheet(
+            "first-run-welcome",
+            () => FirstRun(FirstRunStep.Welcome),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Requires:
+            [
+                "Hello. I keep time for your work.",
+                "Your log stays on this PC.",
+                "runs only a command you approve",
+                "Get started",
+            ]);
         yield return new Sheet("first-run-your-data", () => FirstRun(FirstRunStep.YourData), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("first-run-github", () => FirstRun(FirstRunStep.GitHub), CadenceColor.Canvas.Value(false), 2);
+        // Read off first-run-github.png on the same run: the exact command, what it reads and sends, and the three ways on.
+        yield return new Sheet(
+            "first-run-github",
+            () => FirstRun(FirstRunStep.GitHub),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Requires:
+            [
+                "Bring in your GitHub work?",
+                "gh pr list --author @me --json number,title,mergedAt",
+                "Every 30 minutes. Talks to github.com.",
+                "Reads your PRs and reviews, and sends nothing from your log.",
+                "Approve this command",
+                "Skip for now",
+                "Continue",
+            ]);
         // The two steps that had no sheet: Claude Code and History, the pair that offer Skip.
         yield return new Sheet("first-run-claude-code", () => FirstRun(FirstRunStep.ClaudeCode), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("first-run-history", () => FirstRun(FirstRunStep.History), CadenceColor.Canvas.Value(false), 2);
