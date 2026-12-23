@@ -313,4 +313,44 @@ public class WireTests
         Assert.Null(store.Bytes);
         Assert.Empty(store.Backups);
     }
+
+    [Fact]
+    public void TheFormingNoteAndItsCountsCrossTheWire()
+    {
+        // Insights says why it has no trends yet, and how far along it is: the sentence and the two numbers. The sentence is a string a
+        // person reads and the numbers are drawn beside it, so a dropped one leaves the page either silent or counting from zero.
+        const string payload = """
+        {
+          "range": {"from": "2026-11-24", "to": "2026-12-23"},
+          "chapters": [],
+          "forming": true,
+          "forming_note": "Trends appear after three weeks, because two points are not a pattern.",
+          "forming_workdays": 11,
+          "forming_of": 15
+        }
+        """;
+
+        var page = Wire.FromJson<InsightsDto>(payload);
+
+        Assert.True(page.Forming);
+        Assert.Equal("Trends appear after three weeks, because two points are not a pattern.", page.FormingNote);
+        Assert.Equal(11, page.FormingWorkdays);
+        Assert.Equal(15, page.FormingOf);
+    }
+
+    [Fact]
+    public void APageThatIsNotFormingCarriesNoNote()
+    {
+        // The other direction: a page with enough data must not carry a leftover sentence, or Insights explains an absence it does not have.
+        const string payload = """
+        {"range": {"from": "2026-11-24", "to": "2026-12-23"}, "chapters": [], "forming": false,
+         "forming_note": null, "forming_workdays": 0, "forming_of": 15}
+        """;
+
+        var page = Wire.FromJson<InsightsDto>(payload);
+
+        Assert.False(page.Forming);
+        Assert.Null(page.FormingNote);
+        Assert.Equal(0, page.FormingWorkdays);
+    }
 }
