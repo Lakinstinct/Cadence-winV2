@@ -41,7 +41,6 @@ public sealed class TodaySection : UserControl, ISection
         Func<bool>? discreet = null)
     {
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
-        _view.ShowStreak = showStreak?.Invoke() ?? true;
         _view.ShowTempo = showTempo?.Invoke() ?? true;
         _showsTempo = _view.ShowTempo;
         // Read once, when the section is built: the frame rebuilds a section on every open, so a mode that changes while the

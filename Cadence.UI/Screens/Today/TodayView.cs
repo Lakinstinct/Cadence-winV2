@@ -28,8 +28,6 @@ namespace Cadence.UI.Screens.Today;
 /// </summary>
 public sealed class TodayView : UserControl
 {
-    /// <summary>Whether the streak is drawn at all, from the General pane's preference. Today asks, it does not decide.</summary>
-    public bool ShowStreak { get; set; } = true;
 
     /// <summary>Whether Tempo is drawn in the hero, from the same preference. The pose is the core's; this only decides.</summary>
     public bool ShowTempo { get; set; } = true;
@@ -322,7 +320,9 @@ public sealed class TodayView : UserControl
                 _ink));
         }
 
-        if (GeneralPane.StreakVisible(ShowStreak, day.Streak) && day.Streak is { } streak)
+        // The Mac's Today hero never reads the streak setting (no Today view in the Mac reads it), so the count is drawn
+        // whenever the day has one and the toggle takes the Insights chapter and nothing else.
+        if (day.Streak is { } streak)
         {
             words.Children.Add(Text(
                 CadenceType.Comparison,

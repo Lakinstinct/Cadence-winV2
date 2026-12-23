@@ -118,16 +118,6 @@ public sealed class GeneralPaneTests
     }
 
     [Fact]
-    public void AStreakShowsOnlyWhenItWasAskedForAndThereIsOne()
-    {
-        var streak = new StreakDto(3, DateOnly.FromDateTime(DateTime.UtcNow));
-
-        Assert.True(GeneralPane.StreakVisible(showStreak: true, streak));
-        Assert.False(GeneralPane.StreakVisible(showStreak: false, streak));
-        Assert.False(GeneralPane.StreakVisible(showStreak: true, null));
-    }
-
-    [Fact]
     public void ALoginItemThatCouldNotBeSetIsSaidOutLoud()
     {
         Assert.Equal(
