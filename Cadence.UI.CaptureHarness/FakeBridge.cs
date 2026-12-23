@@ -117,8 +117,28 @@ public sealed class FakeBridge : ICadenceBridge
     /// <summary>Not answered by this fake yet: a row that needs it names it here before the sheet can be trusted.</summary>
     public Task<CadenceResult<IReadOnlyList<EntryVersionDto>>> GetEntryHistoryAsync(EntryRequest request) => Unanswered<IReadOnlyList<EntryVersionDto>>("GetEntryHistoryAsync");
 
-    /// <summary>Not answered by this fake yet: a row that needs it names it here before the sheet can be trusted.</summary>
-    public Task<CadenceResult<IReadOnlyList<InboxItemDto>>> ListInboxAsync(PlainRequest request) => Unanswered<IReadOnlyList<InboxItemDto>>("ListInboxAsync");
+    /// <summary>
+    /// The Inbox as the core would answer it: two proposals, the shape the bridge returns. Answered because the Inbox
+    /// section's own read path is under test - the count line, the empty branch and the notice all live above the view.
+    /// </summary>
+    public Task<CadenceResult<IReadOnlyList<InboxItemDto>>> ListInboxAsync(PlainRequest request) => Current switch
+    {
+        Mode.Empty => Task.FromResult(CadenceResult<IReadOnlyList<InboxItemDto>>.Ok([])),
+        Mode.Fails => Task.FromResult(CadenceResult<IReadOnlyList<InboxItemDto>>.Fail(
+            CadenceError.Other("The store refused the Inbox.", "fake bridge: ListInboxAsync"))),
+        _ => Task.FromResult(CadenceResult<IReadOnlyList<InboxItemDto>>.Ok(Inbox)),
+    };
+
+    /// <summary>The two proposals, in the shape the bridge hands the section.</summary>
+    public static IReadOnlyList<InboxItemDto> Inbox { get; } =
+    [
+        new InboxItemDto("01JA0000000000000000000021", Family.Delivery, "Merged the retry budget for the capture path",
+            new DateOnly(2026, 10, 30), new DateTimeOffset(2026, 10, 30, 14, 2, 0, TimeSpan.FromHours(5.5)),
+            "A pull request of yours was merged in acme/ledger.", Origin.Collected),
+        new InboxItemDto("01JA0000000000000000000022", Family.Review, "Reviewed the ADR for the pipe",
+            new DateOnly(2026, 10, 30), new DateTimeOffset(2026, 10, 30, 11, 40, 0, TimeSpan.FromHours(5.5)),
+            "You approved a review on someone else's change.", Origin.Collected),
+    ];
 
     /// <summary>Not answered by this fake yet: a row that needs it names it here before the sheet can be trusted.</summary>
     public Task<CadenceResult<InboxResultDto>> AcceptInboxAsync(InboxAcceptRequest request) => Unanswered<InboxResultDto>("AcceptInboxAsync");

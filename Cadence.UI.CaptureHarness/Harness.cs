@@ -620,6 +620,29 @@ internal static class Sheets
         yield return new Sheet("inbox-proposals", () => Inbox(), CadenceColor.Canvas.Value(false), 2);
         // The inbox with nothing waiting: two lines in the Mac's own words rather than a blank page.
         yield return new Sheet("inbox-empty", () => Inbox(empty: true), CadenceColor.Canvas.Value(false), 2);
+        // The Inbox *section*, built the way the app builds it and fed by a bridge that answers, so the read path above the
+        // view is the one under test: the count line, the footnote, and the notice on a refusal. The switch is named on the
+        // sheet, because a slow read and a failed read must not look like the same picture.
+        yield return new Sheet(
+            "inbox-section",
+            () => Section(new Cadence.UI.Screens.Inbox.InboxSection(new FakeBridge(), () => false)),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Requires: ["2 entries waiting for you."]);
+        yield return new Sheet(
+            "inbox-section-empty",
+            () => Section(new Cadence.UI.Screens.Inbox.InboxSection(new FakeBridge(FakeBridge.Mode.Empty), () => false)),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-INBOX-04"],
+            Requires: ["Nothing to review."]);
+        yield return new Sheet(
+            "inbox-section-refused",
+            () => Section(new Cadence.UI.Screens.Inbox.InboxSection(new FakeBridge(FakeBridge.Mode.Fails), () => false)),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Requires: ["The store refused the Inbox."]);
+
         // A proposal being edited: the title is a field where it stood, Edit has become Done, and the origin line beside it has
         // not moved, which is the whole claim of the row (InboxView.swift:155-215).
         yield return new Sheet(
@@ -1988,6 +2011,17 @@ internal static class Sheets
         }
 
         return new Cadence.UI.Screens.Sheets.WrapUpSheetView(flow);
+    }
+
+    /// <summary>
+    /// A section built the way the app builds it, read through the bridge it was given, and laid out at a window's width so
+    /// the sheet shows the page rather than a control. The read is awaited here because a sheet is drawn synchronously; the
+    /// fake answers in order, so nothing is waiting on a pump this method does not own.
+    /// </summary>
+    private static FrameworkElement Section(Cadence.UI.Screens.ISection section)
+    {
+        section.LoadAsync().GetAwaiter().GetResult();
+        return (FrameworkElement)section;
     }
 
     /// <summary>
