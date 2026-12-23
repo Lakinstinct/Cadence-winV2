@@ -43,15 +43,21 @@ every instruction that changed what is built, in the order it was given.
 ## 4. What is built today
 
 Row-by-row truth is `docs/native-windows/UI-PARITY.csv` (343 UI rows) and `docs/native-windows/FEATURE-PARITY.csv` (98 core
-rows). At the time of writing: **45 DONE, 186 BUILT_UNVERIFIED, 112 NOT_STARTED** of the UI set; **6 / 15 / 77** of the core
-set.
+rows). At the time of writing: **80 DONE, 205 BUILT_UNVERIFIED, 58 NOT_STARTED** of the UI set; **6 / 15 / 77** of the core
+set. A row is DONE only when the thing a person would see is produced and proven - code plus a drawing that nothing draws is
+not done - and `docs/native-windows/CAPTURE-PASS.md` says, for each row that needs a picture, whether the build can take that
+picture itself or whether it needs a desktop.
 
 **Proven** (a test asserts it, a measurement exists, or a capture sheet was read):
 
 - The engine: the whole Swift core builds and its suites pass on the runner, on Windows and on Linux, including the budget
   suites.
-- The gate: 450 design-system tests, 13 contract tests and 128 core-bridge tests, all green in UTC; the app's C# compiles
+- The gate: 493 design-system tests, 18 contract tests and 132 core-bridge tests, all green in UTC; the app's C# compiles
   against the real Windows App SDK; the capture harness builds.
+- The capture harness draws every sheet in light and in dark and holds each to a body-brightness pair rule, so a dark sheet
+  cannot be a light one wearing a dark name.
+- A section can be built the way the app builds it: `Cadence.UI.CaptureHarness/FakeBridge.cs` answers the bridge with
+  specimens, so the section's own read paths - the notice, the empty branch, the slow read - are the thing under test.
 - The shell compiles on the runner and the installer builds, installs and launches (run 51128234159, all nine jobs green).
 - The failure card: five kinds, each with its own words, actions and tone, seen in the captures.
 - Today's rhythm band: closes on a rule and the pending ring rests on it, seen in the captures.
@@ -72,9 +78,11 @@ line in the CSV.
   sentence box, no metric pictures and no table twins.
 - No yesterday card, no hint line, no first-run card on Today.
 - No keyboard access keys and no declared focus order anywhere.
-- No dark capture: the harness cannot force a theme.
 - High contrast is partial.
-- Discreet mode is not ported at all.
+- The tray's hover lift and the shell's own highlight cannot be separated on a runner: that needs one observation on a real
+  Windows 11 machine, and the row says so.
+- Six rows need an interactive desktop for their evidence - the seal sweep, the skeleton's 100 ms threshold, the day keys,
+  the reserved scrollbar column under a changed Windows setting, one control in five states, and the held-tile note.
 - The installer is unsigned, with no upgrade and no uninstall proof.
 
 ## 5. Architecture
