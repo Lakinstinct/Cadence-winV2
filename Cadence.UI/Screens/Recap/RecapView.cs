@@ -121,7 +121,7 @@ public sealed class RecapView : UserControl
         _earlier.Children.Add(kicker);
         foreach (var recap in hub.Earlier)
         {
-            _earlier.Children.Add(EarlierRow(recap));
+            _earlier.Children.Add(EarlierRow(recap, _earlier.Children.Count));
         }
         if (hub.Earlier.Count == 0)
         {
@@ -195,9 +195,10 @@ public sealed class RecapView : UserControl
         card.Resources["ButtonBackgroundPressed"] = CadenceTheme.Current.Brush(world.Bg);
         // The card's content is a StackPanel, so the platform cannot name it: it would announce "button" three times over.
         // The card's own words are its name - the kicker, the range and the figure - in the order a person reads them.
+        // A name is read aloud, so it is redacted with the same rule as the words on the card: a screen reader is a surface.
         AutomationProperties.SetName(
             card,
-            $"{kickerText}. {recap.Title}. Plan done {recap.PlanPercent?.ToString() ?? "unknown"} per cent.");
+            $"{kickerText}. {Privacy.Title(recap.Title, 0)}. Plan done {recap.PlanPercent?.ToString() ?? "unknown"} per cent.");
         card.Click += (_, _) => RecapOpened?.Invoke(recap);
         return card;
     }
@@ -245,14 +246,23 @@ public sealed class RecapView : UserControl
     }
 
     /// <summary>One row of earlier recaps: the name, the days, and the plan line or the first frame's headline.</summary>
-    private FrameworkElement EarlierRow(RecapRefDto recap)
+    /// <summary>
+    /// Discreet mode (docs/SPEC.md 6.7, Recap.swift:97-112): a recap is named after what happened, so its titles become their
+    /// place in the list.
+    /// </summary>
+    public bool Discreet { get; set; }
+
+    /// <summary>The rules, from the one place the Log, Today and the Inbox use too.</summary>
+    private Cadence.DesignSystem.Privacy.Discreet Privacy => new(Discreet);
+
+    private FrameworkElement EarlierRow(RecapRefDto recap, int place)
     {
         var grid = new Grid { MinHeight = CadenceSize.FoundRow, ColumnSpacing = CadenceSpace.S8 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var name = Block(CadenceType.Body, recap.Title, CadenceColor.Ink);
+        var name = Block(CadenceType.Body, Privacy.Title(recap.Title, place), CadenceColor.Ink);
         Grid.SetColumn(name, 0);
         grid.Children.Add(name);
 

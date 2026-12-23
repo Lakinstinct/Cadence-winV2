@@ -23,9 +23,10 @@ public sealed class ProofSection : UserControl, ISection
     private readonly TextBlock _notice;
     private RangeDto _range = new(RangeKind.Month, DateOnly.FromDateTime(DateTime.Now), DateOnly.FromDateTime(DateTime.Now), "");
 
-    public ProofSection(ICadenceBridge bridge)
+    public ProofSection(ICadenceBridge bridge, Func<bool>? discreet = null)
     {
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
+        _view.Discreet = discreet?.Invoke() ?? false;
         _notice = CadenceTypeface.Current.Block(CadenceType.Body);
         _notice.Foreground = CadenceTheme.Current.Brush(CadenceColor.Warn);
         _notice.TextWrapping = TextWrapping.Wrap;

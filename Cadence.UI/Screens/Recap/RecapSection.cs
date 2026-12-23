@@ -20,9 +20,10 @@ public sealed class RecapSection : UserControl, ISection
     private readonly TextBlock _notice;
     private DateOnly? _oneOnOne;
 
-    public RecapSection(ICadenceBridge bridge)
+    public RecapSection(ICadenceBridge bridge, Func<bool>? discreet = null)
     {
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
+        _view.Discreet = discreet?.Invoke() ?? false;
         _notice = CadenceTypeface.Current.Block(CadenceType.Body);
         _notice.Foreground = CadenceTheme.Current.Brush(CadenceColor.Warn);
         _notice.TextWrapping = TextWrapping.Wrap;

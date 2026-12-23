@@ -166,7 +166,7 @@ public sealed class ProofView : UserControl
         _preview.Children.Clear();
         foreach (var item in coverage.Preview)
         {
-            _preview.Children.Add(PreviewRow(item));
+            _preview.Children.Add(PreviewRow(item, _preview.Children.Count));
         }
         if (coverage.Preview.Count == 0)
         {
@@ -441,7 +441,16 @@ public sealed class ProofView : UserControl
     }
 
     /// <summary>One item as the file lists it: time, family dot, title or what is kept back, ticket, origin.</summary>
-    private static FrameworkElement PreviewRow(ProofPreviewItemDto item)
+    /// <summary>
+    /// Discreet mode (docs/SPEC.md 6.7, ProofView.swift:1-8): a proof is the screen most likely to be shared, so its item titles
+    /// become their place in the list and its ticket keys are not printed at all.
+    /// </summary>
+    public bool Discreet { get; set; }
+
+    /// <summary>The rules, from the one place the Log, Today and the Inbox use too.</summary>
+    private Cadence.DesignSystem.Privacy.Discreet Privacy => new(Discreet);
+
+    private FrameworkElement PreviewRow(ProofPreviewItemDto item, int place)
     {
         var grid = new Grid { MinHeight = CadenceSize.FoundRow, ColumnSpacing = CadenceSpace.S8 };
         for (var i = 0; i < 5; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = i == 2 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
@@ -460,12 +469,15 @@ public sealed class ProofView : UserControl
         Grid.SetColumn(dot, 1);
         grid.Children.Add(dot);
 
-        var title = Block(CadenceType.Body, item.Redacted ? "Title kept back" : item.Title ?? "", item.Redacted ? CadenceColor.Ink2 : CadenceColor.Ink);
+        var title = Block(
+            CadenceType.Body,
+            item.Redacted ? "Title kept back" : Privacy.Title(item.Title ?? "", place),
+            item.Redacted ? CadenceColor.Ink2 : CadenceColor.Ink);
         title.TextTrimming = TextTrimming.CharacterEllipsis;
         Grid.SetColumn(title, 2);
         grid.Children.Add(title);
 
-        if (item.Ticket is { Length: > 0 } ticket)
+        if (Privacy.Ticket(item.Ticket) is { Length: > 0 } ticket)
         {
             var chip = Block(CadenceType.Figure, ticket, CadenceColor.Ink2);
             chip.Margin = new Thickness(CadenceSpace.S6, 0, CadenceSpace.S6, 0);
