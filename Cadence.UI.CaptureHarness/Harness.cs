@@ -989,7 +989,7 @@ internal static class Sheets
             () => TrayMarkAndRuler(),
             LightBarGround,
             2,
-            Requires: ["18 pt", "0", "9", "18", "24"]);
+            Requires: ["18 pt", "0", "9", "18"]);
         yield return new Sheet("glyphs-24", () => Glyphs(24, MarkDrawing.LightBar.Ink), LightBarGround, 3);
         yield return new Sheet("glyphs-16", () => Glyphs(16, MarkDrawing.LightBar.Ink), LightBarGround, 3);
         // The unplanned card, which no sheet drew: today-nothing-yet is the nothing-logged state and says a different thing.
@@ -3467,10 +3467,12 @@ internal static class Sheets
             Canvas.SetTop(tick, 0);
             ruler.Children.Add(tick);
 
-            if (i % 9 == 0 || i == 24)
+            // Numbers only at 0, 9 and 18: the span line under the ruler ends at 18, and a label at 24 crowded the one at 18
+            // into "1824" on the first picture this sheet ever drew (run 51435309747), which is a ruler a reader cannot use.
+            if (i is 0 or 9 or 18)
             {
                 var label = new TextBlock { Text = i.ToString(System.Globalization.CultureInfo.InvariantCulture), FontSize = 7, Foreground = new SolidColorBrush(CadenceTheme.ToColour(ink)) };
-                Canvas.SetLeft(label, i - 2);
+                Canvas.SetLeft(label, i == 0 ? 0 : i - 2);
                 Canvas.SetTop(label, 11);
                 ruler.Children.Add(label);
             }
