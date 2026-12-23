@@ -168,7 +168,9 @@ public sealed class InboxView : UserControl
         {
             // Done writes, and the words it writes are the field's: only the title changes, and the row says so by leaving the
             // origin line exactly where it is (InboxModel.swift:91-118).
-            var done = new CadenceButton { Kind = ButtonKind.Primary, Label = "Done" };
+            // The Mac's Done is a choice button, not the primary one (InboxView.swift:203-205): while a card is being edited,
+            // Accept is still the thing the row is for, and two filled buttons side by side would say otherwise.
+            var done = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Done" };
             done.Click += (_, _) =>
             {
                 var text = FieldText();
