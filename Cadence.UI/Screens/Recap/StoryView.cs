@@ -37,6 +37,12 @@ public sealed class StoryView : UserControl
     private readonly CadenceButton _next;
     private int _index;
 
+    // The frame whose tiles are on screen, the ink they are drawn in, and the side they were last laid out at, so a size change
+    // lays them out again at the new width and a second pass at the same width leaves the landing alone.
+    private RecapFrameDto? _tileFrame;
+    private SolidColorBrush? _tileInk;
+    private double _tileSide = -1;
+
     /// <summary>Raised when the pager closes: by its close button, by Done on the last frame.</summary>
     public event Action? Closed;
 
@@ -78,6 +84,12 @@ public sealed class StoryView : UserControl
                     args.Handled = true;
                     break;
             }
+        };
+
+        // Tiles are sized from the view's width, which is only known after layout: ask again when it arrives.
+        SizeChanged += (_, _) =>
+        {
+            if (_tileFrame is { } framed && _tileInk is { } tileInk) Tiles(framed, tileInk);
         };
 
         _back = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Back", Height = CadenceSize.ControlSecondary };
@@ -188,20 +200,41 @@ public sealed class StoryView : UserControl
     /// <summary>The frame's tiles: the style decides fill, outline or faint, and the count decides how many.</summary>
     private void Tiles(RecapFrameDto frame, SolidColorBrush ink)
     {
-        _tiles.Children.Clear();
-        _tiles.RowDefinitions.Clear();
-        _tiles.ColumnDefinitions.Clear();
-
         var total = 0;
         foreach (var tile in frame.Tiles ?? []) total += Math.Max(0, tile.Count);
-        if (!StoryLayout.DrawsTiles(total)) return;
+        if (!StoryLayout.DrawsTiles(total))
+        {
+            _tileFrame = null;
+            _tileInk = null;
+            _tileSide = -1;
+            ClearTiles();
+            return;
+        }
 
         var columns = StoryLayout.Columns(Math.Max(1, (int)Math.Ceiling(Math.Sqrt(total))));
+
+        // A view is laid out after it is built, so ActualWidth is zero when the frame is first drawn: the tiles were sized from
+        // nothing, came out a fraction of a point wide, and every frame sheet showed the words with an empty space where the
+        // tiles belong. The view's own Width answers before layout does, and a size change lays them out again once the real
+        // width is known. The side is remembered so a second pass at the same size does not restart the landing.
+        var frameWidth = ActualWidth > 0 ? ActualWidth : (double.IsNaN(Width) ? 0 : Width);
         // The grid width, the column cap and the 56-point tile cap are the layout's own rule, so the view asks for the side
         // rather than clamping it here: a clamp in a Windows-only view is one no test on the design side can hold.
-        var side = StoryLayout.TileSideInGrid(ActualWidth - (3 * CadenceSpace.S32), columns);
-        if (side <= 0) return;
+        var side = StoryLayout.TileSideInGrid(frameWidth - (3 * CadenceSpace.S32), columns);
 
+        _tileFrame = frame;
+        _tileInk = ink;
+        if (side <= 0)
+        {
+            // Nothing to draw yet: no width has been offered. The size change will ask again.
+            _tileSide = -1;
+            ClearTiles();
+            return;
+        }
+        if (side == _tileSide) return;
+        _tileSide = side;
+
+        ClearTiles();
         for (var c = 0; c < columns; c++) _tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var board = new Storyboard();
@@ -236,6 +269,13 @@ public sealed class StoryView : UserControl
             }
         }
         board.Begin();
+    }
+
+    private void ClearTiles()
+    {
+        _tiles.Children.Clear();
+        _tiles.RowDefinitions.Clear();
+        _tiles.ColumnDefinitions.Clear();
     }
 
     /// <summary>
