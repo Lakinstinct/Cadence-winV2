@@ -104,7 +104,9 @@ public static class NotificationReplyPlan
     {
         ArgumentNullException.ThrowIfNull(response);
         if (!TryCategory(category, out var parsed)) return null;
-        var parsedDay = DateOnly.TryParse(day, out var value) ? value : (DateOnly?)null;
+        // The day is written as an invariant yyyy-MM-dd and read the same way: a machine whose own culture is not Gregorian
+        // would otherwise write one date and read back another, and a reminder pressed would open the wrong day.
+        var parsedDay = DateOnly.TryParse(day, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : (DateOnly?)null;
 
         if (response.Dismissed) return null;
 
@@ -133,6 +135,24 @@ public static class NotificationReplyPlan
             _ => null,
         };
     }
+
+    /// <summary>
+    /// The arguments a toast carries about itself: its category and the day it is about. The day is written invariantly,
+    /// because it is read back on a machine that may not share this one's culture.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> Arguments(NotificationCategory category, DateOnly? day) =>
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["category"] = Identifier(category),
+            ["day"] = day?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "",
+        };
+
+    /// <summary>
+    /// The one argument a button adds to the toast's own: which action was pressed. A toast whose buttons all carried the same
+    /// argument would route every press the same way, which is why the argument names the action rather than the category.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> ButtonArguments(NotificationAction action) =>
+        new Dictionary<string, string>(StringComparer.Ordinal) { ["action"] = Identifier(action) };
 
     /// <summary>
     /// What a press means, from the arguments a notification carried: the category, the day, and - when a button was pressed -

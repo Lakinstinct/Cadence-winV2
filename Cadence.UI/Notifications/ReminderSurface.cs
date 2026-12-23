@@ -102,16 +102,18 @@ public sealed class ReminderSurface
     {
         ArgumentNullException.ThrowIfNull(item);
 
-        var builder = new AppNotificationBuilder()
-            .AddArgument("category", NotificationReplyPlan.Identifier(item.Category))
-            .AddArgument("day", item.Day?.ToString("yyyy-MM-dd") ?? "")
-            .AddText(item.Title)
-            .AddText(item.Body);
+        // The arguments come from the reply plan rather than being spelled here, so the words a toast carries and the words a
+        // reply is routed by are one list: ReminderArgumentsTests presses every button and checks the press comes back as the
+        // action that was pressed.
+        var builder = new AppNotificationBuilder();
+        foreach (var pair in NotificationReplyPlan.Arguments(item.Category, item.Day)) builder.AddArgument(pair.Key, pair.Value);
+        builder.AddText(item.Title).AddText(item.Body);
 
         foreach (var action in item.Actions)
         {
-            builder.AddButton(new AppNotificationButton(NotificationReplyPlan.TitleOf(action))
-                .AddArgument("action", NotificationReplyPlan.Identifier(action)));
+            var button = new AppNotificationButton(NotificationReplyPlan.TitleOf(action));
+            foreach (var pair in NotificationReplyPlan.ButtonArguments(action)) button.AddArgument(pair.Key, pair.Value);
+            builder.AddButton(button);
         }
 
         var notification = builder.BuildNotification();

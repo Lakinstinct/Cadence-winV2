@@ -140,4 +140,80 @@ public sealed class NotificationArgumentTests
         Assert.Null(NotificationReplyPlan.ReplyFromArguments(Args("PLAN", "2026-12-22", "SOMETHING_ELSE")));
         Assert.Null(NotificationReplyPlan.ReplyFromArguments(Args("NOPE", "2026-12-22")));
     }
+
+    // The half that was missing: the arguments a toast is actually built with. Until this existed, the words a notification
+    // carried and the words a press was routed by were two separate spellings in two files, and nothing checked they agreed.
+    // These press every button through the arguments the surface writes, and read the reply back with the parser the app uses.
+
+    private static readonly DateOnly ToastDay = new(2026, 12, 22);
+
+    private static Dictionary<string, string> ToastArguments(NotificationCategory category, DateOnly? day, NotificationAction? action = null)
+    {
+        var arguments = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var pair in NotificationReplyPlan.Arguments(category, day)) arguments[pair.Key] = pair.Value;
+        if (action is { } pressed)
+        {
+            foreach (var pair in NotificationReplyPlan.ButtonArguments(pressed)) arguments[pair.Key] = pair.Value;
+        }
+
+        return arguments;
+    }
+
+    [Fact]
+    public void ATapOnEveryCategoryOpensWhatTheCategoryMeans()
+    {
+        foreach (var category in Enum.GetValues<NotificationCategory>())
+        {
+            var expected = NotificationReplyPlan.Reply(NotificationReplyPlan.Identifier(category), NotificationResponse.Tap, "2026-12-22");
+            Assert.Equal(expected, NotificationReplyPlan.ReplyFromArguments(ToastArguments(category, ToastDay)));
+        }
+    }
+
+    [Fact]
+    public void EveryButtonCarriesItsOwnActionSoEachPressRoutesToItself()
+    {
+        foreach (var category in Enum.GetValues<NotificationCategory>())
+        {
+            foreach (var action in NotificationReplyPlan.Actions(category))
+            {
+                var expected = NotificationReplyPlan.Reply(
+                    NotificationReplyPlan.Identifier(category),
+                    NotificationResponse.Press(action),
+                    "2026-12-22");
+                Assert.Equal(expected, NotificationReplyPlan.ReplyFromArguments(ToastArguments(category, ToastDay, action)));
+            }
+        }
+    }
+
+    [Fact]
+    public void TwoButtonsOnOneToastDoNotShareAnArgument()
+    {
+        foreach (var category in Enum.GetValues<NotificationCategory>())
+        {
+            var identifiers = NotificationReplyPlan.Actions(category)
+                .Select(action => NotificationReplyPlan.ButtonArguments(action)["action"])
+                .ToList();
+            Assert.Equal(identifiers.Count, identifiers.Distinct(StringComparer.Ordinal).Count());
+        }
+    }
+
+    [Fact]
+    public void TheDaySurvivesAMachineWhoseCalendarIsNotGregorian()
+    {
+        // The arguments are written and read by two different pieces of code, so the day has to mean the same thing on a
+        // machine whose own culture is not Gregorian. This is the check that would have caught a culture-dependent write.
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("ar-SA");
+            var arguments = ToastArguments(NotificationCategory.Plan, ToastDay, NotificationAction.PlanNow);
+            Assert.Equal("2026-12-22", arguments["day"]);
+            var reply = NotificationReplyPlan.ReplyFromArguments(arguments);
+            Assert.Equal(ToastDay, reply?.Day);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+        }
+    }
 }
