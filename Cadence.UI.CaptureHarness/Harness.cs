@@ -959,10 +959,7 @@ internal static class Sheets
             2,
             Proves: ["UI-TODAY-10"],
             Requires: ["Items logged per workday", "Day", "Items", "Usual"],
-            Expects: ["Show the chart"],
-            // PLANT, to be reverted: this sheet's log field is empty, so its Log button is drawn and disabled. The rule must say
-            // so rather than pass because the control is there.
-            Enabled: ["Log"]);
+            Expects: ["Show the chart"]);
         // The band's chart, which is where the usual range's ribbon is drawn: two tones split at the median, over the ground the
         // hero gives it. The row it settles is UI-TODAY-27, and its evidence is this picture: a ribbon has no words to require, and
         // a two-tone fill with the split in the wrong place looks plausible, so the split itself is pinned by BandRibbonTests.
@@ -997,17 +994,13 @@ internal static class Sheets
         yield return new Sheet("today-day-off", () => TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2);
         // Today's log field with a line in it: the same two chips the panel draws, from the same control, plus the Log button the Mac
         // puts at the end of that row. This is the sheet UI-TODAY-18 was missing.
-        // PLANT, to be reverted: the three directions of the Enabled rule, plus one name that should pass. "Log" is now drawn and
-        // enabled, so it must pass; "Tempo" is a FrameworkElement rather than a Control, so it must fail as one that cannot be
-        // checked; the third name is on no element at all, so it must fail as not on the sheet.
         yield return new Sheet("today-log-typed", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), typed: LogLine),
             CadenceColor.Canvas.Value(false), 2,
             Proves: ["UI-TODAY-18"],
             Requires: ["Review", "PR #88"],
             // The Log button is a control, not a word. It was in Requires, which matches any text on the sheet, so this sheet passed
             // once with the button gone. Expects is the named-control rule: present under the name it announces, and visible.
-            Expects: ["Log"],
-            Enabled: ["Log", "Tempo", "No such control"]);
+            Expects: ["Log"]);
         // A workday with nothing logged yet and no metric to show: the TODAY card has no figures, so it says what will appear
         // there instead. No requirement yet - the sentence is written from the picture this draws, not from the code that
         // happens to hold it.
