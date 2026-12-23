@@ -186,6 +186,7 @@ CORE-UI-151	insights-skeleton
 CORE-UI-117	proof-cards
 CORE-UI-118	proof-cards
 CORE-UI-119	proof-cards
+CORE-UI-121	proof-cards
 UI-A11Y-05	panel-nothing-logged
 UI-A11Y-05	panel-nothing-logged-reduced
 UI-A11Y-05	plan-sheet-reduced

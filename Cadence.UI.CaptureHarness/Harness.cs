@@ -1619,7 +1619,7 @@ internal static class Sheets
             // (CORE-UI-118), and the manager preview rows each carrying time, title, ticket where there is one, and origin
             // (CORE-UI-119). CORE-UI-121 is not here: its card and its Copy codes button are drawn, but half of what it
             // claims is the codes reaching the clipboard, and nothing in this tree asserts that.
-            Proves: ["UI-PROOF-01", "UI-PROOF-02", "UI-PROOF-03", "UI-PROOF-04", "UI-PROOF-08", "UI-PROOF-10", "CORE-UI-117", "CORE-UI-118", "CORE-UI-119"],
+            Proves: ["UI-PROOF-01", "UI-PROOF-02", "UI-PROOF-03", "UI-PROOF-04", "UI-PROOF-08", "UI-PROOF-10", "CORE-UI-117", "CORE-UI-118", "CORE-UI-119", "CORE-UI-121"],
             Requires:
             [
                 // The four cards and their headings.

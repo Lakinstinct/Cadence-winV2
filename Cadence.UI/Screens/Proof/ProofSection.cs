@@ -2,6 +2,7 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using Cadence.Contracts;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Geometry;
+using Cadence.DesignSystem.Proof;
 using Cadence.DesignSystem.Type;
 using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
@@ -52,18 +53,16 @@ public sealed class ProofSection : UserControl, ISection
 
         // The codes card's own button: the codes as text, so they can be pasted where they are needed. The clipboard is the
         // host's, so the section does it and the view only asks.
-        _view.CopyCodesRequested += (_, _) =>
-        {
-            var codes = string.Join(
-                Environment.NewLine,
-                _witnesses.Select(witness => $"{witness.Day:yyyy-MM-dd} {witness.Code}"));
-            if (codes.Length == 0) return;
-            var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
-            package.SetText(codes);
-            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
-        };
+        _view.CopyCodesRequested += (_, _) => ProofCodes.Copy(_witnesses, Clipboard);
         _view.CheckFileRequested += async () => await CheckAsync();
     }
+
+    /// <summary>
+    /// Where the codes card's text goes. The platform's clipboard by default, and replaceable so a test can hold one: the
+    /// button used to reach Windows.ApplicationModel.DataTransfer.Clipboard directly, which meant nothing in this tree could
+    /// assert what it put there.
+    /// </summary>
+    public IClipboard Clipboard { get; set; } = new WindowsClipboard();
 
     /// <summary>The coverage the core last answered, or null before the first answer.</summary>
     public ProofCoverageDto? Coverage { get; private set; }
