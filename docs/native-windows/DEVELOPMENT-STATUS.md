@@ -46,6 +46,26 @@ describes the tree on 19 December, before any code existed, and it is no longer 
 - The feature and UI parity rows below are still the Phase 0 counts and are still `NOT_STARTED`. They move only with a
   capture or a named passing test, as `COMPLETION-SPEC.md` says.
 
+### Runs that are not the tip's own (23 December 2026)
+
+A run is only evidence for the head it was cut from. These two are not the tip's, and each says why in one line so that a
+reader does not have to reconstruct it:
+
+- [`51275968690`](https://github.com/Lakinstinct/Cadence-winV2/actions/runs/51275968690) at `e078b9a` is **orphaned**:
+  `e387543` went up over it while it was live, and it was cancelled during step 5, "Build the interface, and the capture
+  harness for x64". It reached no render step and produced no captures artifact - `tempo-comparison` is all it left - so
+  there are no pictures and no numbers in it at all. It is listed because the next run's captures will be the only
+  evidence for this harness code, and a cancelled run beside a green one is the kind of thing that gets mistaken for
+  evidence later.
+- [`51273544069`](https://github.com/Lakinstinct/Cadence-winV2/actions/runs/51273544069) at `b945328` **never compiled**:
+  CS0128 at `Harness.cs(139,37)`, the window's pixel size named `pixels` where the capture's bytes already were, and eight
+  follow-on errors from it. It drew nothing - every render step was skipped - and the push of `e078b9a` cancelled it.
+  `tools/check-harness.sh` exists because of it.
+
+The rule that keeps this list short: a head goes up only when the run on the previous head has completed, unless that run
+never compiled, in which case nothing in it can be read as final and the push is allowed. Check the run's state before
+every push, not only when unsure.
+
 ## Phase
 
 Phase 0: complete repository intelligence.
