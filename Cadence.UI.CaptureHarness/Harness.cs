@@ -1742,6 +1742,14 @@ internal static class Sheets
             CadenceColor.Canvas.Value(false),
             2,
             Proves: ["CORE-UI-042"]);
+        // The bar just after an empty line's Enter: the message it says instead of saving, which is UI-CAP-08's other half.
+        // Nothing is substituted - the view runs the same refusal the keypress runs.
+        yield return new Sheet(
+            "capture-bar-empty-save",
+            () => CaptureBar(text: null, refused: true),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Requires: ["Write a few words first, and I will work out the rest"]);
         // The quick-note shortcut's bar: the kind starts as a note rather than being read from the words.
         yield return new Sheet(
             "capture-bar-note",
@@ -2760,7 +2768,8 @@ internal static class Sheets
         new SourceSheetView(SourcePane.Row(SourceSpecimen(CollectorState.NeedsApproval, SourceAction.Approve, "Needs approval"))) { Width = 820, Height = 420 };
 
     private static FrameworkElement CaptureBar(
-        string? text = "shipped the parser ACME-482913 for 45m", bool note = false, bool duplicate = false)
+        string? text = "shipped the parser ACME-482913 for 45m", bool note = false, bool duplicate = false,
+        bool refused = false)
     {
         // A known answer, not the bridge. These sheets used to supply a parse written here, which made the picture prove the
         // drawing of a chip the app never draws - and then, when that was removed, drew a bar with no chips at all and could
@@ -2794,6 +2803,9 @@ internal static class Sheets
                         "Looks like the same entry already found: Shipped the parser.")]
                     : []));
         if (text is { } line) bar.SetText(line);
+        // The empty line's Enter, which a sheet cannot press: the bar is asked to refuse the line it holds, through the same
+        // call the save makes.
+        if (refused) bar.ShowRefusal();
         return bar;
     }
 

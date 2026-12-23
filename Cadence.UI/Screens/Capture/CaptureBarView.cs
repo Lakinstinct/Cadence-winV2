@@ -258,13 +258,21 @@ public sealed class CaptureBarView : UserControl
         }
     }
 
+    /// <summary>
+    /// What the bar says when the line it holds cannot be saved: the empty-line refusal, which an Enter shows and a capture
+    /// cannot press. It is the same call the save makes, not a copy of it, so a sheet that shows the refusal is showing the
+    /// thing the app does. Returns whether it refused.
+    /// </summary>
+    public bool ShowRefusal()
+    {
+        if (CaptureBar.CanSave(_field.Text)) return false;
+        ShowMessage(CaptureBar.Message(_field.Text, null));
+        return true;
+    }
+
     private async Task SaveNow(bool keepOpen)
     {
-        if (!CaptureBar.CanSave(_field.Text))
-        {
-            ShowMessage(CaptureBar.Message(_field.Text, null));
-            return;
-        }
+        if (ShowRefusal()) return;
 
         // The offer stands until it is answered: Enter never logs a second copy past it, which is the Mac's own rule.
         if (CaptureBar.OfferStands(_offer, _answered))
