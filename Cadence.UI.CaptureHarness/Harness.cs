@@ -323,6 +323,22 @@ internal static class Harness
             }
         }
 
+        // The last guard, and the only one that does not know the families: no two sheets anywhere may draw the same pixels.
+        // A hash audit of every picture on the captures branch found three such pairs once - the capture bar's three variants,
+        // a publishing alias, and this empty inbox drawn twice - and each family guard in this file was written after meeting
+        // its own case. This one is the general form, so the next one is caught by the run rather than by somebody opening two
+        // pictures side by side.
+        foreach (var group in drawn.GroupBy(pair => pair.Value.Hash).Where(group => group.Count() > 1))
+        {
+            var samePixels = group.Select(pair => pair.Key).ToList();
+            for (var i = 1; i < samePixels.Count; i++)
+            {
+                verdict.Add($"{samePixels[i]}: FAILED - identical to {samePixels[0]}: 100% of pixels the same, so one of the two pictures is lost");
+                Console.Error.WriteLine($"{samePixels[i]}: identical to {samePixels[0]}");
+                failures++;
+            }
+        }
+
         // A numbered series must actually differ. The frame sheets exist to show one thing's several frames, and a specimen
         // that carried one frame made recap-story-frame2 to frame5 five names for one picture: they passed their requirements,
         // because the one frame they all showed was the right one, and proved nothing. A series that draws the same pixels
@@ -737,7 +753,8 @@ internal static class Sheets
             Proves: ["UI-INBOX-03", "UI-INBOX-02"],
             Requires: ["Proposed entries count for nothing until you accept them.", "Accept all", "Edit", "INBOX"]);
         // The inbox with nothing waiting: two lines in the Mac's own words rather than a blank page.
-        yield return new Sheet("inbox-empty", () => Inbox(empty: true), CadenceColor.Canvas.Value(false), 2);
+        // No sheet called inbox-empty here: empty-inbox-light-200 below draws the same empty inbox at the same scale, and two
+        // names for one picture is one picture lost. The words matrix keeps the four combinations it was built for.
         // Today and the Log, as sections: the page the app opens, fed by a bridge, so the read path above the view is what
         // the sheet shows. Both name the specimen the bridge was given.
         yield return new Sheet(
