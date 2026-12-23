@@ -985,8 +985,20 @@ internal static class Sheets
             2,
             // Words read off the picture this sheet drew on run 51230862979: the check control in the head, the two cards' own
             // headings, and no Tempo anywhere - which is the row that says a proof carries no mood figure.
-            Proves: ["UI-PROOF-08", "UI-PROOF-10"],
-            Requires: ["Check a file", "COVERAGE", "WHAT YOUR MANAGER SEES"],
+            Proves: ["UI-PROOF-01", "UI-PROOF-02", "UI-PROOF-03", "UI-PROOF-04", "UI-PROOF-08", "UI-PROOF-10"],
+            Requires:
+            [
+                // The four cards and their headings.
+                "COVERAGE", "WHAT YOUR MANAGER SEES", "CODES YOU COPIED", "WHAT LEAVES THIS MAC",
+                // The range's four presets, which is what a custom range sits beside.
+                "This week", "This month", "This cycle", "Custom",
+                // The export policies, one plain line each.
+                "Task and entry titles, ticket keys and links", "Notes and digest entries, title kept back",
+                "Entries you excluded, hashes only", "Private notes and reasons", "AI sessions and usage",
+                // The rows the manager sees, with the origin beside each.
+                "Planned done on counted days", "self", "observed", "agent", "collected",
+                "Check a file",
+            ],
             Absent: ["Tempo"]);
         // The screen after an export that passed: the codes that went into a stand-up, what leaves the machine in plain lines,
         // the export's own button and the status block that says the chain is intact. Every word here was read off the picture
