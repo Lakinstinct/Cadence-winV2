@@ -100,7 +100,9 @@ public sealed class InsightsSection : UserControl, ISection
         var token = ++_reads;
         _ = ShowSkeletonIfSlowAsync(token);
         var result = await _bridge.GetInsightsAsync(new RangeRequest(Guid.NewGuid().ToString("N"), range));
-        _settled = token;
+        // The newest read that has answered, not merely the last one to: two reads can land out of order when a person
+        // clicks through the ranges quickly, and the lower number must not overwrite the higher.
+        _settled = Math.Max(_settled, token);
         // Whatever the read did, the page is what shows once it is back: a skeleton left up over a page is worse than the
         // blink it was there to cover.
         _skeleton.Visibility = Visibility.Collapsed;
