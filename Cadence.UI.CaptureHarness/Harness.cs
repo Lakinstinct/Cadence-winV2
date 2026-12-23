@@ -1108,7 +1108,15 @@ internal static class Sheets
             // No Proves: nothing draws this placeholder yet, and a sheet that named a row would be claiming a person sees it.
             // It is here so the component's own drawing is on record; the row moves when a section actually shows it.
             Requires: ["Cadence could not find where it keeps your work log"]);
-        yield return new Sheet("wrapup-signals", () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Signals), CadenceColor.Canvas.Value(false), 2);
+        // The four tiles, one of them counted twice and one carrying a note, which is the state the taps and the hold produce
+        // (WrapUpSheet.swift:600-640). The four labels are required, so a step missing a tile cannot pass.
+        yield return new Sheet(
+            "wrapup-signals",
+            () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Signals),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-SHEET-10"],
+            Requires: ["Led a meeting", "Challenged a decision", "Mentored someone", "Handled an incident", "One decision, two people."]);
         // Ready to close: how many tasks are done of how many, the items logged, the stand-up preview and its copy hint, and the
         // seal with its key (WrapUpSheet.swift:544-570).
         yield return new Sheet(
