@@ -1272,6 +1272,9 @@ internal static class Sheets
             Requires: ["Item 1"]);
         // The Log narrowed by a chip and a search, and the Log with nothing matching: two different facts, two sentences.
         yield return new Sheet("log-filtered", () => Log(new LogFilterState("retry", Family.Delivery)), CadenceColor.Canvas.Value(false), 2);
+        // The log with no entries at all, which is not the same thing as a filter that matches nothing: nothing-matches keeps
+        // the filter bar and says "Nothing matches", while a log nobody has written in has no groups and no rows to search.
+        yield return new Sheet("log-empty", () => Log(empty: true), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet(
             "log-nothing-matches",
             () => Log(new LogFilterState("zzz")),
@@ -2990,7 +2993,17 @@ internal static class Sheets
     {
         var frame = new WindowFrame { Width = 960, Height = 600 };
         frame.Register("Today", () => Today());
+        // The app's own sections in the app's own order (Cadence.App/MainWindow.xaml.cs): Today, Log, Insights, Recap, Panel,
+        // Proof, Inbox, Settings. This sheet used to register Today and Inbox alone, so it drew a two-segment toolbar and a
+        // Settings button - a toolbar no person ever sees. The five pages this file has no builder for stand in as their own
+        // names: the sheet proves the toolbar's shape, and says plainly that it is not a picture of those five pages.
+        foreach (var name in new[] { "Log", "Insights", "Recap", "Panel", "Proof" })
+        {
+            var section = name;
+            frame.Register(section, () => new TextBlock { Text = section, Margin = new Thickness(CadenceSpace.S24) });
+        }
         frame.Register("Inbox", () => Inbox());
+        frame.Register("Settings", () => new TextBlock { Text = "Settings", Margin = new Thickness(CadenceSpace.S24) });
         // The count is what the toolbar's Inbox segment carries: a badge when something waits, nothing when the list is clear
         // and nothing before the store has been read.
         frame.SetInboxCount(inbox);
