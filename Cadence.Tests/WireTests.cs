@@ -125,4 +125,61 @@ public class WireTests
         Assert.Equal("disk_full", Wire.KindName(CadenceErrorKind.DiskFull));
         Assert.Equal("other", Wire.KindName(CadenceErrorKind.Other));
     }
+
+    [Fact]
+    public void TheBandsMedianCrossesTheWire()
+    {
+        // Written by hand as the bridge writes it (Contract.swift, the band function): the keys are the Swift's own, snake case, and
+        // the median is the one this test exists for. The ribbon splits at it, so a shell that lost it would draw a flat band and every
+        // picture would stay green - which is why this is a test on the wire rather than only on the drawing.
+        const string payload = """
+        {
+          "history": [
+            {"date": "2026-12-01", "items": 6, "usual_low": 4, "usual_median": 6, "usual_high": 9, "inside": true},
+            {"date": "2026-12-02", "items": 7, "usual_low": 4, "usual_median": 6, "usual_high": 9, "inside": true}
+          ],
+          "date": "2026-12-03",
+          "today": 7,
+          "usual_low": 4,
+          "usual_median": 6,
+          "usual_high": 9,
+          "by_now_low": 3,
+          "by_now_high": 7,
+          "stale": false,
+          "clock": "13:32",
+          "name": null,
+          "voice": "7 items logged today.",
+          "legend": "Usual day: 4 to 9.",
+          "table_rows": []
+        }
+        """;
+
+        var band = Wire.FromJson<TodayBandDto>(payload);
+
+        Assert.Equal(6, band.UsualMedian);
+        Assert.All(band.History, point => Assert.Equal(6, point.UsualMedian));
+        // The split the drawing reads is the one that arrived rather than a value the view supplied; BandRibbonTests covers what
+        // the ribbon does with it, and this covers that it got here.
+        Assert.All(band.History, point => Assert.Equal(6, point.UsualMedian));
+    }
+
+    [Fact]
+    public void ABandWithNoMedianOnTheWireBindsNullRatherThanZero()
+    {
+        // A field that is absent must not read as a number: zero would be a median at the bottom of the range, which is a wrong split
+        // that looks like a split.
+        const string payload = """
+        {
+          "history": [{"date": "2026-12-01", "items": 6, "usual_low": 4, "usual_high": 9, "inside": true}],
+          "date": "2026-12-03", "today": 7, "usual_low": 4, "usual_high": 9,
+          "by_now_low": 3, "by_now_high": 7, "stale": false, "clock": "13:32", "name": null,
+          "voice": "v", "legend": "l", "table_rows": []
+        }
+        """;
+
+        var band = Wire.FromJson<TodayBandDto>(payload);
+
+        Assert.Null(band.UsualMedian);
+        Assert.Null(band.History[0].UsualMedian);
+    }
 }
