@@ -454,19 +454,27 @@ public enum Contract {
 
     // MARK: - The capture parser
 
-    /// `CaptureParseDto`. The chips are the core's own tokens (`ParsedCapture.tokens`, one per recognised piece of the line),
-    /// with the value the parser gave each one. Whether a chip is editable, what it draws beside itself and whether it counts
-    /// as a figure are the shell's capture bar, and the Mac detects no duplicates in the parser, so the offers are empty.
-    public static func captureParse(_ parsed: ParsedCapture, zone: TimeZone, offers: [Entry] = []) -> JSONValue {
-        let chips: [JSONValue] = parsed.tokens.map { token in
+    /// `CaptureParseDto`. The chips are the Mac's own bar chips: `CaptureAdapter.chips`, the same function the Mac's
+    /// `CaptureBarModel.chips` reads, so the Windows bar draws what the Mac's bar draws - the kind chip first, then one chip
+    /// per recognised piece, each with the small word before its value ("kind Shipped", "ticket ACME-482913 assigned").
+    ///
+    /// Two faults came from answering the parser's tokens here instead. No kind chip was ever drawn, because the kind is a
+    /// hint on the draft and only becomes a chip when the words themselves name it, so the quick-note state - a blank line
+    /// that is a note - had nothing on it at all. And every chip carried the token's own text as its name with the same value
+    /// beside it, so a ticket chip read "ACME-482913 ACME-482913" where the Mac reads "ticket ACME-482913". Both are the
+    /// adapter's job, and the adapter is in this core already.
+    public static func captureParse(
+        _ draft: CaptureDraft, context: CaptureContext, offers: [Entry] = []
+    ) -> JSONValue {
+        let chips: [JSONValue] = CaptureAdapter.chips(for: draft, context: context).map { chip in
             [
-                "type": .string(Self.chipType(token.kind)),
-                "text": .string(token.text),
-                "value": .string(Self.chipValue(token, parsed: parsed, zone: zone)),
+                "type": .string(chip.role.rawValue),
+                "text": .string(chip.label),
+                "value": .string(chip.value),
                 "editable": .bool(true),
-                "detail": .null,
-                "family": .null,
-                "is_figure": .bool(false),
+                "detail": chip.detail.map(JSONValue.string) ?? .null,
+                "family": chip.family.map { JSONValue.string($0.rawValue) } ?? .null,
+                "is_figure": .bool(chip.isFigure),
             ]
         }
         // An entry a collector already found that this line looks like, so the bar can offer to link it rather than log a
@@ -481,35 +489,6 @@ public enum Contract {
             ])
         }
         return ["chips": .array(chips), "duplicate_offers": .array(duplicates)]
-    }
-
-    /// The contract's chip type for one of the parser's tokens. They are the same eight, in the same order.
-    static func chipType(_ kind: CaptureToken.Kind) -> String {
-        switch kind {
-        case .kind: "kind"
-        case .ticket: "ticket"
-        case .link: "link"
-        case .time: "time"
-        case .day: "day"
-        case .duration: "duration"
-        case .count: "count"
-        case .tag: "tag"
-        }
-    }
-
-    /// What the parser made of that token: the ticket's key, the link's URL, the kind's name, the time, the day, the seconds,
-    /// the count, the tag. A token the parser kept but did not turn into a value keeps its own text.
-    static func chipValue(_ token: CaptureToken, parsed: ParsedCapture, zone: TimeZone) -> String {
-        switch token.kind {
-        case .kind: return parsed.kind.rawValue
-        case .ticket: return parsed.ticket?.key ?? token.text
-        case .link: return parsed.links.first { token.text.contains($0.url) || $0.url.contains(token.text) }?.url ?? token.text
-        case .time: return parsed.occurredAt.map { Timestamp.clockTime($0, in: zone) } ?? token.text
-        case .day: return parsed.day.description
-        case .duration: return parsed.durationS.map { String($0) } ?? token.text
-        case .count: return String(parsed.quantity)
-        case .tag: return token.text
-        }
     }
 
     // MARK: - Summary, findings, insights, recaps

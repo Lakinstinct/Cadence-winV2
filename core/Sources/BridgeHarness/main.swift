@@ -125,6 +125,28 @@ check(
         && parsed?["result"]?["duplicate_offers"]?.arrayValue != nil,
     String(describing: parsed))
 
+// The quick-note bar's own state: a blank line that is a note. The Mac's bar draws one chip for it, the kind, and nothing
+// else, so the bridge has to answer that rather than refuse the line - a bar whose only state before typing cannot reach the
+// bridge can never draw it.
+let noteBar = await call("14b", "entry.parse", #"{"text":"","kind":"note"}"#)
+check(
+    "entry.parse answers the kind chip alone for a blank note line",
+    noteBar?["result"]?["chips"]?.arrayValue?.count == 1
+        && noteBar?["result"]?["chips"]?.arrayValue?.first?["type"]?.stringValue == "kind"
+        && noteBar?["result"]?["chips"]?.arrayValue?.first?["value"]?.stringValue == "Note"
+        && noteBar?["result"]?["chips"]?.arrayValue?.first?["text"]?.stringValue == "kind",
+    String(describing: noteBar))
+
+// A line that names its kind: the first chip is the kind, then the pieces, each with the small word before its value. The
+// words are the adapter's, not the parser's token text, so a ticket reads "ticket CORE-123" rather than "CORE-123 CORE-123".
+check(
+    "entry.parse leads with the kind chip and names each piece by its label",
+    parsed?["result"]?["chips"]?.arrayValue?.first?["type"]?.stringValue == "kind"
+        && parsed?["result"]?["chips"]?.arrayValue?.contains(where: { chip in
+            chip["type"]?.stringValue == "ticket" && chip["text"]?.stringValue == "ticket"
+        }) == true,
+    String(describing: parsed))
+
 // MARK: Sealing, the streak and the history
 
 let sealed = await call("15", "day.seal", #"{"date":"\#(today)","copy_standup":true}"#)

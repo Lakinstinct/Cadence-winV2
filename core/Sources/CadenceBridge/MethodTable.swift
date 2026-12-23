@@ -446,14 +446,20 @@ public struct CoreMethods: BridgeMethods {
 
             case "entry.parse":
                 let journal = try open()
-                guard let text = params["text"]?.stringValue, !text.isEmpty else {
-                    throw CadenceError.validation("entry.parse needs text")
+                let text = params["text"]?.stringValue ?? ""
+                let kind = params["kind"]?.stringValue.flatMap { EntryKind(rawValue: $0) }
+                // A blank line with a kind is the quick-note bar's own state before anything is typed, so it is answered
+                // rather than refused: the Mac's bar draws the kind chip for it and nothing else (CaptureAdapter.chips
+                // returns the kind chip alone when the draft is blank). Refusing it here was why the Windows bar could
+                // never draw the one thing the Mac's bar draws for a note. A blank line with no kind is still a caller's
+                // mistake and is still refused.
+                guard !text.isEmpty || kind != nil else {
+                    throw CadenceError.validation("entry.parse needs text or a kind")
                 }
                 let zone = TimeZone(identifier: journal.config.profile.timezone) ?? .current
                 let context = CaptureContext(
                     now: clock.now(), zone: zone, boundary: journal.config.dayBoundary,
                     classifier: try TicketClassifier(rules: journal.config.tickets))
-                let parsed = CaptureParser.parse(text, context: context)
 
                 // The duplicate offer: an entry a collector already found that this line looks like, worked out by the logic
                 // layer's own rule rather than a second copy of it. Only today's accepted collected entries can be a
@@ -462,11 +468,10 @@ public struct CoreMethods: BridgeMethods {
                 let found = (try? journal.query(
                     EntryQuery(from: today, to: today, origins: [.collected], statuses: [.accepted], limit: EntryQuery.maxLimit)
                 ).entries) ?? []
-                let draft = CaptureDraft(text: text, kind: params["kind"]?.stringValue.flatMap { EntryKind(rawValue: $0) })
+                let draft = CaptureDraft(text: text, kind: kind)
                 let duplicate = CaptureAdapter.duplicate(of: draft, in: found, context: context)
 
-                return .result(Contract.captureParse(
-                    parsed, zone: zone, offers: duplicate.map { [$0] } ?? []))
+                return .result(Contract.captureParse(draft, context: context, offers: duplicate.map { [$0] } ?? []))
 
             case "privacy.facts":
                 let journal = try open()

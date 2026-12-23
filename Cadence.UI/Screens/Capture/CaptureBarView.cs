@@ -207,7 +207,10 @@ public sealed class CaptureBarView : UserControl
         foreach (var chip in _current)
         {
             var drawn = new CadenceChip { Text = ChipText(chip) };
-            AutomationProperties.SetName(drawn, chip.Text);
+            // The name is the chip's whole visible words, not its label alone. A chip whose name is "ticket" tells a screen
+            // reader nothing about the ticket, and an expectation written against names could not tell a chip that read the
+            // line from one that read nothing: "ticket" is present either way, "ticket ACME-482913 assigned" is not.
+            AutomationProperties.SetName(drawn, ChipText(chip));
             _chips.Children.Add(drawn);
         }
     }
