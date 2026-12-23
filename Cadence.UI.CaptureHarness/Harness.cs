@@ -127,7 +127,7 @@ internal static class Harness
                 CadenceTheme.Current.Refresh();
 
                 // What a person was being asked to check by eye, checked by the run instead.
-                var tree = TreeCheck.Check(root, sheet.Expected, sheet.Words, sheet.Forbidden, sheet.Absences);
+                var tree = TreeCheck.Check(root, sheet.Expected, sheet.Words, sheet.Forbidden, sheet.Absences, sheet.Usable);
                 foreach (var failure in tree.Failures)
                 {
                     Console.Error.WriteLine($"{name}: {failure}");
@@ -680,7 +680,8 @@ internal sealed record Sheet(
     IReadOnlyList<string>? Forbids = null,
     IReadOnlyList<string>? Absent = null,
     Func<Task<FrameworkElement>>? AsyncRoot = null,
-    bool Reduced = false)
+    bool Reduced = false,
+    IReadOnlyList<string>? Enabled = null)
 {
     /// <summary>
     /// The ledger rows this sheet is evidence for, when the run's own checks are enough to prove them. A row named here moves to
@@ -725,6 +726,12 @@ internal sealed record Sheet(
 
     /// <summary>Automation names the sheet must not contain: a drawing with no words on it, such as Tempo.</summary>
     public IReadOnlyList<string> Absences => Absent ?? [];
+
+    /// <summary>
+    /// Controls the sheet says a person can use. A button drawn greyed out exists and cannot be pressed, which is the same
+    /// class of defect as one that is missing - and neither a picture nor a check for the word on it can tell the two apart.
+    /// </summary>
+    public IReadOnlyList<string> Usable => Enabled ?? [];
 }
 
 internal static class Sheets

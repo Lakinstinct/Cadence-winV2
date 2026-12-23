@@ -15,6 +15,8 @@ namespace Cadence.UI.CaptureHarness;
 /// 2. Every visible piece of text is inside the sheet. A label drawn at a negative x was clipped off the left edge of the band for
 ///    two runs because no check looked, and the sheet still passed as "drawn".
 /// 3. Nothing visible is zero-sized. An element laid out to nothing is a control that exists in the tree and not on the screen.
+/// 4. A control the sheet says a person can use is drawn and not greyed out. A button that vanishes behind its own chips, or one
+///    that stays but cannot be pressed, is invisible in a picture and passes a check for the word on it.
 ///
 /// The first rule fails the run. The other two report: they can be wrong about a deliberately clipped or scrolled surface, so they
 /// are promoted to failures only once a run's report is clean and the rule has earned it.
@@ -28,12 +30,17 @@ internal static class TreeCheck
         IReadOnlyList<string>? expectedNames = null,
         IReadOnlyList<string>? requires = null,
         IReadOnlyList<string>? forbids = null,
-        IReadOnlyList<string>? absent = null)
+        IReadOnlyList<string>? absent = null,
+        IReadOnlyList<string>? usable = null)
     {
         var failures = new List<string>();
         var warnings = new List<string>();
         var found = new HashSet<string>(StringComparer.Ordinal);
         var spoken = new List<string>();
+        var mustBeUsable = new HashSet<string>(usable ?? [], StringComparer.Ordinal);
+        // Found, and whether it was a Control that could be asked. A name that lands on something which cannot be asked is a
+        // check that cannot check, and it fails rather than passing for being drawn.
+        var pressed = new Dictionary<string, (bool Askable, bool CanPress)>(StringComparer.Ordinal);
         var width = root.ActualWidth;
         var height = root.ActualHeight;
         Walk(root, element =>
@@ -45,7 +52,17 @@ internal static class TreeCheck
             if (element is Button labelled && labelled.Content is string caption && caption.Length > 0) spoken.Add(caption);
 
             var own = AutomationProperties.GetName(visual);
-            if (!string.IsNullOrEmpty(own)) found.Add(own);
+            if (!string.IsNullOrEmpty(own))
+            {
+                found.Add(own);
+                // Named controls the sheet says are usable: the last one under a name decides, which is the one a person sees.
+                // IsEnabled is a Control's, not a FrameworkElement's. A name that lands on anything else cannot be checked,
+                // and a check that cannot check says so instead of passing.
+                if (mustBeUsable.Contains(own))
+                {
+                    pressed[own] = visual is Control control ? (true, control.IsEnabled) : (false, false);
+                }
+            }
 
             // 1. A button the platform cannot name by itself. A button whose content is a string announces that string, so it
             // needs nothing; a button whose content is a picture, a grid or a row of text announces "button" and nothing else,
@@ -130,6 +147,25 @@ internal static class TreeCheck
             if (where is not null)
             {
                 failures.Add($"the sheet must not say \"{forbidden}\" and says it in \"{Trim(where)}\"");
+            }
+        }
+
+        // 6. Controls the sheet says a person can use. A button drawn greyed out is a control that exists and cannot be pressed,
+        // and neither a picture nor the word on it can tell that from a button that is there and works. The walk skips anything
+        // not Visible, so a collapsed control is reported as not on the sheet rather than as greyed out, which is what it is.
+        foreach (var name in usable ?? [])
+        {
+            if (!pressed.TryGetValue(name, out var found1))
+            {
+                failures.Add($"\"{name}\" was expected to be usable and is not on the sheet");
+            }
+            else if (!found1.Askable)
+            {
+                failures.Add($"\"{name}\" was expected to be usable and cannot be checked: it is not a control");
+            }
+            else if (!found1.CanPress)
+            {
+                failures.Add($"\"{name}\" was expected to be usable and is greyed out");
             }
         }
 
