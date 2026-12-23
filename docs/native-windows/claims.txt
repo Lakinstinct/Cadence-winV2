@@ -243,6 +243,7 @@ UI-PANEL-08	panel-paused
 UI-PANEL-09	panel-source-behind
 UI-PANEL-10	panel-store-problem
 UI-PANEL-17	panel-store-problem
+UI-PANEL-14	panel-morning-no-plan
 UI-PROOF-01	proof-cards
 UI-PROOF-02	proof-cards
 UI-PROOF-03	proof-cards

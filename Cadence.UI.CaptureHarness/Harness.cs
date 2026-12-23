@@ -1690,7 +1690,11 @@ internal static class Sheets
         yield return new Sheet(
             "panel-morning-no-plan", () => Panel(DayState.Morning, carried: PanelTasks(SpecimenDay, [TaskStatus.Open, TaskStatus.Open], Origin.SelfReported)),
             CadenceColor.Canvas.Value(false), 2,
-            Proves: ["CORE-UI-030"]);
+            // The three areas a wide-open day draws, read on this sheet's own picture: the headline and the day under it, the
+            // carried tasks with their count, the log field with its shortcut, the day's one action ("Plan your day") and the
+            // footer. The row used to add "Enjoy the day" with "Working after all" to this list; that pair belongs to the day-off
+            // panel (PanelContent.swift:132), which is panel-day-off's picture, not this one's.
+            Proves: ["CORE-UI-030", "UI-PANEL-14"]);
         yield return new Sheet(
             "panel-yesterday-open", () => Panel(
                 DayState.YesterdayOpen,
