@@ -58,6 +58,12 @@ numbers on Proof's coverage card - "356 items", "48 items", "8 items" and "19 se
 beside the sentence that explains what it counts. A dropped key draws 0, and "0 items" on a proof is not a blank: it is
 a claim that the file holds nothing. Proved by mutation - renaming `with_titles` to `withTitles` fails the test.
 
+**Covered since this commit, mutation-proved:** `counted_days`, `usual_low`, `usual_high`, `usual_by_now_low`,
+`usual_by_now_high`, `by_now_low`, `by_now_high`, `clock` and `legend`, by
+`WireTests.TheUsualRangeAndTheUsualByNowCrossTheWire`. These are the numbers in the band's own sentence - "Usual day 4 to
+9. Usual by 13:32: 3 to 7." - and a dropped one draws a range of zero to zero, which reads as a fact about a person's
+habits rather than as a fault. Proved by mutation - renaming `usual_by_now_low` to `usualByNowLow` fails the test.
+
 ## Third: no view references it
 
 39 keys whose C# property no view or design-system file mentions. They are structural, or they are dead. Worth a look before anything is

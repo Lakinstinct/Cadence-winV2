@@ -430,6 +430,43 @@ public class WireTests
     }
 
     [Fact]
+    public void TheUsualRangeAndTheUsualByNowCrossTheWire()
+    {
+        // The band's own sentence: "Usual day 4 to 9. Usual by 13:32: 3 to 7." Every number in it arrives as a key, and a
+        // dropped one draws a range of zero to zero, which reads as a real fact about a person's habits rather than as a
+        // fault. The band's own copy - the clock and the legend - is asserted with them, because those are the words that
+        // make the numbers mean anything.
+        const string rhythm = """
+        {"counted_days": 12, "usual_low": 4, "usual_high": 9, "usual_by_now_low": 3, "usual_by_now_high": 7}
+        """;
+        const string band = """
+        {
+          "history": [], "date": "2026-10-30", "today": 5,
+          "usual_low": 4, "usual_high": 9, "by_now_low": 3, "by_now_high": 7,
+          "stale": false, "clock": "13:32", "name": "Friday", "voice": "steady",
+          "legend": "Usual day 4 to 9. Usual by 13:32: 3 to 7.", "table_rows": []
+        }
+        """;
+
+        var range = Wire.FromJson<RhythmDto>(rhythm);
+        var drawn = Wire.FromJson<TodayBandDto>(band);
+
+        Assert.Equal(12, range.CountedDays);
+        Assert.Equal(4, range.UsualLow);
+        Assert.Equal(9, range.UsualHigh);
+        Assert.Equal(3, range.UsualByNowLow);
+        Assert.Equal(7, range.UsualByNowHigh);
+
+        Assert.Equal(5, drawn.Today);
+        Assert.Equal(4, drawn.UsualLow);
+        Assert.Equal(9, drawn.UsualHigh);
+        Assert.Equal(3, drawn.ByNowLow);
+        Assert.Equal(7, drawn.ByNowHigh);
+        Assert.Equal("13:32", drawn.Clock);
+        Assert.Equal("Usual day 4 to 9. Usual by 13:32: 3 to 7.", drawn.Legend);
+    }
+
+    [Fact]
     public void TheProofsCoverageCountsCrossTheWire()
     {
         // The four numbers on Proof's coverage card, each printed beside the sentence that explains it: "356 items" for the
