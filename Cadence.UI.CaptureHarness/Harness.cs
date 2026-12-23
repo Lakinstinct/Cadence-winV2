@@ -1038,7 +1038,27 @@ internal static class Sheets
                 "Restore",
                 "Quitting never deletes anything, and uninstalling leaves your data in place.",
             ]);
-        yield return new Sheet("settings-about", () => SettingsPane("About", AboutRows()), CadenceColor.Canvas.Value(false), 2);
+        // Read off settings-about.png on run 51236931415: the version, the three facts about what leaves the app, and the font's
+        // licence.
+        yield return new Sheet(
+            "settings-about",
+            () => SettingsPane("About", AboutRows()),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-SET-11"],
+            Requires:
+            [
+                "About",
+                "Cadence 0.1.0",
+                "Network calls by this app",
+                "None. Cadence makes no network calls.",
+                "Network calls by approved sources",
+                "None approved.",
+                "App isolation",
+                "On",
+                "Fonts",
+                "Geist Mono, SIL OFL 1.1",
+            ]);
         yield return new Sheet("settings-source-sheet", () => SourceSheet(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-restore-sheet", () => RestoreSheet(), CadenceColor.Canvas.Value(false), 2);
         // The window's own notice when Windows will not deliver notifications, so the one state that only appears on a machine
