@@ -1,21 +1,33 @@
-# What the sheets behind DONE rows are drawn from
+# What a sheet can prove, and what the DONE rows rest on
 
-**This is a pattern pass, not a read.** Every sheet that claims a row the ledger marks DONE was found, and its construction was matched
-against the names of the harness's specimen and stub builders. That sorts the sheets; it does not say what any of them actually does. The
-question behind it is the one the 3:33 PM audit raised: a sheet whose input is hand-built stays green if the thing it is supposed to show
-never arrives, so the population that matters is the one where the input is a specimen rather than an answer. The read that answers it
-properly is still owed, and until it is done, "not settled" below means exactly that.
+The audit asked which DONE rows rest on a sheet whose input the harness builds by hand, because such a sheet stays green if the thing it is
+meant to show never arrives. This is the answer after looking at the sheets themselves, and it is not the list that was asked for: the
+sorting does not divide them.
 
-- DONE rows with a sheet claimed: **219**, across **82** sheets
-- Sheets built from a named specimen builder (`Specimen`, `BandSpecimen`, `PanelTasks`, `MarkDrawing`): **24**, covering **119** row claims
-- Sheets built from a stub (`Fake`, `Stub`, `Answer`): **5**, covering **5** row claims
-- Sheets whose construction the pattern does not settle: **53**, covering **95** row claims
+**Every sheet in this harness is fed by the harness.** There is no core in the capture run, so no sheet has ever drawn a value that arrived
+over the bridge: the panels draw a `Specimen`, the bar draws a stub `Parse`, the settings panes draw rows written in the harness, the band
+draws a specimen, the sealing moment draws constants. "Built by hand" is therefore not a property that separates 219 rows into two
+populations - it is the only kind of sheet there is.
 
-**What this is not.** A sheet in the last group is not clean and not dirty: the pattern does not say where its values come from, and only
-reading it does. The first group is the one to look at first, because a specimen is a value a person typed into the harness and a
-dropped field cannot fail it.
+What a sheet proves, then, is one thing: **that the view draws what it is given, at that width, in that theme, in that state.** That is
+worth having and it is not the same as proving the value arrived. For a row whose subject is a value arriving - a band's median, a count, a
+sentence from the core - the sheet proves the drawing and nothing about the wire, and the wire needs a test on the mapping.
 
-## Built from a specimen
+So the population that matters is not "fed by hand"; it is:
+
+- **Rows whose subject is data arriving**, where a sheet is the only evidence. These are the ones where a dropped field would keep every
+  picture green. The band's median was one of them until `CAD0511W` put a test on the wire; the question for each row is whether it has a
+  test of that shape.
+- **Rows whose subject is the drawing itself** - a card's order, a sheet's words, a control's placement. A sheet is the right and sufficient
+  evidence for these, provided somebody read the picture.
+
+The counts below are the raw material for the first list, not the answer: they say which sheets claim DONE rows and which harness builder
+each one calls, so the read starts from the sheets most likely to be carrying a data claim.
+
+- DONE rows with a sheet claimed: **219**, across **82** sheets.
+
+## Sheets by the builder they call (raw material, not a verdict)
+
 
 - `marks-contrast-dark` - 24 row(s): CORE-UI-001, CORE-UI-002, CORE-UI-003, CORE-UI-004, CORE-UI-005, CORE-UI-006, CORE-UI-007, CORE-UI-008 ...
 - `marks-contrast-light` - 24 row(s): CORE-UI-001, CORE-UI-002, CORE-UI-003, CORE-UI-004, CORE-UI-005, CORE-UI-006, CORE-UI-007, CORE-UI-008 ...
@@ -42,7 +54,7 @@ dropped field cannot fail it.
 - `today-store-newer-schema` - 1 row(s): CORE-UI-146
 - `today-width-compact` - 1 row(s): CORE-UI-086
 
-## Built from a stub
+### Calls a stub
 
 - `inbox-section-discreet` - UI-INBOX-06
 - `inbox-section-empty` - UI-INBOX-04
@@ -50,7 +62,7 @@ dropped field cannot fail it.
 - `log-section-discreet` - CORE-UI-094
 - `today-section-discreet` - UI-TODAY-26
 
-## Construction not settled by the pattern - read before trusting
+### The pattern did not settle these - read before trusting
 
 - `capture-bar` - 2 row(s)
 - `capture-bar-duplicate` - 1 row(s)
