@@ -736,11 +736,13 @@ internal static class Sheets
             2,
             Requires: ["The store refused the Insights."]);
 
-        // The wrap-up under discreet mode: the stand-up is withheld rather than drawn, which is the sheet's own line and the
-        // only place it can be seen (WrapUpFlow.StandupHidden).
+        // The wrap-up under discreet mode, on TODAY: today's Ready step is the one with a stand-up, and in discreet mode the
+        // stand-up is withheld with a line saying so rather than left as a gap (WrapUpSheet.swift:565-567, StandupPreview).
+        // Yesterday's wrap-up has no stand-up at all - the Mac draws the late-seal lead and the two buttons and nothing else
+        // (WrapUpSheet.swift:545-556) - so a sheet asking for the hidden line on yesterday was asking the wrong sheet.
         yield return new Sheet(
-            "wrapup-yesterday-discreet",
-            () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Ready, yesterday: true, discreet: true),
+            "wrapup-ready-discreet",
+            () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Ready, discreet: true),
             CadenceColor.Canvas.Value(false),
             2,
             Requires: [Cadence.DesignSystem.Sheets.WrapUpFlow.StandupHidden]);

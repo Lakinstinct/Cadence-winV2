@@ -24,6 +24,9 @@ public sealed class InsightsSection : UserControl, ISection
     private readonly InsightsSkeleton _skeleton = new() { Visibility = Visibility.Collapsed };
     private int _reads;
 
+    /// <summary>The read that has answered, so a placeholder cannot appear over a page that is already drawn.</summary>
+    private int _settled;
+
     public InsightsSection(ICadenceBridge bridge, Func<bool>? showStreak = null)
     {
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
@@ -62,10 +65,16 @@ public sealed class InsightsSection : UserControl, ISection
     /// Draws the skeleton when a read outlives a blink, and not before: a placeholder shown for a read that took forty
     /// milliseconds is a flicker, and the Mac's threshold for it is 100 ms.
     /// </summary>
+    /// <summary>
+    /// Shows the placeholder only while the read is still out. The token says which read this is; <see cref="_settled"/> says
+    /// whether that read has already answered. Without the second check a fast read drew the page and then, a hundred
+    /// milliseconds later, this threw the skeleton over it and left it there until the next read: a page stuck loading, which
+    /// is exactly what a placeholder is meant to prevent.
+    /// </summary>
     private async Task ShowSkeletonIfSlowAsync(int token)
     {
         await Task.Delay(100);
-        if (token != _reads) return;
+        if (token != _reads || _settled == token) return;
         _skeleton.Visibility = Visibility.Visible;
         _view.Visibility = Visibility.Collapsed;
     }
@@ -91,6 +100,7 @@ public sealed class InsightsSection : UserControl, ISection
         var token = ++_reads;
         _ = ShowSkeletonIfSlowAsync(token);
         var result = await _bridge.GetInsightsAsync(new RangeRequest(Guid.NewGuid().ToString("N"), range));
+        _settled = token;
         // Whatever the read did, the page is what shows once it is back: a skeleton left up over a page is worse than the
         // blink it was there to cover.
         _skeleton.Visibility = Visibility.Collapsed;
