@@ -1348,6 +1348,15 @@ internal static class Sheets
                 "Encrypted at rest",
                 "Notifications show counts only, so there is nothing to hide.",
             ]);
+        // The lock-screen sentence has two branches and settings-privacy photographs one of them: with reminders unable to name a
+        // task it says there is nothing to hide. This sheet is the other branch, where they may name one and the pane says what
+        // hiding titles on a locked screen would take and that this build cannot tell yet. Named for the branch, not for the
+        // pane, so nobody later reads either sheet as covering both.
+        yield return new Sheet(
+            "settings-privacy-titles",
+            () => SettingsPane("Privacy", PrivacyPane.Rows(StoreSpecimen(), notificationTitles: true)),
+            CadenceColor.Canvas.Value(false),
+            2);
         // Read off settings-data.png on run 51236931415: where the log lives, its size, the backup rule, the three actions and
         // the promise about quitting.
         yield return new Sheet(
