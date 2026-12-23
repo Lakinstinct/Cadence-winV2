@@ -1410,7 +1410,14 @@ internal static class Sheets
             CadenceColor.Canvas.Value(false),
             2,
             Proves: ["CORE-UI-127"]);
-        yield return new Sheet("settings-restore-sheet", () => RestoreSheet(), CadenceColor.Canvas.Value(false), 2);
+        // The restore sheet, claimed on its own picture: read on run 51236931415 and drawing "Restore from a backup", the Mac's
+        // sentence, three dated backups each with Show in folder, the folder they sit in, and Done (CORE-UI-131).
+        yield return new Sheet(
+            "settings-restore-sheet",
+            () => RestoreSheet(),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-131"]);
         // The two settings sheets with the effects setting forced on. Both are an 820-wide view with the 540-wide sheet
         // centred in it, so 410 is the sheet's own centre and, at half the padding, a point in its top band.
         yield return new Sheet(

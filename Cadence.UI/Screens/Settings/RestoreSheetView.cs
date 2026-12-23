@@ -35,10 +35,12 @@ public sealed class RestoreSheetView : UserControl
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
         frame.Children.Add(title);
 
+        // The Mac's own sentence, in its words (SettingsSheets.swift:101). This one used to say more - that restoring is copying
+        // the file back with Cadence closed - which is true and is not what the Mac says: the sheet states what it will not do
+        // and leaves the rest to the person.
         var sentence = Block(
             CadenceType.Body,
-            "Restoring never overwrites your log, and Cadence cannot restore from inside the app. Your backups are here, and "
-                + "restoring one is copying the file back with Cadence closed.");
+            "Restoring never overwrites your log. Cadence cannot restore from inside the app yet, so your backups stay as they are.");
         sentence.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink2);
         sentence.Margin = new Thickness(0, 0, 0, CadenceSpace.S12);
         frame.Children.Add(sentence);
