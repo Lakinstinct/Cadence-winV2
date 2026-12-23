@@ -51,8 +51,6 @@ internal static class Harness
         var drawn = new Dictionary<string, Reading>(StringComparer.Ordinal);
         var notes = new List<string>();
         var sheetCount = 0;
-        var passedCount = 0;
-        var failedCount = 0;
         var names = new HashSet<string>(StringComparer.Ordinal);
 
         // One sheet, at one pixel scale. Its own try/catch: one bad sheet must not cost the others, and a failure here is
@@ -188,7 +186,6 @@ internal static class Harness
                 }
 
                 var passed = failures == failuresBefore && check.Passed;
-                if (passed) passedCount++; else failedCount++;
                 var line = $"{name}: {width}x{height} at {scale:0.##}x, {check.DistinctColours} colours, " +
                            $"{check.InkFraction:P1} drawn, {(passed ? "passed" : "FAILED")}" +
                            (check.Reason is null ? "" : $" - {check.Reason}");
@@ -211,7 +208,6 @@ internal static class Harness
                 var line = $"{name}: FAILED - {error.GetType().Name}: {error.Message}";
                 verdict.Add(line);
                 Console.Error.WriteLine(line);
-                failedCount++;
                 return 1;
             }
         }
@@ -365,19 +361,59 @@ internal static class Harness
 
         // The rows this run proves, one per line: row id, the sheet that proves it, and the sheet's size. tools/apply-proven.py
         // reads this and moves the rows, so a run that passes moves the ledger without anybody's eyes.
-        await File.WriteAllLinesAsync(Path.Combine(output, "proven-rows.txt"), proven);
+        // A sheet the rules failed after it drew must not appear here. The rows are written while the sheets are drawn, so
+        // a sheet that later lost the duplicate rule would still have claimed them: the ledger would move a row to DONE on
+        // the strength of a picture the same run recorded a failure against.
+        await File.WriteAllLinesAsync(
+            Path.Combine(output, "proven-rows.txt"),
+            proven.Where(line => !failedSheets.Contains(line.Split('\t')[1])));
 
         // Two files, because a note and a failure are not the same thing and one file let them read as one. verdict.txt holds the
         // verdict: a first line that counts sheets rather than lines, then one line per failure. notes.txt holds what is worth
         // knowing and is not a failure. The count was verdict.Count before, so a run of 169 sheets announced 1441 of them.
         var summary = Path.Combine(output, "verdict.txt");
-        var head = failures == 0
-            ? $"{sheetCount} sheets drawn, {passedCount} passed, 0 failed"
-            : $"{sheetCount} sheets drawn, {passedCount} passed, {failedCount} failed, {failures} failures recorded";
+
+        // Every number in the first line is read off the lines under it, rather than counted while the run was happening.
+        // A count kept in parallel with the document it describes will disagree with it eventually: the duplicate and theme
+        // rules run over the finished pictures, after every sheet has already been counted, so run 51254485597 announced
+        // "212 passed, 0 failed, 5 failures recorded" - three sheets the verdict failed and a count that said none - and a
+        // run whose only failure was a blank picture announced "0 failed" because nothing had been recorded at all. A
+        // summary that contradicts its own body is the thing this file exists to stop, so it is now derived: a sheet is
+        // failed when a line names it and says FAILED, in either the record's form or the sheet's own.
+        var records = verdict.Where(line => line.Contains(": FAILED", StringComparison.Ordinal)).ToList();
+        var failedSheets = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var line in records)
+        {
+            failedSheets.Add(line[..line.IndexOf(": FAILED", StringComparison.Ordinal)]);
+        }
+        foreach (var line in verdict.Where(line => line.Contains(", FAILED", StringComparison.Ordinal)))
+        {
+            var colon = line.IndexOf(':');
+            if (colon > 0) failedSheets.Add(line[..colon]);
+        }
+        // A sheet the rules failed wrote "passed" on its own line when it was drawn, so the verdict would hold that line
+        // and a record failing the same picture: two lines about one sheet that disagree. The line is rewritten to agree
+        // with the record, and the record is left where it is, so the body reads as one verdict rather than two.
+        for (var index = 0; index < verdict.Count; index++)
+        {
+            var line = verdict[index];
+            var colon = line.IndexOf(':');
+            if (colon <= 0 || !line.Contains(", passed", StringComparison.Ordinal)) continue;
+            if (failedSheets.Contains(line[..colon]))
+            {
+                verdict[index] = line.Replace(", passed", ", FAILED - a rule failed it after it drew", StringComparison.Ordinal);
+            }
+        }
+
+        var failed = failedSheets.Count;
+        var passed = sheetCount - failed;
+        var head = records.Count == 0 && failed == 0
+            ? $"{sheetCount} sheets drawn, {passed} passed, 0 failed"
+            : $"{sheetCount} sheets drawn, {passed} passed, {failed} failed, {records.Count} failures recorded";
         await File.WriteAllLinesAsync(summary, verdict.Prepend(head));
         await File.WriteAllLinesAsync(Path.Combine(output, "notes.txt"), notes);
         Console.WriteLine(head);
-        return failures == 0 ? 0 : 1;
+        return failed == 0 && records.Count == 0 ? 0 : 1;
     }
 
     /// <summary>
@@ -531,7 +567,33 @@ internal static class Sheets
     /// </summary>
     public static IEnumerable<Sheet> Sweep()
     {
-        yield return new Sheet("settings-general", () => SettingsPane("General", GeneralRows()), CadenceColor.Canvas.Value(false), 1);
+        // The General pane is swept at every scale and required to say its own words at each one. It used to be swept and
+        // also drawn a second time at 2x, which put the same picture on the branch under two names: run 51254485597 failed
+        // the pair as identical. One sheet, so the words are required at five scales rather than once.
+        yield return new Sheet(
+            "settings-general",
+            () => SettingsPane("General", GeneralRows()),
+            CadenceColor.Canvas.Value(false),
+            1,
+            Proves: ["UI-SET-01", "CORE-UI-123"],
+            Requires:
+            [
+                "General",
+                "Open Cadence at login",
+                "Cadence keeps your day running in the background.",
+                "Show my streak",
+                "Appears only in Today. Reminders never mention it.",
+                "Show Tempo",
+                "The little metronome beside the day. Everything still works without it.",
+                "Sound when an agent logs work",
+                "Discreet mode",
+                "Press Ctrl+Alt+D to turn it on or off.",
+                "Sound level",
+                "Off",
+                "Subtle",
+                "Full",
+                "The tray shows the day's mark and nothing else: the Mac's option to show the count beside its menu-bar icon is not ported, so no row offers it.",
+            ]);
         yield return new Sheet("first-run-welcome", () => FirstRun(FirstRunStep.Welcome), CadenceColor.Canvas.Value(false), 1);
     }
 
@@ -1027,32 +1089,6 @@ internal static class Sheets
         // Settings, one sheet per pane: a pane is what a person judges, and the whole window at once is too small to see
         // whether a chip lines up with its row. A sheet that draws nothing fails the run, so a picture here is evidence
         // that the pane draws rather than a claim that it does.
-        // Read off settings-general@2x.png on run 51236931415: the five rows with their own sentences, the sound level's three
-        // chips, and the two notes - one saying what the six sound moments are, one saying the menu-bar icon option is not ported.
-        yield return new Sheet(
-            "settings-general",
-            () => SettingsPane("General", GeneralRows()),
-            CadenceColor.Canvas.Value(false),
-            2,
-            Proves: ["UI-SET-01", "CORE-UI-123"],
-            Requires:
-            [
-                "General",
-                "Open Cadence at login",
-                "Cadence keeps your day running in the background.",
-                "Show my streak",
-                "Appears only in Today. Reminders never mention it.",
-                "Show Tempo",
-                "The little metronome beside the day. Everything still works without it.",
-                "Sound when an agent logs work",
-                "Discreet mode",
-                "Press Ctrl+Alt+D to turn it on or off.",
-                "Sound level",
-                "Off",
-                "Subtle",
-                "Full",
-                "The tray shows the day's mark and nothing else: the Mac's option to show the count beside its menu-bar icon is not ported, so no row offers it.",
-            ]);
         // Read off settings-reminders.png on run 51236931415: the row, the three times with one chosen, the way to add another,
         // and the sentence that says when a change is kept.
         yield return new Sheet(
