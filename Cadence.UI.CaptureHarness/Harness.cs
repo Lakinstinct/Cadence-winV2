@@ -612,6 +612,15 @@ internal static class Sheets
         yield return new Sheet("inbox-proposals", () => Inbox(), CadenceColor.Canvas.Value(false), 2);
         // The inbox with nothing waiting: two lines in the Mac's own words rather than a blank page.
         yield return new Sheet("inbox-empty", () => Inbox(empty: true), CadenceColor.Canvas.Value(false), 2);
+        // A proposal being edited: the title is a field where it stood, Edit has become Done, and the origin line beside it has
+        // not moved, which is the whole claim of the row (InboxView.swift:155-215).
+        yield return new Sheet(
+            "inbox-editing",
+            () => Inbox(editing: "01JA0000000000000000000021"),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-097"],
+            Requires: ["Done", "Accept", "proposed by collected"]);
         foreach (var dark in new[] { false, true })
         {
             var theme = dark ? "dark" : "light";
@@ -1068,8 +1077,11 @@ internal static class Sheets
         new(id, day, kind, family, title, at, null, 1, null, Array.Empty<LinkDto>(), Array.Empty<string>(),
             Origin.SelfReported, null, null, EntryStatus.Accepted, false, afterSeal, ExportPolicy.TitlesAndKeys);
 
-    /// <summary>The Inbox with two proposals: what a collector saw, and why it thought it counted.</summary>
-    private static FrameworkElement Inbox(bool empty = false, bool discreet = false)
+    /// <summary>
+    /// The Inbox with two proposals: what a collector saw, and why it thought it counted. With <paramref name="editing"/> set,
+    /// the first card's title is a field, which is the state an edit puts it in (InboxView.swift:168-176).
+    /// </summary>
+    private static FrameworkElement Inbox(bool empty = false, bool discreet = false, string? editing = null)
     {
         var day = new DateOnly(2026, 10, 30);
         var view = new InboxView { Width = 720, Discreet = discreet };
@@ -1079,7 +1091,7 @@ internal static class Sheets
             return view;
         }
 
-        view.Show(
+        IReadOnlyList<InboxItemDto> items =
         [
             new InboxItemDto("01JA0000000000000000000021", Family.Delivery, "Merged the retry budget for the capture path",
                 day, new DateTimeOffset(2026, 10, 30, 14, 2, 0, TimeSpan.FromHours(5.5)),
@@ -1087,7 +1099,9 @@ internal static class Sheets
             new InboxItemDto("01JA0000000000000000000022", Family.Review, "Reviewed the ADR for the pipe",
                 day, new DateTimeOffset(2026, 10, 30, 11, 40, 0, TimeSpan.FromHours(5.5)),
                 "You approved a review on someone else's change.", Origin.Collected),
-        ]);
+        ];
+        view.Show(items);
+        if (editing is not null) view.BeginEdit(editing, items);
         return view;
     }
 
