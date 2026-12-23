@@ -1055,7 +1055,14 @@ internal static class Sheets
                 discreet: true),
             CadenceColor.Canvas.Value(false), 2);
         // The sheets: the morning plan, the wrap-up at three of its steps, and the sealing moment's end state.
-        yield return new Sheet("plan-sheet", () => PlanSheet(planned: 2), CadenceColor.Canvas.Value(false), 2);
+        // The plan sheet's frame: one width, one top edge, the same corner as every sheet, and the actions with the primary
+        // rightmost (SheetFrame, SheetLayout.swift).
+        yield return new Sheet(
+            "plan-sheet",
+            () => PlanSheet(planned: 2),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-SHEET-01", "UI-SHEET-02"]);
         yield return new Sheet("plan-sheet-quiet-note", () => PlanSheet(planned: 9), CadenceColor.Canvas.Value(false), 2);
         // One open task, with the three answers and their keys: Done with D, Move to tomorrow with M, Drop it with X
         // (WrapUpSheet.swift:520-560, docs/SPEC.md 4.8). The words are required, so a step that lost an answer cannot pass.
@@ -1102,7 +1109,15 @@ internal static class Sheets
             // It is here so the component's own drawing is on record; the row moves when a section actually shows it.
             Requires: ["Cadence could not find where it keeps your work log"]);
         yield return new Sheet("wrapup-signals", () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Signals), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("wrapup-ready", () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Ready), CadenceColor.Canvas.Value(false), 2);
+        // Ready to close: how many tasks are done of how many, the items logged, the stand-up preview and its copy hint, and the
+        // seal with its key (WrapUpSheet.swift:544-570).
+        yield return new Sheet(
+            "wrapup-ready",
+            () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Ready),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-SHEET-11"],
+            Requires: ["Ready to close", "Seal", "Not yet"]);
         // The sealing moment, in the two frames worth having: half way through the sweep, when the circle has covered the
         // ground the sheet was read on but not its words, and the end state it holds. A sheet of the end state alone could not
         // tell a sweep from a cut.
