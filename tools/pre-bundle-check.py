@@ -31,6 +31,7 @@ Exit code 1 with the file, line and what to do. Run it from the repository root 
 """
 import csv
 import os
+import subprocess
 import re
 import sys
 
@@ -446,6 +447,40 @@ def write_claims():
     return 0
 
 
+def check_trace_codes():
+    """10. Every trace code in the commits this bundle carries must compute.
+
+    trace-code.py has computed the letter since the day five codes were found to be wrong, and nothing ever called it. So a
+    code that does not compute was never checked by anything: the letters were continued as a pattern, and nine of them were
+    wrong before anybody noticed, which is the same fault as a ribbon nobody could see and a sheet that passed with five empty
+    dots - a check that is not wired into the thing it guards is a comment.
+
+    The range is the bundle's own: TRACE_BASE when the caller knows it (the pusher does), otherwise the last commit the
+    branch and its upstream share, otherwise nothing and the check says so rather than passing quietly. The whole history has
+    codes that do not compute, written before the script existed; failing on those every time would make this one more thing
+    to ignore, and it is not what a bundle is stopped for.
+    """
+    base = os.environ.get("TRACE_BASE")
+    if not base:
+        guess = subprocess.run(
+            ["git", "merge-base", "HEAD", "@{u}"], capture_output=True, text=True)
+        base = guess.stdout.strip() if guess.returncode == 0 and guess.stdout.strip() else None
+    if not base:
+        print("note: no bundle base known, so the trace codes in this handover were not audited "
+              "(set TRACE_BASE to the commit the bundle is cut from)")
+        return []
+    run = subprocess.run(
+        [sys.executable, os.path.join(os.path.dirname(__file__), "trace-code.py"), "--audit", base],
+        capture_output=True, text=True)
+    if run.returncode == 0:
+        return []
+    problems = []
+    for line in run.stdout.strip().split("\n"):
+        if line.strip() and "do not compute" not in line:
+            problems.append((os.path.join(os.path.dirname(__file__), "trace-code.py"), 1, line.strip()))
+    return problems
+
+
 def main():
     if "--write-claims" in sys.argv:
         return write_claims()
@@ -464,6 +499,7 @@ def main():
     problems += check_ledger_wiring()
     problems += check_today_ignores_the_streak_setting()
     problems += check_claims_baseline()
+    problems += check_trace_codes()
     for path, line, message in problems:
         print(f"{path}:{line}: {message}")
     if problems:

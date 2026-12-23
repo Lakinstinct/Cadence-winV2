@@ -185,9 +185,13 @@ internal static class Harness
                         var isWhite = ((colour >> 16) & 0xFF) >= 250 && ((colour >> 8) & 0xFF) >= 250 && (colour & 0xFF) >= 250;
                         if (isWhite) white += count;
                         else if (colour != areaGround) drawn += count;
+                        // When white is the dominant colour the "ground" this derived is white itself, so the count of what is drawn
+                        // can read as a negative in a failure message. The verdict is right either way; the number reads oddly, and a
+                        // failure message nobody can read is a failure message nobody acts on.
                     }
 
                     var whitePermille = white * 1000 / total;
+                    if (drawn < 0) drawn = 0;
                     if (drawn < minDrawn)
                     {
                         verdict.Add($"{name}: FAILED - nothing is drawn in the figure's area {bx},{by} {bw}x{bh}: {drawn} pixel(s) " +
