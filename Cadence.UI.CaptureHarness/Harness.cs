@@ -953,7 +953,15 @@ internal static class Sheets
         yield return new Sheet("proof-cards", () => Proof(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("proof-exported", () => Proof(withOutcome: true), CadenceColor.Canvas.Value(false), 2);
         // Recap's hub: four cards on their colour worlds, the earlier list, and the line under them.
-        yield return new Sheet("recap-hub", () => Recap(), CadenceColor.Canvas.Value(false), 2);
+        // The hub's four cards and the earlier list: last full week, this month, the cycle and since the last 1:1
+        // (RecapHub, the Mac's four kinds). The words are required, so a hub missing a kind cannot pass.
+        yield return new Sheet(
+            "recap-hub",
+            () => Recap(),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-RECAP-01"],
+            Requires: ["WEEK 44", "OCTOBER", "SINCE YOUR LAST 1:1", "EARLIER"]);
         // Tempo: every pose on one page with its note, and one state at three hours of a day.
         yield return new Sheet("tempo-poses", () => new Cadence.UI.Tempo.TempoSheet(), CadenceColor.Canvas.Value(false), 2);
         // The panel in every row of its table, one sheet per row, from the Mac's own twelve specimens of the same names
