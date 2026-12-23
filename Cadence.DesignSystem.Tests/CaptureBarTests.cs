@@ -35,6 +35,22 @@ public sealed class CaptureBarTests
     }
 
     [Fact]
+    public void ExactlyOnePathParsesASetLine()
+    {
+        // A loaded bar: the text box raises TextChanged, and the set must not parse a second time. Two parses produce the same
+        // chips and the same picture, so nothing but this rule distinguishes them.
+        Assert.False(CaptureBar.ParsesOnSet(changed: true, eventRaised: true));
+
+        // A bar that is not in the tree yet: no template, no TextChanged, so the set parses. This is the case that drew every
+        // capture-bar sheet with an empty chip row.
+        Assert.True(CaptureBar.ParsesOnSet(changed: true, eventRaised: false));
+
+        // The same line again is not a change, and neither path runs.
+        Assert.False(CaptureBar.ParsesOnSet(changed: false, eventRaised: false));
+        Assert.False(CaptureBar.ParsesOnSet(changed: false, eventRaised: true));
+    }
+
+    [Fact]
     public void NoChipsMeansTheFieldIsTheOnlyPlace()
     {
         Assert.Null(CaptureBar.Next(null, 0, backward: false));

@@ -47,6 +47,15 @@ public static class CaptureBar
         return index + 1 < count ? index + 1 : null;
     }
 
+    /// <summary>
+    /// Whether a set of the line runs the parse itself rather than waiting for the text change to raise it. A text box that
+    /// is not in the tree yet has no template applied, and a programmatic set on it raises no TextChanged at all, so a bar
+    /// built and given its line before it is shown would never parse: that is how every capture-bar sheet came to draw a bar
+    /// with no chips on it. Exactly one of the two paths parses - never both, which would parse a loaded bar twice, and
+    /// never neither, which is what happened.
+    /// </summary>
+    public static bool ParsesOnSet(bool changed, bool eventRaised) => changed && !eventRaised;
+
     /// <summary>The chips in the order the parser gave them, each with the role the core named. Never re-ordered here.</summary>
     public static IReadOnlyList<CaptureChipDto> Chips(IReadOnlyList<CaptureChipDto>? chips) => chips ?? [];
 

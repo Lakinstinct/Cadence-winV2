@@ -166,7 +166,7 @@ public sealed class CaptureBarView : UserControl
         // not in the tree yet has no template applied, and a programmatic set on it raises nothing: a bar built and given its
         // line before it is shown - a harness sheet, or a bar reopened with a kept draft - therefore kept an empty chip row,
         // and the sheet drew a bar with no chips on it while the run said only that three words were missing.
-        if (changed && !_textChangedRan) _ = Parsed();
+        if (Cadence.DesignSystem.Capture.CaptureBar.ParsesOnSet(changed, _textChangedRan)) _ = Parsed();
     }
 
     /// <summary>Puts the bar in front of the person with the caret in the field.</summary>
