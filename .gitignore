@@ -45,3 +45,6 @@ Thumbs.db
 # Swift build output
 core/.build/
 .swiftpm/
+
+# Mono's own registry cache: every local build rewrites these four files, and they are not the tree's work.
+.mono/

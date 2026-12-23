@@ -40,6 +40,14 @@
     <Compile Include="../../Cadence.UI.CaptureHarness/Harness.cs" />
     <Compile Include="../../Cadence.UI.CaptureHarness/TreeCheck.cs" />
     <Compile Include="../../Cadence.UI.CaptureHarness/FakeBridge.cs" />
+    <!--
+      The two files of the real project this mirror leaves out, and why. App.xaml.cs is the half of a partial class the
+      XAML compiler generates the other half of, so it cannot compile without Windows; Program.cs is the entry point,
+      which a library does not need. check-mirror.py reads these two removals as the allowed difference, so a file added
+      to the real project and not here is a failure naming it rather than a quiet gap.
+    -->
+    <Compile Remove="../../Cadence.UI.CaptureHarness/App.xaml.cs" />
+    <Compile Remove="../../Cadence.UI.CaptureHarness/Program.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
