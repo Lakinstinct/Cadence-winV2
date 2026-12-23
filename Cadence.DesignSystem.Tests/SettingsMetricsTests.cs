@@ -25,6 +25,17 @@ public sealed class SettingsMetricsTests
         Assert.Equal(CadenceSpace.S48 * 15, SettingsMetrics.BodyMaxWidth);
     }
 
+    /// <summary>
+    /// The Mac's row height (CadenceSpace.swift:49, <c>settingsRow</c> 44), which the Windows token carries and nothing
+    /// asserted: UI-SET-02 asks for 44-high rows and had only the width half proved.
+    /// </summary>
+    [Fact]
+    public void ASettingsRowIsFortyFourPointsHighAsTheMacsIs()
+    {
+        Assert.Equal(44, CadenceSize.SettingsRow);
+        Assert.Equal(CadenceSpace.S40 + CadenceSpace.S4, CadenceSize.SettingsRow);
+    }
+
     [Fact]
     public void TheBodyCapIsWiderThanTheListSoTheTwoColumnsCannotCollide()
     {
