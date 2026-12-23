@@ -262,7 +262,8 @@ internal static class Harness
         // byte-identical. This is what answered the question the warm-up rests on - before it existed, the first pair
         // differed by 118 pixels and the second did not, which is what says the effect belongs to the process rather than
         // to the sheet - and it stays because it is the only thing that would notice the warm-up stopping working.
-        // It goes to warmup-probe.txt, not into verdict.txt, because it is a measurement and not a sheet.
+        // The lines go to warmup-probe.txt; a pair that differs also fails the run, because a warm-up that has stopped working
+        // makes every picture after it suspect and that must not arrive as a green run with a note attached.
         {
             var warmup = Path.Combine(output, "warmup");
             Directory.CreateDirectory(warmup);
@@ -292,6 +293,17 @@ internal static class Harness
                                : $"{differing} pixel(s) differ of {size.Width * size.Height}");
                 measured.Add(line);
                 Console.WriteLine("warmup: " + line);
+                if (differing != 0)
+                {
+                    // A gate, not a note. If a sheet drawn twice at the head of the run differs from itself, the warm-up above is
+                    // not working, and every picture this run draws is suspect: the sweep's own numbers were taken after it. A
+                    // run that says so in notes.txt and carries on green would let a broken warm-up be read as a clean run.
+                    var failure = $"warmup-probe: FAILED - {pick.Name} drawn twice at the start of the run differs by " +
+                                  $"{differing} pixel(s), so the warm-up is not working and every sheet after it is suspect";
+                    verdict.Add(failure);
+                    Console.Error.WriteLine(failure);
+                    failures++;
+                }
             }
             await File.WriteAllLinesAsync(Path.Combine(output, "warmup-probe.txt"), measured);
         }
