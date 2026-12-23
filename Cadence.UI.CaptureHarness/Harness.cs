@@ -992,6 +992,26 @@ internal static class Sheets
             Requires: ["18 pt", "0", "9", "18", "24"]);
         yield return new Sheet("glyphs-24", () => Glyphs(24, MarkDrawing.LightBar.Ink), LightBarGround, 3);
         yield return new Sheet("glyphs-16", () => Glyphs(16, MarkDrawing.LightBar.Ink), LightBarGround, 3);
+        // The unplanned card, which no sheet drew: today-nothing-yet is the nothing-logged state and says a different thing.
+        // This is the picture of the card as it stands, and it claims no row, because the card is not yet the Mac's
+        // (TodayCards.swift:343-380): the Mac draws the carried rows, the log field and its own empty line inside this card, and
+        // this app draws a title, one sentence and the action. UI-TODAY-20 stays unverified until the card has those parts.
+        yield return new Sheet(
+            "today-unplanned",
+            () => TodayFor(Specimen(DayState.Morning, [], 0, withPlan: false)),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Requires: ["TODAY", "Merges, reviews and sessions appear here as they happen."]);
+        // UI-CAP-04 asks for eight chip roles and every capture sheet before this one drew four, so four roles had no picture
+        // at all. The line here is the adapter's own for the first four; the last four are the stub's, drawn so the bar's
+        // handling of each role is on a picture. Which roles the parser can find on a real line is the core's test.
+        yield return new Sheet(
+            "capture-bar-all-chips",
+            () => CaptureBar("shipped the parser ACME-482913 PR #88 for 45m yesterday 3 times #release", allChips: true),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-CAP-04"],
+            Requires: ["Shipped", "ACME-482913", "PR #88", "now", "yesterday", "45m", "3 times", "#release"]);
         yield return new Sheet("type-specimen", () => TypeSpecimen(), Rgba.FromHex("#F7F6FA"), 2);
         yield return new Sheet("components-light", () => Components(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("components-dark", () => Components(), CadenceColor.Canvas.Value(true), 2);
@@ -2779,7 +2799,7 @@ internal static class Sheets
 
     private static FrameworkElement CaptureBar(
         string? text = "shipped the parser ACME-482913 for 45m", bool note = false, bool duplicate = false,
-        bool refused = false)
+        bool refused = false, bool allChips = false)
     {
         // A known answer, not the bridge. These sheets used to supply a parse written here, which made the picture prove the
         // drawing of a chip the app never draws - and then, when that was removed, drew a bar with no chips at all and could
@@ -2797,16 +2817,33 @@ internal static class Sheets
         // by core/Tests/CadenceLogicTests/CaptureAdapterChipsTests.swift: kind, ticket, duration, and the "now" the bar adds
         // when the line names no time. A stub that answered three would draw a bar the app never draws, which is the fault
         // this seam replaced.
+        // Eight roles on one line, which is what UI-CAP-04 asks for and what no sheet drew: the four above are the adapter's
+        // answer for this line, and the other four are drawn here so the bar's handling of every role has a picture. That the
+        // parser can find all eight on one line is the core's business (CaptureAdapterChipsTests), not this stub's.
+        var chips = allChips
+            ? new[]
+              {
+                  new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Kind, "kind", "Shipped", Editable: false),
+                  new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Ticket, "ticket", "ACME-482913", Editable: true, Detail: "assigned"),
+                  new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Link, "link", "PR #88", Editable: true),
+                  new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Time, "time", "now", Editable: false),
+                  new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Day, "day", "yesterday", Editable: true),
+                  new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Duration, "duration", "45m", Editable: true),
+                  new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Count, "count", "3 times", Editable: true),
+                  new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Tag, "tag", "#release", Editable: true),
+              }
+            : new[]
+              {
+                  new Cadence.Contracts.CaptureChipDto(
+                      Cadence.Contracts.CaptureChipType.Kind, "kind", note ? "Note" : "Shipped", Editable: false),
+                  new Cadence.Contracts.CaptureChipDto(
+                      Cadence.Contracts.CaptureChipType.Ticket, "ticket", "ACME-482913", Editable: true, Detail: "assigned"),
+                  new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Duration, "duration", "45m", Editable: true),
+                  new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Time, "time", "now", Editable: false),
+              };
         bar.Parse = _ => Task.FromResult<Cadence.Contracts.CaptureParseDto?>(
             new Cadence.Contracts.CaptureParseDto(
-                [
-                    new Cadence.Contracts.CaptureChipDto(
-                        Cadence.Contracts.CaptureChipType.Kind, "kind", note ? "Note" : "Shipped", Editable: false),
-                    new Cadence.Contracts.CaptureChipDto(
-                        Cadence.Contracts.CaptureChipType.Ticket, "ticket", "ACME-482913", Editable: true, Detail: "assigned"),
-                    new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Duration, "duration", "45m", Editable: true),
-                    new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Time, "time", "now", Editable: false),
-                ],
+                chips,
                 duplicate
                     ? [new Cadence.Contracts.DuplicateOfferDto(
                         "entry-1", "Shipped the parser", new DateOnly(2026, 10, 29), Cadence.Contracts.EntryKind.Shipped,

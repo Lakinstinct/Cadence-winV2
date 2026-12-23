@@ -302,3 +302,4 @@ CORE-UI-111	recap-story-from-the-core
 CORE-UI-112	recap-story-from-the-core
 CORE-UI-113	recap-story-from-the-core
 CORE-UI-114	recap-story-from-the-core
+UI-CAP-04	capture-bar-all-chips
