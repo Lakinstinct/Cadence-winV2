@@ -23,6 +23,10 @@ Each check exists because it cost a CI cycle once:
 8. A sheet and the ledger row it claims must both exist. A row a sheet claims has to be in UI-PARITY.csv and must not be
    NOT_STARTED, so a typo or a deleted row cannot leave a sheet proving nothing. The other direction - a row naming a
    sheet that does not claim it back - is counted and printed rather than failed, and the reason is in the check.
+9. Every claim a sheet makes is in docs/native-windows/claims.txt, and every claim in that file is in a sheet. A
+   claim that vanishes in a hand application has nothing to notice it: twenty-eight of them went missing that way on
+   23 December, between one commit that wrote them and the next that did not carry them, and the ledger went on
+   naming those sheets as the evidence for rows nothing checked. `--write-claims` records the tree's claims.
 Exit code 1 with the file, line and what to do. Run it from the repository root before cutting a bundle.
 """
 import csv
@@ -339,7 +343,91 @@ def check_ledger_wiring():
     return problems
 
 
+CLAIMS = "docs/native-windows/claims.txt"
+
+
+def claim_pairs():
+    """Every (row, sheet) pair the harness's sheets claim, from the literal constructions it can read."""
+    return {(row, sheet) for row, sheets in sheet_claims().items() for sheet in sheets}
+
+
+def check_claims_baseline():
+    """9. The tree's claims and claims.txt agree, in both directions.
+
+    A claim is a sheet saying it is evidence for a ledger row. A claim that vanishes in a hand application has nothing
+    to notice it - twenty-eight of them went missing on 23 December between one commit that wrote them and the next that
+    did not carry them, and the ledger went on naming those sheets as the evidence for rows nothing checked. A count of
+    unclaimed rows cannot catch it, because that count falls for two different reasons at once.
+
+    So the pairs are recorded, and any change to them has to appear in the same commit. The friction is the point: a
+    pair that disappears then shows in the diff, where a claim cannot vanish quietly.
+    """
+    problems = []
+    try:
+        baseline = set()
+        for number, line in enumerate(open(CLAIMS, encoding="utf-8"), start=1):
+            line = line.rstrip("\n")
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split("\t")
+            if len(parts) != 2 or not parts[0] or not parts[1]:
+                problems.append((CLAIMS, number, f"not a row and a sheet: {line!r}"))
+                continue
+            baseline.add((parts[0], parts[1]))
+    except OSError:
+        return [(CLAIMS, 1, "missing; run `python3 tools/pre-bundle-check.py --write-claims` to record what the sheets claim")]
+    tree = claim_pairs()
+    for row, sheet in sorted(baseline - tree):
+        problems.append((CLAIMS, 1,
+            f"{sheet} no longer claims {row}, and {CLAIMS} says it did. Put the claim back in the sheet, or, if the "
+            f"ledger no longer names that sheet for that row, delete the line `{row}` and a tab and `{sheet}` from {CLAIMS} "
+            f"in this commit"))
+    for row, sheet in sorted(tree - baseline):
+        problems.append((CLAIMS, 1,
+            f"{sheet} claims {row}, which {CLAIMS} does not have. Add the line `{row}` and a tab and `{sheet}` to "
+            f"{CLAIMS} in this commit, so the claim shows in the diff"))
+    return problems
+
+
+def write_claims():
+    """Records what the sheets claim now, with the reason the file exists kept at the top.
+
+    Refuses inside a workflow, and that refusal is the whole point of the file. A generated claims.txt makes the gate
+    compare the tree against a copy of the tree, which passes always - the verdict line's fault with a bigger blast
+    radius. It is a thing a person types deliberately, never a thing a script reaches for.
+    """
+    if os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"):
+        print("refusing to write claims.txt from a workflow: a generated file makes the gate compare the tree against "
+              "itself and pass always. Run this by hand, deliberately.")
+        return 1
+    header = """# Every row a sheet claims, one pair per line: the row, a tab, the sheet.
+#
+# The gate compares this file against the tree and fails when they disagree in either direction, so a claim that
+# vanishes in a hand application fails the gate instead of being discovered by reading. Twenty-eight claims went
+# missing that way on 23 December: they were written in one commit and not carried into the next, and nothing
+# noticed because a count of unclaimed rows can fall for two different reasons at once.
+#
+# To change a claim, change the sheet and this file in the same commit. That is the point: the pair then shows in
+# the diff, where a claim that disappeared cannot.
+#
+# Nothing in a workflow may regenerate this file, and the tool refuses when GITHUB_ACTIONS or CI is set. A generated
+# claims.txt makes the gate compare the tree against a copy of the tree and pass always, which is the fault this file
+# exists to catch, one level up.
+#
+# Commit numbers: CAD0389W and CAD0390W each name two commits - 2c9984d and 747c87a are the pusher's, c945879 and
+# 96c5b85 are the backend's. They were exchanged before the collision was seen, so they stand as they are rather
+# than being rewritten under anyone's references. The next number is above both.
+"""
+    body = "\n".join(f"{row}\t{sheet}" for row, sheet in sorted(claim_pairs()))
+    with open(CLAIMS, "w", encoding="utf-8") as handle:
+        handle.write(header + body + "\n")
+    print(f"wrote {len(claim_pairs())} claim(s) to {CLAIMS}")
+    return 0
+
+
 def main():
+    if "--write-claims" in sys.argv:
+        return write_claims()
     problems = []
     pairs = static_class_pairs()
     for path in cs_files():
@@ -353,6 +441,7 @@ def main():
         problems += check_static_class_used_as_value(path, lines, pairs)
         problems += check_no_motion_in_insights(path, lines)
     problems += check_ledger_wiring()
+    problems += check_claims_baseline()
     for path, line, message in problems:
         print(f"{path}:{line}: {message}")
     if problems:
