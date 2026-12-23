@@ -1016,7 +1016,28 @@ internal static class Sheets
                 "Encrypted at rest",
                 "Notifications show counts only, so there is nothing to hide.",
             ]);
-        yield return new Sheet("settings-data", () => SettingsPane("Data", DataRows()), CadenceColor.Canvas.Value(false), 2);
+        // Read off settings-data.png on run 51236931415: where the log lives, its size, the backup rule, the three actions and
+        // the promise about quitting.
+        yield return new Sheet(
+            "settings-data",
+            () => SettingsPane("Data", DataRows()),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-SET-10"],
+            Requires:
+            [
+                "Data",
+                "Your log",
+                "C:/Users/you/AppData/Local/Cadence",
+                "Size",
+                "4.5 MB",
+                "Latest backup",
+                "Today. 14 daily and 8 weekly are kept.",
+                "Back up now",
+                "Show folder",
+                "Restore",
+                "Quitting never deletes anything, and uninstalling leaves your data in place.",
+            ]);
         yield return new Sheet("settings-about", () => SettingsPane("About", AboutRows()), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-source-sheet", () => SourceSheet(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-restore-sheet", () => RestoreSheet(), CadenceColor.Canvas.Value(false), 2);
