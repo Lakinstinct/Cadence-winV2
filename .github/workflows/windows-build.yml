@@ -17,6 +17,13 @@ on:
         description: Plant a failure the harness must catch
         type: boolean
         default: false
+      plant_verdict_failure:
+        # The gate below has never been seen refusing anything: on run 51242624893 the sheet step failed first, so the gate
+        # was skipped and the one mechanism whose whole job is to refuse a red verdict was never exercised. This plants a
+        # failure in the verdict after every sheet has passed, so the gate runs with a red document and has to catch it.
+        description: Plant a failure in the verdict after the sheets pass, so the gate has to refuse it
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -88,6 +95,12 @@ jobs:
       - name: Render every capture, and fail on a blank one
         # The harness draws each sheet to a PNG and exits non-zero when a render is blank or flat. Until this step existed
         # the harness was only built, never run, so "the capture proves it draws" was a claim about a binary nobody ran.
+        #
+        # The annotations are read from verdict.txt, not from the merged output, because the output carries a line for every
+        # sheet whether it passed or failed. On 51242624893 that put ten annotations at failure level with nine of them
+        # sheets that passed, so the one red line had to be found by reading all ten: a level that means nothing trains a
+        # reader to skim past the line that matters. Now a FAILED line is an error, a passed line is a notice, and the
+        # summary is an error only when the verdict is red.
         shell: bash
         env:
           CADENCE_PLANT_FAILURE: ${{ inputs.plant_failure && '1' || '' }}
@@ -97,19 +110,56 @@ jobs:
           # the run said only "Process completed with exit code 1." and the cause had to be read out of the log by hand.
           status=0
           out=$(dotnet run --project Cadence.UI.CaptureHarness/Cadence.UI.CaptureHarness.csproj -c Release -p:Platform=x64 -- --capture captures 2>&1) || status=$?
+          note() {
+            local level="$1"; local title="$2"; local line="$3"
+            local safe
+            safe=$(printf '%s' "$line" | sed 's/%/%25/g')
+            echo "::$level title=$title::$safe"
+          }
+          red=0
+          summary=""
+          if [ -f captures/verdict.txt ]; then
+            summary=$(head -1 captures/verdict.txt)
+            if grep -q "FAILED" captures/verdict.txt; then
+              red=1
+              note error "The capture verdict is red" "$summary"
+              grep "FAILED" captures/verdict.txt | head -10 | while IFS= read -r line; do
+                note error "A capture failed" "$line"
+              done
+              # The sheets that passed are named at notice level, so the red lines are the only red ones in the list.
+              grep ", passed$" captures/verdict.txt | head -10 | while IFS= read -r line; do
+                note notice "A capture passed" "$line"
+              done
+            else
+              note notice "The capture verdict is green" "$summary"
+            fi
+          fi
           if [ "$status" -ne 0 ]; then
             echo "$out" | tail -60
-            echo "$out" | grep -E '(FAILED|blank|error|Exception)' | head -10 | while IFS= read -r line; do
-              safe=$(printf '%s' "$line" | sed 's/%/%25/g')
-              echo "::error title=A capture failed::$safe"
-            done
-            echo "$out" | tail -10 | while IFS= read -r line; do
-              safe=$(printf '%s' "$line" | sed 's/%/%25/g')
-              echo "::error title=The last lines before the capture run failed::$safe"
-            done
+            # A run that died before it wrote a verdict has no FAILED line to read. Name its last lines rather than leave
+            # the run as "Process completed with exit code 1." with nothing red in it.
+            if [ "$red" -eq 0 ]; then
+              echo "$out" | tail -10 | while IFS= read -r line; do
+                note error "The last lines before the capture run failed" "$line"
+              done
+            fi
             exit 1
           fi
           echo "$out" | tail -20
+      - name: Plant a verdict failure the gate has to refuse
+        # A guard nobody has watched work is the same defect as a claim nobody ran. This puts one FAILED line in the verdict
+        # after every sheet has drawn and passed, so the gate below is the only step that can fail the run, and a run
+        # dispatched with plant_verdict_failure=true is proof that it does. The fabricated line is never published: the
+        # step that pushes the captures branch is skipped when this input is set.
+        if: ${{ inputs.plant_verdict_failure }}
+        shell: bash
+        run: |
+          if [ ! -f captures/verdict.txt ]; then
+            echo "::error title=The planted verdict had nowhere to go::captures/verdict.txt was not written, so the gate cannot be shown refusing one"
+            exit 1
+          fi
+          printf '%s\n' "planted-verdict: FAILED - this line exists so the gate is seen refusing a verdict that records a failure" >> captures/verdict.txt
+          echo "planted one FAILED line in captures/verdict.txt; the gate below must refuse it"
       - name: Refuse a verdict with a failure in it
         # The harness now exits non-zero on any failure, but this step exists because it once did not: verdict.txt held 370
         # lines beginning FAILED and the step exited 0, so the run showed green over a document that said otherwise. Two
@@ -121,7 +171,7 @@ jobs:
             if grep -q "FAILED" captures/verdict.txt; then
               grep "FAILED" captures/verdict.txt | head -10 | while IFS= read -r line; do
                 safe=$(printf '%s' "$line" | sed 's/%/%25/g')
-                echo "::error title=The capture verdict records a failure::$safe"
+                echo "::error title=The gate refused a verdict that records a failure::$safe"
               done
               exit 1
             fi
@@ -171,7 +221,10 @@ jobs:
         # on a picture stayed waiting. This publishes them to a `captures` branch instead, which is public like the repository,
         # so anyone with the repository's URL can open a sheet by path. The branch is replaced wholesale each run rather than
         # appended to, so the repository does not grow by a hundred PNGs a push.
-        if: always()
+        #
+        # Not when a verdict failure was planted: that line is fabricated to prove the gate refuses it, and a public branch
+        # holding a red verdict for a green tree is the thing the restore run exists to undo.
+        if: always() && inputs.plant_verdict_failure != true
         shell: bash
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
