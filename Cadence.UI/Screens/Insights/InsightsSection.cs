@@ -24,9 +24,10 @@ public sealed class InsightsSection : UserControl, ISection
     private readonly InsightsSkeleton _skeleton = new() { Visibility = Visibility.Collapsed };
     private int _reads;
 
-    public InsightsSection(ICadenceBridge bridge)
+    public InsightsSection(ICadenceBridge bridge, Func<bool>? showStreak = null)
     {
         _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
+        _view.ShowsStreak = showStreak?.Invoke() ?? true;
         _notice = CadenceTypeface.Current.Block(CadenceType.Body);
         _notice.Foreground = CadenceTheme.Current.Brush(CadenceColor.Warn);
         _notice.TextWrapping = TextWrapping.Wrap;

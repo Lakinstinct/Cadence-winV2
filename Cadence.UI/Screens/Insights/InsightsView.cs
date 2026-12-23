@@ -90,6 +90,12 @@ public sealed class InsightsView : UserControl
         DrawSegment();
     }
 
+    /// <summary>
+    /// Whether the streak chapter is drawn. The setting is the person's, and the streak is the only chapter it can take away:
+    /// off hides the chapter rather than drawing a zero (InsightsView.swift:39-52).
+    /// </summary>
+    public bool ShowsStreak { get; set; } = true;
+
     /// <summary>Draws the page. A range with too few workdays says so in the core's own note instead of drawing chapters.</summary>
     public void Show(InsightsDto insights)
     {
@@ -104,7 +110,7 @@ public sealed class InsightsView : UserControl
             return;
         }
 
-        foreach (var chapter in insights.Chapters)
+        foreach (var chapter in Cadence.DesignSystem.Insights.InsightsChapters.Shown(insights.Chapters, ShowsStreak))
         {
             _column.Children.Add(Chapter(chapter));
         }

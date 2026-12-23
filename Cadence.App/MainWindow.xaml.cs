@@ -69,7 +69,8 @@ public sealed partial class MainWindow : Window
             return today;
         });
         frame.Register("Log", () => new LogSection(_shell.Bridge, () => _shell.Settings.EffectivePreferences.Discreet));
-        frame.Register("Insights", () => new InsightsSection(_shell.Bridge));
+        frame.Register("Insights", () => new InsightsSection(
+            _shell.Bridge, () => _shell.Settings.EffectivePreferences.ShowStreak));
         frame.Register("Recap", () => new RecapSection(
             _shell.Bridge, () => _shell.Settings.EffectivePreferences.Discreet));
         frame.Register("Panel", () => new Cadence.UI.Screens.Panel.PanelSection(
