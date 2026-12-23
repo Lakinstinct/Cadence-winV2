@@ -27,9 +27,13 @@ def check_letter(seven: str) -> str:
     return chr(ord("A") + total % 26)
 
 
-def commits():
+def commits(since: str | None = None):
+    # A range narrows the audit to the commits a handover is about to carry. The whole history has 36 codes that do not
+    # compute, written before this script existed and before anybody ran it; failing on those every time would make the
+    # check one more thing to ignore. What a bundle can be stopped for is a code written now, in the commits it carries.
+    span = [f"{since}..HEAD"] if since else ["-200"]
     log = subprocess.run(
-        ["git", "log", "--format=%h%x1f%s%x1f%B%x1e", "-200"],
+        ["git", "log", "--format=%h%x1f%s%x1f%B%x1e", *span],
         capture_output=True, text=True, check=True).stdout
     for record in log.split("\x1e"):
         parts = record.strip().split("\x1f")
@@ -46,9 +50,9 @@ def commits():
             yield sha, subject, code
 
 
-def audit() -> int:
+def audit(since: str | None = None) -> int:
     bad = 0
-    for sha, subject, code in commits():
+    for sha, subject, code in commits(since):
         if not code.startswith("CAD"):
             # Another lane's code (the push agent's GHO, for one). This audit is the CAD lane's own.
             continue
@@ -68,7 +72,8 @@ def audit() -> int:
 
 if __name__ == "__main__":
     if "--audit" in sys.argv:
-        sys.exit(audit())
+        rest = sys.argv[sys.argv.index("--audit") + 1:]
+        sys.exit(audit(rest[0] if rest else None))
     if len(sys.argv) != 2:
-        raise SystemExit("usage: trace-code.py CAD0033 | --audit")
+        raise SystemExit("usage: trace-code.py CAD0033 | --audit [since]")
     print(check_letter(sys.argv[1]))
