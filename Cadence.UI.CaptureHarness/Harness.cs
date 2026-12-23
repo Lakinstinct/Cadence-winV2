@@ -922,7 +922,21 @@ internal static class Sheets
         yield return new Sheet("settings-restore-sheet", () => RestoreSheet(), CadenceColor.Canvas.Value(false), 2);
         // The window's own notice when Windows will not deliver notifications, so the one state that only appears on a machine
         // with them turned off is still judged from a capture.
-        yield return new Sheet("window-notifications-off", () => NotificationsOff(), CadenceColor.Canvas.Value(false), 2);
+        // Notifications denied: the window says so, says what it costs, and offers the one thing that fixes it. The words are
+        // read off this sheet's picture on run 51230862979.
+        yield return new Sheet(
+            "window-notifications-off",
+            () => NotificationsOff(),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-NOTIF-06"],
+            Requires:
+            [
+                "Notifications are off for Cadence.",
+                "Windows will not deliver notifications for Cadence, so reminders arrive as tray balloons without their buttons.",
+                "Open Windows settings",
+                "Not now",
+            ]);
         // The issue banner: a write that did not land, with the text still copyable and one way to put it away. Two sheets,
         // because the banner has two shapes - with the text to copy and without it.
         yield return new Sheet("window-issue-banner", () => IssueBanner(), CadenceColor.Canvas.Value(false), 2);
