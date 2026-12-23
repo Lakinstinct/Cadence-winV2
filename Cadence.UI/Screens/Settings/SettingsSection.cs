@@ -186,7 +186,10 @@ public sealed class SettingsSection : UserControl, ISection
             config.DayBoundaryHour,
             config.DayBoundaryMinute,
             config.Reminders),
-        new Cadence.DesignSystem.Settings.SettingsHintRow("Changes are saved as you pick them."),
+        // The line used to say "Changes are saved as you pick them." - a promise about every control on the pane, and
+        // nothing asserted it. What is true and checkable is the chips: adding a time saves it (the pane's own handler
+        // calls SavePreferences for the wrap times), so the sentence says that and no more.
+        new Cadence.DesignSystem.Settings.SettingsHintRow("Times you add are saved when you add them."),
         // What will actually happen when a reminder is due, on this machine. A machine without toasts says so here rather than
         // leaving the buttons to go missing silently.
         new Cadence.DesignSystem.Settings.SettingsHintRow(

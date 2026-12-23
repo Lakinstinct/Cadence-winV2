@@ -39,7 +39,11 @@ public static class GeneralPane
             new SettingsToggleRow(
                 "showStreak",
                 "Show my streak",
-                "Appears only in Today. Reminders never mention it.",
+                // The Mac says "Appears only in Insights." (SettingsRows.swift:233) and its Today hero does not read the setting, so
+                // there the toggle takes the chapter and nothing else. This build's Today view does read it, so the count goes
+                // from Today as well, and the sentence says what this build does. The divergence is the code's, and it is
+                // recorded rather than papered over: making Today ignore the setting is a behaviour change of its own.
+                "Appears in Today and Insights. Reminders never mention it.",
                 snapshot.ShowStreak,
                 true),
             new SettingsToggleRow(

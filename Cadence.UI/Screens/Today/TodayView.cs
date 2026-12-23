@@ -237,7 +237,7 @@ public sealed class TodayView : UserControl
 
         if (day.SealedAt is not null)
         {
-            var reopen = HeroPill("Reopen day", "Reopen day, so it can be changed and sealed again");
+            var reopen = HeroPill("Reopen day", "Reopen the seal on this day");
             reopen.Click += (_, _) => ReopenRequested?.Invoke();
             ways.Children.Add(reopen);
         }

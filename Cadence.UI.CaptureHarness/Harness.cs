@@ -1289,7 +1289,7 @@ internal static class Sheets
                 "17:30",
                 "18:00",
                 "Add time",
-                "Changes are saved as you pick them.",
+                "Times you add are saved when you add them.",
             ]);
         // Read off settings-capture.png: the three shortcuts, each in its own key capsule.
         yield return new Sheet(
