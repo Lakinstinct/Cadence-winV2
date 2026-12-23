@@ -981,6 +981,15 @@ internal static class Sheets
             // The twenty-four states are what this grid draws, so the sheet claims all twenty-four rows: a passing marks sheet is
             // the drawing those rows are about, and the form each state takes is asserted by MarkFormTests.
             Proves: ["CORE-UI-001", "CORE-UI-002", "CORE-UI-003", "CORE-UI-004", "CORE-UI-005", "CORE-UI-006", "CORE-UI-007", "CORE-UI-008", "CORE-UI-009", "CORE-UI-010", "CORE-UI-011", "CORE-UI-012", "CORE-UI-013", "CORE-UI-014", "CORE-UI-015", "CORE-UI-016", "CORE-UI-017", "CORE-UI-018", "CORE-UI-019", "CORE-UI-020", "CORE-UI-021", "CORE-UI-022", "CORE-UI-023", "CORE-UI-024"]);
+        // The tray mark is 18 points and the tray draws it at that size, so the question a reader of this sheet has is not
+        // "does it look right" but "is it 18 points". A ruler beside the mark answers that on the picture itself: the ticks are
+        // one point apart, the three long ticks are 0, 9 and 18, and the mark's box must end on the long tick at 18.
+        yield return new Sheet(
+            "tray-mark-ruler",
+            () => TrayMarkAndRuler(),
+            LightBarGround,
+            2,
+            Requires: ["18 pt", "0", "9", "18", "24"]);
         yield return new Sheet("glyphs-24", () => Glyphs(24, MarkDrawing.LightBar.Ink), LightBarGround, 3);
         yield return new Sheet("glyphs-16", () => Glyphs(16, MarkDrawing.LightBar.Ink), LightBarGround, 3);
         yield return new Sheet("type-specimen", () => TypeSpecimen(), Rgba.FromHex("#F7F6FA"), 2);
@@ -3330,6 +3339,54 @@ internal static class Sheets
     };
 
     /// <summary>Every day state's mark on one bar, at tray size and at four times it, so a stroke can be judged and counted.</summary>
+    private static FrameworkElement TrayMarkAndRuler()
+    {
+        var ink = MarkDrawing.LightBar.Ink;
+
+        var mark = new MarkView { PixelSize = CadenceMarkTokens.Side };
+        mark.Show(MarkDrawing.Of(MarkForm.ForState(DayState.InRhythm, 0.6, allResolved: false, discreet: false), MarkDrawing.LightBar));
+
+        // One tick per point from 0 to 24. Every third tick is long, and the long ones are the ones that carry a number, so a
+        // reader measures the mark's edge against the ruler rather than against a caption claiming a size.
+        var ruler = new Canvas { Width = 26, Height = 30 };
+        for (var i = 0; i <= 24; i++)
+        {
+            var tick = new Border
+            {
+                Width = 1,
+                Height = i % 3 == 0 ? 9 : 5,
+                Background = new SolidColorBrush(CadenceTheme.ToColour(ink)),
+            };
+            Canvas.SetLeft(tick, i);
+            Canvas.SetTop(tick, 0);
+            ruler.Children.Add(tick);
+
+            if (i % 9 == 0 || i == 24)
+            {
+                var label = new TextBlock { Text = i.ToString(System.Globalization.CultureInfo.InvariantCulture), FontSize = 7, Foreground = new SolidColorBrush(CadenceTheme.ToColour(ink)) };
+                Canvas.SetLeft(label, i - 2);
+                Canvas.SetTop(label, 11);
+                ruler.Children.Add(label);
+            }
+        }
+
+        // The span the mark must occupy, drawn as the last thing under the ruler so the number and the picture agree.
+        var span = new Border { Width = CadenceMarkTokens.Side, Height = 1, Background = new SolidColorBrush(CadenceTheme.ToColour(ink)) };
+        Canvas.SetLeft(span, 0);
+        Canvas.SetTop(span, 24);
+        ruler.Children.Add(span);
+
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        row.Children.Add(new TextBlock { Text = "18 pt", FontSize = 9, Foreground = new SolidColorBrush(CadenceTheme.ToColour(ink)), VerticalAlignment = VerticalAlignment.Bottom });
+        row.Children.Add(mark);
+        row.Children.Add(ruler);
+
+        var panel = new StackPanel { Padding = new Thickness(16), Spacing = 10 };
+        panel.Children.Add(new TextBlock { Text = "The tray mark at its real size, beside a ruler in points", FontSize = 11, Foreground = new SolidColorBrush(CadenceTheme.ToColour(ink)) });
+        panel.Children.Add(row);
+        return panel;
+    }
+
     private static FrameworkElement Marks(MarkDrawing.BarStyle bar)
     {
         var grid = new Grid { Padding = new Thickness(16) };
