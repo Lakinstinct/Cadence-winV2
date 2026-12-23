@@ -52,19 +52,13 @@ public sealed class TodayBandView : Canvas
         var ink = CadenceTheme.Current.Brush(CadenceColor.Ink3);
         var strong = CadenceTheme.Current.Brush(CadenceColor.Ink);
 
-        // The ticks: a hairline and its number, only where the band's own range can show them.
+        // The ticks: their numbers, only where the band's own range can show them. The Mac draws no line with them - BandChart's
+        // ZStack is the canvas and then the three labels (TodayBandView.swift:65-83), and there is no hairline in that file - so the
+        // full-width line this view added was the port's own invention, and it was the thing that went invisible under a solid ribbon.
         foreach (var tick in BandScale.Ticks)
         {
             if (!_scale.ShowsTick(tick)) continue;
             var y = _scale.Y(tick);
-            var line = new Line
-            {
-                X1 = 0, X2 = width, Y1 = y, Y2 = y,
-                Stroke = ink,
-                StrokeThickness = 1,
-                Opacity = 0.25,
-            };
-            Children.Add(line);
             var label = new TextBlock { Text = tick.ToString(System.Globalization.CultureInfo.InvariantCulture) };
             label.FontFamily = new FontFamily(CadenceTypeface.Current.FamilyFor(Face.Mono));
             label.FontSize = CadenceType.Comparison.Size;
@@ -74,17 +68,9 @@ public sealed class TodayBandView : Canvas
             Children.Add(label);
         }
 
-        // The floor gets a line of its own. The lowest tick is 4 and the floor is 2.5, so without this the band's plot area ran
-        // on for about twenty points below the last gridline with nothing drawn in it, and a mark down there read as detached
-        // from the band rather than resting in it.
+        // The floor line is gone with the gridlines, and for the same reason: the Mac draws neither. The pending ring still rests on
+        // the floor's own height, which is arithmetic rather than a drawn line.
         var floor = _scale.Y(_scale.Range.Bottom);
-        Children.Add(new Line
-        {
-            X1 = 0, X2 = width, Y1 = floor, Y2 = floor,
-            Stroke = ink,
-            StrokeThickness = 1,
-            Opacity = 0.25,
-        });
 
         // The usual range as it stood on each date: high to median in one tone, median to low in the other, and the whole shape
         // stroked when contrast is increased - the Mac's ribbon (TodayBandView.swift:114-137), which the port did not draw at all.
