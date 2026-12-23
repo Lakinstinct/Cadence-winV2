@@ -18,9 +18,20 @@ control in this state looks like this". It is **not** enough for a row whose cla
 notice line on a failed read, the skeleton before a slow read, the empty-versus-error branch - because those live in the
 section, and the harness has no bridge to drive it.
 
-The fix for that, when a row needs it, is a fake bridge in the harness that answers with the specimen DTOs, so the section is
-built the way the app builds it and the read paths run for real. That is a larger change than a sheet and it is not in this
-pass. Until it exists, a row that depends on the section is marked as such rather than closed on a view-only sheet.
+The fix for that exists now: `Cadence.UI.CaptureHarness/FakeBridge.cs` implements the bridge and answers specimen DTOs, so a
+section is built the way the app builds it and its own read paths run for real. It has three switches - Answers, Slow, Empty,
+Fails - and a bridged sheet names the switch it set, because a slow read and a refused read must not look like the same
+picture. Two constraints came out of building it:
+
+1. The gate's harness check compiles that file on its own, so a bridge member cannot call into the harness. A specimen the
+   bridge needs is handed to it by the harness before the sheets are built (`FakeBridge.Insights`, `.Day`, `.Entries`), and a
+   bridge given nothing answers a failure that names the member rather than a plausible empty page.
+2. A sheet is drawn synchronously, so a bridged sheet awaits its read with `GetAwaiter().GetResult()`. That is safe only
+   while the bridge answers synchronously; a sheet that needs the Slow switch has to pump the dispatcher instead, and no
+   sheet claims a skeleton until it does.
+
+Bridged sheets so far: `today-section`, `log-section`, `insights-section`, `inbox-section`, their discreet variants, and a
+refused variant for Insights and the Inbox, so the notice on a failed read is a picture and not a promise.
 
 Three things follow, and each one is a place a sheet can fail:
 
