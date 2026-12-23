@@ -61,14 +61,8 @@ public sealed class PanelView : UserControl
 {
     private readonly PanelContent _content;
     private readonly PanelHandlers _handlers;
-    private TextBox? _field;
+    private LogFieldBox? _field;
     private bool _logged;
-    // The field's own state: what the parser last said about the line, the kind a person picked on the chip, and the row the
-    // chips and the key hint share. The pick stays until the field is cleared, which is the Mac's rule (LogFieldParts.swift:44).
-    private CaptureParseDto? _parse;
-    private EntryKind? _picked;
-    private int _parseToken;
-    private StackPanel? _trailing;
     private readonly Dictionary<string, Button> _rows = [];
     private Button? _more;
     private PanelFocus? _focus;
@@ -555,35 +549,28 @@ public sealed class PanelView : UserControl
 
         if (_content.LogEnabled)
         {
-            var field = new TextBox
+            // One field, which owns its own line and parse: the chips are drawn from the parser's answer however the line arrived.
+            var box = new LogFieldBox(
+                CadenceType.PanelField.Size,
+                Cadence.DesignSystem.Panel.AccessKeys.PanelLog,
+                _logged ? PanelContent.LoggedPlaceholder : PanelContent.LogPlaceholder)
             {
-                AccessKey = Cadence.DesignSystem.Panel.AccessKeys.PanelLog,
-                PlaceholderText = _logged ? PanelContent.LoggedPlaceholder : PanelContent.LogPlaceholder,
-                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderThickness = new Thickness(0),
-                Padding = new Thickness(0),
-                FontFamily = new FontFamily(CadenceTypeface.Current.FamilyFor(Face.Text)),
-                FontSize = CadenceType.PanelField.Size,
-                VerticalAlignment = VerticalAlignment.Center,
+                Parse = _handlers.Parse,
+                Discreet = _handlers.Discreet,
+                After = KeyHint("Ctrl+Alt+L"),
             };
-            field.KeyDown += OnFieldKeyDown;
-            // Every change of the line asks the parser, including a line set in code: the sheet, a kept draft, a paste. A field
-            // that shows chips only when a person typed is the same fault the capture bar had, where a set line never parsed and
-            // the sheet drew a bar with no chips on it.
-            field.TextChanged += (_, _) => Reparse();
-            Grid.SetColumn(field, 0);
-            grid.Children.Add(field);
-            _field = field;
-
-            _trailing = new StackPanel
+            box.Submitted += async (text, kind) =>
             {
-                Orientation = Orientation.Horizontal,
-                Spacing = CadenceSpace.S6,
-                VerticalAlignment = VerticalAlignment.Center,
+                var logged = await _handlers.Log(text, kind);
+                if (!logged) return;
+                box.Clear();
+                _logged = true;
+                box.Placeholder = PanelContent.LoggedPlaceholder;
             };
-            Grid.SetColumn(_trailing, 1);
-            grid.Children.Add(_trailing);
-            DrawTrailing();
+            Grid.SetColumn(box, 0);
+            Grid.SetColumnSpan(box, 2);
+            grid.Children.Add(box);
+            _field = box;
         }
         else
         {
@@ -612,96 +599,11 @@ public sealed class PanelView : UserControl
         };
     }
 
-    private async void OnFieldKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
-    {
-        if (e.Key != Windows.System.VirtualKey.Enter) return;
-        e.Handled = true;
-
-        var text = _field?.Text ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(text)) return;
-
-        var logged = await _handlers.Log(text, _picked);
-        if (!logged) return;
-
-        if (_field is not null && _field.Text == text) _field.Text = string.Empty;
-        _logged = true;
-        if (_field is not null) _field.PlaceholderText = PanelContent.LoggedPlaceholder;
-    }
-
     /// <summary>
-    /// Puts a line in the field, which is what a sheet or a kept draft does. It goes through the same path a typed line does, so the
-    /// chips are drawn from the parser's answer rather than from a second guess about the words.
+    /// Puts a line in the field, which is what a sheet or a kept draft does. The field parses it because setting the text parses -
+    /// there is no second path here to keep in step.
     /// </summary>
-    public void SetLine(string text)
-    {
-        if (_field is null) return;
-        _field.Text = text;
-        Reparse();
-    }
-
-    /// <summary>Asks the parser about the line and draws what it says. A late answer for a line that has moved on is dropped.</summary>
-    private async void Reparse()
-    {
-        var text = _field?.Text ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            _parse = null;
-            _picked = null;
-            DrawTrailing();
-            return;
-        }
-
-        if (_handlers.Parse is not { } parse)
-        {
-            _parse = null;
-            DrawTrailing();
-            return;
-        }
-
-        var token = ++_parseToken;
-        CaptureParseDto? answer;
-        try
-        {
-            answer = await parse(text);
-        }
-        catch (Exception error)
-        {
-            // A parse that throws is not a reason to lose the field: the line still logs, and the field says so by drawing no chip
-            // rather than by claiming a kind nobody read.
-            _parse = null;
-            _ = error;
-            DrawTrailing();
-            return;
-        }
-
-        if (token != _parseToken) return;
-        _parse = answer;
-        DrawTrailing();
-    }
-
-    /// <summary>
-    /// The row beside the field: the Mac's two chips once there are words, and the key hint while there are none
-    /// (PanelView.swift:355-360). The hint is what the field gives up for the chips, so it is drawn only when they are not.
-    /// </summary>
-    private void DrawTrailing()
-    {
-        if (_trailing is null) return;
-        _trailing.Children.Clear();
-
-        var chips = LogFieldChips.Build(_parse, _picked, _handlers.Discreet(), picked =>
-        {
-            _picked = picked;
-            DrawTrailing();
-        });
-
-        if (chips.Count == 0)
-        {
-            _trailing.Children.Add(KeyHint("Ctrl+Alt+L"));
-            return;
-        }
-
-        foreach (var chip in chips) _trailing.Children.Add(chip);
-    }
+    public void SetLine(string text) => _field?.Text = text;
 
     /// <summary>A key hint such as Ctrl+Alt+L. Decorative: the action it names carries its own words.</summary>
     private FrameworkElement KeyHint(string keys, bool inverted = false)

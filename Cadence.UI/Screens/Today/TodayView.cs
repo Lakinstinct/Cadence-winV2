@@ -153,17 +153,12 @@ public sealed class TodayView : UserControl
     /// </summary>
     public Func<string, Task<CaptureParseDto?>>? Parse { get; set; }
 
-    // The field's own state: the parser's last answer, the kind picked on the chip (which stays until the field is cleared), and the
-    // count that drops a late answer for a line that has moved on. The field and the button are kept so a sheet can type into them.
-    private CaptureParseDto? _parse;
-    private EntryKind? _picked;
-    private int _parseToken;
-    private TextBox? _field;
-    private CadenceButton? _logButton;
+    private LogFieldBox? _field;
 
     /// <summary>
-    /// Puts a line in the field, which is what a sheet does. It takes the same path a typed line does, so the chips are drawn from
-    /// the parser's answer and never from a second guess about the words.
+    /// Puts a line in the field, which is what a sheet does. The field parses it because setting the text parses, and the previous
+    /// comment here claimed the two paths were the same while they were not - which is how this surface kept the fault the panel had
+    /// already fixed.
     /// </summary>
     public void SetLine(string text) => _field?.Text = text;
 
@@ -543,133 +538,45 @@ public sealed class TodayView : UserControl
     private UIElement LogField()
     {
         var stack = new StackPanel { Spacing = CadenceSpace.S4 };
-        // Not CadenceField.Dress: the bordered row around this field owns the track, so the field stays transparent. The
-        // exception is written down on CadenceField itself so the next person does not "fix" it.
-        var field = new TextBox
-        {
-            AccessKey = Cadence.DesignSystem.Panel.AccessKeys.TodayLog,
-            PlaceholderText = "Log something",
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
-            Padding = new Thickness(0),
-            FontFamily = new FontFamily(CadenceTypeface.Current.FamilyFor(Face.Text)),
-            FontSize = CadenceType.Body.Size,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        var message = Text(CadenceType.Body, string.Empty, CadenceColor.Ink3);
-        message.Visibility = Visibility.Collapsed;
 
-        // The Mac's row (TodayControls.swift:335-372): the field, the two chips once there are words, and the Log button, which is
-        // disabled while the line is empty. One row, so the chips sit inside the field's own border rather than under it.
-        var chipsRow = new StackPanel
+        // The same field the panel draws, from the same control: the Mac's row is the field, the two chips once there are words, and
+        // the Log button (TodayControls.swift:335-372). The button is the host's, so it is the box's trailing element; everything about
+        // the line and its parse belongs to the box, which is why a line set in code draws its chips here too.
+        var box = new LogFieldBox(CadenceType.Body.Size, Cadence.DesignSystem.Panel.AccessKeys.TodayLog, "Log something")
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = CadenceSpace.S6,
-            VerticalAlignment = VerticalAlignment.Center,
+            Parse = Parse,
+            Discreet = () => Discreet,
         };
-        var trailing = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = CadenceSpace.S8,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        trailing.Children.Add(chipsRow);
-
-        var row = new Grid { ColumnSpacing = CadenceSpace.S8 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(field);
-        Grid.SetColumn(trailing, 1);
-        row.Children.Add(trailing);
 
         var log = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Log", VerticalAlignment = VerticalAlignment.Center };
         log.IsEnabled = false;
+        log.Click += (_, _) => box.Submit();
+        box.After = log;
 
-        void DrawTrailing()
+        var message = Text(CadenceType.Body, string.Empty, CadenceColor.Ink3);
+        message.Visibility = Visibility.Collapsed;
+
+        box.LineChanged += line => log.IsEnabled = !string.IsNullOrWhiteSpace(line) && Save is not null;
+
+        box.Submitted += async (line, kind) =>
         {
-            chipsRow.Children.Clear();
-            var chips = LogFieldChips.Build(_parse, _picked, Discreet, picked =>
-            {
-                _picked = picked;
-                DrawTrailing();
-            });
-            foreach (var chip in chips) chipsRow.Children.Add(chip);
-        }
+            if (Save is null) return;
 
-        async void Reparse()
-        {
-            var line = field.Text;
-            if (string.IsNullOrWhiteSpace(line))
-            {
-                _parse = null;
-                _picked = null;
-                log.IsEnabled = false;
-                DrawTrailing();
-                return;
-            }
-
-            log.IsEnabled = Save is not null;
-            if (Parse is not { } parse)
-            {
-                _parse = null;
-                DrawTrailing();
-                return;
-            }
-
-            var token = ++_parseToken;
-            CaptureParseDto? answer;
-            try
-            {
-                answer = await parse(line);
-            }
-            catch (Exception error)
-            {
-                // A parse that throws does not cost the line: the field draws no chip rather than a kind nobody read.
-                _parse = null;
-                _ = error;
-                DrawTrailing();
-                return;
-            }
-
-            if (token != _parseToken) return;
-            _parse = answer;
-            DrawTrailing();
-        }
-
-        async Task Submit()
-        {
-            var line = field.Text;
-            if (string.IsNullOrWhiteSpace(line) || Save is null) return;
-
-            var failure = await Save(line, _picked);
+            var failure = await Save(line, kind);
             if (failure is null)
             {
-                if (field.Text == line) field.Text = string.Empty;
+                box.Clear();
                 message.Visibility = Visibility.Collapsed;
                 return;
             }
 
             message.Text = failure;
             message.Visibility = Visibility.Visible;
-        }
-
-        // Every change of the line asks the parser, including a line set in code, which is how the sheet draws the chips.
-        field.TextChanged += (_, _) => Reparse();
-        field.KeyDown += async (_, args) =>
-        {
-            if (args.Key != Windows.System.VirtualKey.Enter) return;
-            args.Handled = true;
-            await Submit();
         };
-        log.Click += async (_, _) => await Submit();
-        _logButton = log;
 
-        trailing.Children.Add(log);
-        DrawTrailing();
-
-        stack.Children.Add(row);
+        stack.Children.Add(box);
         stack.Children.Add(message);
-        _field = field;
+        _field = box;
         return stack;
     }
 
