@@ -1096,7 +1096,12 @@ internal static class Sheets
             // over it passes every word and tree check there is, and two sheets passed on this control while the marks were covered - the
             // points below had 0 dark pixels within twelve of them on the picture that passed. The picture's own pixels are the only
             // instrument that can say "the drawing is still there".
-            ExpectsMarks: [(520, 258, 6, 40), (108, 272, 6, 40)],
+            // Re-measured at the width the sheet is drawn at now. Today went from 720 to 1200 points on 24 Dec, and the two
+            // marks below were still where the 720-point chart put them: run 51419568158 failed with "the mark at 108,272 is
+            // not drawn: 0 dark pixel(s) within 6, expected at least 40", and the same at 520,258. Both are the history's dots
+            // at 58 and 12 per cent across the chart, which on the 1,200-point card are at 738 and 169; measured on that run's
+            // own picture, 738,290 has 128 dark pixels within the radius and 169,276 has 132, against the floor of 40.
+            ExpectsMarks: [(738, 290, 6, 40), (169, 276, 6, 40)],
             // The same page as today-yesterday-card with no last workday to wrap up: the card and its button are not drawn. Without
             // this, the pair of sheets would only prove that a card can be drawn, not that one is drawn when there is something to
             // wrap up and not otherwise.
