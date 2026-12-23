@@ -998,7 +998,24 @@ internal static class Sheets
             ]);
         yield return new Sheet("settings-tickets", () => SettingsPane("Tickets", TicketRows()), CadenceColor.Canvas.Value(false), 2,
             Proves: ["UI-SET-08"]);
-        yield return new Sheet("settings-privacy", () => SettingsPane("Privacy", PrivacyRows()), CadenceColor.Canvas.Value(false), 2);
+        // Read off settings-privacy.png on run 51236931415: what is private, what presence keeps, and the one line that says
+        // why a notification cannot leak anything.
+        yield return new Sheet(
+            "settings-privacy",
+            () => SettingsPane("Privacy", PrivacyRows()),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-SET-09"],
+            Requires:
+            [
+                "Privacy",
+                "Private notes",
+                "Always private",
+                "Presence",
+                "Timestamps only, never apps or window titles",
+                "Encrypted at rest",
+                "Notifications show counts only, so there is nothing to hide.",
+            ]);
         yield return new Sheet("settings-data", () => SettingsPane("Data", DataRows()), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-about", () => SettingsPane("About", AboutRows()), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-source-sheet", () => SourceSheet(), CadenceColor.Canvas.Value(false), 2);
