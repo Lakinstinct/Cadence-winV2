@@ -283,6 +283,30 @@ internal static class Harness
             }
         }
 
+        // A numbered series must actually differ. The frame sheets exist to show one thing's several frames, and a specimen
+        // that carried one frame made recap-story-frame2 to frame5 five names for one picture: they passed their requirements,
+        // because the one frame they all showed was the right one, and proved nothing. A series that draws the same pixels
+        // twice is a series that is not showing several anything.
+        foreach (var group in drawn.Keys
+                     .Select(name => (Name: name, Base: name.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9')))
+                     .Where(pair => pair.Base != pair.Name)
+                     .GroupBy(pair => pair.Base, pair => pair.Name))
+        {
+            var members = group.ToList();
+            if (members.Count < 2) continue;
+            var first = drawn[members[0]].Hash;
+            var twin = members.Skip(1).FirstOrDefault(other => drawn[other].Hash == first);
+            if (twin is not null)
+            {
+                // The words name both sheets and the share, so nobody has to open the pictures to learn that frame2 and frame3
+                // are the same image: the hashes are equal, so every pixel is.
+                verdict.Add($"{twin}: FAILED - identical to {members[0]}: 100% of pixels the same, " +
+                    "so a numbered series is not showing several anything");
+                Console.Error.WriteLine($"{twin}: identical to {members[0]}: 100% of pixels the same");
+                failures++;
+            }
+        }
+
         // The rows this run proves, one per line: row id, the sheet that proves it, and the sheet's size. tools/apply-proven.py
         // reads this and moves the rows, so a run that passes moves the ledger without anybody's eyes.
         await File.WriteAllLinesAsync(Path.Combine(output, "proven-rows.txt"), proven);
