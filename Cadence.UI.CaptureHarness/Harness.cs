@@ -1055,6 +1055,20 @@ internal static class Sheets
         yield return new Sheet(
             "today-width-compact", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 420),
             CadenceColor.Canvas.Value(false), 2, Proves: ["CORE-UI-086", "UI-WIN-05"]);
+        // The hero with Tempo on it. No Today capture has ever drawn the figure, for two separate reasons: every one of them is
+        // taken at 720 points, where the Mac hides Tempo on purpose (TodayGeometry.TempoFor), and the specimen carried no pose at
+        // all, so there was nothing to draw even at a width that shows it. This sheet is 1000 points, the wide layout, and carries
+        // the pose the core sends for a morning. It proves no row yet: the figure's presence in the tree is asserted here, but
+        // whether it paints is a picture somebody has to read, which is the whole point of taking one.
+        yield return new Sheet(
+            "today-hero-tempo",
+            () => TodayFor(
+                Specimen(
+                    DayState.Morning, [], 0, withPlan: true,
+                    pose: Cadence.DesignSystem.Tempo.TempoPose.ForDayState(DayState.Morning).ToString().ToLowerInvariant()),
+                width: 1000),
+            CadenceColor.Canvas.Value(false), 2,
+            Expects: ["Tempo"]);
         yield return new Sheet("today-day-off", () => TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2);
         // Today's log field with a line in it: the same two chips the panel draws, from the same control, plus the Log button the Mac
         // puts at the end of that row. This is the sheet UI-TODAY-18 was missing.
@@ -2882,7 +2896,7 @@ internal static class Sheets
     /// <summary>One specimen day. <paramref name="withPlan"/> adds the three tasks and the ring the populated sheet shows.</summary>
     private static DayStateDto Specimen(
         DayState state, IReadOnlyList<EntryDto> entries, int sealedThisWeek, bool withPlan = false, bool withMetrics = true,
-        YesterdayDto? yesterday = null)
+        YesterdayDto? yesterday = null, string pose = "")
     {
         var day = new DateOnly(2026, 10, 30);
         IReadOnlyList<PlanTaskDto> tasks = withPlan
@@ -2914,7 +2928,11 @@ internal static class Sheets
             ring,
             // A store that cannot be read has no streak to report, so the specimen does not invent one.
             state == DayState.StoreProblem ? null : new StreakDto(12, day.AddDays(-1)),
-            new DayStoryDto(state, "steady", words.Headline, words.Sentence, words.Voice),
+            // The pose, when the sheet is about the figure: the core sends `story.pose` from its own mapping
+            // (Contract.swift, TempoPose.name(for:)), and TempoPose.ForDayState is the port of that same mapping, so a
+            // specimen can carry the pose the core would send for this state. Empty means no figure, which is what every
+            // hero sheet carried until now - see today-hero-tempo.
+            new DayStoryDto(state, "steady", words.Headline, words.Sentence, words.Voice, pose),
             new DayContextDto(
                 entries,
                 Array.Empty<PresenceSpanDto>(),
