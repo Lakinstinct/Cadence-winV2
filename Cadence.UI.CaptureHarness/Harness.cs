@@ -1065,7 +1065,19 @@ internal static class Sheets
             // From the picture: the question, the three groups, the field's own button, the quiet note and the two footer actions.
             Proves: ["UI-SHEET-01", "UI-SHEET-02", "UI-SHEET-03", "UI-SHEET-04"],
             Requires: ["What matters today?", "Carried over", "Suggested from your sources", "Added by you", "Start the day", "Later"]);
-        yield return new Sheet("plan-sheet-quiet-note", () => PlanSheet(planned: 9), CadenceColor.Canvas.Value(false), 2);
+        // Eleven planned: a quiet note under the field rather than a block, and Start the day still there. The words are read off
+        // its own picture on run 51230862979.
+        yield return new Sheet(
+            "plan-sheet-quiet-note",
+            () => PlanSheet(planned: 9),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-SHEET-05"],
+            Requires:
+            [
+                "That is a lot for one day. You can still start, and anything open can move to tomorrow.",
+                "Start the day",
+            ]);
         // One open task, with the three answers and their keys: Done with D, Move to tomorrow with M, Drop it with X
         // (WrapUpSheet.swift:520-560, docs/SPEC.md 4.8). No requirement on its first commit: the harness draws only on Windows,
         // so a requirement written before the first run is an assumption, and three runs went red tonight on assumptions about
