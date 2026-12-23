@@ -1151,9 +1151,36 @@ internal static class Sheets
         return view;
     }
 
+    /// <summary>
+    /// The story's five frames, each on its own deep world, which is what the Mac's story does: opening, plan, delivery,
+    /// rhythm and closing. One frame was enough for a sheet that only showed the opening; it made the four frame sheets four
+    /// names for one picture, which is worse than no sheet because it looks like proof.
+    /// </summary>
     private static List<RecapFrameDto> Frames(string title) =>
     [
-        new(0, title, "The week you planned, told back.", "opening"),
+        new(0, title, "The week you planned, told back.", "opening",
+            Headline: "The week you planned, told back.",
+            Paragraph: "Four of five workdays, and the plan held its shape.",
+            Deep: new RecapDeepDto("butter", "#F7D774", "#1B1500")),
+        new(1, title, "What you planned, and what held.", "plan", 0.8,
+            Tiles: [new RecapTileDto("Planned", 25), new RecapTileDto("Done", 21, Outlined: true)],
+            Headline: "21 of 25 planned tasks done.",
+            Paragraph: "Two moved to next week, two dropped.",
+            Deep: new RecapDeepDto("blue", "#123A5C", "#F4F9FF")),
+        new(2, title, "What reached other people.", "delivery", 0.6,
+            Tiles: [new RecapTileDto("Merged", 9, Cadence.Contracts.Family.Delivery), new RecapTileDto("Reviewed", 6, Cadence.Contracts.Family.Review)],
+            Headline: "Nine merges, six reviews.",
+            Paragraph: "Four of the merges were your own idea.",
+            Deep: new RecapDeepDto("mint", "#123A2B", "#F1FBF6")),
+        new(3, title, "The shape of your days.", "rhythm", 0.5,
+            Tiles: [new RecapTileDto("Usual start", 9), new RecapTileDto("Usual end", 18)],
+            Headline: "In rhythm four days of five.",
+            Paragraph: "One day ran long; the week still closed on time.",
+            Deep: new RecapDeepDto("rose", "#4A1220", "#FFF5F7")),
+        new(4, title, "Sealed, and what it is worth.", "closing",
+            Headline: "Sealed on Friday, 30 October.",
+            Paragraph: "Everything above is on your proof, and nothing is sent unless you send it.",
+            Deep: new RecapDeepDto("lilac", "#2B1B4A", "#F7F4FF")),
     ];
 
     /// <summary>Proof's four cards, from a range built the way the core answers one.</summary>
@@ -2283,6 +2310,8 @@ internal static class Sheets
             null,
             "Most of your plan got done.");
 
-        return new Cadence.UI.Screens.Recap.StoryView(recap, startAt);
+        // The frame is a page, not a strip: without a height the sheet is 392 points tall and the paragraph and tiles are
+        // cut off, which is how five frame sheets came out as five pictures of one headline.
+        return new Cadence.UI.Screens.Recap.StoryView(recap, startAt) { Width = 900, Height = 560 };
     }
 }
