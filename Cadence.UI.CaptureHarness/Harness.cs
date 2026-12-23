@@ -3179,9 +3179,14 @@ internal static class Sheets
         for (var i = 0; i < columns; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         for (var r = 0; r <= states.Length / columns; r++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        for (var i = 0; i < states.Length; i++)
+        // The twenty-four marks are the Mac's own asset list, M01 to M24, and twenty-three of them are day states. The
+        // twenty-fourth is discreet mode, which is not a state: it is the ring with nothing inside it. Drawing only the states
+        // left the twenty-fourth cell empty while the sheet claimed twenty-four rows, so CORE-UI-024 was DONE on a picture that
+        // did not contain it - a green sheet claiming a mark it never drew.
+        for (var i = 0; i <= states.Length; i++)
         {
-            var form = MarkForm.ForState(states[i], 0.6, allResolved: false, discreet: false);
+            var discreet = i == states.Length;
+            var form = MarkForm.ForState(discreet ? DayState.InRhythm : states[i], 0.6, allResolved: false, discreet: discreet);
             var drawing = MarkDrawing.Of(form, bar);
             var cell = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(8) };
             var large = new MarkView { PixelSize = CadenceMarkTokens.Side * 4 };
