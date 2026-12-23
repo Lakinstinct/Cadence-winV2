@@ -591,6 +591,14 @@ internal static class Sheets
             yield return new Sheet($"today-state-{Kebab(state.ToString())}", () => TodayFor(Specimen(state, [], 0, withPlan: true)), CadenceColor.Canvas.Value(false), 2);
         }
         yield return new Sheet("log-entries", () => Log(), CadenceColor.Canvas.Value(false), 2);
+        // The Log with discreet mode on: rows are their place in the day and no ticket key is drawn (LogView.swift:339-376).
+        yield return new Sheet(
+            "log-entries-discreet",
+            () => Log(discreet: true),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-094"],
+            Requires: ["Item 1"]);
         // The Log narrowed by a chip and a search, and the Log with nothing matching: two different facts, two sentences.
         yield return new Sheet("log-filtered", () => Log(new LogFilterState("retry", Family.Delivery)), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("log-nothing-matches", () => Log(new LogFilterState("zzz")), CadenceColor.Canvas.Value(false), 2);
@@ -685,11 +693,13 @@ internal static class Sheets
         // Settings, one sheet per pane: a pane is what a person judges, and the whole window at once is too small to see
         // whether a chip lines up with its row. A sheet that draws nothing fails the run, so a picture here is evidence
         // that the pane draws rather than a claim that it does.
-        yield return new Sheet("settings-general", () => SettingsPane("General", GeneralRows()), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-general", () => SettingsPane("General", GeneralRows()), CadenceColor.Canvas.Value(false), 2,
+            Proves: ["UI-SET-01"]);
         yield return new Sheet("settings-reminders", () => SettingsPane("Reminders", ReminderRows()), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-capture", () => SettingsPane("Capture", CaptureRows()), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-sources", () => SettingsPane("Sources", SourceRows()), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("settings-tickets", () => SettingsPane("Tickets", TicketRows()), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("settings-tickets", () => SettingsPane("Tickets", TicketRows()), CadenceColor.Canvas.Value(false), 2,
+            Proves: ["UI-SET-08"]);
         yield return new Sheet("settings-privacy", () => SettingsPane("Privacy", PrivacyRows()), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-data", () => SettingsPane("Data", DataRows()), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-about", () => SettingsPane("About", AboutRows()), CadenceColor.Canvas.Value(false), 2);
@@ -723,15 +733,33 @@ internal static class Sheets
         yield return new Sheet("first-run-permissions", () => FirstRun(FirstRunStep.Permissions), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("insights-chapters", () => Insights(), CadenceColor.Canvas.Value(false), 2);
         // One sheet per picture, so each chart can be judged on its own and its parity row can move by itself.
-        yield return new Sheet("insights-plan-weeks", () => Insights(ChartKind.PlanWeeks), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("insights-streak-road", () => Insights(ChartKind.StreakRoad), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("insights-consistency-calendar", () => Insights(ChartKind.ConsistencyCalendar), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("insights-split-bar", () => Insights(ChartKind.SplitBar), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("insights-week-bars", () => Insights(ChartKind.WeekBars), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("insights-strata", () => Insights(ChartKind.Strata), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("insights-slip-reasons", () => Insights(ChartKind.SlipReasons), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("insights-day-shape", () => Insights(ChartKind.DayShape), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("insights-count-tiles", () => Insights(ChartKind.CountTiles), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-plan-weeks", () => Insights(ChartKind.PlanWeeks), CadenceColor.Canvas.Value(false), 2,
+            Proves: ["CORE-UI-099", "CORE-UI-109"]);
+        yield return new Sheet("insights-streak-road", () => Insights(ChartKind.StreakRoad), CadenceColor.Canvas.Value(false), 2,
+            Proves: ["CORE-UI-100", "CORE-UI-109"]);
+        yield return new Sheet("insights-consistency-calendar", () => Insights(ChartKind.ConsistencyCalendar), CadenceColor.Canvas.Value(false), 2,
+            Proves: ["CORE-UI-101", "CORE-UI-109"]);
+        yield return new Sheet("insights-split-bar", () => Insights(ChartKind.SplitBar), CadenceColor.Canvas.Value(false), 2,
+            Proves: ["CORE-UI-102", "CORE-UI-109"]);
+        yield return new Sheet("insights-week-bars", () => Insights(ChartKind.WeekBars), CadenceColor.Canvas.Value(false), 2,
+            Proves: ["CORE-UI-103", "CORE-UI-109"]);
+        yield return new Sheet("insights-strata", () => Insights(ChartKind.Strata), CadenceColor.Canvas.Value(false), 2,
+            Proves: ["CORE-UI-104", "CORE-UI-109"]);
+        yield return new Sheet("insights-slip-reasons", () => Insights(ChartKind.SlipReasons), CadenceColor.Canvas.Value(false), 2,
+            Proves: ["CORE-UI-105", "CORE-UI-109"]);
+        yield return new Sheet("insights-day-shape", () => Insights(ChartKind.DayShape), CadenceColor.Canvas.Value(false), 2,
+            Proves: ["CORE-UI-106", "CORE-UI-109"]);
+        yield return new Sheet("insights-count-tiles", () => Insights(ChartKind.CountTiles), CadenceColor.Canvas.Value(false), 2,
+            Proves: ["CORE-UI-107", "CORE-UI-109"]);
+        // The streak chapter with the setting that hides it: the chapter is gone rather than drawn at zero, and the other
+        // eight are still there, which is what UI-INSIGHT-17 claims (InsightsView.swift:39-52, 82-85).
+        yield return new Sheet(
+            "insights-streak-hidden",
+            () => Insights(showStreak: false),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-INSIGHT-17"],
+            Forbids: ["Streak"]);
         // Proof: the four cards from a specimen range, and the same cards after an export that passed.
         yield return new Sheet("proof-cards", () => Proof(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("proof-exported", () => Proof(withOutcome: true), CadenceColor.Canvas.Value(false), 2);
@@ -1277,11 +1305,11 @@ internal static class Sheets
     /// The chapters, or only the one whose picture is `only`. One sheet per picture is what lets a row in UI-PARITY move on
     /// its own: a sheet of nine proves they all render, and cannot be looked at closely enough to judge one of them.
     /// </summary>
-    private static FrameworkElement Insights(ChartKind? only = null)
+    private static FrameworkElement Insights(ChartKind? only = null, bool showStreak = true)
     {
         var day = new DateOnly(2026, 10, 30);
         var range = new RangeDto(RangeKind.Cycle, day.AddDays(-90), day, "1 Aug to 30 Oct");
-        var view = new InsightsView { Width = 720 };
+        var view = new InsightsView { Width = 720, ShowsStreak = showStreak };
         // `var x = new List<T>` followed by a collection expression reads as an array creation and wants a size, so the
         // type is written out and the expression is the initialiser.
         List<InsightsChapterDto> chapters =
