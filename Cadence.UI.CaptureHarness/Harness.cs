@@ -129,11 +129,11 @@ internal static class Harness
                 host.Width = whole.Width;
                 host.Height = whole.Height;
                 var raster = host.XamlRoot?.RasterizationScale ?? 1.0;
-                var pixels = new SizeInt32(
+                var windowPixels = new SizeInt32(
                     Math.Max(1, (int)Math.Ceiling(whole.Width * raster)),
                     Math.Max(1, (int)Math.Ceiling(whole.Height * raster)));
-                window.AppWindow.Resize(pixels);
-                await Settle(frame, window, pixels.Width, pixels.Height);
+                window.AppWindow.Resize(windowPixels);
+                await Settle(frame, window, windowPixels.Width, windowPixels.Height);
 
                 var path = Path.Combine(output, name + ".png");
                 var (width, height, pixels) = await Capture(frame, path, scale);

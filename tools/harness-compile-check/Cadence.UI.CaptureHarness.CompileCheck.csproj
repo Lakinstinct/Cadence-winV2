@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Compiles Cadence.UI.CaptureHarness's own sources on a machine that is not Windows, so a mistake in Harness.cs is
+    caught before a run rather than by one. It exists because a collision on a local name in Harness.cs (CS0128, and
+    eight follow-on errors from it) went up in b945328 and cost run 51273544069: `dotnet build Cadence.Tests` does not
+    reference the harness, and the harness itself cannot be built off Windows - its XAML compiler, MakePri and mt.exe
+    are Windows binaries.
+
+    This project is a mirror, not the real thing. It compiles the same .cs files with the same packages and the same
+    project references, but as a library with no XAML, no manifest and no PRI, which are the three steps that need
+    Windows. What it proves is that the C# in those files compiles against the real assemblies. What it cannot prove is
+    that the WinUI markup, the manifest or the packaged app work.
+
+    The file list is written out rather than globbed, so a file added to the real project and not here fails loudly on
+    a missing type instead of passing quietly. Keep the two lists equal.
+  -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <UseWinUI>true</UseWinUI>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Cadence.UI.CaptureHarness</RootNamespace>
+    <AssemblyName>Cadence.UI.CaptureHarness.CompileCheck</AssemblyName>
+    <Platforms>x64</Platforms>
+    <Platform>x64</Platform>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <WindowsPackageType>None</WindowsPackageType>
+    <EnableMsixTooling>false</EnableMsixTooling>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <AppxGeneratePriEnabled>false</AppxGeneratePriEnabled>
+    <ShouldComputeInputPris>false</ShouldComputeInputPris>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Cadence.UI.CaptureHarness/Harness.cs" />
+    <Compile Include="../../Cadence.UI.CaptureHarness/TreeCheck.cs" />
+    <Compile Include="../../Cadence.UI.CaptureHarness/FakeBridge.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Cadence.UI/Cadence.UI.csproj" />
+    <ProjectReference Include="../../Cadence.Capture/Cadence.Capture.csproj" />
+    <ProjectReference Include="../../Cadence.DesignSystem/Cadence.DesignSystem.csproj" />
+  </ItemGroup>
+</Project>
