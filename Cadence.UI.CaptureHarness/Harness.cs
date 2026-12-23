@@ -1970,16 +1970,20 @@ internal static class Sheets
                 break;
 
             case Cadence.DesignSystem.Sheets.WrapUpStepKind.Signals:
-                flow.ShowForCapture(Cadence.DesignSystem.Sheets.WrapUpStep.Signals);
+                // Walked to the tiles the way a person walks there: answer every open task, which is what advances the flow.
+                // The taps and the note are the sheet's own methods, so the counts are set through the same calls its
+                // buttons make rather than by writing the map.
+                Walk(flow).GetAwaiter().GetResult();
                 flow.Tap(Cadence.DesignSystem.Sheets.WrapUpSignal.MeetingLed);
                 flow.Tap(Cadence.DesignSystem.Sheets.WrapUpSignal.MeetingLed);
                 flow.SetNote("One decision, two people.", Cadence.DesignSystem.Sheets.WrapUpSignal.Mentored);
                 break;
 
             default:
-                flow.ShowForCapture(
-                    Cadence.DesignSystem.Sheets.WrapUpStep.Ready,
-                    "Today: drafted the replay ADR and reviewed the retry budget. 9 items logged.");
+                // And on to Ready: past the tasks, then past the tiles, with the preview the app asks the core for.
+                Walk(flow).GetAwaiter().GetResult();
+                flow.Preview = "Today: drafted the replay ADR and reviewed the retry budget. 9 items logged.";
+                flow.ContinueFromSignalsAsync(new RecordingWriter()).GetAwaiter().GetResult();
                 break;
         }
 
