@@ -147,18 +147,24 @@ internal static class Harness
                         failures++;
                     }
                 }
-                // A white box where a drawing should be, and the way to tell one from a figure with white details in it. The first
-                // version of this check counted pure white pixels and a maximum, and it failed a picture that was right: the figure
-                // draws its own body in cream and its highlights in white, and 2,922 white pixels on a butter ground is a face, not
-                // a box. A box is what makes white the dominant colour of the area; a detail is not. So the check asks the area for
-                // its most common colour and requires the ground, which is the claim the drawing actually makes.
-                foreach (var (bx, by, bw, bh, groundHex) in sheet.Grounds)
+                // A white box where a drawing should be, and how to tell one from a figure that draws its own highlights white.
+                //
+                // The first version of this check counted pure white against a maximum and failed a picture that was right: the
+                // figure draws its body in cream and its highlights in white, and 2,922 white pixels on a butter ground is a face.
+                // The second version asked the area for its dominant colour and was too weak to fail a real box, because the area
+                // was bigger than the figure and the ground still won. Both were measured against a box built in the same geometry:
+                // the face has 22,205 pixels that are neither the ground nor white, and a box has 0.
+                //
+                // So the check counts what the drawing puts there. The area's own dominant colour is its ground, and everything that
+                // is neither that nor white is drawn. A box cannot pass it, and a figure cannot fail it for having white eyes.
+                foreach (var (bx, by, bw, bh, minDrawn, maxWhitePermille) in sheet.Figures)
                 {
-                    var counts = new Dictionary<int, int>();
                     var left = Math.Max(0, (int)Math.Round(bx * scale));
                     var top = Math.Max(0, (int)Math.Round(by * scale));
                     var right = Math.Min(width - 1, (int)Math.Round((bx + bw) * scale));
                     var bottom = Math.Min(height - 1, (int)Math.Round((by + bh) * scale));
+                    var counts = new Dictionary<int, int>();
+                    var total = 0;
                     for (var y = top; y <= bottom; y++)
                     {
                         for (var x = left; x <= right; x++)
@@ -166,23 +172,35 @@ internal static class Harness
                             var at = (y * width + x) * 4;
                             var key = (pixels[at + 2] << 16) | (pixels[at + 1] << 8) | pixels[at];
                             counts[key] = counts.GetValueOrDefault(key) + 1;
+                            total++;
                         }
                     }
 
-                    var top3 = counts.OrderByDescending(pair => pair.Value).Take(3).ToList();
-                    var want = Convert.ToInt32(groundHex.TrimStart('#'), 16);
-                    var (wr, wg, wb) = ((want >> 16) & 0xFF, (want >> 8) & 0xFF, want & 0xFF);
-                    var dominant = top3.Count > 0 ? top3[0].Key : 0;
-                    var off = Math.Max(
-                        Math.Abs(((dominant >> 16) & 0xFF) - wr),
-                        Math.Max(Math.Abs(((dominant >> 8) & 0xFF) - wg), Math.Abs((dominant & 0xFF) - wb)));
-                    if (off > 6)
+                    if (total == 0) continue;
+                    var areaGround = counts.OrderByDescending(pair => pair.Value).First().Key;
+                    var drawn = 0;
+                    var white = 0;
+                    foreach (var (colour, count) in counts)
                     {
-                        var seen = string.Join(", ", top3.Select(pair => $"#{pair.Key:X6} x{pair.Value}"));
-                        verdict.Add($"{name}: FAILED - the area {bx},{by} {bw}x{bh} is not drawn on its ground: its most common " +
-                            $"colour is #{dominant:X6}, not {groundHex}. A drawing rasterised onto the wrong ground looks exactly like " +
-                            $"this. The three commonest colours there are {seen}");
-                        Console.Error.WriteLine($"{name}: not on its ground at {bx},{by}: {seen}");
+                        var isWhite = ((colour >> 16) & 0xFF) >= 250 && ((colour >> 8) & 0xFF) >= 250 && (colour & 0xFF) >= 250;
+                        if (isWhite) white += count;
+                        else if (colour != areaGround) drawn += count;
+                    }
+
+                    var whitePermille = white * 1000 / total;
+                    if (drawn < minDrawn)
+                    {
+                        verdict.Add($"{name}: FAILED - nothing is drawn in the figure's area {bx},{by} {bw}x{bh}: {drawn} pixel(s) " +
+                            $"of its own colour, at least {minDrawn} expected, and {whitePermille} per mille of it is pure white. " +
+                            "A drawing rasterised onto the wrong ground looks exactly like this");
+                        Console.Error.WriteLine($"{name}: nothing drawn at {bx},{by}: {drawn} drawn, {whitePermille} per mille white");
+                        failures++;
+                    }
+                    else if (whitePermille > maxWhitePermille)
+                    {
+                        verdict.Add($"{name}: FAILED - the figure's area {bx},{by} {bw}x{bh} is {whitePermille} per mille pure white, " +
+                            $"at most {maxWhitePermille} allowed, so the ground is not the one the drawing was made on");
+                        Console.Error.WriteLine($"{name}: too white at {bx},{by}: {whitePermille} per mille");
                         failures++;
                     }
                 }
@@ -756,7 +774,7 @@ internal sealed record Sheet(
     IReadOnlyList<string>? Forbids = null,
     IReadOnlyList<string>? Absent = null,
     bool BandLayers = false,
-    IReadOnlyList<(int X, int Y, int W, int H, string Ground)>? GroundDominant = null,
+    IReadOnlyList<(int X, int Y, int W, int H, int MinDrawn, int MaxWhitePermille)>? FigureIn = null,
     Func<Task<FrameworkElement>>? AsyncRoot = null,
     bool Reduced = false,
     IReadOnlyList<string>? Enabled = null)
@@ -807,9 +825,12 @@ internal sealed record Sheet(
     /// <summary>Whether this sheet's band has to have its three layers in the order the drawing needs.</summary>
     public bool ChecksLayers => BandLayers;
 
-    /// <summary>Areas whose most common colour must be the ground they are drawn on: a figure rasterised onto the wrong ground
-    /// arrives as a white box, and a box is what makes white the dominant colour of the area rather than its detail.</summary>
-    public IReadOnlyList<(int X, int Y, int W, int H, string Ground)> Grounds => GroundDominant ?? [];
+    /// <summary>
+    /// Areas a figure has to be drawn in: how many pixels there must be that are neither the area's ground nor white, and how
+    /// much of it may be pure white. A figure rasterised onto the wrong ground is a white box - nothing drawn, all of it white -
+    /// and a figure drawn correctly has thousands of pixels of its own colours in it.
+    /// </summary>
+    public IReadOnlyList<(int X, int Y, int W, int H, int MinDrawn, int MaxWhitePermille)> Figures => FigureIn ?? [];
 
     /// <summary>Words the sheet must carry.</summary>
     public IReadOnlyList<string> Words => Requires ?? [];
@@ -1137,11 +1158,11 @@ internal static class Sheets
             // of the picture, and asking for the card's ground on a butter hero drew a white rectangle on butter. That passed every
             // word and tree check. The check asks the area the figure occupies for its most common colour and requires the world's
             // ground, from the token the hero is painted with rather than a literal.
-            GroundDominant:
-            [
-                (700, 30, 290, 260,
-                    Cadence.DesignSystem.Colour.ColorWorld.For(DayState.Morning).Bg.Value(false).ToHex()),
-            ]);
+            // The figure's own box, measured from the first picture that drew it: 870,64 to 994,236 points. The pose draws 22,205
+            // pixels of its own colours there and 3.7 per cent pure white; a box built in the same place draws 0 and is 100 per
+            // cent white. The thresholds sit between those two, and both numbers are in the comment because a threshold nobody can
+            // check against a measurement is a number somebody made up.
+            FigureIn: [(870, 64, 124, 172, 2000, 400)]);
         yield return new Sheet("today-day-off", () => TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2);
         // Today's log field with a line in it: the same two chips the panel draws, from the same control, plus the Log button the Mac
         // puts at the end of that row. This is the sheet UI-TODAY-18 was missing.
