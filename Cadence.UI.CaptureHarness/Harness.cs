@@ -1034,7 +1034,7 @@ internal static class Sheets
             () => SettingsPane("General", GeneralRows()),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-SET-01"],
+            Proves: ["UI-SET-01", "CORE-UI-123"],
             Requires:
             [
                 "General",
@@ -1077,7 +1077,7 @@ internal static class Sheets
             () => SettingsPane("Capture", CaptureRows()),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-SET-06"],
+            Proves: ["UI-SET-06", "CORE-UI-125"],
             Requires:
             [
                 "Capture",
@@ -1117,7 +1117,7 @@ internal static class Sheets
             () => SettingsPane("Privacy", PrivacyRows()),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-SET-09"],
+            Proves: ["UI-SET-09", "CORE-UI-129"],
             Requires:
             [
                 "Privacy",
@@ -1135,7 +1135,7 @@ internal static class Sheets
             () => SettingsPane("Data", DataRows()),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-SET-10"],
+            Proves: ["UI-SET-10", "CORE-UI-130"],
             Requires:
             [
                 "Data",
@@ -1157,7 +1157,7 @@ internal static class Sheets
             () => SettingsPane("About", AboutRows()),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-SET-11"],
+            Proves: ["UI-SET-11", "CORE-UI-132"],
             Requires:
             [
                 "About",
@@ -1261,7 +1261,7 @@ internal static class Sheets
             () => FirstRun(FirstRunStep.Welcome),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06"],
+            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06", "CORE-UI-134"],
             Requires:
             [
                 "Hello. I keep time for your work.",
@@ -1275,7 +1275,7 @@ internal static class Sheets
             () => FirstRun(FirstRunStep.YourData),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06"],
+            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06", "CORE-UI-135"],
             Requires:
             [
                 "Your log lives here.",
@@ -1291,7 +1291,7 @@ internal static class Sheets
             () => FirstRun(FirstRunStep.GitHub),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06"],
+            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06", "CORE-UI-136"],
             Requires:
             [
                 "Bring in your GitHub work?",
@@ -1309,7 +1309,7 @@ internal static class Sheets
             () => FirstRun(FirstRunStep.ClaudeCode),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06"],
+            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06", "CORE-UI-137"],
             Requires:
             [
                 "Log your Claude Code sessions?",
@@ -1325,7 +1325,7 @@ internal static class Sheets
             () => FirstRun(FirstRunStep.History),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06"],
+            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06", "CORE-UI-138"],
             Requires:
             [
                 "Start with some history?",
@@ -1342,7 +1342,7 @@ internal static class Sheets
             () => FirstRun(FirstRunStep.Permissions),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06"],
+            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06", "CORE-UI-139"],
             Requires:
             [
                 "One small permission.",
