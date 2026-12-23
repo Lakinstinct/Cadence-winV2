@@ -557,8 +557,9 @@ public sealed class PanelView : UserControl
             {
                 Parse = _handlers.Parse,
                 Discreet = _handlers.Discreet,
-                After = KeyHint("Ctrl+Alt+L"),
             };
+            // The key hint is what the chips replace: the Mac's own rule for this field.
+            box.SetAfter(KeyHint("Ctrl+Alt+L"), LogFieldAfter.ReplacedByChips);
             box.Submitted += async (text, kind) =>
             {
                 var logged = await _handlers.Log(text, kind);

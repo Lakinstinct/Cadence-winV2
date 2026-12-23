@@ -990,7 +990,10 @@ internal static class Sheets
         yield return new Sheet("today-log-typed", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), typed: LogLine),
             CadenceColor.Canvas.Value(false), 2,
             Proves: ["UI-TODAY-18"],
-            Requires: ["Review", "PR #88", "Log"]);
+            Requires: ["Review", "PR #88"],
+            // The Log button is a control, not a word. It was in Requires, which matches any text on the sheet, so this sheet passed
+            // once with the button gone. Expects is the named-control rule: present under the name it announces, and visible.
+            Expects: ["Log"]);
         // A workday with nothing logged yet and no metric to show: the TODAY card has no figures, so it says what will appear
         // there instead. No requirement yet - the sentence is written from the picture this draws, not from the code that
         // happens to hold it.

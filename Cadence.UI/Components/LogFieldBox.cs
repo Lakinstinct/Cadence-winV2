@@ -9,6 +9,16 @@ using Microsoft.UI.Xaml.Media;
 
 namespace Cadence.UI.Components;
 
+/// <summary>What the chips do to the element a host puts after them.</summary>
+public enum LogFieldAfter
+{
+    /// <summary>The chips take its place while they are drawn: the panel's key hint.</summary>
+    ReplacedByChips,
+
+    /// <summary>It stays visible whether or not there are chips: Today's Log button.</summary>
+    Always,
+}
+
 /// <summary>
 /// One log field: the line, the parser's answer for it, and the two chips that answer draws (the Mac's field in the panel and on
 /// Today, PanelView.swift:335-370 and TodayControls.swift:330-390).
@@ -37,6 +47,7 @@ public sealed class LogFieldBox : Grid
 
     private readonly LogFieldState _line;
     private FrameworkElement? _after;
+    private LogFieldAfter _afterRule = LogFieldAfter.ReplacedByChips;
     // True while Text is setting the field, so the change event it may raise does not ask the parser a second time.
     private bool _setting;
 
@@ -125,19 +136,18 @@ public sealed class LogFieldBox : Grid
     }
 
     /// <summary>
-    /// The element drawn after the chips: the panel's key hint, which the chips replace, or Today's Log button, which sits beside
-    /// them. It is the host's, because what belongs at the end of the row is the host's business.
+    /// Puts an element after the chips, with the rule that governs it. The rule is the host's to declare because the box cannot tell a
+    /// hint from a control: the panel's key hint is replaced by the chips, and Today's Log button must stay visible or the field hides
+    /// the one thing that submits the line. There is no setter without a rule, so a third host cannot inherit the panel's rule by
+    /// accident - which is what happened when the box guessed and hid a button behind a condition it invented.
     /// </summary>
-    public FrameworkElement? After
+    public void SetAfter(FrameworkElement? element, LogFieldAfter rule)
     {
-        get => _after;
-        set
-        {
-            if (_after is not null) _trailing.Children.Remove(_after);
-            _after = value;
-            if (_after is not null) _trailing.Children.Add(_after);
-            Draw();
-        }
+        if (_after is not null) _trailing.Children.Remove(_after);
+        _after = element;
+        _afterRule = rule;
+        if (_after is not null) _trailing.Children.Add(_after);
+        Draw();
     }
 
     /// <summary>Raised after the line changes, whoever changed it. A host that has a button beside the field listens to this.</summary>
@@ -183,7 +193,14 @@ public sealed class LogFieldBox : Grid
 
         foreach (var chip in chips) _chips.Children.Add(chip);
 
-        // The hint is what the field gives up for the chips, so it is drawn only when they are not: the Mac's rule.
-        if (_after is not null) _after.Visibility = chips.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        // The host said which rule its element follows. The hint is what the panel's field gives up for the chips (the Mac's rule);
+        // a control beside them stays, because a field that hides its own submit button the moment there is something to submit is
+        // worse than one with no button at all.
+        if (_after is not null)
+        {
+            _after.Visibility = _afterRule == LogFieldAfter.Always || chips.Count == 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
     }
 }

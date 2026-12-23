@@ -551,7 +551,8 @@ public sealed class TodayView : UserControl
         var log = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Log", VerticalAlignment = VerticalAlignment.Center };
         log.IsEnabled = false;
         log.Click += (_, _) => box.Submit();
-        box.After = log;
+        // The button stays: it is the row's submit, not a hint the chips can take the place of.
+        box.SetAfter(log, LogFieldAfter.Always);
 
         var message = Text(CadenceType.Body, string.Empty, CadenceColor.Ink3);
         message.Visibility = Visibility.Collapsed;
