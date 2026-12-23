@@ -27,6 +27,7 @@ public sealed class TrayIcon : IDisposable
     private const uint NIM_ADD = 0;
     private const uint NIM_MODIFY = 1;
     private const uint NIM_DELETE = 2;
+    private const uint NIM_SETVERSION = 4;
     private const uint NIF_MESSAGE = 0x01;
     private const uint NIF_ICON = 0x02;
     private const uint NIF_TIP = 0x04;
@@ -34,6 +35,13 @@ public sealed class TrayIcon : IDisposable
 
     /// <summary>The balloon's own flag: information, not a warning or an error.</summary>
     private const uint NIIF_INFO = 0x01;
+
+    /// <summary>The callback version that makes the shell report the pointer entering and leaving the icon.</summary>
+    private const uint NotifyVersion = 4;
+
+    /// <summary>Sent under <see cref="NotifyVersion"/> when the pointer enters the icon, and when it leaves.</summary>
+    private const int NIN_POPUPOPEN = 0x0401;
+    private const int NIN_POPUPCLOSE = 0x0402;
 
     private const uint IDI_APPLICATION = 32512;
     private const uint IMAGE_ICON = 1;
@@ -69,6 +77,13 @@ public sealed class TrayIcon : IDisposable
 
     /// <summary>The tray icon was clicked with the left button. The host toggles the panel.</summary>
     public event Action? Clicked;
+
+    /// <summary>
+    /// The pointer entered the icon (true) or left it (false). The host redraws the mark, because the hover lift is a change of
+    /// ink inside the drawing rather than something the shell paints: Windows' highlight is a shape behind the icon, and the
+    /// Mac's hover is the neutral ring going from 55 to 90 percent ink.
+    /// </summary>
+    public event Action<bool>? HoverChanged;
 
     /// <summary>The icon's menu asked for the app to come forward.</summary>
     public event Action? OpenRequested;
@@ -248,6 +263,13 @@ public sealed class TrayIcon : IDisposable
         var data = Data();
         if (!Shell_NotifyIcon(NIM_ADD, ref data)) throw new InvalidOperationException($"Shell_NotifyIcon(NIM_ADD) failed with {Marshal.GetLastWin32Error()}.");
         _added = true;
+
+        // The version is asked for after the icon exists, which is the only order the shell accepts. A shell that refuses it
+        // keeps the icon and simply never reports hover, so this is not a reason to fail: the tray works without the lift.
+        var version = Data();
+        version.uFlags = 0;
+        version.uTimeoutOrVersion = NotifyVersion;
+        Shell_NotifyIcon(NIM_SETVERSION, ref version);
     }
 
     /// <summary>
@@ -341,6 +363,12 @@ public sealed class TrayIcon : IDisposable
                 case WM_RBUTTONUP:
                 case WM_CONTEXTMENU:
                     tray.ShowMenu();
+                    return IntPtr.Zero;
+                case NIN_POPUPOPEN:
+                    tray.HoverChanged?.Invoke(true);
+                    return IntPtr.Zero;
+                case NIN_POPUPCLOSE:
+                    tray.HoverChanged?.Invoke(false);
                     return IntPtr.Zero;
             }
         }

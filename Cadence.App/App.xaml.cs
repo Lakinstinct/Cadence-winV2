@@ -142,6 +142,14 @@ public partial class App : Application
         _tray = Cadence.UI.Shell.TrayIcon.Stock("Cadence");
         _tray.Clicked += () => _ = ShowPanelAsync();
 
+        // The hover lift is the mark's own ink, so the pointer entering the icon redraws it rather than asking the shell for
+        // anything. The form is the one already on screen: hovering changes how the ring is painted, not what the day is.
+        _tray.HoverChanged += hovered =>
+        {
+            _hover = hovered;
+            if (_markForm is { } form) DrawMark(form, Cadence.DesignSystem.Mark.MarkMotionState.Still);
+        };
+
         // The mark follows the day: the panel's render is the moment the app knows the day's state, so the tray is drawn from
         // the same facts rather than from a second read that could disagree. The heavier bar is chosen when Windows is in a
         // high-contrast theme, and the tooltip carries the day's own headline.
@@ -227,6 +235,12 @@ public partial class App : Application
     /// </summary>
     private Cadence.Contracts.DayStateDto? _markDay;
 
+    /// <summary>The form last drawn in the tray, so a hover can repaint it without waiting for the next render.</summary>
+    private Cadence.DesignSystem.Mark.MarkForm? _markForm;
+
+    /// <summary>Whether the pointer is over the tray icon.</summary>
+    private bool _hover;
+
     private void ShowMark(Cadence.Contracts.DayStateDto day)
     {
         // The shell can be null on the path where the core did not start, and the mark reads a preference from it. The nullable
@@ -250,6 +264,7 @@ public partial class App : Application
         var state = day.Story.State.ToString();
         var stateChanged = state != _markState;
         _markState = state;
+        _markForm = form;
 
         DrawMark(form, Cadence.DesignSystem.Mark.MarkMotionState.Still);
 
@@ -264,6 +279,8 @@ public partial class App : Application
     private void DrawMark(Cadence.DesignSystem.Mark.MarkForm form, Cadence.DesignSystem.Mark.MarkMotionState motion)
     {
         if (_tray is null) return;
+        // Hover is a property of where the pointer is, not of the frame, so it is applied here rather than by every caller.
+        motion = motion with { Hover = _hover };
         var bar = Cadence.Platform.SystemContrast.HighContrast
             ? new Cadence.DesignSystem.Mark.MarkDrawing.BarStyle(Cadence.DesignSystem.Colour.Bar.LightMore, Cadence.DesignSystem.Mark.MarkDrawing.LightBar.Ink)
             : Cadence.DesignSystem.Mark.MarkDrawing.LightBar;
