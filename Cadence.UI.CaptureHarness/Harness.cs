@@ -766,7 +766,7 @@ internal static class Sheets
                 "Open Cadence at login",
                 "Cadence keeps your day running in the background.",
                 "Show my streak",
-                "Appears only in Today. Reminders never mention it.",
+                "Appears only in Insights. Reminders never mention it.",
                 "Show Tempo",
                 "The little metronome beside the day. Everything still works without it.",
                 "Sound when an agent logs work",
@@ -1897,7 +1897,7 @@ internal static class Sheets
             Requires:
             [
                 "What matters today?", "Carried over", "Suggested from your sources", "Added by you",
-                "Start the day", "Later", "Not working today:", "Leave", "Sick", "Holiday", "Weekend",
+                "Start the day", "Later", "Not working today:", "Leave", "Sick", "Holiday",
             ]);
         // The same plan sheet with the effects setting forced on. UI-A11Y-05 is the rule that glass becomes the solid panel
         // colour, and the plan sheet is one of the five surfaces that ask the setting and had no sheet to prove it. The
