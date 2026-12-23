@@ -225,7 +225,7 @@ UI-INBOX-01	inbox-proposals
 UI-INBOX-02	inbox-proposals
 UI-INBOX-03	inbox-proposals
 UI-INBOX-04	inbox-section-empty
-UI-INBOX-05	window-frame-inbox-none
+UI-INBOX-05	window-frame
 UI-INBOX-06	inbox-section-discreet
 UI-INSIGHT-01	insights-chapters
 UI-INSIGHT-17	insights-streak-hidden

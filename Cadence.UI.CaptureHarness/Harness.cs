@@ -1023,18 +1023,19 @@ internal static class Sheets
             Expects: ["Done: Write the migration note"],
             ExpectsPixels: [(8, 8, "#FF9A6B")]);
         // The frame with Today in it: the toolbar and the section host, which is what the app opens on.
-        yield return new Sheet("window-frame", () => Frame(), CadenceColor.Canvas.Value(false), 2);
-        // The Inbox segment with its count, which is the Mac's tray symbol and badge. The number is a picture of a number, so
-        // the sheet requires the announced name rather than hunting for a glyph.
-        // The same frame with nothing waiting: no badge, and the name a screen reader gets is the plain one rather than a
-        // count of zero, which is the other half of the row (WindowRoot.swift:291-311).
+        // One picture, one name. There used to be a second sheet here, window-frame-inbox-none, drawn with a count of zero;
+        // null and zero both draw no badge, so the two sheets were the same picture to within three pixels and the second
+        // proved nothing the first did not. UI-INBOX-05's other half - the plain announced name with nothing waiting - is the
+        // name this sheet requires, so it is claimed here.
         yield return new Sheet(
-            "window-frame-inbox-none",
-            () => Frame(inbox: 0),
+            "window-frame",
+            () => Frame(),
             CadenceColor.Canvas.Value(false),
             2,
             Proves: ["UI-INBOX-05"],
             Requires: ["Inbox"]);
+        // The Inbox control with its count, which is the Mac's tray symbol and badge. The number is a picture of a number, so
+        // the sheet requires the announced name rather than hunting for a glyph.
         yield return new Sheet(
             "window-frame-inbox-badge",
             () => Frame(inbox: 3),
@@ -3116,8 +3117,13 @@ internal static class Sheets
     private static (int Done, int Slipped, int Dropped) RingFor(DayState state) => state switch
     {
         DayState.InRhythm or DayState.MoreThanUsual or DayState.FewerThanUsual => (1, 0, 0),
-        DayState.Planned or DayState.PlanSettled => (0, 0, 0),
-        DayState.WrapUpDue or DayState.Paused or DayState.SourceBehind or DayState.OnCall => (2, 0, 0),
+        // A settled plan is every task resolved: two done and one dropped, which is what the sheet draws under the sentence
+        // "Everything you planned is done or moved". It used to carry an open task, so the sheet contradicted itself.
+        DayState.PlanSettled => (2, 0, 1),
+        // A wrap-up due day's sentence counts the tasks still open, so its plan has to hold that many.
+        DayState.WrapUpDue => (1, 0, 0),
+        DayState.Planned => (0, 0, 0),
+        DayState.Paused or DayState.SourceBehind or DayState.OnCall => (2, 0, 0),
         DayState.Sealed or DayState.EditedAfterWrapUp => (3, 0, 0),
         _ => (0, 0, 0),
     };
@@ -3128,18 +3134,27 @@ internal static class Sheets
         YesterdayDto? yesterday = null, string pose = "")
     {
         var day = new DateOnly(2026, 10, 30);
+        // The plan follows the sentence. Two states' words count their open tasks - a settled plan has none, a wrap-up due
+        // day says how many are left - so the same three tasks for every state made those two sheets disagree with
+        // themselves, which is a picture that cannot be read as the app's words.
+        var statuses = state switch
+        {
+            DayState.PlanSettled => new[] { TaskStatus.Done, TaskStatus.Done, TaskStatus.Dropped },
+            DayState.WrapUpDue => new[] { TaskStatus.Done, TaskStatus.Open, TaskStatus.Open },
+            _ => new[] { TaskStatus.Done, TaskStatus.Slipped, TaskStatus.Open },
+        };
         IReadOnlyList<PlanTaskDto> tasks = withPlan
             ? new PlanTaskDto[]
               {
-                  new("01JA0000000000000000000001", day, 1, "Ship the retry budget for the capture path", Origin.SelfReported, TaskStatus.Done),
-                  new("01JA0000000000000000000002", day, 2, "Review the ADR for the pipe", Origin.SelfReported, TaskStatus.Slipped, SlipReason: SlipReason.Blocked),
-                  new("01JA0000000000000000000003", day, 3, "Write the migration note", Origin.Agent, TaskStatus.Open),
+                  new("01JA0000000000000000000001", day, 1, "Ship the retry budget for the capture path", Origin.SelfReported, statuses[0]),
+                  new("01JA0000000000000000000002", day, 2, "Review the ADR for the pipe", Origin.SelfReported, statuses[1], SlipReason: SlipReason.Blocked),
+                  new("01JA0000000000000000000003", day, 3, "Write the migration note", Origin.Agent, statuses[2]),
               }
             : Array.Empty<PlanTaskDto>();
         var counts = RingFor(state);
         var words = WordsFor(state);
         var ring = withPlan
-            ? new DayRingDto(3, counts.Done, counts.Slipped, counts.Dropped, new[] { TaskStatus.Done, TaskStatus.Slipped, TaskStatus.Open })
+            ? new DayRingDto(3, counts.Done, counts.Slipped, counts.Dropped, statuses)
             : new DayRingDto(0, 0, 0, 0, Array.Empty<TaskStatus>());
         WeekSealsDto? week = sealedThisWeek == 0
             ? null
