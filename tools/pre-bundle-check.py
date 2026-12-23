@@ -17,6 +17,8 @@ Each check exists because it cost a CI cycle once:
    compiler.
 6. A static class read as a value: `var m = CadenceTempoTokens.Motion;` is CS0723 at the declaration, CS0119 at the
    initialiser and CS0176 on every member read through the variable. A static class is a bag of constants, never a value.
+7. Insights must not move (UI-INSIGHT-18). A negative cannot be proven by a picture - a still frame looks the same whether
+   the screen was still or the animation had finished - so any motion API under Screens/Insights fails the gate instead.
 
 Exit code 1 with the file, line and what to do. Run it from the repository root before cutting a bundle.
 """
@@ -208,6 +210,42 @@ def check_static_class_used_as_value(path, lines, pairs):
     return problems
 
 
+MOTION_APIS = (
+    "Storyboard", "DoubleAnimation", "ColorAnimation", "PointAnimation", "CompositionAnimation",
+    "ElementCompositionPreview", "BeginAnimation", "DispatcherQueueTimer", "DispatcherTimer",
+    "CreateVector2KeyFrameAnimation", "StartAnimation",
+)
+
+
+def check_no_motion_in_insights(path, lines):
+    """UI-INSIGHT-18: nothing on the Insights screens moves.
+
+    The Mac's Insights are deliberately still - a chart that animates while a person is reading numbers is a chart that
+    moves the thing they are reading. The claim is a negative, so a picture cannot prove it: a still frame looks the same
+    whether the screen was still or the animation had finished. This check makes the negative enforceable instead, by
+    failing the gate when any of the motion APIs appears in a file under Screens/Insights.
+
+    Known limit: it covers the Insights screens' own sources, not a shared component they use and not WinUI's implicit
+    theme transitions, so it is a guard against the screen animating itself rather than proof about every pixel.
+    """
+    normalised = path.replace(os.sep, "/")
+    if "/Screens/Insights/" not in normalised:
+        return []
+    problems = []
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped.startswith("//") or stripped.startswith("///"):
+            continue
+        for api in MOTION_APIS:
+            if api in stripped:
+                problems.append((
+                    path, i + 1,
+                    f"Insights must not move (UI-INSIGHT-18) and this names {api}; the Mac's Insights are still on purpose",
+                ))
+                break
+    return problems
+
+
 def main():
     problems = []
     pairs = static_class_pairs()
@@ -220,6 +258,7 @@ def main():
         problems += check_method_shadows_its_type(path, lines)
         problems += check_missing_namespace_for_type(path, lines)
         problems += check_static_class_used_as_value(path, lines, pairs)
+        problems += check_no_motion_in_insights(path, lines)
     for path, line, message in problems:
         print(f"{path}:{line}: {message}")
     if problems:
