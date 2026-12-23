@@ -948,10 +948,18 @@ internal static class Sheets
             Proves: ["UI-TODAY-10"],
             Requires: ["Items logged per workday", "Day", "Items", "Usual"],
             Expects: ["Show the chart"]);
-        yield return new Sheet("today-width-wide", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 1000), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("today-width-narrow", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 760), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("today-width-compact", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 420), CadenceColor.Canvas.Value(false), 2,
-            Proves: ["CORE-UI-086"]);
+        // The three designed widths, measured rather than assumed: the captures are 2000x2280, 1520x2280 and 840x2280 at 2x, which is
+        // 1000, 760 and 420 points wide, the widths asked for. The classification itself is TodayGeometry's and its boundaries are
+        // pinned by SystemTests at 479, 480, 800, 801 and 1200.
+        yield return new Sheet(
+            "today-width-wide", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 1000),
+            CadenceColor.Canvas.Value(false), 2, Proves: ["UI-WIN-05"]);
+        yield return new Sheet(
+            "today-width-narrow", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 760),
+            CadenceColor.Canvas.Value(false), 2, Proves: ["UI-WIN-05"]);
+        yield return new Sheet(
+            "today-width-compact", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 420),
+            CadenceColor.Canvas.Value(false), 2, Proves: ["CORE-UI-086", "UI-WIN-05"]);
         yield return new Sheet("today-day-off", () => TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2);
         // A workday with nothing logged yet and no metric to show: the TODAY card has no figures, so it says what will appear
         // there instead. No requirement yet - the sentence is written from the picture this draws, not from the code that

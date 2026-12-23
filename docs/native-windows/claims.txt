@@ -288,3 +288,6 @@ UI-TODAY-16	today-metrics-pictures
 UI-TODAY-24	today-setup-placeholder
 UI-TODAY-26	today-section-discreet
 UI-WIN-03	window-frame-inbox-badge
+UI-WIN-05	today-width-wide
+UI-WIN-05	today-width-narrow
+UI-WIN-05	today-width-compact
