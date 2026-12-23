@@ -1648,7 +1648,24 @@ internal static class Sheets
                 behindSource: "GitHub",
                 behindLastSync: "13:40"),
             CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("panel-store-problem", () => Panel(DayState.StoreProblem), CadenceColor.Canvas.Value(false), 2);
+        // Read off panel-store-problem.png on run 51236931415: "I cannot read your log.", the disabled field that says logging is
+        // off until it is fixed, the one action that opens the window, and a footer without Day off.
+        yield return new Sheet(
+            "panel-store-problem",
+            () => Panel(DayState.StoreProblem),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-039", "UI-PANEL-10", "UI-PANEL-17"],
+            Requires:
+            [
+                "I cannot read your log.",
+                "Nothing can be saved until this is fixed.",
+                "Logging is off until the log is fixed",
+                "Open Cadence to fix",
+                "Open Cadence",
+                "Insights",
+                "Recap",
+            ]);
         yield return new Sheet(
             "panel-discreet", () => Panel(
                 DayState.Planned,
