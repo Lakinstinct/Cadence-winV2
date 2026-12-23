@@ -66,13 +66,15 @@ public sealed class PanelView : UserControl
     private readonly Dictionary<string, Button> _rows = [];
     private Button? _more;
     private PanelFocus? _focus;
+    private readonly FrameworkElement? _tempo;
 
     private static CadenceTheme Theme => CadenceTheme.Current;
 
-    public PanelView(PanelContent content, PanelHandlers? handlers = null)
+    public PanelView(PanelContent content, PanelHandlers? handlers = null, FrameworkElement? tempo = null)
     {
         _content = content;
         _handlers = handlers ?? new PanelHandlers();
+        _tempo = tempo;
 
         Width = PanelMetrics.Width;
         HorizontalAlignment = HorizontalAlignment.Left;
@@ -179,8 +181,12 @@ public sealed class PanelView : UserControl
         }
     }
 
-    /// <summary>Tempo's slot in the header, at 44 points. Null leaves it out until Tempo is wired, as the Mac does.</summary>
-    public FrameworkElement? Tempo { get; set; }
+    /// <summary>
+    /// Tempo's slot in the header, at 44 points. It arrives in the constructor rather than as a property set afterwards:
+    /// the header is built while the view is built, so a property set after that was read too late to be drawn - the panel
+    /// showed no character at all, in the app and on every sheet, while the tree said one had been given.
+    /// </summary>
+    public FrameworkElement? Tempo => _tempo;
 
     private TextBlock Block(TypeToken token, string text) => CadenceTypeface.Current.Block(token, text);
 
@@ -192,7 +198,7 @@ public sealed class PanelView : UserControl
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        if (_content.ShowsTempo && Tempo is { } tempo)
+        if (_content.ShowsTempo && _tempo is { } tempo)
         {
             tempo.Width = CadenceSize.PanelTempo;
             tempo.Height = CadenceSize.PanelTempo;

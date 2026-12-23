@@ -172,19 +172,21 @@ public sealed class PanelSection : UserControl, ISection
 
         if (Day is { } rendered) Rendered?.Invoke(rendered);
 
-        var view = new PanelView(content, Handlers());
-
         // The character the core named, drawn only when the setting is on and there is a pose to draw. A day whose pose the
         // core did not send says so in the panel's own note instead of showing a different character.
-        if (Cadence.DesignSystem.Settings.GeneralPane.TempoVisible(_showTempo(), content.Pose))
-        {
-            view.Tempo = TempoView.For(content.Pose, dark: CadenceTheme.Current.IsDark);
-        }
-        else if (_showTempo() && content.ShowsTempo && content.Pose.Length == 0)
+        //
+        // It is built before the view rather than set on it afterwards. The panel's header is built while the view is built,
+        // so the property this used to set was read before it was ever assigned: the panel showed no character at all, and
+        // the tree agreed it had been given one.
+        var tempo = Cadence.DesignSystem.Settings.GeneralPane.TempoVisible(_showTempo(), content.Pose)
+            ? TempoView.For(content.Pose, dark: CadenceTheme.Current.IsDark)
+            : null;
+        if (tempo is null && _showTempo() && content.ShowsTempo && content.Pose.Length == 0)
         {
             Issue ??= "The core did not name a Tempo pose for this day, so no character is drawn.";
         }
 
+        var view = new PanelView(content, Handlers(), tempo);
         return view;
     }
 

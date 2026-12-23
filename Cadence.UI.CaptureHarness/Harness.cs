@@ -3119,7 +3119,10 @@ internal static class Sheets
             // (Contract.swift, TempoPose.name(for:)), and TempoPose.ForDayState is the port of that same mapping, so a
             // specimen can carry the pose the core would send for this state. Empty means no figure, which is what every
             // hero sheet carried until now - see today-hero-tempo.
-            new DayStoryDto(state, "steady", words.Headline, words.Sentence, words.Voice, pose),
+            new DayStoryDto(state, "steady", words.Headline, words.Sentence, words.Voice,
+                string.IsNullOrEmpty(pose)
+                    ? Cadence.DesignSystem.Tempo.TempoPose.ForDayState(state).ToString().ToLowerInvariant()
+                    : pose),
             new DayContextDto(
                 entries,
                 Array.Empty<PresenceSpanDto>(),
@@ -3482,14 +3485,14 @@ internal static class Sheets
         {
             Parse = _ => Task.FromResult<CaptureParseDto?>(LogLineAnswer()),
         };
-        var view = new Cadence.UI.Screens.Panel.PanelView(content, handlers);
-        if (typed is { } line) view.SetLine(line);
-
         // The character the core would name for this state, drawn through the renderer the pose comparison measures. The names
         // are the core's own mapping, quoted here for the specimen only: `TempoPose.name(for:)` gives walk for a day in
         // rhythm, sleep for a sealed day, worried for a store problem and meditate for a paused one. The real pose arrives on
         // the day the core sends, so this sheet proves the drawing, not the mapping.
-        view.Tempo = discreet
+        //
+        // It goes in through the constructor. The view builds its header while it is built, so the property this used to set
+        // afterwards was read before it was assigned, and every panel sheet drew a header with no character in it.
+        var tempo = discreet
             ? null
             : Cadence.UI.Components.TempoView.For(
                 state switch
@@ -3501,6 +3504,8 @@ internal static class Sheets
                     _ => null,
                 },
                 dark: false);
+        var view = new Cadence.UI.Screens.Panel.PanelView(content, handlers, tempo);
+        if (typed is { } line) view.SetLine(line);
 
         var host = new StackPanel { Padding = new Thickness(CadenceSpace.S24) };
         host.Children.Add(view);
