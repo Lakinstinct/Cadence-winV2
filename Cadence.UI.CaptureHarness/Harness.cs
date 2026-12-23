@@ -1344,6 +1344,10 @@ internal static class Sheets
             () => CaptureBar(),
             CadenceColor.Canvas.Value(false),
             2,
+            // The three chips the parser read from the line, by the name each one carries. The run on 684c1c0 drew this sheet with
+            // no chips at all and said so only by drawing the note and duplicate variants identically, so the chips are now asked
+            // for by name: if they are missing from the tree the run fails here and names them rather than leaving a blank space.
+            Expects: ["Shipped", "ACME-482913", "45m"],
             AsyncRoot: () => BarSheet());
         // The bar before anything is typed: the empty line's own message, which is the one state with no chips on it.
         yield return new Sheet(
