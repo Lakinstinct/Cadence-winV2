@@ -565,10 +565,38 @@ internal static class Sheets
                 ExpectsPixels: [(4, 4, "#FF00FF")]);
         }
 
-        yield return new Sheet("marks-light", () => Marks(MarkDrawing.LightBar), LightBarGround, 4);
-        yield return new Sheet("marks-dark", () => Marks(MarkDrawing.DarkBar), DarkBarGround, 4);
-        yield return new Sheet("marks-contrast-light", () => Marks(new MarkDrawing.BarStyle(Bar.LightMore, MarkDrawing.LightBar.Ink)), LightBarGround, 4);
-        yield return new Sheet("marks-contrast-dark", () => Marks(new MarkDrawing.BarStyle(Bar.DarkMore, MarkDrawing.DarkBar.Ink)), DarkBarGround, 4);
+        yield return new Sheet(
+            "marks-light",
+            () => Marks(MarkDrawing.LightBar),
+            LightBarGround,
+            4,
+            // The twenty-four states are what this grid draws, so the sheet claims all twenty-four rows: a passing marks sheet is
+            // the drawing those rows are about, and the form each state takes is asserted by MarkFormTests.
+            Proves: ["CORE-UI-001", "CORE-UI-002", "CORE-UI-003", "CORE-UI-004", "CORE-UI-005", "CORE-UI-006", "CORE-UI-007", "CORE-UI-008", "CORE-UI-009", "CORE-UI-010", "CORE-UI-011", "CORE-UI-012", "CORE-UI-013", "CORE-UI-014", "CORE-UI-015", "CORE-UI-016", "CORE-UI-017", "CORE-UI-018", "CORE-UI-019", "CORE-UI-020", "CORE-UI-021", "CORE-UI-022", "CORE-UI-023", "CORE-UI-024"]);
+        yield return new Sheet(
+            "marks-dark",
+            () => Marks(MarkDrawing.DarkBar),
+            DarkBarGround,
+            4,
+            // The twenty-four states are what this grid draws, so the sheet claims all twenty-four rows: a passing marks sheet is
+            // the drawing those rows are about, and the form each state takes is asserted by MarkFormTests.
+            Proves: ["CORE-UI-001", "CORE-UI-002", "CORE-UI-003", "CORE-UI-004", "CORE-UI-005", "CORE-UI-006", "CORE-UI-007", "CORE-UI-008", "CORE-UI-009", "CORE-UI-010", "CORE-UI-011", "CORE-UI-012", "CORE-UI-013", "CORE-UI-014", "CORE-UI-015", "CORE-UI-016", "CORE-UI-017", "CORE-UI-018", "CORE-UI-019", "CORE-UI-020", "CORE-UI-021", "CORE-UI-022", "CORE-UI-023", "CORE-UI-024"]);
+        yield return new Sheet(
+            "marks-contrast-light",
+            () => Marks(new MarkDrawing.BarStyle(Bar.LightMore, MarkDrawing.LightBar.Ink)),
+            LightBarGround,
+            4,
+            // The twenty-four states are what this grid draws, so the sheet claims all twenty-four rows: a passing marks sheet is
+            // the drawing those rows are about, and the form each state takes is asserted by MarkFormTests.
+            Proves: ["CORE-UI-001", "CORE-UI-002", "CORE-UI-003", "CORE-UI-004", "CORE-UI-005", "CORE-UI-006", "CORE-UI-007", "CORE-UI-008", "CORE-UI-009", "CORE-UI-010", "CORE-UI-011", "CORE-UI-012", "CORE-UI-013", "CORE-UI-014", "CORE-UI-015", "CORE-UI-016", "CORE-UI-017", "CORE-UI-018", "CORE-UI-019", "CORE-UI-020", "CORE-UI-021", "CORE-UI-022", "CORE-UI-023", "CORE-UI-024"]);
+        yield return new Sheet(
+            "marks-contrast-dark",
+            () => Marks(new MarkDrawing.BarStyle(Bar.DarkMore, MarkDrawing.DarkBar.Ink)),
+            DarkBarGround,
+            4,
+            // The twenty-four states are what this grid draws, so the sheet claims all twenty-four rows: a passing marks sheet is
+            // the drawing those rows are about, and the form each state takes is asserted by MarkFormTests.
+            Proves: ["CORE-UI-001", "CORE-UI-002", "CORE-UI-003", "CORE-UI-004", "CORE-UI-005", "CORE-UI-006", "CORE-UI-007", "CORE-UI-008", "CORE-UI-009", "CORE-UI-010", "CORE-UI-011", "CORE-UI-012", "CORE-UI-013", "CORE-UI-014", "CORE-UI-015", "CORE-UI-016", "CORE-UI-017", "CORE-UI-018", "CORE-UI-019", "CORE-UI-020", "CORE-UI-021", "CORE-UI-022", "CORE-UI-023", "CORE-UI-024"]);
         yield return new Sheet("glyphs-24", () => Glyphs(24, MarkDrawing.LightBar.Ink), LightBarGround, 3);
         yield return new Sheet("glyphs-16", () => Glyphs(16, MarkDrawing.LightBar.Ink), LightBarGround, 3);
         yield return new Sheet("type-specimen", () => TypeSpecimen(), Rgba.FromHex("#F7F6FA"), 2);
