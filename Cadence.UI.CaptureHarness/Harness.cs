@@ -3579,6 +3579,14 @@ internal static class Sheets
         // belong. With it off the sheet is the settled state, which is what a person sees a third of a second later.
         var story = new Cadence.UI.Screens.Recap.StoryView(recap, startAt) { Width = 900, Height = 560, Animates = false };
 
+        // The view sizes its tiles from its own width, which is only known once it has been laid out: the constructor draws the
+        // frame before Width is set, so Tiles() finds a width of nothing and returns, and the SizeChanged handler that would
+        // retry never fires in a capture because nothing lays the view out. So the sheet lays it out. That is what a window
+        // does for a person and what a capture was skipping - the tiles were never drawn in the first place, and the count
+        // assertion added in CAD0549B is what said so: frames 2, 3 and 4 supplied 46, 15 and 27 and the view drew 0.
+        story.Measure(new Windows.Foundation.Size(900, 560));
+        story.Arrange(new Windows.Foundation.Rect(0, 0, 900, 560));
+
         // The tiles the frame supplies, against the tiles drawn. A sheet that draws none of them passed every word and name check
         // for two runs; this is the assertion that would have said so, and it is here rather than in a picture because a count is
         // a fact about the tree and not a thing to squint at.
