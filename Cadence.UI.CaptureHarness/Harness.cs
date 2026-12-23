@@ -2293,11 +2293,17 @@ internal static class Sheets
     private static IReadOnlyList<SettingsRow> GeneralRows() =>
         GeneralPane.Rows(new GeneralSnapshot(OpenAtLogin: true, ShowTempo: true, ShowStreak: true, AgentSound: false, Discreet: false, Sounds: SoundLevel.Subtle));
 
+    // The pane's own rows, not two written here. ReminderPane.Rows adds the sentence about what reminders never do, the plan
+    // prompt, the titles switch and the hour the day ends - four of the five things UI-SET-05 is about - and a hand-built pair
+    // of rows could never show them. Same fault as settings-capture, found by the same sweep.
     private static IReadOnlyList<SettingsRow> ReminderRows() =>
-    [
-        new SettingsWrapTimesRow(["17:30", "18:00"], SettingsChips.Shown(["17:00", "17:30", "18:00"], ["17:30", "18:00"])),
-        new SettingsHintRow("Changes are saved as you pick them."),
-    ];
+        ReminderPane.Rows(
+            ["17:30", "18:00"],
+            SettingsChips.Shown(["17:00", "17:30", "18:00"], ["17:30", "18:00"]),
+            titles: true,
+            dayBoundaryHour: 4,
+            dayBoundaryMinute: 0,
+            reminders: [new ReminderDto(ReminderKind.Plan, At: "09:15")]);
 
     // The pane's own rows, not the three hotkey rows alone: CapturePane.Rows adds the after-wrap-up switch, the default kind
     // and the recorder's sentence, and the sheet used to skip all three. So settings-capture drew a fragment of the pane while
