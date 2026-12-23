@@ -47,14 +47,21 @@ public sealed class WindowFrame : UserControl
     /// </summary>
     private void ReserveGutter()
     {
+        // AutoHideScrollBars arrived in Windows 10.0.18362 and this app's manifest floor is 17763, so a machine between the two
+        // gets the no-gutter case rather than a call it cannot support. The gutter is a cosmetic reservation; raising the floor
+        // for it would drop machines that can run everything else.
         var autoHide = true;
-        try
+        if (Windows.Foundation.Metadata.ApiInformation.IsPropertyPresent(
+                "Windows.UI.ViewManagement.UISettings", "AutoHideScrollBars"))
         {
-            autoHide = new Windows.UI.ViewManagement.UISettings().AutoHideScrollBars;
-        }
-        catch (Exception)
-        {
-            // No settings surface in this context: the platform default is to hide them, which reserves nothing.
+            try
+            {
+                autoHide = new Windows.UI.ViewManagement.UISettings().AutoHideScrollBars;
+            }
+            catch (Exception)
+            {
+                // No settings surface in this context: the platform default is to hide them, which reserves nothing.
+            }
         }
 
         var scale = XamlRoot?.RasterizationScale ?? 1;

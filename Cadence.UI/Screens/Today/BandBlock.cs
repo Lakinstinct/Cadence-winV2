@@ -48,6 +48,11 @@ public sealed class BandBlock : StackPanel
         label.VerticalAlignment = VerticalAlignment.Center;
         header.Children.Add(label);
 
+        // The chart and the legend exist before the pill is wired, so the pill's handler is closing over values rather than over
+        // fields that are still null at that moment - which the nullable analysis was right to flag.
+        _chart = new TodayBandView(band);
+        _legend = Legend();
+
         var toggle = new TwinToggle(_ink, CadenceColor.Track) { HorizontalAlignment = HorizontalAlignment.Right };
         // A block that opens on its table must say so on its own pill: a toggle reading "Table" while the table is showing is a
         // control that lies about what pressing it does. Set before the handler is wired, so opening the table is not a press.
@@ -64,8 +69,6 @@ public sealed class BandBlock : StackPanel
         header.Children.Add(toggle);
         Children.Add(header);
 
-        _chart = new TodayBandView(band);
-        _legend = Legend();
         _body.Children.Add(showTable ? Table() : _chart);
         if (!showTable) _body.Children.Add(_legend);
         Children.Add(_body);

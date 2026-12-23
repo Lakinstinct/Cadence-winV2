@@ -5,6 +5,7 @@ using Cadence.DesignSystem.Type;
 using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Cadence.UI.Screens.Log;
@@ -21,6 +22,9 @@ public sealed class LogDetail : UserControl
     private readonly TextBlock _where;
     private readonly StackPanel _rows = new() { Spacing = CadenceSpace.S6 };
     private readonly StackPanel _versions = new() { Spacing = CadenceSpace.S6 };
+    private readonly StackPanel _links = new() { Spacing = CadenceSpace.S2 };
+    private readonly TextBlock _linkProblem;
+    private Control? _field;
 
     public LogDetail()
     {
@@ -33,6 +37,9 @@ public sealed class LogDetail : UserControl
         _column.Children.Add(_title);
         _column.Children.Add(_where);
         _column.Children.Add(_rows);
+        _column.Children.Add(_links);
+        _linkProblem = Text(Cadence.DesignSystem.Log.LinkEdit.NotWeb, CadenceColor.Warn, CadenceType.Comparison);
+        _linkProblem.Visibility = Visibility.Collapsed;
         _column.Children.Add(Label("VERSIONS"));
         _column.Children.Add(_versions);
         Content = new ScrollViewer
@@ -77,11 +84,7 @@ public sealed class LogDetail : UserControl
         }
         if (!string.IsNullOrEmpty(entry.Note)) Row("Note", entry.Note!);
         Row("Status", EntryWords.StatusName(entry.Status));
-        if (entry.Links.Count > 0)
-        {
-            // A link is "Link 1" in discreet mode and its address is nowhere: not in the row, and not in a tooltip either.
-            Row("Links", string.Join(", ", entry.Links.Select((l, i) => Privacy.LinkName(l.Title, l.Url, i))));
-        }
+        Links(entry);
 
         _versions.Children.Clear();
         if (versions.Count == 0)
@@ -97,6 +100,113 @@ public sealed class LogDetail : UserControl
             _versions.Children.Add(line);
         }
     }
+
+    /// <summary>
+    /// The entry's links, each with a way to take it off, then the field that adds one (LogView.swift:560-590). A change is a new
+    /// version: the old links stay in the history, which is why removing one is a write rather than a deletion.
+    ///
+    /// In discreet mode a link is "Link 1" and its address is nowhere - not on the row, and not in the field either, which is why
+    /// the field masks what is typed.
+    /// </summary>
+    private void Links(EntryDto entry)
+    {
+        _column.Children.Insert(_column.Children.IndexOf(_rows) + 1, Label(Cadence.DesignSystem.Log.LinkEdit.Links));
+        _links.Children.Clear();
+        for (var i = 0; i < entry.Links.Count; i++)
+        {
+            var link = entry.Links[i];
+            var line = new Grid { ColumnSpacing = CadenceSpace.S8, MinHeight = CadenceSize.ControlToolbar };
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var name = Text(Privacy.LinkName(link.Title, link.Url, i), CadenceColor.Ink2);
+            name.MaxLines = 1;
+            name.TextTrimming = TextTrimming.CharacterEllipsis;
+            name.VerticalAlignment = VerticalAlignment.Center;
+            line.Children.Add(name);
+
+            var remove = new CadenceButton
+            {
+                Kind = ButtonKind.Quiet,
+                Label = "Remove",
+                Height = CadenceSize.ControlToolbar,
+            };
+            AutomationProperties.SetName(remove, $"Remove {Privacy.LinkName(link.Title, link.Url, i)}");
+            var target = link;
+            remove.Click += (_, _) => LinkRemoveRequested?.Invoke(target);
+            Grid.SetColumn(remove, 1);
+            line.Children.Add(remove);
+            _links.Children.Add(line);
+        }
+
+        var add = new CadenceButton
+        {
+            Kind = ButtonKind.Quiet,
+            Label = Cadence.DesignSystem.Log.LinkEdit.AddLink,
+            Height = CadenceSize.ControlToolbar,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        AutomationProperties.SetName(add, $"Add a link to {Privacy.Title(entry.Title, RowIndex)}");
+        add.Click += (_, _) => ShowLinkField();
+        _links.Children.Add(add);
+        _linkProblem.Visibility = Visibility.Collapsed;
+        _links.Children.Add(_linkProblem);
+    }
+
+    /// <summary>
+    /// The field that adds a link: Return adds it, Escape leaves the entry as it was, and a line under it says which of the two
+    /// mistakes was made rather than failing silently (LogView.swift:666-700).
+    /// </summary>
+    private void ShowLinkField()
+    {
+        if (_field is not null) return;
+        // Discreet mode uses the platform's own masked field: an address shown while it is typed is the leak the mode exists to
+        // stop, and a password box is the control Windows already has for that rather than a second one drawn here.
+        _field = Discreet ? new PasswordBox() : new TextBox();
+        if (_field is TextBox plain) plain.PlaceholderText = Cadence.DesignSystem.Log.LinkEdit.Placeholder;
+        if (_field is PasswordBox masked) masked.PlaceholderText = Cadence.DesignSystem.Log.LinkEdit.Placeholder;
+        _field.FontSize = CadenceType.Body.Size;
+        AutomationProperties.SetName(_field, Cadence.DesignSystem.Log.LinkEdit.AddLink);
+        AutomationProperties.SetHelpText(_field, Cadence.DesignSystem.Log.LinkEdit.CancelHint);
+        _field.KeyDown += (_, args) =>
+        {
+            if (args.Key == Windows.System.VirtualKey.Escape)
+            {
+                args.Handled = true;
+                CloseLinkField();
+                return;
+            }
+
+            if (args.Key != Windows.System.VirtualKey.Enter) return;
+            args.Handled = true;
+            var address = _field is PasswordBox masked ? masked.Password : ((TextBox)_field).Text;
+            if (Cadence.DesignSystem.Log.LinkEdit.Problem(address) is { } problem)
+            {
+                _linkProblem.Text = problem;
+                _linkProblem.Visibility = Visibility.Visible;
+                return;
+            }
+
+            LinkAddRequested?.Invoke(address.Trim());
+            CloseLinkField();
+        };
+        _links.Children.Insert(_links.Children.Count - 2, _field);
+        _field.Loaded += (_, _) => _field.Focus(FocusState.Programmatic);
+    }
+
+    private void CloseLinkField()
+    {
+        if (_field is null) return;
+        _links.Children.Remove(_field);
+        _field = null;
+        _linkProblem.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Raised when a link should be added to the entry on the page. The section does the write.</summary>
+    public event Action<string>? LinkAddRequested;
+
+    /// <summary>Raised when one of the entry's links should be taken off. A change is a version, so the section writes it.</summary>
+    public event Action<LinkDto>? LinkRemoveRequested;
 
     private void Row(string label, string value)
     {

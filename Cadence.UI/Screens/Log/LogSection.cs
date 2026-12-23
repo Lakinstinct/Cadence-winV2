@@ -42,6 +42,10 @@ public sealed class LogSection : UserControl, ISection
         // The list on the left and the open entry's detail on the right, which is the Mac's own arrangement. The detail is
         // only there once an entry is opened: an empty pane would claim the entry was opened and had nothing to say.
         _detail = new LogDetail { Visibility = Visibility.Collapsed, Discreet = Discreet };
+        // A link change is a version, not a deletion: the write goes through the same entry.update the title edit uses, with the
+        // list it should now have, and the history keeps what was there before (LogView.swift:560-590).
+        _detail.LinkAddRequested += address => _ = ChangeLinksAsync(links => [.. links, new LinkDto(address)]);
+        _detail.LinkRemoveRequested += link => _ = ChangeLinksAsync(links => [.. links.Where(l => l.Url != link.Url)]);
         _view.Discreet = Discreet;
         _view.EntrySelected += entry => _ = OpenAsync(entry);
 
@@ -64,6 +68,9 @@ public sealed class LogSection : UserControl, ISection
 
     /// <summary>Whether the list and the detail redact: discreet mode, read when the section was built.</summary>
     public bool Discreet { get; }
+
+    /// <summary>The entry the detail is showing, so a link change is written against the right one.</summary>
+    private EntryDto? _open;
 
     /// <summary>The entries showing, once the bridge has answered.</summary>
     public IReadOnlyList<EntryDto> Entries { get; private set; } = [];
@@ -98,8 +105,30 @@ public sealed class LogSection : UserControl, ISection
     /// Opens one entry: the entry itself, then its versions from the core. A history the core refuses is said in its own
     /// words beside the entry rather than shown as an entry with no past.
     /// </summary>
+    /// <summary>
+    /// Writes the entry's links as <paramref name="change"/> makes them. A refusal is the section's notice rather than a field
+    /// that quietly kept what was typed: the person has to know the link is not on the entry.
+    /// </summary>
+    private async Task ChangeLinksAsync(Func<IReadOnlyList<LinkDto>, IReadOnlyList<LinkDto>> change)
+    {
+        if (_open is not { } entry) return;
+        var result = await _bridge.UpdateEntryAsync(new UpdateEntryRequest(
+            Guid.NewGuid().ToString("N"), entry.Id, Links: change(entry.Links)));
+        if (result is { IsOk: true, Value: { } updated })
+        {
+            _notice.Visibility = Visibility.Collapsed;
+            await OpenAsync(updated);
+            await LoadAsync();
+            return;
+        }
+
+        _notice.Text = result.Error?.Message ?? "The link was not saved.";
+        _notice.Visibility = Visibility.Visible;
+    }
+
     private async Task OpenAsync(EntryDto entry)
     {
+        _open = entry;
         _detail.Visibility = Visibility.Visible;
         // A discreet title counts within its day, so the detail is given the row's own place rather than a zero.
         _detail.RowIndex = Entries.Where(e => e.Day == entry.Day).OrderByDescending(e => e.OccurredAt).ToList().FindIndex(e => e.Id == entry.Id);

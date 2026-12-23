@@ -198,7 +198,7 @@ public sealed class RecapView : UserControl
         // A name is read aloud, so it is redacted with the same rule as the words on the card: a screen reader is a surface.
         AutomationProperties.SetName(
             card,
-            $"{kickerText}. {Privacy.Title(recap.Title, 0)}. Plan done {recap.PlanPercent?.ToString() ?? "unknown"} per cent.");
+            $"{kickerText}. {Privacy.Title(recap.Title ?? string.Empty, 0)}. Plan done {recap.PlanPercent?.ToString() ?? "unknown"} per cent.");
         card.Click += (_, _) => RecapOpened?.Invoke(recap);
         return card;
     }
