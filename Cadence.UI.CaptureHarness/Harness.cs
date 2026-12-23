@@ -1004,14 +1004,13 @@ internal static class Sheets
             Requires: ["You have not planned today yet", "Merges, reviews and sessions appear here as they happen."]);
         yield return new Sheet(
             "today-unplanned-carried",
-            () => TodayFor(Specimen(DayState.Morning, [], 0, withPlan: false) with
-            {
-                Carried = PanelTasks(SpecimenDay, [TaskStatus.Open, TaskStatus.Open]),
-            }),
+            () => TodayFor(Specimen(
+                DayState.Morning, [], 0, withPlan: false,
+                carried: PanelTasks(SpecimenDay, [TaskStatus.Open, TaskStatus.Open]))),
             CadenceColor.Canvas.Value(false),
             2,
             Proves: ["UI-TODAY-20"],
-            Requires: ["Pick up where you left off", "Carried"],
+            Requires: ["Pick up where you left off", "Carried", "2 tasks carried from yesterday."],
             Absent: ["You have not planned today yet"]);
         // UI-CAP-04 asks for eight chip roles and every capture sheet before this one drew four, so four roles had no picture
         // at all. The line here is the adapter's own for the first four; the last four are the stub's, drawn so the bar's
@@ -3207,7 +3206,7 @@ internal static class Sheets
     /// <summary>One specimen day. <paramref name="withPlan"/> adds the three tasks and the ring the populated sheet shows.</summary>
     private static DayStateDto Specimen(
         DayState state, IReadOnlyList<EntryDto> entries, int sealedThisWeek, bool withPlan = false, bool withMetrics = true,
-        YesterdayDto? yesterday = null, string pose = "")
+        YesterdayDto? yesterday = null, string pose = "", IReadOnlyList<PlanTaskDto>? carried = null)
     {
         var day = new DateOnly(2026, 10, 30);
         // The plan follows the sentence. Two states' words count their open tasks - a settled plan has none, a wrap-up due
@@ -3228,7 +3227,7 @@ internal static class Sheets
               }
             : Array.Empty<PlanTaskDto>();
         var counts = RingFor(state);
-        var words = WordsFor(state);
+        var words = WordsFor(state, carried?.Count ?? 0);
         var ring = withPlan
             ? new DayRingDto(3, counts.Done, counts.Slipped, counts.Dropped, statuses)
             : new DayRingDto(0, 0, 0, 0, Array.Empty<TaskStatus>());
@@ -3275,6 +3274,9 @@ internal static class Sheets
             // The last workday's card, when the sheet is about it: the specimen day is Friday 30 October 2026, so its previous
             // workday is Thursday the 29th, and the words are the shape the core sends (TodayInput.yesterdaySummary).
             Yesterday = yesterday,
+            // The carried tasks the sheet draws, and the same list the morning sentence counts, so a card and its sentence
+            // cannot disagree about how many tasks came from yesterday.
+            Carried = carried,
             Band = state is DayState.Weekend or DayState.StoreProblem or DayState.FirstRun or DayState.FirstSync
                 or DayState.Learning
                 ? null
@@ -3365,7 +3367,7 @@ internal static class Sheets
     /// headline, the sentence and the voice line a sheet shows are the ones the app shows for that state. Counts are fixed
     /// specimens, so a template's numbers are the sheet's numbers.
     /// </summary>
-    private static (string Headline, string Sentence, string Voice) WordsFor(DayState state) => state switch
+    private static (string Headline, string Sentence, string Voice) WordsFor(DayState state, int carried = 0) => state switch
     {
         DayState.StoreProblem => (
             "I cannot read your log.",
@@ -3415,9 +3417,14 @@ internal static class Sheets
             "Your plan is settled.",
             "Everything you planned is done or moved. Wrap up whenever you are ready.",
             "Plan settled"),
+        // The Mac builds this sentence from the carried count (DayStory.swift:264-266): "N tasks carried from yesterday."
+        // only when there are any, then "Pick what matters and the rest gets logged for you." The specimen used to say "Two
+        // tasks carried" whatever it held, so a sheet with none contradicted itself.
         DayState.Morning => (
             "Friday is wide open.",
-            "Two tasks carried from yesterday. Pick what matters and the rest gets logged for you.",
+            carried > 0
+                ? $"{carried} {(carried == 1 ? "task" : "tasks")} carried from yesterday. Pick what matters and the rest gets logged for you."
+                : "Pick what matters and the rest gets logged for you.",
             "Plan your day"),
         DayState.Planned => (
             "Your plan is set.",
