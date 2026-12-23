@@ -272,4 +272,45 @@ public class WireTests
         Assert.Null(recap.PlanPercent);
         Assert.Null(recap.PlanLine);
     }
+
+    [Fact]
+    public void TheStoresFolderAndSizeCrossTheWire()
+    {
+        // The second of the value-visible keys, and the one both audits point at: the log folder and its size in Settings' Data pane, drawn
+        // by DataPane as the row "Your log" above a "Back up now" button. A blank path there is a person seeing nothing where a fact should
+        // be, so the payload is written the way Contract.swift's storeFacts writes it and the values are asserted, not the keys named.
+        const string payload = """
+        {
+          "folder_display": "C:\\Users\\Lakshan\\AppData\\Roaming\\Cadence",
+          "bytes": 48213,
+          "backups": [{"path": "C:\\Cadence\\backups\\cadence-2026-12-22.zip", "day": "2026-12-22", "bytes": 91234, "weekly": true}],
+          "encrypted_at_rest": true
+        }
+        """;
+
+        var store = Wire.FromJson<StoreFactsDto>(payload);
+
+        Assert.Equal(@"C:\Users\Lakshan\AppData\Roaming\Cadence", store.FolderDisplay);
+        Assert.Equal(48213, store.Bytes);
+        Assert.Single(store.Backups);
+        Assert.Equal(new DateOnly(2026, 12, 22), store.Backups[0].Day);
+        Assert.Equal(91234, store.Backups[0].Bytes);
+        Assert.True(store.Backups[0].Weekly);
+        Assert.True(store.EncryptedAtRest);
+    }
+
+    [Fact]
+    public void AStoreWithNoSizeBindsNullRatherThanZeroBytes()
+    {
+        // Zero bytes is a plausible reading - an empty store - and a missing one is not, so absence has to be null for the pane to say
+        // nothing rather than to say "0 bytes".
+        const string payload = """
+        {"folder_display": "C:\\Cadence", "bytes": null, "backups": [], "encrypted_at_rest": false}
+        """;
+
+        var store = Wire.FromJson<StoreFactsDto>(payload);
+
+        Assert.Null(store.Bytes);
+        Assert.Empty(store.Backups);
+    }
 }

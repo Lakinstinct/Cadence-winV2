@@ -75,8 +75,8 @@ goes red is a gap the run closes by itself.** Only the first kind needs a test w
 
 - **Field:** the sources list, the ticket classes, the log folder, its size and the latest backup.
 - **Crosses at:** the settings writer -> the config DTOs; the folder, size and backup time arrive on the same payload.
-- **Test:** the settings panes' rows are built by the harness from a preferences object, and no test binds the keys `folder_display`,
-  `encrypted_at_rest` or `every_minutes`, all of which are on the uncovered list.
+- **Test:** the folder, its size and the backups are bound since `CAD0519E` (`WireTests.TheStoresFolderAndSizeCrossTheWire`, mutation-proved),
+  and `encrypted_at_rest` and `every_minutes` still are not.
 - **Sheet:** the panes require their row labels, which the harness supplies, so a dropped value draws a row with a blank value and stays
   green. **Holes, and the largest of them, because a blank folder path or backup time is a person seeing nothing where a fact should be.**
 

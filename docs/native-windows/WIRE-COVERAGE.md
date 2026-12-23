@@ -15,8 +15,9 @@ than tested.
 These are strings a view draws. If one stops arriving, the row or card is still there with nothing in it, which is the failure a person
 notices immediately and a sheet with a specimen will never show.
 
-- `folder_display` - the log folder path in Settings' Data pane. Blank means "Back up now" sits above nothing. Tied to CORE-UI-130 and
-  UI-SET-10, both of which are on the data-rows list as holes.
+- `folder_display` - **covered since `CAD0519E`**: `WireTests.TheStoresFolderAndSizeCrossTheWire` binds it and the store's size and backups in
+  the bridge's own shape, and a second test pins an absent size as null rather than zero bytes. Proved by mutation: with the field deleted
+  from the payload the test fails. The log folder path in Settings' Data pane, where blank meant "Back up now" sitting above nothing.
 - `forming_note` - the sentence Insights shows while it is still learning.
 - `markdown`, `plain_text` - the proof and recap text a person copies.
 - `network_summary`, `isolation_detail`, `approved_sources_network` - the privacy pane's sentences.
