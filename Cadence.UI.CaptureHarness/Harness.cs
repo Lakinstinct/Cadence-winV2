@@ -623,7 +623,7 @@ internal static class Sheets
             "today-populated", () => Today(),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-TODAY-12"],
+            Proves: ["UI-TODAY-12", "CORE-UI-080", "CORE-UI-081", "CORE-UI-082", "CORE-UI-084", "CORE-UI-085", "UI-TODAY-02"],
             // The third task is the open one, so it is the row that carries the tick: the expectation named the first task,
             // which is done and has no button, and the check has been failing on it. The intent - a tick in the tree under the
             // name it is announced by - is unchanged; the name now points at the row that has one.
@@ -1461,6 +1461,7 @@ internal static class Sheets
                 items: 8,
                 startedAt: "09:41"),
             CadenceColor.Canvas.Value(false), 2,
+            Proves: ["CORE-UI-032", "CORE-UI-040"],
             // Read off panel-in-rhythm.png on run 51236931415: the tick that is still waiting for its four seconds, the count
             // that says so, and the one action that takes it back.
             Requires:
