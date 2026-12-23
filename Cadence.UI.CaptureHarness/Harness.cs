@@ -339,8 +339,15 @@ internal static class Harness
         // a publishing alias, and this empty inbox drawn twice - and each family guard in this file was written after meeting
         // its own case. This one is the general form, so the next one is caught by the run rather than by somebody opening two
         // pictures side by side.
+        // A sheet drawn again at another scale by the sweep is the same drawing on purpose, and its name is the plain name plus
+        // "@2x" and the like, so a pair like that is the sweep working rather than a picture lost.
         foreach (var group in drawn.GroupBy(pair => pair.Value.Hash).Where(group => group.Count() > 1))
         {
+            if (group.Count() == 2)
+            {
+                var two = group.Select(pair => pair.Key).OrderBy(name => name.Length).ToList();
+                if (two[1].StartsWith(two[0] + "@", StringComparison.Ordinal)) continue;
+            }
             var samePixels = group.Select(pair => pair.Key).ToList();
             for (var i = 1; i < samePixels.Count; i++)
             {
