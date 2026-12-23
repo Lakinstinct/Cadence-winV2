@@ -38,6 +38,8 @@ public sealed class CaptureBarView : UserControl
     private int? _focused;
     private DuplicateOfferDto? _offer;
     private string? _answered;
+    /// <summary>Whether the text box raised TextChanged for the set that is happening now.</summary>
+    private bool _textChangedRan;
     private readonly Border _offerRow;
     private readonly TextBlock _offerText;
 
@@ -54,7 +56,11 @@ public sealed class CaptureBarView : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             AcceptsReturn = false,
         };
-        _field.TextChanged += async (_, _) => await Parsed();
+        _field.TextChanged += async (_, _) =>
+        {
+            _textChangedRan = true;
+            await Parsed();
+        };
         _field.KeyDown += OnFieldKeyDown;
         AutomationProperties.SetName(_field, "Log something");
 
@@ -152,8 +158,15 @@ public sealed class CaptureBarView : UserControl
     public void SetText(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
+        var changed = !string.Equals(_field.Text, text, StringComparison.Ordinal);
+        _textChangedRan = false;
         _field.Text = text;
         _field.SelectionStart = text.Length;
+        // The parse is run here when the set did not raise TextChanged, which is what this method promises. A text box that is
+        // not in the tree yet has no template applied, and a programmatic set on it raises nothing: a bar built and given its
+        // line before it is shown - a harness sheet, or a bar reopened with a kept draft - therefore kept an empty chip row,
+        // and the sheet drew a bar with no chips on it while the run said only that three words were missing.
+        if (changed && !_textChangedRan) _ = Parsed();
     }
 
     /// <summary>Puts the bar in front of the person with the caret in the field.</summary>
