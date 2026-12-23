@@ -183,6 +183,9 @@ CORE-UI-147	today-store-disk-full
 CORE-UI-148	today-store-corrupt
 CORE-UI-151	insights-section-skeleton
 CORE-UI-151	insights-skeleton
+CORE-UI-117	proof-cards
+CORE-UI-118	proof-cards
+CORE-UI-119	proof-cards
 UI-A11Y-05	panel-nothing-logged
 UI-A11Y-05	panel-nothing-logged-reduced
 UI-A11Y-05	plan-sheet-reduced

@@ -1614,7 +1614,12 @@ internal static class Sheets
             2,
             // Words read off the picture this sheet drew on run 51230862979: the check control in the head, the two cards' own
             // headings, and no Tempo anywhere - which is the row that says a proof carries no mood figure.
-            Proves: ["UI-PROOF-01", "UI-PROOF-02", "UI-PROOF-03", "UI-PROOF-04", "UI-PROOF-08", "UI-PROOF-10"],
+            // The four core rows joined them after this sheet's picture was read against each one: the four cards with the
+            // range's presets and This month chosen (CORE-UI-117), the inclusion list with a policy and a count on every line
+            // (CORE-UI-118), and the manager preview rows each carrying time, title, ticket where there is one, and origin
+            // (CORE-UI-119). CORE-UI-121 is not here: its card and its Copy codes button are drawn, but half of what it
+            // claims is the codes reaching the clipboard, and nothing in this tree asserts that.
+            Proves: ["UI-PROOF-01", "UI-PROOF-02", "UI-PROOF-03", "UI-PROOF-04", "UI-PROOF-08", "UI-PROOF-10", "CORE-UI-117", "CORE-UI-118", "CORE-UI-119"],
             Requires:
             [
                 // The four cards and their headings.
