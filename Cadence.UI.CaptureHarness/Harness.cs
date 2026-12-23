@@ -641,6 +641,14 @@ internal static class Sheets
         yield return new Sheet("today-width-narrow", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 760), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("today-width-compact", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 420), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("today-day-off", () => TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2);
+        // A workday with nothing logged yet and no metric to show: the TODAY card has no figures, so it says what will appear
+        // there instead. No requirement yet - the sentence is written from the picture this draws, not from the code that
+        // happens to hold it.
+        yield return new Sheet(
+            "today-nothing-yet",
+            () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true, withMetrics: false)),
+            CadenceColor.Canvas.Value(false),
+            2);
         // No sheet of its own for StoreProblem: the day-state matrix above already draws it as "today-store-problem", with the
         // same specimen and the same default failure kind. Two sheets under one name is one picture lost, and the run says so.
         // The failure card's five kinds: the same layout, five different labels, bodies, actions and tones. A person who sees
@@ -1948,7 +1956,7 @@ internal static class Sheets
     };
 
     /// <summary>One specimen day. <paramref name="withPlan"/> adds the three tasks and the ring the populated sheet shows.</summary>
-    private static DayStateDto Specimen(DayState state, IReadOnlyList<EntryDto> entries, int sealedThisWeek, bool withPlan = false)
+    private static DayStateDto Specimen(DayState state, IReadOnlyList<EntryDto> entries, int sealedThisWeek, bool withPlan = false, bool withMetrics = true)
     {
         var day = new DateOnly(2026, 10, 30);
         IReadOnlyList<PlanTaskDto> tasks = withPlan
@@ -2001,7 +2009,7 @@ internal static class Sheets
                 or DayState.Learning
                 ? null
                 : BandSpecimen(day, entries.Count),
-            Metrics = state is DayState.Weekend or DayState.StoreProblem
+            Metrics = !withMetrics || state is DayState.Weekend or DayState.StoreProblem
                 ? []
                 :
                 [
