@@ -1348,7 +1348,23 @@ internal static class Sheets
                 held: PanelId(2),
                 items: 8,
                 startedAt: "09:41"),
-            CadenceColor.Canvas.Value(false), 2);
+            CadenceColor.Canvas.Value(false), 2,
+            // Read off panel-in-rhythm.png on run 51236931415: the tick that is still waiting for its four seconds, the count
+            // that says so, and the one action that takes it back.
+            Requires:
+            [
+                "Right in your rhythm.",
+                "Today's plan",
+                "Logged, 3 of 7",
+                "Undo",
+                "Ship the retry budget for the ACME capture path",
+                "1 more in Today",
+                "Log something",
+                "Open Cadence",
+                "Insights",
+                "Recap",
+                "Day off",
+            ]);
         yield return new Sheet(
             "panel-wrap-up-due", () => Panel(
                 DayState.WrapUpDue,
