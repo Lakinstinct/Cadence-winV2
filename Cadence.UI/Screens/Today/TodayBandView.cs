@@ -74,13 +74,6 @@ public sealed class TodayBandView : Canvas
             Children.Add(label);
         }
 
-        var slots = BandScale.Slots(_band);
-        for (var i = 0; i < _band.History.Count; i++)
-        {
-            var point = _band.History[i];
-            AddDot(BandScale.X(i, slots, width), _scale.Y(point.Items), filled: point.Inside, strong, ink);
-        }
-
         // The floor gets a line of its own. The lowest tick is 4 and the floor is 2.5, so without this the band's plot area ran
         // on for about twenty points below the last gridline with nothing drawn in it, and a mark down there read as detached
         // from the band rather than resting in it.
@@ -123,6 +116,16 @@ public sealed class TodayBandView : Canvas
                 }
                 Children.Add(outer);
             }
+        }
+
+        // The history's dots, drawn after the ribbon because the Mac draws them after it (TodayBandView.swift:152-164 follows the
+        // ribbon at :131-132). They were drawn first here, so making the ribbon solid painted over every one of them - 179 dark pixels
+        // in the strip became 890 of ribbon and the marks were gone. Order is the drawing.
+        var slots = BandScale.Slots(_band);
+        for (var i = 0; i < _band.History.Count; i++)
+        {
+            var point = _band.History[i];
+            AddDot(BandScale.X(i, slots, width), _scale.Y(point.Items), filled: point.Inside, strong, ink);
         }
 
         // Today: filled when it has a count, a hollow ring when nothing is logged yet, so a day in progress never reads as zero.

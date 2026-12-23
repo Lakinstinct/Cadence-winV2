@@ -98,6 +98,31 @@ internal static class Harness
                     notes.Add($"{name}: the corner is not the sheet's ground (off by {groundOff}); the content may cover it, or the ground may be missing");
                 }
 
+                // The marks this sheet says are still marks: dark pixels inside a small circle. A dot covered by a filled shape passes
+                // every check of the tree and of the words, so this is the only instrument for "the drawing is still there".
+                foreach (var (mx, my, radius, atLeast) in sheet.Marks)
+                {
+                    var cx = (int)Math.Round(mx * scale);
+                    var cy = (int)Math.Round(my * scale);
+                    var r = (int)Math.Round(radius * scale);
+                    var dark = 0;
+                    for (var y = Math.Max(0, cy - r); y <= Math.Min(height - 1, cy + r); y++)
+                    {
+                        for (var x = Math.Max(0, cx - r); x <= Math.Min(width - 1, cx + r); x++)
+                        {
+                            var at = (y * width + x) * 4;
+                            // Dark enough to be ink rather than a ground or a ribbon tone: the design's ink values are all below 90.
+                            if (pixels[at + 2] < 90 && pixels[at + 1] < 90 && pixels[at] < 90) dark++;
+                        }
+                    }
+
+                    if (dark < atLeast)
+                    {
+                        verdict.Add($"{name}: FAILED - the mark at {mx},{my} is not drawn: {dark} dark pixel(s) within {radius}, expected at least {atLeast}");
+                        failures++;
+                    }
+                }
+
                 // The colours this sheet says it draws, at the points it says they are at.
                 foreach (var (px, py, hex) in sheet.Pixels)
                 {
@@ -676,6 +701,7 @@ internal sealed record Sheet(
     IReadOnlyList<string>? Proves = null,
     IReadOnlyList<string>? Expects = null,
     IReadOnlyList<(int X, int Y, string Hex)>? ExpectsPixels = null,
+    IReadOnlyList<(int X, int Y, int Radius, int AtLeast)>? ExpectsMarks = null,
     IReadOnlyList<string>? Requires = null,
     IReadOnlyList<string>? Forbids = null,
     IReadOnlyList<string>? Absent = null,
@@ -717,6 +743,14 @@ internal sealed record Sheet(
     /// it. The point is in the sheet's own coordinates before the pixel scale is applied.
     /// </summary>
     public IReadOnlyList<(int X, int Y, string Hex)> Pixels => ExpectsPixels ?? [];
+
+    /// <summary>
+    /// A mark the sheet must show: a point, a radius, and how many dark pixels must be inside it. This is the check a picture makes
+    /// and a tree cannot - a dot drawn under a filled ribbon is in the tree, visible, and completely covered. Two sheets passed on this
+    /// control on 23 Dec, one with a ribbon nobody could see and one with a ribbon that hid every dot, because nothing asserted that a
+    /// mark was still a mark.
+    /// </summary>
+    public IReadOnlyList<(int X, int Y, int Radius, int AtLeast)> Marks => ExpectsMarks ?? [];
 
     /// <summary>Words the sheet must carry.</summary>
     public IReadOnlyList<string> Words => Requires ?? [];
@@ -968,7 +1002,12 @@ internal static class Sheets
             () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true)),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-TODAY-27"]);
+            Proves: ["UI-TODAY-27"],
+            // Two marks of the history, at the points this sheet drew them, checked as pixels: a dot must still be a dot. A filled shape
+            // over it passes every word and tree check there is, and two sheets passed on this control while the marks were covered - the
+            // points below had 0 dark pixels within twelve of them on the picture that passed. The picture's own pixels are the only
+            // instrument that can say "the drawing is still there".
+            ExpectsMarks: [(520, 258, 6, 40), (108, 272, 6, 40)]);
         // The band under Increase Contrast: the third clause of UI-A11Y-04, which could not be drawn while the ribbon did not exist.
         // The same page as today-band-chart with the stronger values, so the difference on the sheet is the edge and the strengthened
         // hairlines and nothing else.
