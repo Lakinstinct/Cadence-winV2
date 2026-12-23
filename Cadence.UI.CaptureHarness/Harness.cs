@@ -985,7 +985,21 @@ internal static class Sheets
         foreach (var state in Enum.GetValues<Cadence.Contracts.DayState>())
         {
             if (state == Cadence.Contracts.DayState.StoreProblem) continue;
-            yield return new Sheet($"today-state-{Kebab(state.ToString())}", () => TodayFor(Specimen(state, [], 0, withPlan: true)), CadenceColor.Canvas.Value(false), 2);
+            // A state's sheet claims the ledger row that describes it, where one exists. Until now none of these claimed
+            // anything, because the name is generated and a generated name cannot be read out of source: a row proven by one
+            // of these pictures was DONE on a read picture that nothing tied back to it. Weekend is the first, read on run
+            // 51236931415: the mint world, "It is the weekend.", the sentence under it, the counts, and the week card's "No
+            // sealed days yet this week.", which is the specimen's own zero rather than a gap (CORE-UI-075).
+            yield return new Sheet(
+                $"today-state-{Kebab(state.ToString())}",
+                () => TodayFor(Specimen(state, [], 0, withPlan: true)),
+                CadenceColor.Canvas.Value(false),
+                2,
+                Proves: state switch
+                {
+                    Cadence.Contracts.DayState.Weekend => ["CORE-UI-075"],
+                    _ => null,
+                });
         }
         // The section head: the label and the search field on the first line, the page's title on the second
         // (LogParts.swift:57-80).
