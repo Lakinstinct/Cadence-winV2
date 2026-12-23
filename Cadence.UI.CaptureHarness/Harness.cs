@@ -1400,7 +1400,16 @@ internal static class Sheets
                 "Fonts",
                 "Geist Mono, SIL OFL 1.1",
             ]);
-        yield return new Sheet("settings-source-sheet", () => SourceSheet(), CadenceColor.Canvas.Value(false), 2);
+        // The approval sheet, claimed on its own picture: read on run 51236931415 and drawing "Approve GitHub?", the sentence
+        // about running only after approval, the exact command, the one variable it reads by name, the purpose line, and Cancel
+        // beside "Approve this command" (CORE-UI-127). The row used to cite the Sources pane's two tests, which are evidence for
+        // the pane and not for this sheet.
+        yield return new Sheet(
+            "settings-source-sheet",
+            () => SourceSheet(),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-127"]);
         yield return new Sheet("settings-restore-sheet", () => RestoreSheet(), CadenceColor.Canvas.Value(false), 2);
         // The two settings sheets with the effects setting forced on. Both are an 820-wide view with the 540-wide sheet
         // centred in it, so 410 is the sheet's own centre and, at half the padding, a point in its top band.
