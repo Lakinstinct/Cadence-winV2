@@ -1629,7 +1629,20 @@ internal static class Sheets
                 plan: PanelTasks(SpecimenDay, [TaskStatus.Done, TaskStatus.Done, TaskStatus.Done, TaskStatus.Slipped, TaskStatus.Done]),
                 items: 8,
                 sealedAt: "18:12"),
-            CadenceColor.Canvas.Value(false), 2);
+            CadenceColor.Canvas.Value(false),
+            2,
+            // Read off panel-sealed.png on run 51236931415: the seal's own line with its time and count, the plan under a sealed
+            // heading, the slipped row drawn as a dashed circle rather than a tick, and the one action the state offers.
+            Proves: ["CORE-UI-035"],
+            Requires:
+            [
+                "Day sealed.",
+                "Sealed at 18:12, 8 items logged.",
+                "Plan, sealed",
+                "4 of 5",
+                "Log something",
+                "See last week's recap",
+            ]);
         yield return new Sheet("panel-day-off", () => Panel(DayState.Leave), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet(
             "panel-paused", () => Panel(
