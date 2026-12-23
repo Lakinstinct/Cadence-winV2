@@ -1638,7 +1638,21 @@ internal static class Sheets
                 items: 7,
                 startedAt: "09:41",
                 pausedUntil: "15:00"),
-            CadenceColor.Canvas.Value(false), 2);
+            CadenceColor.Canvas.Value(false),
+            2,
+            // Read off panel-paused.png on run 51236931415: the pause's own strip with the time and Resume, the plan beneath it
+            // still tickable, and the field still there because logging by hand is not paused.
+            Proves: ["CORE-UI-037", "UI-PANEL-08"],
+            Requires:
+            [
+                "Capture is paused.",
+                "7 items logged since 09:41.",
+                "Capture paused until 15:00.",
+                "Resume",
+                "Today's plan",
+                "2 of 5",
+                "Log something",
+            ]);
         yield return new Sheet(
             "panel-source-behind", () => Panel(
                 DayState.SourceBehind,
