@@ -302,32 +302,6 @@ internal static class Harness
             }
         }
 
-        // Which side of the difference between first-run-welcome and first-run-welcome@2x is the cold one. Both are the same
-        // tree at the same scale, both are reproducible across runs, and they differ by 18 pixels at delta 1 on glyph edges -
-        // so it is not jitter and it is not the sheet. Drawing the sheet once more, here, after the process has drawn it
-        // twice, gives a third file that is warm by construction: whichever of the two earlier files it matches is the warm
-        // one, and the other is what this content looks like the first time the process draws it.
-        {
-            var welcome = Sheets.All().First(s => s.Name == "first-run-welcome");
-            var latePath = Path.Combine(output, "warmup", "first-run-welcome-late.png");
-            var (_, lateWidth, lateHeight, latePixels) = await Render(welcome, latePath, welcome.Scale);
-            var lines = new List<string> { $"first-run-welcome drawn a third time at the end of the run, {lateWidth}x{lateHeight}:" };
-            foreach (var other in new[] { "first-run-welcome", "first-run-welcome@2x" })
-            {
-                if (!sheetPixels.TryGetValue(other, out var earlier))
-                {
-                    lines.Add($"  against {other}: that sheet was not drawn");
-                    continue;
-                }
-                var differing = DifferingPixels(latePixels, earlier, int.MaxValue);
-                lines.Add(differing == 0
-                    ? $"  against {other}: identical"
-                    : $"  against {other}: {differing} pixel(s) differ");
-            }
-            await File.AppendAllLinesAsync(Path.Combine(output, "warmup-probe.txt"), lines);
-            foreach (var line in lines) Console.WriteLine("warmup: " + line);
-        }
-
         await File.WriteAllLinesAsync(Path.Combine(output, "render-state.txt"), renderState);
 
         if (exceptions.Count > 0)
@@ -429,10 +403,10 @@ internal static class Harness
         // a publishing alias, and this empty inbox drawn twice - and each family guard in this file was written after meeting
         // its own case. This one is the general form, so the next one is caught by the run rather than by somebody opening two
         // pictures side by side.
-        // No exemption for a sheet the sweep draws again at another scale: the pusher's patch 6 removes the second construction
-        // of settings-general, so the pair that motivated one no longer exists, and the remaining pair of that shape -
-        // first-run-welcome against first-run-welcome@2x - is the case its jitter investigation is chasing. An exemption that
-        // looks like coverage while hiding the case being chased is worse than no exemption, so there is none.
+        // No exemption for a sheet the sweep draws again at another scale, because no such sheet is left: settings-general's
+        // second construction was removed first, and first-run-welcome's sweep copy is gone with it (see Sweep). Both were one
+        // picture under two names, which is what this rule exists to catch. An exemption that looks like coverage while hiding
+        // the case being chased is worse than no exemption, so there is none.
         foreach (var group in drawn.GroupBy(pair => pair.Value.Hash).Where(group => group.Count() > 1))
         {
             var samePixels = group.Select(pair => pair.Key).ToList();
@@ -804,7 +778,10 @@ internal static class Sheets
                 "Full",
                 "The tray shows the day's mark and nothing else: the Mac's option to show the count beside its menu-bar icon is not ported, so no row offers it.",
             ]);
-        yield return new Sheet("first-run-welcome", () => FirstRun(FirstRunStep.Welcome), CadenceColor.Canvas.Value(false), 1);
+        // first-run-welcome is deliberately not here. All() already draws it at 2x, so a sweep copy at 2x is one picture under
+        // two names - the same fault settings-general had before its second construction was removed - and it was the only
+        // pair in the run where two names shared a scale. With the copy gone the question "which of the two is right" stops
+        // being askable, which is the honest outcome: both were right, at their own position in the run.
     }
 
     /// <summary>The menu bar's own grounds, taken from the reviewed previews rather than invented.</summary>
