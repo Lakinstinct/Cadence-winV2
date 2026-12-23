@@ -1435,7 +1435,18 @@ internal static class Sheets
             () => RestoreSheet(),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["CORE-UI-131"]);
+            Proves: ["CORE-UI-131"],
+            // The Mac's own sentence, required so that the copy cannot move again without the run saying so. Written from the
+            // Mac's words rather than from a picture, which is the one departure from the usual order and is deliberate: the
+            // picture that will draw it has not run yet, and the alternative is another window in which the sentence can drift
+            // silently, which is exactly how the invented one got in.
+            Requires:
+            [
+                "Restore from a backup",
+                "Restoring never overwrites your log. Cadence cannot restore from inside the app yet, so your backups stay as they are.",
+                "Show in folder",
+                "Done",
+            ]);
         // The two settings sheets with the effects setting forced on. Both are an 820-wide view with the 540-wide sheet
         // centred in it, so 410 is the sheet's own centre and, at half the padding, a point in its top band.
         yield return new Sheet(
