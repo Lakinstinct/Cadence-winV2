@@ -624,6 +624,21 @@ internal static class Sheets
         yield return new Sheet("inbox-proposals", () => Inbox(), CadenceColor.Canvas.Value(false), 2);
         // The inbox with nothing waiting: two lines in the Mac's own words rather than a blank page.
         yield return new Sheet("inbox-empty", () => Inbox(empty: true), CadenceColor.Canvas.Value(false), 2);
+        // The Insights *section*, built the way the app builds it and fed by a bridge that answers: the page, and the notice
+        // it draws when the store refuses the read. Two sheets, because a page and a refusal must not look like the same thing.
+        yield return new Sheet(
+            "insights-section",
+            () => Section(new Cadence.UI.Screens.Insights.InsightsSection(new FakeBridge())),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Requires: ["Plan", "Streak"]);
+        yield return new Sheet(
+            "insights-section-refused",
+            () => Section(new Cadence.UI.Screens.Insights.InsightsSection(new FakeBridge(FakeBridge.Mode.Fails))),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Requires: ["The store refused the Insights."]);
+
         // The Inbox *section*, built the way the app builds it and fed by a bridge that answers, so the read path above the
         // view is the one under test: the count line, the footnote, and the notice on a refusal. The switch is named on the
         // sheet, because a slow read and a failed read must not look like the same picture.
