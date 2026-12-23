@@ -755,9 +755,11 @@ internal static class Sheets
             Proves: ["UI-LOG-08"],
             Requires: ["Done"]);
 
-        // The first-run placeholder: the card the Mac draws when setup cannot be shown, on the day that has no plan yet.
+        // The first-run placeholder: the card the Mac draws when setup cannot be shown, on the day that has no plan yet. Its own
+        // name, because the loop above already draws a sheet called today-first-run for the state, and two sheets with one name
+        // is one picture lost - the guard that exists because that happened.
         yield return new Sheet(
-            "today-first-run",
+            "today-setup-placeholder",
             () => TodayFor(Specimen(DayState.FirstRun, [], 0, withPlan: false)),
             CadenceColor.Canvas.Value(false),
             2,
