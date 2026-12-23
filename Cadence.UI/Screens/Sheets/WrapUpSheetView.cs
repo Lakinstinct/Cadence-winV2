@@ -284,6 +284,8 @@ public sealed class WrapUpSheetView : UserControl
 
     private FrameworkElement NoteField(WrapUpSignal signal)
     {
+        // Not CadenceField.Dress: this field sits inside the bordered row below, which owns the track, so the field stays
+        // transparent. The exception is written down on CadenceField itself so the next person does not "fix" it.
         var field = new TextBox
         {
             PlaceholderText = "Add a one-line note",

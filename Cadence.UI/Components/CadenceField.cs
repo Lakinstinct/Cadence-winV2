@@ -12,6 +12,13 @@ namespace Cadence.UI.Components;
 /// both a plain text field on a rounded track with a focus ring (LogParts.swift:131-155, LogView.swift:683-694). A WinUI
 /// TextBox brings its own chrome - a filled box and an accent underline - which turns a row into a form, so it is dressed here
 /// once rather than in each screen that needs a field.
+/// <para>
+/// Two fields on the tree are deliberately not dressed here, and the reason is the same for both: they sit inside a row that
+/// is already a bordered track - the wrap-up's note field (WrapUpSheetView.cs:285-320) and Today's log field
+/// (TodayView.cs:519-530) - so the Border owns the track and the field has to stay transparent. Dressing them would put a
+/// track inside a track. Anywhere else a field is built inside a screen rather than on this class is a bug: the next shared
+/// fix will miss it, which is how three fields ended up looking like three apps tonight.
+/// </para>
 /// </summary>
 public static class CadenceField
 {

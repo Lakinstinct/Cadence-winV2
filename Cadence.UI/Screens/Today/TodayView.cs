@@ -519,6 +519,8 @@ public sealed class TodayView : UserControl
     private UIElement LogField()
     {
         var stack = new StackPanel { Spacing = CadenceSpace.S4 };
+        // Not CadenceField.Dress: the bordered row around this field owns the track, so the field stays transparent. The
+        // exception is written down on CadenceField itself so the next person does not "fix" it.
         var field = new TextBox
         {
             AccessKey = Cadence.DesignSystem.Panel.AccessKeys.TodayLog,
