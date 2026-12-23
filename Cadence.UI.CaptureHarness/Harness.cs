@@ -1330,6 +1330,10 @@ internal static class Sheets
         // An entry opened: the detail beside the list, with its versions and the actor that made each.
         // The detail with its links: each one with a Remove named for what it removes, and the way to add one. The row is a
         // write that already existed (entry.update carries a links array), so the sheet is the whole proof of the control.
+        // This sheet is the light member of the theme pair below as well as the detail view itself: the pair's light sheet
+        // used to draw the same view at the same scale and ground, and run 51445484028 failed the two as "identical to
+        // log-detail: 100% of pixels the same, so one of the two pictures is lost". The generated light member is now skipped,
+        // so one picture carries the light case and the dark member still gives the theme its dark twin.
         yield return new Sheet(
             "log-detail",
             () => LogWithDetail(),
@@ -1562,7 +1566,13 @@ internal static class Sheets
                 $"log-words-{theme}-discreet", () => Log(discreet: true), ground, 2, dark,
                 Requires: ["Item 1", "Item 2"], Forbids: titles);
 
-            yield return new Sheet($"log-detail-words-{theme}", () => LogWithDetail(), ground, 2, dark);
+            // Only the dark member: the light one is the hand-written log-detail sheet above, and drawing both made two
+            // identical pictures. A missing twin is skipped by the pair rule rather than failed, so the dark member still
+            // proves its own theme against the same view.
+            if (theme != "light")
+            {
+                yield return new Sheet($"log-detail-words-{theme}", () => LogWithDetail(), ground, 2, dark);
+            }
             yield return new Sheet(
                 $"log-detail-words-{theme}-discreet", () => LogWithDetail(discreet: true), ground, 2, dark,
                 Requires: ["Link 1"], Forbids: ["https://example.invalid/pull/88", "PR #88"]);
