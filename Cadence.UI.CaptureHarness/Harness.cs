@@ -1962,6 +1962,13 @@ internal static class Sheets
             case Cadence.DesignSystem.Sheets.WrapUpStepKind.Task:
                 break;
 
+            case Cadence.DesignSystem.Sheets.WrapUpStepKind.Ready when yesterday:
+                // Walked, not placed. The sheet's Ready step is reached here the way a person reaches it: answer every open
+                // task, one at a time, through the flow's own AnswerAsync and a writer that only records. ShowForCapture is
+                // the capture-only door, and a row that claims the sheet's own flow cannot be proven through it.
+                Walk(flow).GetAwaiter().GetResult();
+                break;
+
             case Cadence.DesignSystem.Sheets.WrapUpStepKind.Signals:
                 flow.ShowForCapture(Cadence.DesignSystem.Sheets.WrapUpStep.Signals);
                 flow.Tap(Cadence.DesignSystem.Sheets.WrapUpSignal.MeetingLed);
@@ -1977,6 +1984,29 @@ internal static class Sheets
         }
 
         return new Cadence.UI.Screens.Sheets.WrapUpSheetView(flow);
+    }
+
+    /// <summary>
+    /// Answers every open task as done, in order, so the flow moves itself to the next step. A writer that only records is
+    /// enough: what is being drawn is the sheet's Ready step, not the store's answer.
+    /// </summary>
+    private static async Task Walk(Cadence.DesignSystem.Sheets.WrapUpFlow flow)
+    {
+        var guard = 0;
+        while (flow.Step.Kind != Cadence.DesignSystem.Sheets.WrapUpStepKind.Ready && guard++ < 20)
+        {
+            await flow.AnswerAsync(Cadence.DesignSystem.Sheets.WrapUpAnswer.Done, new RecordingWriter());
+        }
+    }
+
+    /// <summary>The writer the walk uses: it accepts everything and records nothing, so the sheet draws its own state.</summary>
+    private sealed class RecordingWriter : Cadence.DesignSystem.Sheets.IWrapUpWriter
+    {
+        public Task<bool> ResolveAsync(string taskId, TaskStatus status, string? reason) => Task.FromResult(true);
+        public Task<bool> MoveAsync(string taskId, SlipReason reason) => Task.FromResult(true);
+        public Task<bool> LogAsync(Cadence.DesignSystem.Sheets.WrapUpLogRequest request) => Task.FromResult(true);
+        public Task<Cadence.DesignSystem.Sheets.WrapUpSealResult?> SealAsync(DateOnly day, bool standup) =>
+            Task.FromResult<Cadence.DesignSystem.Sheets.WrapUpSealResult?>(null);
     }
 
     /// <summary>The sealing moment's end state, which needs no animation to be photographed.</summary>
