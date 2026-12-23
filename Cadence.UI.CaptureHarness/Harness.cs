@@ -3009,7 +3009,11 @@ internal static class Sheets
             new ChartMarkDto("Merged PRs AI-assisted", "7 of 23", Family: Family.Ai),
         ]);
 
-    /// <summary>The window's frame with Today registered, which is the app's own shape.</summary>
+    /// <summary>
+    /// The window's frame with the app's own sections registered, which is the app's own shape. The comment here used to say
+    /// Today alone, which stopped being true when the frame started carrying every section: a comment that describes a shape
+    /// the code no longer has is how the two-segment toolbar survived this long.
+    /// </summary>
     private static FrameworkElement Frame(int? inbox = null)
     {
         var frame = new WindowFrame { Width = 960, Height = 600 };
@@ -3025,7 +3029,9 @@ internal static class Sheets
         }
         frame.Register("Inbox", () => Inbox());
         frame.Register("Settings", () => new TextBlock { Text = "Settings", Margin = new Thickness(CadenceSpace.S24) });
-        // The count is what the toolbar's Inbox segment carries: a badge when something waits, nothing when the list is clear
+        // The count is what the toolbar's trailing Inbox control carries: a badge when something waits, nothing when the list
+        // is clear. It used to be a segment among five; the toolbar now holds five page segments and Inbox stands beside Settings
+        // at the end, so the words here name the control that exists.
         // and nothing before the store has been read.
         frame.SetInboxCount(inbox);
         frame.Open("Today");
