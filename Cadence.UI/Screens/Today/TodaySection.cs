@@ -262,12 +262,21 @@ public sealed class TodaySection : UserControl, ISection
     /// <summary>Declares a day off from the plan sheet's own submenu.</summary>
     private async Task DeclareOffAsync(DayState state, DateOnly date)
     {
+        // Three, and only three: the sheet offers Leave, Sick and Holiday because the Mac offers three (PlanSheet.swift:293-295).
+        // Anything else used to fall through to Weekend, so a state nobody meant to pass would declare a weekend - a plausible
+        // answer to a question that was never asked. It now says what happened and declares nothing.
+        if (state is not (DayState.Leave or DayState.Sick or DayState.Holiday))
+        {
+            _notice.Text = "That is not a day-off reason, so nothing was declared.";
+            SheetClosed?.Invoke();
+            return;
+        }
+
         var kind = state switch
         {
-            DayState.Leave => DayKind.LeavePlanned,
             DayState.Sick => DayKind.LeaveUnplanned,
             DayState.Holiday => DayKind.Holiday,
-            _ => DayKind.Weekend,
+            _ => DayKind.LeavePlanned,
         };
 
         var result = await _bridge.DeclareDayAsync(new DeclareDayRequest(Guid.NewGuid().ToString("N"), date, kind));
