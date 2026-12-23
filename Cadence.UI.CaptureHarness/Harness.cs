@@ -641,6 +641,28 @@ internal static class Sheets
             2,
             Requires: ["Log"]);
 
+        // The same three sections with discreet mode on, passed the way the frame passes it. The row for each claims the page
+        // renames itself above the view, so the sheet has to be the section and not the view.
+        yield return new Sheet(
+            "today-section-discreet",
+            () => Section(new Cadence.UI.Screens.Today.TodaySection(new FakeBridge(), discreet: () => true)),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Requires: ["Task 1"]);
+        yield return new Sheet(
+            "log-section-discreet",
+            () => Section(new Cadence.UI.Screens.Log.LogSection(new FakeBridge(), () => true)),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-094"],
+            Requires: ["Item 1"]);
+        yield return new Sheet(
+            "inbox-section-discreet",
+            () => Section(new Cadence.UI.Screens.Inbox.InboxSection(new FakeBridge(), () => true)),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Requires: ["Item 1"]);
+
         // The Insights *section*, built the way the app builds it and fed by a bridge that answers: the page, and the notice
         // it draws when the store refuses the read. Two sheets, because a page and a refusal must not look like the same thing.
         yield return new Sheet(
