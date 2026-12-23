@@ -2282,11 +2282,15 @@ internal static class Sheets
         // proven by: the other story sheets build their frames here, and a row that says "from the core's own frames" cannot
         // be proven by a frame this file invented. The band under each frame that carries tiles is asked for 10,000 drawn
         // pixels, the same floor as the other story sheets, at the same place in that frame.
+        // One to one, not 2x: five frames one under another are 2,800 points tall, and a 2x capture of that is 5,600 pixels,
+        // past the 4,096 a render target will hold - the sheet came back 1,317x4,096 with the frames squeezed to fit and every
+        // band in it measured at the wrong place. At 1x the sheet is 900x2,800, the bands are where the points say they are, and
+        // the tiles are still 56 pixels each.
         yield return new Sheet(
             "recap-story-from-the-core",
             RecapStoryFromWire,
             CadenceColor.Canvas.Value(false),
-            2,
+            1,
             Proves: ["CORE-UI-110", "CORE-UI-111", "CORE-UI-112", "CORE-UI-113", "CORE-UI-114"],
             Requires: [
                 "The week you planned, told back.", "21 of 25 planned tasks done.", "Nine merges, six reviews.",
