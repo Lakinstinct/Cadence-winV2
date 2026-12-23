@@ -693,7 +693,8 @@ internal static class Sheets
             () => Section(new Cadence.UI.Screens.Inbox.InboxSection(new FakeBridge(), () => true)),
             CadenceColor.Canvas.Value(false),
             2,
-            Requires: ["Item 1"]);
+            Proves: ["UI-INBOX-06"],
+            Requires: ["Item 1", "Item 2"]);
 
         // The skeleton, caught while the read is genuinely in flight: the section is built the way the app builds it, asked for
         // its page against a bridge that takes three seconds, and photographed at 250 ms - past the 100 ms the section waits
