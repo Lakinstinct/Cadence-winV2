@@ -991,6 +991,7 @@ internal static class Sheets
             () => FirstRun(FirstRunStep.Welcome),
             CadenceColor.Canvas.Value(false),
             2,
+            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06"],
             Requires:
             [
                 "Hello. I keep time for your work.",
@@ -1004,6 +1005,7 @@ internal static class Sheets
             () => FirstRun(FirstRunStep.YourData),
             CadenceColor.Canvas.Value(false),
             2,
+            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06"],
             Requires:
             [
                 "Your log lives here.",
@@ -1019,6 +1021,7 @@ internal static class Sheets
             () => FirstRun(FirstRunStep.GitHub),
             CadenceColor.Canvas.Value(false),
             2,
+            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06"],
             Requires:
             [
                 "Bring in your GitHub work?",
@@ -1036,6 +1039,7 @@ internal static class Sheets
             () => FirstRun(FirstRunStep.ClaudeCode),
             CadenceColor.Canvas.Value(false),
             2,
+            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06"],
             Requires:
             [
                 "Log your Claude Code sessions?",
@@ -1045,13 +1049,30 @@ internal static class Sheets
                 "Skip for now",
                 "Continue",
             ]);
-        yield return new Sheet("first-run-history", () => FirstRun(FirstRunStep.History), CadenceColor.Canvas.Value(false), 2);
+        // Read off first-run-history.png: the import command, that the dry run writes nothing, and that it sends nothing.
+        yield return new Sheet(
+            "first-run-history",
+            () => FirstRun(FirstRunStep.History),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06"],
+            Requires:
+            [
+                "Start with some history?",
+                "Backfilled entries are always labelled as backfilled.",
+                "cadence import genai ~/Downloads/october-usage.csv --map maps/october-app.json --dry-run",
+                "The dry run writes nothing; run it again without --dry-run to import. It reads only that file and sends nothing.",
+                "Copy the import command",
+                "Skip for now",
+                "Continue",
+            ]);
         // Read off first-run-permissions.png: the one switch, and the honest sentence about what Windows does not have yet.
         yield return new Sheet(
             "first-run-permissions",
             () => FirstRun(FirstRunStep.Permissions),
             CadenceColor.Canvas.Value(false),
             2,
+            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06"],
             Requires:
             [
                 "One small permission.",
