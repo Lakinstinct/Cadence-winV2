@@ -284,9 +284,9 @@ public partial class App : Application
         if (_tray is null) return;
         // Hover is a property of where the pointer is, not of the frame, so it is applied here rather than by every caller.
         motion = motion with { Hover = _hover };
-        var bar = Cadence.Platform.SystemContrast.HighContrast
-            ? new Cadence.DesignSystem.Mark.MarkDrawing.BarStyle(Cadence.DesignSystem.Colour.Bar.LightMore, Cadence.DesignSystem.Mark.MarkDrawing.LightBar.Ink)
-            : Cadence.DesignSystem.Mark.MarkDrawing.LightBar;
+        // The mapping is the design system's (MarkDrawing.BarFor), so which bar a contrast theme gets is asserted by a test and
+        // this line only supplies the fact.
+        var bar = Cadence.DesignSystem.Mark.MarkDrawing.BarFor(Cadence.Platform.SystemContrast.HighContrast);
         _tray.ShowMark(Cadence.DesignSystem.Mark.MarkDrawing.Of(form, bar, motion), _markVoice);
     }
 

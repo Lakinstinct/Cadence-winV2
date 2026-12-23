@@ -40,6 +40,14 @@ public sealed record MarkDrawing
     public static readonly BarStyle DarkBar = new(Bar.Dark, Rgba.FromHex("#F7F5FB"));
 
     /// <summary>
+    /// The bar the tray draws, from the one fact that chooses it (CORE-UI-028): a high-contrast theme gets the heavier bar,
+    /// everything else the ordinary one. The choice lived inside the app's mark drawing, where nothing could check it; here it is
+    /// a value, so the mapping is asserted and the only thing left for a desktop is the OS read that feeds it.
+    /// </summary>
+    public static BarStyle BarFor(bool highContrast) =>
+        highContrast ? new BarStyle(Bar.LightMore, LightBar.Ink) : LightBar;
+
+    /// <summary>
     /// The drawing for one form on one bar, at one moment. <paramref name="motion"/> supplies the level mid-rise, the seal
     /// progress and the breath phase, exactly as the Mac's MarkMotion does.
     /// </summary>

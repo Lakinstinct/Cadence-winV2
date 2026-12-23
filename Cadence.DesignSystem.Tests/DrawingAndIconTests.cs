@@ -328,4 +328,20 @@ public class MarkGeometryTests
         Assert.All(points, p => Assert.InRange(p.X, 8.25, 9.75));
         Assert.All(points, p => Assert.InRange(p.Y, 4.6, 10.0));
     }
+
+    /// <summary>
+    /// The bar the tray draws, from the contrast fact (CORE-UI-028). The mapping lived inside the app's mark drawing, where
+    /// nothing could check it, so a theme that stopped reaching the heavier bar would have been a drawing nobody chose.
+    /// </summary>
+    [Fact]
+    public void AHighContrastThemeDrawsTheHeavierBarAndNothingElseDoes()
+    {
+        var contrast = Cadence.DesignSystem.Mark.MarkDrawing.BarFor(highContrast: true);
+        var ordinary = Cadence.DesignSystem.Mark.MarkDrawing.BarFor(highContrast: false);
+
+        Assert.Equal(Cadence.DesignSystem.Colour.Bar.LightMore, contrast.Bar);
+        Assert.Equal(Cadence.DesignSystem.Mark.MarkDrawing.LightBar.Ink, contrast.Ink);
+        Assert.Equal(Cadence.DesignSystem.Mark.MarkDrawing.LightBar, ordinary);
+        Assert.NotEqual(contrast.Bar, ordinary.Bar);
+    }
 }
