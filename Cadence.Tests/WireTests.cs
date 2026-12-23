@@ -182,4 +182,58 @@ public class WireTests
         Assert.Null(band.UsualMedian);
         Assert.Null(band.History[0].UsualMedian);
     }
+
+    [Fact]
+    public void TheCardsPictureAndItsTableRowsCrossTheWire()
+    {
+        // The two fields behind UI-TODAY-15 and UI-TODAY-16, in the shape the bridge writes them (Contract.swift, the metric and picture
+        // functions). Both are holes of the same kind the band's median was: the harness supplies the DTO itself, so a dropped field
+        // would draw a card with no picture or an empty table and every sheet would stay green.
+        const string payload = """
+        {
+          "label": "Delivery reviews",
+          "sentence": "You reviewed 3 things today.",
+          "value": [{"number": "3", "unit": "reviews"}],
+          "comparison": "A usual day is 2 to 4.",
+          "table_rows": [["Reviews", "3"], ["Usual", "2 to 4"]],
+          "voice": "3 reviews today.",
+          "picture": {"kind": "blocks", "family": "review", "count": 3, "share_permille": null, "legend": null}
+        }
+        """;
+
+        var card = Wire.FromJson<DayMetricDto>(payload);
+
+        Assert.NotNull(card.Picture);
+        Assert.Equal(MetricPictureKind.Blocks, card.Picture!.Kind);
+        Assert.Equal(Family.Review, card.Picture.Family);
+        Assert.Equal(3, card.Picture.Count);
+        Assert.Equal(2, card.TableRows.Count);
+        Assert.Equal(["Reviews", "3"], card.TableRows[0]);
+    }
+
+    [Fact]
+    public void ASpanPictureCarriesItsShareAsThousandths()
+    {
+        // The span crosses as integers because canonical JSON admits no fractions, and the shell divides: a test that pinned the
+        // conversion here is what stops a share arriving as 0 because someone sent 0.4 as a float.
+        const string payload = """
+        {"label": "Day length", "sentence": "s", "value": [], "comparison": "c", "table_rows": [], "voice": "v",
+         "picture": {"kind": "span", "family": null, "count": null, "share_permille": 400, "legend": null}}
+        """;
+
+        var card = Wire.FromJson<DayMetricDto>(payload);
+
+        Assert.Equal(MetricPictureKind.Span, card.Picture!.Kind);
+        Assert.Equal(0.4, card.Picture.Share!.Value, 3);
+    }
+
+    [Fact]
+    public void ACardWithNoPictureBindsNullRatherThanAnEmptyOne()
+    {
+        const string payload = """
+        {"label": "l", "sentence": "s", "value": [], "comparison": "c", "table_rows": [], "voice": "v", "picture": null}
+        """;
+
+        Assert.Null(Wire.FromJson<DayMetricDto>(payload).Picture);
+    }
 }
