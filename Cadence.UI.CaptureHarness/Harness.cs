@@ -755,6 +755,15 @@ internal static class Sheets
             Proves: ["UI-LOG-08"],
             Requires: ["Done"]);
 
+        // The first-run placeholder: the card the Mac draws when setup cannot be shown, on the day that has no plan yet.
+        yield return new Sheet(
+            "today-first-run",
+            () => TodayFor(Specimen(DayState.FirstRun, [], 0, withPlan: false)),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-TODAY-24"],
+            Requires: ["Cadence could not start setup."]);
+
         // The Inbox *section*, built the way the app builds it and fed by a bridge that answers, so the read path above the
         // view is the one under test: the count line, the footnote, and the notice on a refusal. The switch is named on the
         // sheet, because a slow read and a failed read must not look like the same picture.

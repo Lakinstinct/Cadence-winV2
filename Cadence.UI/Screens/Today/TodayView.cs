@@ -340,8 +340,10 @@ public sealed class TodayView : UserControl
         switch (LayoutOf(day))
         {
             case TodayLayout.FirstRun:
-                // The first run has its own screen, which is a later slice. Until then the day says nothing rather than
-                // drawing a card that stands for nothing.
+                // The setup steps are a later slice, so the card is the Mac's own placeholder for the case where setup cannot
+                // be shown: it says what it is and what to do about it rather than leaving the page blank
+                // (TodayCards.swift:450-460, FirstRunPlaceholder).
+                _column.Children.Add(FirstRunPlaceholderCard());
                 break;
             case TodayLayout.StoreProblem:
                 // The Mac's FailureCard: what happened, what is safe and what to do. The hero's sentence is the day's own
@@ -612,6 +614,18 @@ public sealed class TodayView : UserControl
 
     /// <summary>A line of the app's own words, not a card: a day off, an empty day, a refusal.</summary>
     private UIElement Note(string text) => Text(CadenceType.Sentence, text, CadenceColor.Ink2);
+
+    /// <summary>The Mac's FirstRunPlaceholder: a card that names setup and says how to try it again.</summary>
+    private FrameworkElement FirstRunPlaceholderCard()
+    {
+        var stack = new StackPanel { Spacing = CadenceSpace.S4 };
+        stack.Children.Add(Text(CadenceType.Claim, "Setup", CadenceColor.Ink));
+        stack.Children.Add(Text(
+            CadenceType.Sentence,
+            "Cadence could not start setup. Quit Cadence and open it again to try once more.",
+            CadenceColor.Ink2));
+        return new CadenceSurface { Kind = SurfaceKind.Card, InnerPadding = new Thickness(CadenceSpace.S16), Inner = stack };
+    }
 
     private enum TodayLayout { FirstRun, StoreProblem, DayOff, Unplanned, Full }
 
