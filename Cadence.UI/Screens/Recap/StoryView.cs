@@ -62,6 +62,24 @@ public sealed class StoryView : UserControl
         Grid.SetColumn(close, 1);
         top.Children.Add(close);
 
+        // The arrows page too, which is the Mac's own binding for a recap (docs/SPEC.md 4.8: "previous or next day, or page a
+        // recap"). A field that is being typed in keeps its own arrows, because they move a caret before they page.
+        KeyDown += (_, args) =>
+        {
+            if (XamlRoot is { } root && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(root) is TextBox) return;
+            switch (args.Key)
+            {
+                case Windows.System.VirtualKey.Left:
+                    Go(-1);
+                    args.Handled = true;
+                    break;
+                case Windows.System.VirtualKey.Right:
+                    Go(1);
+                    args.Handled = true;
+                    break;
+            }
+        };
+
         _back = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Back", Height = CadenceSize.ControlSecondary };
         _back.Click += (_, _) => Go(-1);
         var copy = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Copy as text", Height = CadenceSize.ControlSecondary };

@@ -1110,10 +1110,18 @@ internal static class Sheets
             Proves: ["UI-PROOF-11"],
             Requires: ["Item 1"],
             Forbids: ["Merged the retry budget for the capture path", "ACME-482913"]);
-        // One sheet per frame of the story, so each frame's row can be judged on its own page rather than on the first one.
+        // One sheet per frame of the story, so each frame's row can be judged on its own page rather than on the first one. Each
+        // requires the pager's own two words and its frame's caption, which is what UI-RECAP-03 claims a frame carries; the five
+        // together are the five colour worlds UI-RECAP-04 claims.
         for (var frame = 1; frame < 5; frame++)
         {
-            yield return new Sheet($"recap-story-frame{frame + 1}", () => RecapStory(frame), CadenceColor.Canvas.Value(false), 2);
+            yield return new Sheet(
+                $"recap-story-frame{frame + 1}",
+                () => RecapStory(frame),
+                CadenceColor.Canvas.Value(false),
+                2,
+                Proves: ["UI-RECAP-03", "UI-RECAP-04"],
+                Requires: ["Back", "Next"]);
         }
     }
 
