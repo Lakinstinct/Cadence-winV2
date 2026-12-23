@@ -761,7 +761,7 @@ internal static class Sheets
             "today-populated", () => Today(),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-TODAY-12", "CORE-UI-080", "CORE-UI-081", "CORE-UI-082", "CORE-UI-084", "CORE-UI-085", "UI-TODAY-02"],
+            Proves: ["UI-TODAY-12", "CORE-UI-080", "CORE-UI-081", "CORE-UI-082", "CORE-UI-084", "CORE-UI-085", "UI-TODAY-02", "CORE-UI-083"],
             // The third task is the open one, so it is the row that carries the tick: the expectation named the first task,
             // which is done and has no button, and the check has been failing on it. The intent - a tick in the tree under the
             // name it is announced by - is unchanged; the name now points at the row that has one.
@@ -839,7 +839,8 @@ internal static class Sheets
             Expects: ["Show the chart"]);
         yield return new Sheet("today-width-wide", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 1000), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("today-width-narrow", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 760), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("today-width-compact", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 420), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("today-width-compact", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 420), CadenceColor.Canvas.Value(false), 2,
+            Proves: ["CORE-UI-086"]);
         yield return new Sheet("today-day-off", () => TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2);
         // A workday with nothing logged yet and no metric to show: the TODAY card has no figures, so it says what will appear
         // there instead. No requirement yet - the sentence is written from the picture this draws, not from the code that
@@ -900,7 +901,7 @@ internal static class Sheets
             () => Log(),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-LOG-01"],
+            Proves: ["UI-LOG-01", "UI-LOG-02"],
             Requires: ["Everything, in order.", "LOG"]);
         // The Log with discreet mode on: rows are their place in the day and no ticket key is drawn (LogView.swift:339-376).
         yield return new Sheet(
@@ -929,7 +930,7 @@ internal static class Sheets
             () => LogWithDetail(),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-LOG-09"],
+            Proves: ["UI-LOG-09", "UI-LOG-02", "UI-LOG-06", "UI-LOG-07"],
             Requires: ["Add a link", "Remove"]);
         // The Log at a width where the chip rows cannot fit on one line, so the wrap has its own capture rather than being
         // inferred from the detail sheet's column.
@@ -941,7 +942,7 @@ internal static class Sheets
             () => Inbox(),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-INBOX-03", "UI-INBOX-02"],
+            Proves: ["UI-INBOX-03", "UI-INBOX-02", "UI-INBOX-01"],
             Requires: ["Proposed entries count for nothing until you accept them.", "Accept all", "Edit", "INBOX"]);
         // The inbox with nothing waiting: two lines in the Mac's own words rather than a blank page.
         // No sheet called inbox-empty here: empty-inbox-light-200 below draws the same empty inbox at the same scale, and two
@@ -1345,14 +1346,16 @@ internal static class Sheets
             // no chips at all and said so only by drawing the note and duplicate variants identically, so the chips are now asked
             // for by name: if they are missing from the tree the run fails here and names them rather than leaving a blank space.
             Expects: ["Shipped", "ACME-482913", "45m"],
-            AsyncRoot: () => BarSheet());
+            AsyncRoot: () => BarSheet(),
+            Proves: ["CORE-UI-043", "UI-CAP-03"]);
         // The bar before anything is typed: the empty line's own message, which is the one state with no chips on it.
         yield return new Sheet(
             "capture-bar-empty",
             () => CaptureBar(text: null),
             CadenceColor.Canvas.Value(false),
             2,
-            AsyncRoot: () => BarSheet(text: null));
+            AsyncRoot: () => BarSheet(text: null),
+            Proves: ["CORE-UI-042"]);
         // The quick-note shortcut's bar: the kind starts as a note rather than being read from the words.
         yield return new Sheet(
             "capture-bar-note",
@@ -1367,7 +1370,8 @@ internal static class Sheets
             () => CaptureBar(duplicate: true),
             CadenceColor.Canvas.Value(false),
             2,
-            AsyncRoot: () => BarSheet(duplicate: true));
+            AsyncRoot: () => BarSheet(duplicate: true),
+            Proves: ["CORE-UI-047"]);
         // First run, at the three steps that carry something besides words: the store's own facts, a command to approve, and
         // the one permission that exists on this side.
         // The words are read off this sheet's own picture (first-run-welcome.png on run 51236931415): the headline, the promise
@@ -1468,7 +1472,8 @@ internal static class Sheets
                 "Plan and wrap-up reminders do not run on Windows yet, so there is no switch for them here.",
                 "Finish",
             ]);
-        yield return new Sheet("insights-chapters", () => Insights(), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("insights-chapters", () => Insights(), CadenceColor.Canvas.Value(false), 2,
+            Proves: ["UI-INSIGHT-01"]);
         // One sheet per picture, so each chart can be judged on its own and its parity row can move by itself.
         yield return new Sheet("insights-plan-weeks", () => Insights(ChartKind.PlanWeeks), CadenceColor.Canvas.Value(false), 2,
             Proves: ["CORE-UI-099", "CORE-UI-109"]);
@@ -1557,15 +1562,18 @@ internal static class Sheets
         yield return new Sheet("tempo-poses", () => new Cadence.UI.Tempo.TempoSheet(), CadenceColor.Canvas.Value(false), 2);
         // The panel in every row of its table, one sheet per row, from the Mac's own twelve specimens of the same names
         // (PanelSpecimens.swift): the same state, the same plan, the same note. A row can be judged and moved on its own.
-        yield return new Sheet("panel-first-run", () => Panel(DayState.FirstRun), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("panel-first-run", () => Panel(DayState.FirstRun), CadenceColor.Canvas.Value(false), 2,
+            Proves: ["CORE-UI-029"]);
         yield return new Sheet(
             "panel-morning-no-plan", () => Panel(DayState.Morning, carried: PanelTasks(SpecimenDay, [TaskStatus.Open, TaskStatus.Open], Origin.SelfReported)),
-            CadenceColor.Canvas.Value(false), 2);
+            CadenceColor.Canvas.Value(false), 2,
+            Proves: ["CORE-UI-030"]);
         yield return new Sheet(
             "panel-yesterday-open", () => Panel(
                 DayState.YesterdayOpen,
                 carried: PanelTasks(SpecimenDay, [TaskStatus.Open, TaskStatus.Open, TaskStatus.Open], Origin.SelfReported)),
-            CadenceColor.Canvas.Value(false), 2);
+            CadenceColor.Canvas.Value(false), 2,
+            Proves: ["CORE-UI-031"]);
         // The tick that waits for Undo: the held row reads done and the count says so.
         yield return new Sheet(
             "panel-in-rhythm", () => Panel(
@@ -1577,7 +1585,7 @@ internal static class Sheets
                 items: 8,
                 startedAt: "09:41"),
             CadenceColor.Canvas.Value(false), 2,
-            Proves: ["CORE-UI-032", "CORE-UI-040"],
+            Proves: ["CORE-UI-032", "CORE-UI-040", "UI-PANEL-06"],
             // Read off panel-in-rhythm.png on run 51236931415: the tick that is still waiting for its four seconds, the count
             // that says so, and the one action that takes it back.
             Requires:
@@ -1600,7 +1608,8 @@ internal static class Sheets
                 plan: PanelTasks(SpecimenDay, [TaskStatus.Done, TaskStatus.Done, TaskStatus.Dropped, TaskStatus.Open, TaskStatus.Open]),
                 items: 9,
                 startedAt: "09:41"),
-            CadenceColor.Canvas.Value(false), 2);
+            CadenceColor.Canvas.Value(false), 2,
+            Proves: ["CORE-UI-033"]);
         // A11Y-05: glass becomes the solid panel colour. The two sheets are the same panel at the same state, one built with the
         // setting off and one with it on, and each states the colour its card is drawn in at a point inside the card's own ground.
         // That is the requirement measured rather than described: if the flag reached nothing, the second sheet asserts the panel
@@ -1610,7 +1619,7 @@ internal static class Sheets
             () => Panel(DayState.NothingLogged),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-A11Y-05"],
+            Proves: ["UI-A11Y-05", "CORE-UI-034"],
             ExpectsPixels: [(32, 60, CadenceColor.Card.Value(false).ToHex())]);
         yield return new Sheet(
             "panel-nothing-logged-reduced",
@@ -1651,7 +1660,8 @@ internal static class Sheets
                 "Log something",
                 "See last week's recap",
             ]);
-        yield return new Sheet("panel-day-off", () => Panel(DayState.Leave), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet("panel-day-off", () => Panel(DayState.Leave), CadenceColor.Canvas.Value(false), 2,
+            Proves: ["CORE-UI-036"]);
         yield return new Sheet(
             "panel-paused", () => Panel(
                 DayState.Paused,
@@ -1732,7 +1742,7 @@ internal static class Sheets
             CadenceColor.Canvas.Value(false),
             2,
             // From the picture: the question, the three groups, the field's own button, the quiet note and the two footer actions.
-            Proves: ["UI-SHEET-01", "UI-SHEET-02", "UI-SHEET-03", "UI-SHEET-04", "UI-SHEET-06"],
+            Proves: ["UI-SHEET-01", "UI-SHEET-02", "UI-SHEET-03", "UI-SHEET-04", "UI-SHEET-06", "CORE-UI-049"],
             Requires:
             [
                 "What matters today?", "Carried over", "Suggested from your sources", "Added by you",
@@ -1756,7 +1766,7 @@ internal static class Sheets
             () => PlanSheet(planned: 9),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-SHEET-05"],
+            Proves: ["UI-SHEET-05", "CORE-UI-050"],
             Requires:
             [
                 "That is a lot for one day. You can still start, and anything open can move to tomorrow.",
@@ -1773,7 +1783,7 @@ internal static class Sheets
             2,
             // The words are the ones the sheet carries, read off its own picture on run 51230862979 rather than assumed.
             // One question at a time, with the step bar above it, is UI-SHEET-07: the picture shows one task and four steps.
-            Proves: ["UI-SHEET-07", "UI-SHEET-08", "UI-SHEET-12"],
+            Proves: ["UI-SHEET-07", "UI-SHEET-08", "UI-SHEET-12", "CORE-UI-052"],
             Requires: ["How did this one go?", "Done", "Move to tomorrow", "Drop it", "Not yet"]);
         // Yesterday, still inside its grace window: the sheet says which day, leads with the late seal, and has no tiles.
         // Yesterday's wrap-up in the two places it says something different. The task step names the day it belongs to; the
@@ -1827,7 +1837,7 @@ internal static class Sheets
             2,
             // From the picture: the four tiles and their counts, and the line that says what a tap and a hold do. The note the
             // harness sets is not drawn on the tile, so it is not required - requiring it would fail a sheet that is right.
-            Proves: ["UI-SHEET-10"],
+            Proves: ["UI-SHEET-10", "CORE-UI-053"],
             Requires: ["Tap what happened.", "Led a meeting", "Challenged a decision", "Mentored someone", "Handled an incident", "Continue"]);
         // Ready to close: how many tasks are done of how many, the items logged, the stand-up preview and its copy hint, and the
         // seal with its key (WrapUpSheet.swift:544-570).
@@ -1837,7 +1847,7 @@ internal static class Sheets
             CadenceColor.Canvas.Value(false),
             2,
             // From the picture: the kicker, the count line, the copy hint and the two controls.
-            Proves: ["UI-SHEET-11"],
+            Proves: ["UI-SHEET-11", "CORE-UI-054"],
             Requires: ["Ready to close", "3 of 3 done, and 9 items logged.", "Seal Thursday", "Not yet"]);
         // The same ready step with the effects setting forced on: the same rule on a second surface, at the same point in the
         // sheet's own padding band.
