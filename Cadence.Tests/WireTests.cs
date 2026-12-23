@@ -396,4 +396,62 @@ public class WireTests
         Assert.Equal("Ctrl+Alt+N", config.HotkeyQuickNote);
         Assert.Equal("Ctrl+Alt+D", config.HotkeyDiscreet);
     }
+
+    [Fact]
+    public void TheTicketRulesAndACollectorsBuiltinCrossTheWire()
+    {
+        // Two more value-visible strings: the word a ticket class is called by, and the name of the collector a person did not write
+        // themselves. Both are printed beside a row a person acts on, and both arrive on payloads the settings panes build from the harness.
+        const string payload = """
+        {
+          "sounds": "subtle",
+          "reminders": [],
+          "collectors": [
+            {"name": "GitHub", "enabled": true, "builtin": "github", "command": [], "env": {}, "every_minutes": 15, "at": []}
+          ],
+          "tickets": {"pattern": "ACME-(\\d+)", "self_initiated": "Self-initiated", "title_window": 30},
+          "day_boundary_hour": 4, "day_boundary_minute": 0, "notification_titles": true, "wrap_times": [],
+          "hotkey_capture": "c", "hotkey_quick_note": "n", "hotkey_discreet": "d"
+        }
+        """;
+
+        var config = Wire.FromJson<ConfigDto>(payload);
+
+        Assert.Equal("Self-initiated", config.Tickets.SelfInitiated);
+        Assert.Equal(30, config.Tickets.TitleWindow);
+        Assert.Single(config.Collectors);
+        Assert.Equal("github", config.Collectors[0].Builtin);
+        Assert.Equal(15, config.Collectors[0].EveryMinutes);
+    }
+
+    [Fact]
+    public void ACollectorWrittenByHandHasNoBuiltinRatherThanAnEmptyOne()
+    {
+        // Absence, not an empty string: a collector a person wrote is not a builtin with no name, and the pane says which it is.
+        const string payload = """
+        {"name": "Mine", "enabled": true, "builtin": null, "command": ["mine.sh"], "env": {"A": "1"}, "every_minutes": null, "at": []}
+        """;
+
+        var collector = Wire.FromJson<CollectorConfigDto>(payload);
+
+        Assert.Null(collector.Builtin);
+        Assert.Null(collector.EveryMinutes);
+        Assert.Equal("1", collector.Env["A"]);
+    }
+
+    [Fact]
+    public void ARecapsCopyableTextCrossesTheWire()
+    {
+        // The two fields a recap is copied as: the plain text and the markdown. A dropped one copies nothing where a recap was, which is
+        // the kind of absence a person only notices after pasting.
+        const string payload = """
+        {"kind": "weekly", "range": {"from": "2026-12-14", "to": "2026-12-20"}, "frames": [],
+         "plain_text": "A steady week. 8 of 13 planned.", "markdown": "**A steady week.** 8 of 13 planned."}
+        """;
+
+        var recap = Wire.FromJson<RecapDto>(payload);
+
+        Assert.Equal("A steady week. 8 of 13 planned.", recap.PlainText);
+        Assert.Equal("**A steady week.** 8 of 13 planned.", recap.Markdown);
+    }
 }
