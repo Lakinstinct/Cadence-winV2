@@ -18,10 +18,12 @@ notices immediately and a sheet with a specimen will never show.
 - `folder_display` - **covered since `CAD0519E`**: `WireTests.TheStoresFolderAndSizeCrossTheWire` binds it and the store's size and backups in
   the bridge's own shape, and a second test pins an absent size as null rather than zero bytes. Proved by mutation: with the field deleted
   from the payload the test fails. The log folder path in Settings' Data pane, where blank meant "Back up now" sitting above nothing.
-- `forming_note` - the sentence Insights shows while it is still learning.
+- `forming_note` - **covered since `CAD0520F`**, mutation-proved. The sentence Insights shows while it is still learning, plus its two counts.
 - `markdown`, `plain_text` - the proof and recap text a person copies.
-- `network_summary`, `isolation_detail`, `approved_sources_network` - the privacy pane's sentences.
-- `hotkey_capture`, `hotkey_discreet`, `hotkey_quick_note` - the three shortcuts as the settings rows print them.
+- `network_summary`, `isolation_detail`, `approved_sources_network` - **covered since `CAD0521G`**, mutation-proved on the isolation detail.
+  The privacy pane's sentences.
+- `hotkey_capture`, `hotkey_discreet`, `hotkey_quick_note` - **covered since `CAD0521G`**, mutation-proved on the discreet shortcut. The three
+  shortcuts as the settings rows print them.
 - `actor`, `self_initiated`, `builtin` - the words beside a ticket class.
 
 ## Second: a number or a state a person reads

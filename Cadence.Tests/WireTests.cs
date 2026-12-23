@@ -353,4 +353,47 @@ public class WireTests
         Assert.Null(page.FormingNote);
         Assert.Equal(0, page.FormingWorkdays);
     }
+
+    [Fact]
+    public void ThePrivacyPanesThreeSentencesCrossTheWire()
+    {
+        // What the app talks to, on the About pane: two sentences and the isolation detail, all measured rather than assumed. A dropped
+        // one leaves a privacy claim blank, which is the worst place on the whole surface for a sentence to go missing.
+        const string payload = """
+        {
+          "network_summary": "Cadence talks to GitHub and to this machine, and to nothing else.",
+          "approved_sources_network": "Approved sources: GitHub.",
+          "isolated": true,
+          "isolation_detail": "No other network address was reached in the last seven days.",
+          "fonts": "Segoe UI Variable, Cascadia Mono"
+        }
+        """;
+
+        var facts = Wire.FromJson<PrivacyFactsDto>(payload);
+
+        Assert.Equal("Cadence talks to GitHub and to this machine, and to nothing else.", facts.NetworkSummary);
+        Assert.Equal("Approved sources: GitHub.", facts.ApprovedSourcesNetwork);
+        Assert.True(facts.Isolated);
+        Assert.Equal("No other network address was reached in the last seven days.", facts.IsolationDetail);
+    }
+
+    [Fact]
+    public void TheThreeShortcutsCrossTheWireAsTheRowsPrintThem()
+    {
+        // The settings rows print the shortcuts the core holds, so a dropped one shows an empty key beside a shortcut that still works.
+        const string payload = """
+        {
+          "sounds": "subtle", "reminders": [], "collectors": [],
+          "tickets": {"prefix": "ACME", "start": 1, "self_initiated": "self"},
+          "day_boundary_hour": 4, "day_boundary_minute": 0, "notification_titles": true, "wrap_times": [],
+          "hotkey_capture": "Ctrl+Alt+C", "hotkey_quick_note": "Ctrl+Alt+N", "hotkey_discreet": "Ctrl+Alt+D"
+        }
+        """;
+
+        var config = Wire.FromJson<ConfigDto>(payload);
+
+        Assert.Equal("Ctrl+Alt+C", config.HotkeyCapture);
+        Assert.Equal("Ctrl+Alt+N", config.HotkeyQuickNote);
+        Assert.Equal("Ctrl+Alt+D", config.HotkeyDiscreet);
+    }
 }
