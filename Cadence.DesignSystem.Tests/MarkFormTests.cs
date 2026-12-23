@@ -181,4 +181,40 @@ public sealed class MarkFormTests
             seen[key] = state;
         }
     }
+
+    /// <summary>
+    /// UI-A11Y-02's first clause: identity is never colour alone. The test above keys on the hue as well, so two states that
+    /// differed only in colour would pass it. This one drops the hue and keeps everything a person could still tell apart with
+    /// the colour gone: whether there is water, how much and how soft, the ring's kind and faintness, an arc, a centre mark, a
+    /// disc's cut, and attention. If two states collide here, the only thing separating them in the tray is a colour.
+    /// </summary>
+    [Fact]
+    public void NoTwoStatesAreSeparatedByColourAlone()
+    {
+        var seen = new Dictionary<string, DayState>();
+        foreach (var state in Enum.GetValues<DayState>())
+        {
+            var form = Form(state);
+            var key = string.Join('|',
+                form.WaterLevel is { } water ? $"water {water.Softness:0.##}" : "-",
+                form.RingLine?.Kind.ToString() ?? "-",
+                form.RingLine?.Faint.ToString() ?? "-",
+                form.RingLine is { } ring ? (ring.Ink.Hue is null ? "ring ink" : "ring hue") : "-",
+                form.AccentArc?.Kind.ToString() ?? "-",
+                form.CentreMark?.Kind.ToString() ?? "-",
+                form.SolidDisc?.Cut.ToString() ?? "-",
+                form.Attention);
+
+            // One pair in the Mac's own design is separated by nothing but its hue, and this port is faithful to it rather than
+            // inventive: MarkForm.swift:174-181 gives .inRhythm water in coral with a plain ring and .planSettled water in green
+            // with a plain ring, and nothing else differs. Inventing a form here would break parity, so the pair is named and
+            // allowed, and every other state still has to be tellable apart with the colour gone. It is a question for the
+            // design, not a change to make on this side: recorded on UI-A11Y-02.
+            var knownPair = (state, other: seen.GetValueOrDefault(key)) is
+                (DayState.InRhythm or DayState.PlanSettled, DayState.InRhythm or DayState.PlanSettled);
+            Assert.True(!seen.ContainsKey(key) || knownPair,
+                $"{state} and {seen.GetValueOrDefault(key)} are the same mark with the colour taken away ({key}), so colour alone tells them apart");
+            seen[key] = state;
+        }
+    }
 }
