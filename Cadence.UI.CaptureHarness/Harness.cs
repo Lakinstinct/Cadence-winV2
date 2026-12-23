@@ -716,11 +716,36 @@ internal static class Sheets
         // The failure card's five kinds: the same layout, five different labels, bodies, actions and tones. A person who sees
         // one of these sees which failure it is from the card alone, so each kind gets its own sheet rather than one standing
         // for the set.
-        yield return new Sheet("today-store-busy", () => TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.Busy), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("today-store-disk-full", () => TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.DiskFull), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("today-store-newer-schema", () => TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.NewerSchema), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("today-store-corrupt", () => TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.Corrupt), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("today-store-denied", () => TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.Denied), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet(
+            "today-store-busy",
+            () => TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.Busy),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-144"]);
+        yield return new Sheet(
+            "today-store-disk-full",
+            () => TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.DiskFull),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-147"]);
+        yield return new Sheet(
+            "today-store-newer-schema",
+            () => TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.NewerSchema),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-146"]);
+        yield return new Sheet(
+            "today-store-corrupt",
+            () => TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.Corrupt),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-148"]);
+        yield return new Sheet(
+            "today-store-denied",
+            () => TodayFor(Specimen(DayState.StoreProblem, [], 0), failure: StoreFailureKind.Denied),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-145"]);
 
         // Every day state the core can name, drawn. The Mac has a twenty-three-state matrix and the hero's colour world, its
         // kicker and its cards all change with the state, so a state with no sheet is a state nobody has looked at. The store
