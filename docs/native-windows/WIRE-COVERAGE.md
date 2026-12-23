@@ -1,103 +1,51 @@
-# Wire keys the bridge emits that no C# test names
+# The wire keys no C# test names, sorted by what happens if one drifts
 
-The bridge writes **225** distinct keys. **89** of them appear in no C# test at all.
+225 keys are written by Contract.swift; 89 of them appear in no C# test. A key with no test is not automatically a hole, so this file sorts
+them the way the audit asked: by what a person would see if the key stopped arriving, not by how easy it is to test.
 
-This is the concrete form of the audit question. A key in that list is not proven to bind: if the C# record lost the property, or the wire
-name drifted from it, every sheet would still draw (they are fed by the harness) and no test would say a word. The band's `usual_median`
-was on this list until `CAD0511W`.
+**How the sort was made, so its limits show.** Two mechanical facts per key: the type of the C# property that binds it, and whether any view or
+design-system file references that property at all. A key whose property is a string and is referenced somewhere is placed first, because a
+missing string draws a blank where words belong. A key whose property is a number, a flag or a list and is referenced is placed second. A key
+no view references is placed third - it is structural, or it is dead, and either way a person does not see it. That is a sort, not a verdict:
+an entry still needs a look before it is called a hole, and the last tier is where a key may be genuinely unused and should be removed rather
+than tested.
 
-**How this was made, so its limits are visible.** The keys are every `"key":` the Swift bridge writes in Contract.swift. A key counts as
-covered if that exact string appears anywhere in a C# test file - which is a weak proxy in both directions: a key can appear for another
-reason, and a key can be covered by a round-trip test that never names it. So this is a worklist to read, not a coverage number.
+## First: a blank where words should be
 
-## The keys
+These are strings a view draws. If one stops arriving, the row or card is still there with nothing in it, which is the failure a person
+notices immediately and a sheet with a specimen will never show.
 
-- `accepted`
-- `actor`
-- `after_seal`
-- `approved_sources_network`
-- `as_digests`
-- `as_hashes`
-- `backfilled`
-- `builtin`
-- `chain`
-- `collectors`
-- `counted_days`
-- `counted_workdays`
-- `day_boundary_hour`
-- `day_boundary_minute`
-- `days_open`
-- `days_sealed`
-- `decisions_challenged`
-- `duration_seconds`
-- `editable`
-- `enabled`
-- `encrypted_at_rest`
-- `env`
-- `estimate_min`
-- `every_minutes`
-- `failures`
-- `figures`
-- `findings`
-- `first_activity`
-- `folder_display`
-- `forming`
-- `forming_note`
-- `forming_of`
-- `forming_workdays`
-- `gen_ai`
-- `gen_ai_sessions`
-- `hotkey_capture`
-- `hotkey_discreet`
-- `hotkey_quick_note`
-- `idle_seconds`
-- `inbox_count`
-- `incidents`
-- `is_caution`
-- `is_figure`
-- `isolation_detail`
-- `items_logged`
-- `last_activity`
-- `last_sealed`
-- `markdown`
-- `meetings_led`
-- `mentored`
-- `metrics`
-- `monthly`
-- `network_summary`
-- `notification_titles`
-- `occurred_at`
-- `one_on_one`
-- `one_on_one_date`
-- `plain_text`
-- `plan_done`
-- `plan_line`
-- `plan_percent`
-- `planned_at`
-- `posted_to`
-- `presence_spans`
-- `prompts`
-- `prs_merged`
-- `quantity`
-- `reason_note`
-- `sealed_workdays`
-- `self_initiated`
-- `session_event`
-- `sessions`
-- `slip_reason`
-- `slips_blocked`
-- `slips_reprioritised`
-- `slips_too_big`
-- `tags`
-- `tickets`
-- `title_window`
-- `trend`
-- `trend_up`
-- `usual_by_now_high`
-- `usual_by_now_low`
-- `week_start`
-- `with_titles`
-- `witness_code`
-- `witnesses`
-- `workdays_counted`
-- `wrap_times`
+- `folder_display` - the log folder path in Settings' Data pane. Blank means "Back up now" sits above nothing. Tied to CORE-UI-130 and
+  UI-SET-10, both of which are on the data-rows list as holes.
+- `forming_note` - the sentence Insights shows while it is still learning.
+- `markdown`, `plain_text` - the proof and recap text a person copies.
+- `network_summary`, `isolation_detail`, `approved_sources_network` - the privacy pane's sentences.
+- `hotkey_capture`, `hotkey_discreet`, `hotkey_quick_note` - the three shortcuts as the settings rows print them.
+- `actor`, `self_initiated`, `builtin` - the words beside a ticket class.
+
+## Second: a number or a state a person reads
+
+Missing, these draw zero, an empty list or a missing mark. Some are visible, some are only felt.
+
+- Counts and percentages: `counted_days`, `counted_workdays`, `sealed_workdays`, `plan_done`, `plan_percent`, `usual_by_now_low`,
+  `usual_by_now_high`, `with_titles`, `title_window`, `as_digests`, `as_hashes`.
+- Lists a screen draws: `metrics`, `failures`, `collectors`, `wrap_times`, `figures`, `tickets`, `monthly`, `one_on_one`,
+  `one_on_one_date`, `slip_reason`.
+- States and flags: `forming`, `after_seal`, `backfilled`, `enabled`, `accepted`, `notification_titles`, `encrypted_at_rest`,
+  `day_boundary_hour`, `day_boundary_minute`, `every_minutes`, `duration_seconds`, `occurred_at`, `mentored`, `gen_ai`, `chain`, `env`.
+
+## Third: no view references it
+
+39 keys whose C# property no view or design-system file mentions. They are structural, or they are dead. Worth a look before anything is
+written for them - a key nothing reads may be a key nothing should send.
+
+`days_open`, `days_sealed`, `decisions_challenged`, `editable`, `estimate_min`, `findings`, `first_activity`, `forming_of`,
+`forming_workdays`, `gen_ai_sessions`, `idle_seconds`, `inbox_count`, `incidents`, `is_caution`, `is_figure`, `items_logged`,
+`last_activity`, `last_sealed`, `meetings_led`, `plan_line`, `planned_at`, `posted_to`, `presence_spans`, `prompts`, `prs_merged`,
+`quantity`, `reason_note`, `session_event`, `sessions`, `slips_blocked`, `slips_reprioritised`, `slips_too_big`, `tags`, `trend`,
+`trend_up`, `week_start`, `witness_code`, `witnesses`, `workdays_counted`.
+
+## What this is not
+
+It is not a coverage number and it is not a list of tests to write. The first two tiers are where a test would earn its place, and only for the
+keys whose subject is a value arriving rather than a value the harness supplies. The third tier is a question about the contract, not a test.
