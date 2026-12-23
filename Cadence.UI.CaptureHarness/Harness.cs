@@ -1524,10 +1524,10 @@ internal static class Sheets
             () => CaptureBar(),
             CadenceColor.Canvas.Value(false),
             2,
-            // The three chips the parser read from the line, by the name each one carries. The run on 684c1c0 drew this sheet with
-            // no chips at all and said so only by drawing the note and duplicate variants identically, so the chips are now asked
-            // for by name: if they are missing from the tree the run fails here and names them rather than leaving a blank space.
-            Expects: ["Shipped", "ACME-482913", "45m"],
+            // The three chips, by the whole name each one carries - the chip's visible words, not its label alone, which is what
+            // a screen reader announces. These are exact: the check compares names, not substrings, so "Shipped" alone would
+            // never match "kind Shipped" and the sheet would fail while the picture was right.
+            Expects: ["kind Shipped", "ticket ACME-482913 assigned", "duration 45m"],
             Proves: ["CORE-UI-043", "UI-CAP-03"]);
         // The bar before anything is typed: the empty line's own message, which is the one state with no chips on it.
         yield return new Sheet(
@@ -1541,7 +1541,9 @@ internal static class Sheets
             "capture-bar-note",
             () => CaptureBar(note: true),
             CadenceColor.Canvas.Value(false),
-            2);
+            2,
+            // The kind the shortcut starts with, and nothing read from the words: one chip, named for what it says.
+            Expects: ["kind Note"]);
         // The duplicate offer: an entry a collector already found that this line looks like, with the two answers the core's
         // own sentence names.
         yield return new Sheet(
@@ -1549,6 +1551,9 @@ internal static class Sheets
             () => CaptureBar(duplicate: true),
             CadenceColor.Canvas.Value(false),
             2,
+            // The offer's own sentence, which is the one thing this variant draws that the plain bar does not: without it the
+            // sheet is the plain bar under a second name, which is what it was until the answer became known.
+            Requires: ["Looks like the same entry already found: Shipped the parser."],
             Proves: ["CORE-UI-047"]);
         // First run, at the three steps that carry something besides words: the store's own facts, a command to approve, and
         // the one permission that exists on this side.
@@ -2462,17 +2467,34 @@ internal static class Sheets
     private static FrameworkElement CaptureBar(
         string? text = "shipped the parser ACME-482913 for 45m", bool note = false, bool duplicate = false)
     {
-        // No Parse. The chips on this bar are the core's answer to the line, and this sheet used to supply its own answer:
-        // a kind chip, a ticket and a duration, written here rather than parsed. So the picture showed a chip the running
-        // app never draws for that line, and a sheet that fabricates its input proves the drawing rather than the claim -
-        // the same fault as five names for one picture, one level down. The bar now draws what it draws with no answer yet,
-        // and the sheets that need chips cannot pass until the answer comes from the bridge.
+        // A known answer, not the bridge. These sheets used to supply a parse written here, which made the picture prove the
+        // drawing of a chip the app never draws - and then, when that was removed, drew a bar with no chips at all and could
+        // not say why. The answer below is a stub: it returns synchronously from a fixed value, so it cannot hang, and the
+        // sheet's job becomes what a sheet is for - that the view draws the right chips for a given parse result. The parse
+        // itself is not proven here and is not meant to be: the core's own CaptureParserTests covers it, and the rule that
+        // decides whether a set parses at all is pinned in CaptureBarTests.
         var bar = new Cadence.UI.Screens.Capture.CaptureBarView
         {
             Width = Cadence.DesignSystem.Capture.CaptureBar.BarWidth,
             KindHint = Cadence.DesignSystem.Capture.CaptureBar.StartKind(
                 note ? Cadence.DesignSystem.Capture.CaptureMode.Note : Cadence.DesignSystem.Capture.CaptureMode.Capture),
         };
+        bar.Parse = _ => Task.FromResult<Cadence.Contracts.CaptureParseDto?>(note
+            ? new Cadence.Contracts.CaptureParseDto(
+                [new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Kind, "kind", "Note", Editable: false)],
+                [])
+            : new Cadence.Contracts.CaptureParseDto(
+                [
+                    new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Kind, "kind", "Shipped", Editable: false),
+                    new Cadence.Contracts.CaptureChipDto(
+                        Cadence.Contracts.CaptureChipType.Ticket, "ticket", "ACME-482913", Editable: true, Detail: "assigned"),
+                    new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Duration, "duration", "45m", Editable: true),
+                ],
+                duplicate
+                    ? [new Cadence.Contracts.DuplicateOfferDto(
+                        "entry-1", "Shipped the parser", new DateOnly(2026, 10, 29), Cadence.Contracts.EntryKind.Shipped,
+                        "Looks like the same entry already found: Shipped the parser.")]
+                    : []));
         if (text is { } line) bar.SetText(line);
         return bar;
     }
