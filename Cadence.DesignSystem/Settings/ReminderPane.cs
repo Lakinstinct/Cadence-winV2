@@ -47,6 +47,12 @@ public static class ReminderPane
                 titles ?? false,
                 Enabled: titles is not null),
             new SettingsValueRow("dayEnds", "Day ends at", DayEndsDetail, Clock(dayBoundaryHour, dayBoundaryMinute)),
+            // The pane's own sentence about saving, in the pane's own rows. The Mac's reminders pane returns its hints from
+            // the pane function itself (Settings/SettingsRows.swift, reminders(_:) opens with its hint), so a row list that
+            // stops short of the hints is a fragment of the pane - and a sheet that draws it cannot show what the pane shows.
+            // This sentence is this build's own: the Mac says "Changes are saved as you pick them", which promised more than
+            // the code does, and what is true here is the chips.
+            new SettingsHintRow("Times you add are saved when you add them."),
         ];
     }
 
