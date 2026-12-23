@@ -121,7 +121,8 @@ public sealed record MetricPictureDto(
 public sealed record MetricLegendItemDto(Family Family, string Text);
 
 /// <summary>One point of the rhythm band: a counted workday's items, and the usual range as it stood on that date.</summary>
-public sealed record BandPointDto(DateOnly Date, int Items, int? UsualLow, int? UsualHigh, bool Inside);
+public sealed record BandPointDto(
+    DateOnly Date, int Items, int? UsualLow, int? UsualHigh, bool Inside, int? UsualMedian = null);
 
 /// <summary>
 /// The rhythm band as values (the Mac's <c>TodayBand</c>): counted workdays before today, today's own count when there is one,
@@ -141,7 +142,8 @@ public sealed record TodayBandDto(
     string? Name,
     string Voice,
     string Legend,
-    IReadOnlyList<IReadOnlyList<string>> TableRows);
+    IReadOnlyList<IReadOnlyList<string>> TableRows,
+    int? UsualMedian = null);
 
 /// <summary>The usual range: a fact about a count, computed from counted workdays only.</summary>
 public sealed record RhythmDto(

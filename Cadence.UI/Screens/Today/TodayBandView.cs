@@ -25,11 +25,13 @@ public sealed class TodayBandView : Canvas
 {
     private readonly TodayBandDto _band;
     private readonly BandScale _scale;
+    private readonly ColorWorld _world;
 
-    public TodayBandView(TodayBandDto band)
+    public TodayBandView(TodayBandDto band, ColorWorld? world = null)
     {
         ArgumentNullException.ThrowIfNull(band);
         _band = band;
+        _world = world ?? ColorWorld.Forest;
         _scale = new BandScale(band);
         Height = BandScale.Height;
         SizeChanged += (_, _) => Draw();
@@ -91,6 +93,38 @@ public sealed class TodayBandView : Canvas
             Opacity = 0.25,
         });
 
+        // The usual range as it stood on each date: high to median in one tone, median to low in the other, and the whole shape
+        // stroked when contrast is increased - the Mac's ribbon (TodayBandView.swift:114-137), which the port did not draw at all.
+        if (BandRibbon.Bands(_band) is { } bands)
+        {
+            // The Mac's edgeX (TodayBandView.swift:106-107): the first date and today run to the band's own edges, and every date
+            // between them sits at its slot's centre. The count is every point, today included, not the ribbon's run.
+            var ribbonSlots = _band.History.Count + 1;
+            double EdgeX(int index) => index == 0 ? 0 : index == ribbonSlots - 1 ? width : (index + 0.5) / ribbonSlots * width;
+
+            AddRibbon(bands.High, EdgeX, _scale, _world.A);
+            AddRibbon(bands.Low, EdgeX, _scale, _world.B);
+
+            if (CadenceTheme.Current.IncreaseContrast)
+            {
+                // Section 6.7: under Increase Contrast the band gains an edge, on the outer shape rather than on each half.
+                var outer = new Polygon
+                {
+                    Stroke = CadenceTheme.Current.Brush(CadenceColor.Ink),
+                    StrokeThickness = 1,
+                    Opacity = 0.35,
+                    Fill = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                };
+                foreach (var step in bands.High) outer.Points.Add(new Windows.Foundation.Point(EdgeX(step.Index), _scale.Y(step.Upper)));
+                for (var index = bands.Low.Count - 1; index >= 0; index--)
+                {
+                    var step = bands.Low[index];
+                    outer.Points.Add(new Windows.Foundation.Point(EdgeX(step.Index), _scale.Y(step.Lower)));
+                }
+                Children.Add(outer);
+            }
+        }
+
         // Today: filled when it has a count, a hollow ring when nothing is logged yet, so a day in progress never reads as zero.
         // The pending ring rests on that floor line, its own bottom edge on it, so it sits in the band instead of hanging below
         // whatever was drawn last.
@@ -112,6 +146,25 @@ public sealed class TodayBandView : Canvas
         SetTop(bracket, top);
         Children.Add(bracket);
     }
+
+    /// <summary>One band of the ribbon: its upper edge left to right, then its lower edge back again.</summary>
+    private void AddRibbon(IReadOnlyList<BandRibbon.Step> steps, Func<int, double> edgeX, BandScale scale, ColorToken tone)
+    {
+        var polygon = new Polygon
+        {
+            Fill = CadenceTheme.Current.Tint(tone, RibbonOpacity),
+            Stroke = null,
+        };
+        foreach (var step in steps) polygon.Points.Add(new Windows.Foundation.Point(edgeX(step.Index), scale.Y(step.Upper)));
+        for (var index = steps.Count - 1; index >= 0; index--)
+        {
+            polygon.Points.Add(new Windows.Foundation.Point(edgeX(steps[index].Index), scale.Y(steps[index].Lower)));
+        }
+        Children.Add(polygon);
+    }
+
+    /// <summary>How solid the ribbon's tones are: a ground behind the dots, not a shape that competes with them.</summary>
+    private const double RibbonOpacity = 0.18;
 
     /// <summary>A dot's diameter: what the band keeps clear at each end, and what the pending ring rests on the floor by.</summary>
     private const double DotSize = 7;

@@ -294,3 +294,4 @@ UI-WIN-05	today-width-compact
 UI-PANEL-16	panel-log-typed
 UI-TODAY-18	today-log-typed
 UI-SHEET-13	sealing-mid-sweep
+UI-TODAY-27	today-band-chart

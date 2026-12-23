@@ -292,7 +292,9 @@ public sealed class TodayView : UserControl
             // The band with its table twin: the picture, the pill that swaps it for the same figures as a table, and the
             // legend under the picture (TodayBandView.swift:9-60). The table is not a fallback - it is the form of the same
             // data for a person who reads tables rather than pictures.
-            chart = new BandBlock(band, _ink, showTable: BandAsTable);
+            // The world goes with the band because its ribbon is drawn in the world's two tones, as the Mac draws it
+            // (TodayBandView.swift:131-133): the same card, the same colours, and the contrast edge on the same shape.
+            chart = new BandBlock(band, _ink, showTable: BandAsTable, world: Cadence.DesignSystem.Colour.ColorWorld.For(story.State));
         }
         else if (story.State == DayState.Learning && day.Context?.Rhythm is { } rhythm)
         {

@@ -31,7 +31,7 @@ public sealed class BandBlock : StackPanel
     /// <param name="band">The core's own figures: the picture and the table are drawn from one set.</param>
     /// <param name="ink">The world's ink, because the band lives on the hero's ground.</param>
     /// <param name="showTable">Opens on the table rather than the chart, which is how a capture shows both.</param>
-    public BandBlock(TodayBandDto band, ColorToken ink, bool showTable = false)
+    public BandBlock(TodayBandDto band, ColorToken ink, bool showTable = false, ColorWorld? world = null)
     {
         ArgumentNullException.ThrowIfNull(band);
         _band = band;
@@ -50,7 +50,7 @@ public sealed class BandBlock : StackPanel
 
         // The chart and the legend exist before the pill is wired, so the pill's handler is closing over values rather than over
         // fields that are still null at that moment - which the nullable analysis was right to flag.
-        _chart = new TodayBandView(band);
+        _chart = new TodayBandView(band, world);
         _legend = Legend();
 
         var toggle = new TwinToggle(_ink, CadenceColor.Track) { HorizontalAlignment = HorizontalAlignment.Right };

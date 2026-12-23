@@ -948,6 +948,15 @@ internal static class Sheets
             Proves: ["UI-TODAY-10"],
             Requires: ["Items logged per workday", "Day", "Items", "Usual"],
             Expects: ["Show the chart"]);
+        // The band's chart, which is where the usual range's ribbon is drawn: two tones split at the median, over the ground the
+        // hero gives it. The row it settles is UI-TODAY-27, and its evidence is this picture: a ribbon has no words to require, and
+        // a two-tone fill with the split in the wrong place looks plausible, so the split itself is pinned by BandRibbonTests.
+        yield return new Sheet(
+            "today-band-chart",
+            () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true)),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-TODAY-27"]);
         // The three designed widths, measured rather than assumed: the captures are 2000x2280, 1520x2280 and 840x2280 at 2x, which is
         // 1000, 760 and 420 points wide, the widths asked for. The classification itself is TodayGeometry's and its boundaries are
         // pinned by SystemTests at 479, 480, 800, 801 and 1200.
@@ -2873,7 +2882,9 @@ internal static class Sheets
         for (var i = 0; i < items.Length; i++)
         {
             var date = day.AddDays(-(items.Length - i));
-            history.Add(new BandPointDto(date, items[i], 4, 9, items[i] >= 4 && items[i] <= 9));
+            // The usual range as it stood on that date, with the median the ribbon splits at: six, so the two tones are the same
+            // size and a picture can show the split is in the middle rather than at an edge.
+            history.Add(new BandPointDto(date, items[i], 4, 9, items[i] >= 4 && items[i] <= 9, UsualMedian: 6));
         }
 
         // Today's own count is the day's, and null when nothing is logged: a day with nothing on it has no mark on the band
@@ -2910,7 +2921,8 @@ internal static class Sheets
                     day.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture),
                     todayItems.ToString(System.Globalization.CultureInfo.CurrentCulture),
                     "4 to 9",
-                ]]);
+                ]],
+            UsualMedian: 6);
     }
 
     /// <summary>

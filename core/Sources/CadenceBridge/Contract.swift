@@ -77,6 +77,9 @@ public enum Contract {
                 "date": .string(point.date.description),
                 "items": .int(Int64(point.items)),
                 "usual_low": point.usual.map { .int(Int64($0.low)) } ?? .null,
+                // The ribbon splits at the median, so the median has to travel: the Mac's band draws high-to-median in one tone
+                // and median-to-low in the other (TodayBandView.swift:120-133), and a shell that only knew the ends could not.
+                "usual_median": point.usual.map { .int(Int64($0.median)) } ?? .null,
                 "usual_high": point.usual.map { .int(Int64($0.high)) } ?? .null,
                 "inside": .bool(point.inside),
             ]
@@ -86,6 +89,7 @@ public enum Contract {
             "date": .string(value.date.description),
             "today": value.today.map { .int(Int64($0)) } ?? .null,
             "usual_low": .int(Int64(value.usual.low)),
+            "usual_median": .int(Int64(value.usual.median)),
             "usual_high": .int(Int64(value.usual.high)),
             "by_now_low": value.byNow.map { .int(Int64($0.low)) } ?? .null,
             "by_now_high": value.byNow.map { .int(Int64($0.high)) } ?? .null,
