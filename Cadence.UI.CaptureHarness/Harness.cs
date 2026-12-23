@@ -129,10 +129,11 @@ internal static class Harness
                 host.Width = whole.Width;
                 host.Height = whole.Height;
                 var raster = host.XamlRoot?.RasterizationScale ?? 1.0;
-                window.AppWindow.Resize(new SizeInt32(
+                var pixels = new SizeInt32(
                     Math.Max(1, (int)Math.Ceiling(whole.Width * raster)),
-                    Math.Max(1, (int)Math.Ceiling(whole.Height * raster))));
-                await Settle(frame);
+                    Math.Max(1, (int)Math.Ceiling(whole.Height * raster)));
+                window.AppWindow.Resize(pixels);
+                await Settle(frame, window, pixels.Width, pixels.Height);
 
                 var path = Path.Combine(output, name + ".png");
                 var (width, height, pixels) = await Capture(frame, path, scale);
@@ -536,7 +537,7 @@ internal static class Harness
         return differing;
     }
 
-    private static async Task Settle(FrameworkElement element)
+    private static async Task Settle(FrameworkElement element, Window window, int pixelWidth, int pixelHeight)
     {
         if (!element.IsLoaded)
         {
@@ -549,10 +550,39 @@ internal static class Harness
             element.Loaded += OnLoaded;
             await loaded.Task;
         }
+        // The window has to be the size the capture will ask for before anything is read, and the resize is asynchronous:
+        // a capture taken while the window is still the previous size lays the frame out against that size, and text is
+        // then rasterised at a different subpixel phase. That is what run bcba24a showed once the fractional-size fix was
+        // in - not the edge blends of before but one-level differences inside the headline, 24 pixels between two draws
+        // of one sheet. So the wait is on the condition rather than the clock, with a bound: three seconds, or 200 ms at a
+        // size that is not the one asked for and is not moving, whichever comes first.
+        var deadline = DateTime.UtcNow.AddSeconds(3);
+        var unchanged = 0;
+        var lastWidth = -1;
+        var lastHeight = -1;
+        while (DateTime.UtcNow < deadline)
+        {
+            var client = window.AppWindow.ClientSize;
+            if (client.Width == pixelWidth && client.Height == pixelHeight) break;
+            unchanged = client.Width == lastWidth && client.Height == lastHeight ? unchanged + 1 : 0;
+            if (unchanged > 20) break;
+            lastWidth = client.Width;
+            lastHeight = client.Height;
+            await Task.Delay(10);
+        }
         // A frame or three, so text has been measured and the composition has caught up before the pixels are read.
         for (var i = 0; i < 3; i++) await Task.Delay(120);
     }
 
+    /// <summary>
+    /// Renders one element to a PNG at <paramref name="scale"/>.
+    ///
+    /// If text antialiasing ever has to be forced to make a capture deterministic, it is forced on this window and nowhere
+    /// else: the app on a real screen keeps the rendering a person sees, and the artifact is the thing that is made
+    /// repeatable. That difference is then written down, on the artifact and in this comment, because a harness that
+    /// quietly renders differently from the product is a harness that can pass while the product looks wrong. It is not
+    /// forced today: the size is waited for instead, which is the honest version of the same goal.
+    /// </summary>
     private static async Task<(int Width, int Height, byte[] Pixels)> Capture(FrameworkElement element, string path, double scale)
     {
         var width = Math.Max(1, (int)Math.Ceiling(element.ActualWidth));
