@@ -1674,7 +1674,21 @@ internal static class Sheets
                 startedAt: "09:41",
                 behindSource: "GitHub",
                 behindLastSync: "13:40"),
-            CadenceColor.Canvas.Value(false), 2);
+            CadenceColor.Canvas.Value(false),
+            2,
+            // Read off panel-source-behind.png on run 51236931415: the source's own line with its last sync, the one action that
+            // opens Sources, and the day's plan beneath it untouched by the lag.
+            Proves: ["CORE-UI-038", "UI-PANEL-09"],
+            Requires:
+            [
+                "A source is behind.",
+                "7 items logged since 09:41.",
+                "GitHub last synced at 13:40.",
+                "Sources",
+                "Today's plan",
+                "2 of 5",
+                "Log something",
+            ]);
         // Read off panel-store-problem.png on run 51236931415: "I cannot read your log.", the disabled field that says logging is
         // off until it is fixed, the one action that opens the window, and a footer without Day off.
         yield return new Sheet(
