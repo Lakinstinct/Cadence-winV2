@@ -983,7 +983,10 @@ internal static class Sheets
             () => Proof(),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-PROOF-10"],
+            // Words read off the picture this sheet drew on run 51230862979: the check control in the head, the two cards' own
+            // headings, and no Tempo anywhere - which is the row that says a proof carries no mood figure.
+            Proves: ["UI-PROOF-08", "UI-PROOF-10"],
+            Requires: ["Check a file", "COVERAGE", "WHAT YOUR MANAGER SEES"],
             Absent: ["Tempo"]);
         // The screen after an export that passed: the codes that went into a stand-up, what leaves the machine in plain lines,
         // the export's own button and the status block that says the chain is intact. Every word here was read off the picture
