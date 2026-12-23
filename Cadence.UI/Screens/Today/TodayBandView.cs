@@ -111,8 +111,8 @@ public sealed class TodayBandView : Canvas
                 var outer = new Polygon
                 {
                     Stroke = CadenceTheme.Current.Brush(CadenceColor.Ink),
-                    StrokeThickness = 1,
-                    Opacity = 0.35,
+                    StrokeThickness = ChartEdge,
+                    Opacity = ChartEdgeOpacity,
                     Fill = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
                 };
                 foreach (var step in bands.High) outer.Points.Add(new Windows.Foundation.Point(EdgeX(step.Index), _scale.Y(step.Upper)));
@@ -147,12 +147,18 @@ public sealed class TodayBandView : Canvas
         Children.Add(bracket);
     }
 
+    /// <summary>The edge's width and strength under Increase Contrast, from the Mac's chart metrics (ChartSupport.swift:122-123).</summary>
+    private const double ChartEdge = 1;
+    private const double ChartEdgeOpacity = 0.6;
+
     /// <summary>One band of the ribbon: its upper edge left to right, then its lower edge back again.</summary>
     private void AddRibbon(IReadOnlyList<BandRibbon.Step> steps, Func<int, double> edgeX, BandScale scale, ColorToken tone)
     {
         var polygon = new Polygon
         {
-            Fill = CadenceTheme.Current.Tint(tone, RibbonOpacity),
+            // Solid, as the Mac fills it (TodayBandView.swift:131-132): the world's two tones are already a step off the hero's ground,
+            // so a tint here made the ribbon invisible on the sheet that was meant to prove it.
+            Fill = CadenceTheme.Current.Brush(tone),
             Stroke = null,
         };
         foreach (var step in steps) polygon.Points.Add(new Windows.Foundation.Point(edgeX(step.Index), scale.Y(step.Upper)));
@@ -162,9 +168,6 @@ public sealed class TodayBandView : Canvas
         }
         Children.Add(polygon);
     }
-
-    /// <summary>How solid the ribbon's tones are: a ground behind the dots, not a shape that competes with them.</summary>
-    private const double RibbonOpacity = 0.18;
 
     /// <summary>A dot's diameter: what the band keeps clear at each end, and what the pending ring rests on the floor by.</summary>
     private const double DotSize = 7;
