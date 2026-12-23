@@ -46,6 +46,9 @@ public sealed class LogSection : UserControl, ISection
         // list it should now have, and the history keeps what was there before (LogView.swift:560-590).
         _detail.LinkAddRequested += address => _ = ChangeLinksAsync(links => [.. links, new LinkDto(address)]);
         _detail.LinkRemoveRequested += link => _ = ChangeLinksAsync(links => [.. links.Where(l => l.Url != link.Url)]);
+        // A title edit is the same write as a link edit with a different field set: entry.update carries a title, so an edit is
+        // a version and the old words stay in the history.
+        _detail.TitleSaved += title => _ = ChangeTitleAsync(title);
         _view.Discreet = Discreet;
         _view.EntrySelected += entry => _ = OpenAsync(entry);
 
@@ -123,6 +126,28 @@ public sealed class LogSection : UserControl, ISection
         }
 
         _notice.Text = result.Error?.Message ?? "The link was not saved.";
+        _notice.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>
+    /// Writes the entry's new title. A refusal is the section's notice, and the field has already closed: the person is told
+    /// the words did not land rather than being left with a field that looks saved.
+    /// </summary>
+    private async Task ChangeTitleAsync(string title)
+    {
+        if (_open is not { } entry) return;
+        if (!Cadence.DesignSystem.Log.TitleEdit.Changes(entry.Title, title)) return;
+        var result = await _bridge.UpdateEntryAsync(new UpdateEntryRequest(
+            Guid.NewGuid().ToString("N"), entry.Id, Title: title));
+        if (result is { IsOk: true, Value: { } updated })
+        {
+            _notice.Visibility = Visibility.Collapsed;
+            await OpenAsync(updated);
+            await LoadAsync();
+            return;
+        }
+
+        _notice.Text = result.Error?.Message ?? "The title was not saved.";
         _notice.Visibility = Visibility.Visible;
     }
 

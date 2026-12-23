@@ -25,6 +25,10 @@ public sealed class LogDetail : UserControl
     private readonly StackPanel _links = new() { Spacing = CadenceSpace.S2 };
     private readonly TextBlock _linkProblem;
     private Control? _field;
+    private readonly StackPanel _titleRow = new() { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S8 };
+    private readonly TextBlock _titleProblem;
+    private Control? _titleField;
+    private EntryDto? _entry;
 
     public LogDetail()
     {
@@ -34,7 +38,18 @@ public sealed class LogDetail : UserControl
         _where = CadenceTypeface.Current.Block(CadenceType.Comparison);
         _where.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink3);
 
-        _column.Children.Add(_title);
+        // The title and its Edit button share a line, and the problem line sits under them: the Mac puts the field in the
+        // title's own place and says why a save was refused underneath (LogView.swift:122-175, LogParts.swift:122-174).
+        _titleRow.Children.Add(_title);
+        var editTitle = new CadenceButton { Kind = ButtonKind.Quiet, Label = Cadence.DesignSystem.Log.TitleEdit.Edit };
+        AutomationProperties.SetName(editTitle, Cadence.DesignSystem.Log.TitleEdit.EditTitle);
+        editTitle.Click += (_, _) => ShowTitleField();
+        _titleRow.Children.Add(editTitle);
+        _titleProblem = Text(Cadence.DesignSystem.Log.TitleEdit.Empty, CadenceColor.Warn, CadenceType.Comparison);
+        _titleProblem.Visibility = Visibility.Collapsed;
+
+        _column.Children.Add(_titleRow);
+        _column.Children.Add(_titleProblem);
         _column.Children.Add(_where);
         _column.Children.Add(_rows);
         _column.Children.Add(_links);
@@ -68,7 +83,9 @@ public sealed class LogDetail : UserControl
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(versions);
 
+        _entry = entry;
         _title.Text = Privacy.Title(entry.Title, RowIndex);
+        CloseTitleField();
         // The words, not the enum's names: "PR merged", "AI", not "PrMerged", "Ai".
         var family = EntryWords.FamilyName(entry.Family);
         var kind = EntryWords.KindName(entry.Kind);
@@ -151,6 +168,64 @@ public sealed class LogDetail : UserControl
         _links.Children.Add(add);
         _linkProblem.Visibility = Visibility.Collapsed;
         _links.Children.Add(_linkProblem);
+    }
+
+    /// <summary>Raised with the title a person typed, once the field's own rule has accepted it.</summary>
+    public event Action<string>? TitleSaved;
+
+    /// <summary>
+    /// Opens the title as a field, in the place the title was. Return saves, Escape leaves the entry as it was, and a title of
+    /// spaces says why rather than closing (the Mac's InlineTitleField, LogParts.swift:122-155).
+    /// </summary>
+    private void ShowTitleField()
+    {
+        if (_titleField is not null || _entry is not { } entry) return;
+        // Discreet mode uses the platform's masked field, as the link field does: a title shown while it is typed is the leak
+        // the mode exists to stop.
+        Control field = Discreet
+            ? new PasswordBox { Password = entry.Title }
+            : new TextBox { Text = entry.Title };
+        field.FontSize = CadenceType.Claim.Size;
+        CadenceField.Dress(field);
+        AutomationProperties.SetName(field, Cadence.DesignSystem.Log.TitleEdit.EditTitle);
+        AutomationProperties.SetHelpText(field, Cadence.DesignSystem.Log.TitleEdit.Hint);
+        field.KeyDown += (_, args) =>
+        {
+            if (args.Key == Windows.System.VirtualKey.Escape)
+            {
+                args.Handled = true;
+                CloseTitleField();
+                return;
+            }
+
+            if (args.Key != Windows.System.VirtualKey.Enter) return;
+            args.Handled = true;
+            var typed = _titleField is PasswordBox masked ? masked.Password : ((TextBox)_titleField!).Text;
+            if (Cadence.DesignSystem.Log.TitleEdit.Problem(typed) is { } problem)
+            {
+                _titleProblem.Text = problem;
+                _titleProblem.Visibility = Visibility.Visible;
+                return;
+            }
+
+            if (Cadence.DesignSystem.Log.TitleEdit.Clean(typed) is { } title) TitleSaved?.Invoke(title);
+            CloseTitleField();
+        };
+
+        _title.Visibility = Visibility.Collapsed;
+        _titleRow.Children.Insert(0, field);
+        _titleField = field;
+        field.Loaded += (_, _) => field.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>Puts the title back and takes the field away, leaving the entry as it was.</summary>
+    private void CloseTitleField()
+    {
+        if (_titleField is null) return;
+        _titleRow.Children.Remove(_titleField);
+        _titleField = null;
+        _title.Visibility = Visibility.Visible;
+        _titleProblem.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>
