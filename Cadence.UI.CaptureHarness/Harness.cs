@@ -123,6 +123,7 @@ internal static class Harness
                     }
                 }
                 CadenceTheme.Current.ForcedDark = null;
+                CadenceTheme.Current.ForcedContrast = null;
                 CadenceTheme.Current.Refresh();
 
                 // What a person was being asked to check by eye, checked by the run instead.
@@ -184,6 +185,9 @@ internal static class Harness
                 // The palette the sheet is drawn in. A dark sheet is the same code with the other set of token values, which is the
                 // only way dark can be looked at on a machine that is not set to it.
                 CadenceTheme.Current.ForcedDark = sheet.Dark ? true : null;
+                // Increase Contrast, forced the same way: a view resolves its brushes when it is constructed, so this is set before
+                // the tree is built and a contrast sheet is the same code with the stronger values.
+                CadenceTheme.Current.ForcedContrast = sheet.Contrast ? true : null;
                 // The same seam for the effects setting: a view resolves the reduced panel colour when it is constructed, so this
                 // has to be set before the tree is built, not after.
                 CadenceTheme.Current.ForcedReduceTransparency = sheet.Reduced ? true : null;
@@ -668,6 +672,7 @@ internal sealed record Sheet(
     Rgba Background,
     double Scale,
     bool Dark = false,
+    bool Contrast = false,
     IReadOnlyList<string>? Proves = null,
     IReadOnlyList<string>? Expects = null,
     IReadOnlyList<(int X, int Y, string Hex)>? ExpectsPixels = null,
@@ -957,6 +962,16 @@ internal static class Sheets
             CadenceColor.Canvas.Value(false),
             2,
             Proves: ["UI-TODAY-27"]);
+        // The band under Increase Contrast: the third clause of UI-A11Y-04, which could not be drawn while the ribbon did not exist.
+        // The same page as today-band-chart with the stronger values, so the difference on the sheet is the edge and the strengthened
+        // hairlines and nothing else.
+        yield return new Sheet(
+            "today-band-contrast",
+            () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true)),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Contrast: true,
+            Proves: ["UI-A11Y-04"]);
         // The three designed widths, measured rather than assumed: the captures are 2000x2280, 1520x2280 and 840x2280 at 2x, which is
         // 1000, 760 and 420 points wide, the widths asked for. The classification itself is TodayGeometry's and its boundaries are
         // pinned by SystemTests at 479, 480, 800, 801 and 1200.

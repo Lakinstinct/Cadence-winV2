@@ -78,6 +78,13 @@ public sealed class CadenceTheme
     /// </summary>
     public bool? ForcedReduceTransparency { get; set; }
 
+    /// <summary>
+    /// Forces Increase Contrast for a capture, or leaves it null to follow the system. The harness cannot turn the machine's contrast
+    /// theme on, so without this the third clause of the accessibility row - that band fills gain an edge - could be built and never
+    /// looked at, which is the gap <see cref="ForcedDark"/> closes for the palette.
+    /// </summary>
+    public bool? ForcedContrast { get; set; }
+
     /// <summary>True when the system asks for less transparency, which makes glass the opaque panel colour.</summary>
     public bool ReduceTransparency
     {
@@ -104,6 +111,14 @@ public sealed class CadenceTheme
         // A dark theme's foreground is light. This is the one place the system's own colour decides anything, and only
         // which way round the palette goes.
         IsDark = ForcedDark ?? foreground.R + foreground.G + foreground.B > 3 * 128;
+        if (ForcedContrast is { } forcedContrast)
+        {
+            IncreaseContrast = forcedContrast;
+            _brushes.Clear();
+            Changed?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         try
         {
             IncreaseContrast = _accessibility.HighContrast;
