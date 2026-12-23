@@ -725,16 +725,41 @@ jobs:
         run: |
           export CADENCE_HOME="$RUNNER_TEMP/cadence-home-win-harness"
           rm -rf "$CADENCE_HOME"
-          out=$(swift run --package-path core -c debug BridgeHarness 2>&1) || {
-            echo "$out" | tail -40
-            echo "::error title=The bridge harness did not run on Windows::$(echo "$out" | grep -iE 'error|FAIL' | head -3 | tr '\n' ' ')"
+          # This step failed once in five seconds having printed nothing, and neither of its annotations fired, so the run
+          # said only "Process completed with exit code 1." Everything below exists so that cannot happen again: the command,
+          # its status, the size of its output, and the output itself even when there is none.
+          echo "running: swift run --package-path core -c debug BridgeHarness"
+          set +e
+          out=$(swift run --package-path core -c debug BridgeHarness 2>&1)
+          status=$?
+          set -e
+          echo "exit status: $status"
+          echo "output bytes: ${#out}"
+          if [ -z "$out" ]; then
+            echo "the harness printed nothing at all, on stdout or on stderr"
+          else
+            echo "--- first 20 lines ---"
+            echo "$out" | head -20
+            echo "--- last 20 lines ---"
+            echo "$out" | tail -20
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error title=The bridge harness did not run on Windows::exit $status, ${#out} bytes of output; $(echo "$out" | grep -iE 'error|FAIL' | head -3 | tr '\n' ' ')"
             exit 1
-          }
-          echo "$out" | tail -12
+          fi
           echo "$out" | grep -q "ALL PASS" || {
             echo "::error title=The bridge harness did not pass on Windows::$(echo "$out" | grep FAIL | head -3 | tr '\n' ' ')"
             exit 1
           }
+          # The harness writes its own log under CADENCE_HOME. Print where that file is and what is in it, rather than
+          # assuming stdout is the only place a failure shows up.
+          log="$CADENCE_HOME/logs/cadence.log"
+          if [ -f "$log" ]; then
+            echo "harness log: $log, $(wc -c < "$log") bytes"
+            head -20 "$log"
+          else
+            echo "harness log: no file at $log"
+          fi
 
   installer:
     name: The installer
