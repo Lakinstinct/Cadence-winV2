@@ -1140,6 +1140,14 @@ internal static class Sheets
             Requires: ["Cadence could not find where it keeps your work log"]);
         // The four tiles, one of them counted twice and one carrying a note, which is the state the taps and the hold produce
         // (WrapUpSheet.swift:600-640). The four labels are required, so a step missing a tile cannot pass.
+        // Move on an open task opens its reason chips. No requirement yet: this sheet has never been drawn, and the words it
+        // carries are written after a run shows them (the rule the three red runs earned).
+        yield return new Sheet(
+            "wrapup-reason",
+            () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Reason),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-SHEET-09"]);
         yield return new Sheet(
             "wrapup-signals",
             () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Signals),
@@ -2307,6 +2315,12 @@ internal static class Sheets
                 // task, one at a time, through the flow's own AnswerAsync and a writer that only records. ShowForCapture is
                 // the capture-only door, and a row that claims the sheet's own flow cannot be proven through it.
                 Walk(flow).GetAwaiter().GetResult();
+                break;
+
+            case Cadence.DesignSystem.Sheets.WrapUpStepKind.Reason:
+                // The reason chips, reached the way the sheet reaches them: Move on the current task, which is the flow's own
+                // method and writes nothing until a chip is picked.
+                flow.Move();
                 break;
 
             case Cadence.DesignSystem.Sheets.WrapUpStepKind.Signals:
