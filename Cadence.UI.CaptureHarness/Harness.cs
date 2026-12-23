@@ -633,13 +633,13 @@ internal static class Sheets
             () => Section(new Cadence.UI.Screens.Today.TodaySection(new FakeBridge())),
             CadenceColor.Canvas.Value(false),
             2,
-            Requires: ["Today"]);
+            Requires: ["Ship the retry budget for the capture path"]);
         yield return new Sheet(
             "log-section",
             () => Section(new Cadence.UI.Screens.Log.LogSection(new FakeBridge())),
             CadenceColor.Canvas.Value(false),
             2,
-            Requires: ["Log"]);
+            Requires: ["Merged the retry budget for the capture path"]);
 
         // The same three sections with discreet mode on, passed the way the frame passes it. The row for each claims the page
         // renames itself above the view, so the sheet has to be the section and not the view.
