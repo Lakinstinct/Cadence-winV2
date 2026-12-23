@@ -1137,12 +1137,13 @@ internal static class Sheets
             // over it passes every word and tree check there is, and two sheets passed on this control while the marks were covered - the
             // points below had 0 dark pixels within twelve of them on the picture that passed. The picture's own pixels are the only
             // instrument that can say "the drawing is still there".
-            // Re-measured at the width the sheet is drawn at now. Today went from 720 to 1200 points on 24 Dec, and the two
-            // marks below were still where the 720-point chart put them: run 51419568158 failed with "the mark at 108,272 is
-            // not drawn: 0 dark pixel(s) within 6, expected at least 40", and the same at 520,258. Both are the history's dots
-            // at 58 and 12 per cent across the chart, which on the 1,200-point card are at 738 and 169; measured on that run's
-            // own picture, 738,290 has 128 dark pixels within the radius and 169,276 has 132, against the floor of 40.
-            ExpectsMarks: [(738, 290, 6, 40), (169, 276, 6, 40)],
+            // Measured on run 51435309747's own picture, which is the first run that ever drew this sheet at 1,200 points:
+            // the seven dots of the history sit at x 11, 157, 303, 449, 741, 887 and 1,033 points, and the two below are the
+            // second and the fifth of them. The coordinates before these were (738,290) and (169,276), which that run failed
+            // with "the mark at 738,290 is not drawn: 0 dark pixel(s) within 6, expected at least 40" and the same at 169,276 -
+            // the band had moved 33 points down under the old numbers, so the check was reading empty canvas and was right to
+            // fail. Each dot here is a 6 by 6 point blob of about 170 dark pixels, well above the floor of 40.
+            ExpectsMarks: [(741, 324, 6, 40), (157, 309, 6, 40)],
             // The same page as today-yesterday-card with no last workday to wrap up: the card and its button are not drawn. Without
             // this, the pair of sheets would only prove that a card can be drawn, not that one is drawn when there is something to
             // wrap up and not otherwise.
@@ -1315,7 +1316,9 @@ internal static class Sheets
         yield return new Sheet("log-filtered", () => Log(new LogFilterState("retry", Family.Delivery)), CadenceColor.Canvas.Value(false), 2);
         // The log with no entries at all, which is not the same thing as a filter that matches nothing: nothing-matches keeps
         // the filter bar and says "Nothing matches", while a log nobody has written in has no groups and no rows to search.
-        yield return new Sheet("log-empty", () => Log(empty: true), CadenceColor.Canvas.Value(false), 2);
+        // No log-empty sheet here: empty-log-light-200 below draws the same empty Log at the same scale, and run 51435309747
+        // failed the pair as "identical to log-empty: 100% of pixels the same, so one of the two pictures is lost". The older
+        // name stays because it carries the light and dark pair and the 100 and 200 per cent pair with it.
         yield return new Sheet(
             "log-nothing-matches",
             () => Log(new LogFilterState("zzz")),
