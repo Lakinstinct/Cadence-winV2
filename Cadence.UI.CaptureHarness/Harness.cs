@@ -957,8 +957,32 @@ internal static class Sheets
         // Settings, one sheet per pane: a pane is what a person judges, and the whole window at once is too small to see
         // whether a chip lines up with its row. A sheet that draws nothing fails the run, so a picture here is evidence
         // that the pane draws rather than a claim that it does.
-        yield return new Sheet("settings-general", () => SettingsPane("General", GeneralRows()), CadenceColor.Canvas.Value(false), 2,
-            Proves: ["UI-SET-01"]);
+        // Read off settings-general@2x.png on run 51236931415: the five rows with their own sentences, the sound level's three
+        // chips, and the two notes - one saying what the six sound moments are, one saying the menu-bar icon option is not ported.
+        yield return new Sheet(
+            "settings-general",
+            () => SettingsPane("General", GeneralRows()),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-SET-01"],
+            Requires:
+            [
+                "General",
+                "Open Cadence at login",
+                "Cadence keeps your day running in the background.",
+                "Show my streak",
+                "Appears only in Today. Reminders never mention it.",
+                "Show Tempo",
+                "The little metronome beside the day. Everything still works without it.",
+                "Sound when an agent logs work",
+                "Discreet mode",
+                "Press Ctrl+Alt+D to turn it on or off.",
+                "Sound level",
+                "Off",
+                "Subtle",
+                "Full",
+                "The tray shows the day's mark and nothing else: the Mac's option to show the count beside its menu-bar icon is not ported, so no row offers it.",
+            ]);
         // Read off settings-reminders.png on run 51236931415: the row, the three times with one chosen, the way to add another,
         // and the sentence that says when a change is kept.
         yield return new Sheet(
