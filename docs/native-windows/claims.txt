@@ -175,6 +175,7 @@ CORE-UI-136	first-run-github
 CORE-UI-137	first-run-claude-code
 CORE-UI-138	first-run-history
 CORE-UI-139	first-run-permissions
+CORE-UI-133	settings-capture
 CORE-UI-144	today-store-busy
 CORE-UI-145	today-store-denied
 CORE-UI-146	today-store-newer-schema

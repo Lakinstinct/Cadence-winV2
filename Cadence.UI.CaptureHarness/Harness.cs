@@ -1297,7 +1297,7 @@ internal static class Sheets
             () => SettingsPane("Capture", CaptureRows()),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-SET-06", "CORE-UI-125"],
+            Proves: ["UI-SET-06", "CORE-UI-125", "CORE-UI-133"],
             Requires:
             [
                 "Capture",
@@ -2299,7 +2299,12 @@ internal static class Sheets
         new SettingsHintRow("Changes are saved as you pick them."),
     ];
 
-    private static IReadOnlyList<SettingsRow> CaptureRows() => HotkeyRows.From("Ctrl+Alt+L", "Ctrl+Alt+N", "Ctrl+Alt+D");
+    // The pane's own rows, not the three hotkey rows alone: CapturePane.Rows adds the after-wrap-up switch, the default kind
+    // and the recorder's sentence, and the sheet used to skip all three. So settings-capture drew a fragment of the pane while
+    // CORE-UI-125 said the sheet draws the pane, and UI-SET-06 could never close, because the two stated rows it is about were
+    // not in the picture at all.
+    private static IReadOnlyList<SettingsRow> CaptureRows() =>
+        CapturePane.Rows(HotkeyRows.From("Ctrl+Alt+L", "Ctrl+Alt+N", "Ctrl+Alt+D"));
 
     private static IReadOnlyList<SettingsRow> SourceRows() =>
         SourcePane.Rows(
