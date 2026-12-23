@@ -1,4 +1,5 @@
 using Cadence.Contracts;
+using Cadence.DesignSystem.Inbox;
 using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Type;
@@ -264,21 +265,23 @@ public sealed class InboxView : UserControl
     /// <summary>Return saves, Escape leaves the title as it was: the Mac's InlineTitleField, which is the same two keys.</summary>
     private void OnFieldKey(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs args)
     {
-        if (args.Key == Windows.System.VirtualKey.Escape)
+        // The rule is Cadence.DesignSystem.Inbox.InlineTitle, so both directions are pinned by a test rather than by a key
+        // handler no suite can reach. An empty title is refused where it is typed: the core would refuse it too, and a round trip
+        // to be told what the screen can already see is a worse answer than the field staying open.
+        var action = InlineTitle.For(
+            escape: args.Key == Windows.System.VirtualKey.Escape,
+            enter: args.Key == Windows.System.VirtualKey.Enter,
+            text: FieldText(),
+            editing: _editingId is not null);
+        if (action == TitleKeyAction.None) return;
+        args.Handled = true;
+        if (action == TitleKeyAction.Cancel)
         {
-            args.Handled = true;
             EditCancelled?.Invoke(this, EventArgs.Empty);
             return;
         }
-
-        if (args.Key != Windows.System.VirtualKey.Enter) return;
-        args.Handled = true;
-        var text = FieldText().Trim();
-        // An empty title is refused where it is typed: the core would refuse it too, and a round trip to be told what the
-        // screen can already see is a worse answer than the field staying open.
-        if (text.Length == 0) return;
         if (_editingId is not { } id) return;
-        TitleSaved?.Invoke(this, (id, text));
+        TitleSaved?.Invoke(this, (id, InlineTitle.Clean(FieldText())));
     }
 
     private string FieldText() => _field switch
