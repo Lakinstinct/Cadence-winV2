@@ -632,6 +632,21 @@ internal sealed record Sheet(
 internal static class Sheets
 {
     /// <summary>
+    /// The sheets, one picture each, and one rule about what a picture can prove.
+    ///
+    /// The harness cannot exercise the core: the core is Swift behind a pipe, and this process has no pipe to one. So any
+    /// claim about what the core does with an input - what a line parses into, which chips come back, what a day state
+    /// resolves to - is not sheet-provable, however the picture is drawn. Those claims are proven by a test against the
+    /// core directly, and a sheet that needs one either draws the state the app is in before the answer arrives, or does
+    /// not exist.
+    ///
+    /// This is written here because the capture bar taught it the hard way: the sheet supplied its own parse, so it drew
+    /// a kind chip the running app never produces for that line, and a picture that fabricates its input proves the
+    /// drawing rather than the claim. Before adding a requirement that depends on a core answer, ask what proves the
+    /// answer - a picture cannot.
+    /// </summary>
+
+    /// <summary>
     /// The five display scales the Mac captures at: 100, 125, 150, 175 and 200 per cent. Text is laid out in points, so a
     /// layout that holds at one scale can still wrap badly at another; drawing each at all five is how that is seen.
     /// </summary>
@@ -2264,25 +2279,16 @@ internal static class Sheets
     private static FrameworkElement CaptureBar(
         string? text = "shipped the parser ACME-482913 for 45m", bool note = false, bool duplicate = false)
     {
+        // No Parse. The chips on this bar are the core's answer to the line, and this sheet used to supply its own answer:
+        // a kind chip, a ticket and a duration, written here rather than parsed. So the picture showed a chip the running
+        // app never draws for that line, and a sheet that fabricates its input proves the drawing rather than the claim -
+        // the same fault as five names for one picture, one level down. The bar now draws what it draws with no answer yet,
+        // and the sheets that need chips cannot pass until the answer comes from the bridge.
         var bar = new Cadence.UI.Screens.Capture.CaptureBarView
         {
             Width = Cadence.DesignSystem.Capture.CaptureBar.BarWidth,
             KindHint = Cadence.DesignSystem.Capture.CaptureBar.StartKind(
                 note ? Cadence.DesignSystem.Capture.CaptureMode.Note : Cadence.DesignSystem.Capture.CaptureMode.Capture),
-            Parse = _ => Task.FromResult<CaptureParseDto?>(new CaptureParseDto(
-                [
-                    new CaptureChipDto(
-                        CaptureChipType.Kind, "kind", note ? "Note" : "Shipped", Editable: true),
-                    new CaptureChipDto(CaptureChipType.Ticket, "ticket", "ACME-482913", Editable: true, Detail: "assigned"),
-                    new CaptureChipDto(CaptureChipType.Duration, "for", "45m", Editable: true, IsFigure: true),
-                ],
-                duplicate
-                    ? [
-                        new DuplicateOfferDto(
-                            "e1", "Merged the retry fix for ACME-482913", new DateOnly(2026, 10, 30), EntryKind.PrMerged,
-                            "Looks like the same merge GitHub already found."),
-                    ]
-                    : [])),
         };
         if (text is { } line) bar.SetText(line);
         return bar;
