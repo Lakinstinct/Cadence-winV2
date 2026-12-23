@@ -3586,6 +3586,9 @@ internal static class Sheets
         // assertion added in CAD0549B is what said so: frames 2, 3 and 4 supplied 46, 15 and 27 and the view drew 0.
         story.Measure(new Windows.Foundation.Size(900, 560));
         story.Arrange(new Windows.Foundation.Rect(0, 0, 900, 560));
+        // And ask directly as well, because SizeChanged is an event and a capture should not depend on one firing. Either path is
+        // enough on its own; both are here so a run cannot come back red on a callback that did not arrive.
+        story.LayOutTiles();
 
         // The tiles the frame supplies, against the tiles drawn. A sheet that draws none of them passed every word and name check
         // for two runs; this is the assertion that would have said so, and it is here rather than in a picture because a count is

@@ -57,6 +57,15 @@ public sealed class StoryView : UserControl
     /// <summary>The tiles this view has drawn for the frame it is showing. The harness checks it against what the frame supplies.</summary>
     public int TilesDrawn { get; private set; }
 
+    /// <summary>
+    /// Lays the tiles out again for the frame on screen. A window does this through SizeChanged when the view is given its width;
+    /// a capture has no window and no layout pass, so it asks directly rather than depending on an event that may never fire.
+    /// </summary>
+    public void LayOutTiles()
+    {
+        if (_tileFrame is { } framed && _tileInk is { } tileInk) Tiles(framed, tileInk);
+    }
+
     public StoryView(RecapDto recap, int startAt = 0)
     {
         _recap = recap;
