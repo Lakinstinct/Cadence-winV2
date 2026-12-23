@@ -1023,8 +1023,14 @@ internal static class Sheets
             () => Recap(),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-RECAP-01"],
-            Requires: ["WEEK 44", "OCTOBER", "SINCE YOUR LAST 1:1", "EARLIER"]);
+            // The four kinds the Mac offers, and the line that says what a recap can be copied as - both read off this sheet's
+            // picture on run 51230862979.
+            Proves: ["UI-RECAP-01", "UI-RECAP-06", "UI-RECAP-07"],
+            Requires:
+            [
+                "WEEK 44", "OCTOBER", "THIS CYCLE", "SINCE YOUR LAST 1:1", "EARLIER",
+                "Every recap copies as plain text or Markdown.",
+            ]);
         // Tempo: every pose on one page with its note, and one state at three hours of a day.
         yield return new Sheet("tempo-poses", () => new Cadence.UI.Tempo.TempoSheet(), CadenceColor.Canvas.Value(false), 2);
         // The panel in every row of its table, one sheet per row, from the Mac's own twelve specimens of the same names
