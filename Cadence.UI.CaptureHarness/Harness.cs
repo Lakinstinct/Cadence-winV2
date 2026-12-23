@@ -3573,6 +3573,25 @@ internal static class Sheets
 
         // The frame is a page, not a strip: without a height the sheet is 392 points tall and the paragraph and tiles are
         // cut off, which is how five frame sheets came out as five pictures of one headline.
-        return new Cadence.UI.Screens.Recap.StoryView(recap, startAt) { Width = 900, Height = 560 };
+        //
+        // Animates is off because the tiles land by fading in from opacity zero over 360 ms, and a capture taken in the first
+        // frame of that animation photographs them at zero: five frame sheets showed the words and an empty space where the tiles
+        // belong. With it off the sheet is the settled state, which is what a person sees a third of a second later.
+        var story = new Cadence.UI.Screens.Recap.StoryView(recap, startAt) { Width = 900, Height = 560, Animates = false };
+
+        // The tiles the frame supplies, against the tiles drawn. A sheet that draws none of them passed every word and name check
+        // for two runs; this is the assertion that would have said so, and it is here rather than in a picture because a count is
+        // a fact about the tree and not a thing to squint at.
+        var frame = recap.Frames[Math.Clamp(startAt, 0, recap.Frames.Count - 1)];
+        var supplied = 0;
+        foreach (var tile in frame.Tiles ?? []) supplied += Math.Max(0, tile.Count);
+        if (supplied > Cadence.DesignSystem.Recap.RecapTokens.MaxTiles) supplied = 0;
+        if (story.TilesDrawn != supplied)
+        {
+            throw new InvalidOperationException(
+                $"recap frame {startAt + 1} supplies {supplied} tile(s) and the view drew {story.TilesDrawn}");
+        }
+
+        return story;
     }
 }

@@ -46,6 +46,17 @@ public sealed class StoryView : UserControl
     /// <summary>Raised when the pager closes: by its close button, by Done on the last frame.</summary>
     public event Action? Closed;
 
+    /// <summary>
+    /// Whether the tiles land with their animation. A person sees them fade in over 360 ms; a capture taken in the first frame
+    /// of that animation sees them at opacity zero, which is why five frame sheets showed the words and an empty space where the
+    /// tiles belong. The harness turns this off so the sheet photographs the settled state, and the default is on because a
+    /// person's view is the animated one.
+    /// </summary>
+    public bool Animates { get; set; } = true;
+
+    /// <summary>The tiles this view has drawn for the frame it is showing. The harness checks it against what the frame supplies.</summary>
+    public int TilesDrawn { get; private set; }
+
     public StoryView(RecapDto recap, int startAt = 0)
     {
         _recap = recap;
@@ -208,6 +219,7 @@ public sealed class StoryView : UserControl
             _tileInk = null;
             _tileSide = -1;
             ClearTiles();
+            TilesDrawn = 0;
             return;
         }
 
@@ -235,6 +247,7 @@ public sealed class StoryView : UserControl
         _tileSide = side;
 
         ClearTiles();
+        TilesDrawn = 0;
         for (var c = 0; c < columns; c++) _tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var board = new Storyboard();
@@ -266,6 +279,7 @@ public sealed class StoryView : UserControl
                 Grid.SetColumn(square, at % columns);
                 Grid.SetRow(square, row);
                 _tiles.Children.Add(square);
+                TilesDrawn++;
             }
         }
         board.Begin();
@@ -314,10 +328,11 @@ public sealed class StoryView : UserControl
     }
 
     /// <summary>Whether the system has animations turned on. Reduce Motion turns them off, and the Mac honours it too.</summary>
-    private static bool Animations
+    private bool Animations
     {
         get
         {
+            if (!Animates) return false;
             try
             {
                 return new UISettings().AnimationsEnabled;

@@ -255,6 +255,7 @@ def check_no_motion_in_insights(path, lines):
     return problems
 
 
+BUNDLE_BASE = os.path.join(os.path.dirname(__file__), "..", "docs", "native-windows", ".bundle-base")
 LEDGER = "docs/native-windows/UI-PARITY.csv"
 HARNESS = "Cadence.UI.CaptureHarness/Harness.cs"
 
@@ -461,6 +462,14 @@ def check_trace_codes():
     to ignore, and it is not what a bundle is stopped for.
     """
     base = os.environ.get("TRACE_BASE")
+    if not base:
+        # The base the last handover was cut from, written down when the bundle was cut. The branch's upstream cannot answer
+        # here: this checkout's origin is a different repository, so a merge-base against it is a merge-base against the wrong
+        # history, which is worse than no answer.
+        try:
+            base = open(BUNDLE_BASE, encoding="utf-8").read().strip() or None
+        except OSError:
+            base = None
     if not base:
         guess = subprocess.run(
             ["git", "merge-base", "HEAD", "@{u}"], capture_output=True, text=True)
