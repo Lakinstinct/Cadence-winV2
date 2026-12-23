@@ -76,11 +76,29 @@ public sealed class LogView : UserControl
 
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+        // The Mac's SectionHead: the label and the control on the first line, the page's own title on the second, both at the
+        // secondary control's height (LogParts.swift:57-80). The search field lives here rather than in the filter bar,
+        // because it is the section's control and the chips are the list's.
+        var head = new StackPanel { Spacing = 0 };
+        var label = new CadenceSectionHead { Label = "LOG", Action = _search };
+        _search.Width = 320;
+        head.Children.Add(label);
+        var title = CadenceTypeface.Current.Block(CadenceType.Section, "Everything, in order.");
+        title.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink);
+        title.TextTrimming = TextTrimming.CharacterEllipsis;
+        title.MaxLines = 1;
+        head.Children.Add(title);
+        head.Margin = new Thickness(CadenceSpace.WindowContent, CadenceSpace.WindowContent, CadenceSpace.WindowContent, CadenceSpace.S12);
+        root.Children.Add(head);
+
         var bar = FilterBar();
-        bar.Margin = new Thickness(CadenceSpace.WindowContent, CadenceSpace.WindowContent, CadenceSpace.WindowContent, CadenceSpace.S12);
+        bar.Margin = new Thickness(CadenceSpace.WindowContent, 0, CadenceSpace.WindowContent, CadenceSpace.S12);
+        Grid.SetRow(bar, 1);
         root.Children.Add(bar);
-        Grid.SetRow(scroller, 1);
+        Grid.SetRow(scroller, 2);
         root.Children.Add(scroller);
         Content = root;
     }
@@ -178,7 +196,6 @@ public sealed class LogView : UserControl
             if (_quiet) return;
             ApplyFilter(Filter.WithSearch(_search.Text), notify: true);
         };
-        bar.Children.Add(_search);
 
         // Both rows wrap: six families and five origins do not fit in a narrow detail column, and a chip that is simply
         // absent cannot be pressed. The Mac's own bar wraps at the same point.

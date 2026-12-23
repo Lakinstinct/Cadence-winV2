@@ -613,7 +613,15 @@ internal static class Sheets
             if (state == Cadence.Contracts.DayState.StoreProblem) continue;
             yield return new Sheet($"today-state-{Kebab(state.ToString())}", () => TodayFor(Specimen(state, [], 0, withPlan: true)), CadenceColor.Canvas.Value(false), 2);
         }
-        yield return new Sheet("log-entries", () => Log(), CadenceColor.Canvas.Value(false), 2);
+        // The section head: the label and the search field on the first line, the page's title on the second
+        // (LogParts.swift:57-80).
+        yield return new Sheet(
+            "log-entries",
+            () => Log(),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-LOG-01"],
+            Requires: ["Everything, in order.", "LOG"]);
         // The Log with discreet mode on: rows are their place in the day and no ticket key is drawn (LogView.swift:339-376).
         yield return new Sheet(
             "log-entries-discreet",
