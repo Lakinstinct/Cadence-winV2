@@ -587,6 +587,11 @@ jobs:
     # windows-2022 carries VS 2022's 14.4x STL, which has no such requirement. The toolchain job below tests that pairing
     # on both images before this job depends on it.
     runs-on: windows-2022
+    # Bounded, because a hang here used to surface as nothing at all: the installer job needs this one and takes its binary,
+    # so a stuck core means no package and no failure - the installer simply never runs. On 51288199270 this job sat on one
+    # step for 36 minutes against 11 on the run before. 45 is generous against the 29 minutes a whole successful pass takes,
+    # and it turns a hang into a failed job that the installer's dependency reports as such.
+    timeout-minutes: 45
     steps:
       - name: Check out this branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -847,6 +852,10 @@ jobs:
           & $exe /VERSION
       - name: Build the installer
         shell: pwsh
+        # Bounded, unlike the two steps after it which already had 25 each. On 51283526055 this step ran for 32 minutes with
+        # nothing on its log and nothing to stop it but the job's six-hour default, so a hang looked like patience. The same
+        # step takes 5m21s and 5m11s when it works; 20 is four times that and still bounds it.
+        timeout-minutes: 20
         # The reason is put in an annotation, not left in the log: the log needs repository admin to read. The script's own
         # output is kept in a file and its last lines travel with the annotation.
         run: |
