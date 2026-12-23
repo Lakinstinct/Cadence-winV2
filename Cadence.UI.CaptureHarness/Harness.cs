@@ -940,7 +940,7 @@ internal static class Sheets
         // happens to hold it.
         yield return new Sheet(
             "today-nothing-yet",
-            () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true, withMetrics: false)),
+            () => TodayFor(Specimen(DayState.NothingLogged, [], 0, withPlan: true, withMetrics: false)),
             CadenceColor.Canvas.Value(false),
             2);
         // No sheet of its own for StoreProblem: the day-state matrix above already draws it as "today-store-problem", with the
