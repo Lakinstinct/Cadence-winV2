@@ -169,6 +169,11 @@ internal static class Harness
             }
         }
 
+        // What each draw was actually given, so a difference between two draws of one sheet can be told apart from a difference
+        // in what they were asked for: the size the window was set to, the size it reports, the rasterization scale, and the
+        // element's own laid-out size. Written to render-state.txt at the end of the run.
+        var renderState = new List<string>();
+
         // One sheet drawn: the theme it is drawn in, its tree, its frame, its layout, the window sized to it, the settle, and
         // the capture. Extracted so the warm-up probe below draws through the same pipeline the sheets use, rather than
         // through a second copy of it that would drift.
@@ -232,6 +237,10 @@ internal static class Harness
                     Math.Max(1, (int)Math.Ceiling(whole.Height * raster)));
                 window.AppWindow.Resize(windowPixels);
                 await Settle(frame, window, windowPixels.Width, windowPixels.Height);
+                renderState.Add(
+                    $"{Path.GetFileNameWithoutExtension(path)}\trequested {windowPixels.Width}x{windowPixels.Height}" +
+                    $"\tclient {window.AppWindow.ClientSize.Width}x{window.AppWindow.ClientSize.Height}" +
+                    $"\traster {raster:0.###}\tframe {frame.ActualWidth:0.##}x{frame.ActualHeight:0.##}");
 
                 var (width, height, pixels) = await Capture(frame, path, scale);
             return (root, width, height, pixels);
@@ -299,6 +308,34 @@ internal static class Harness
                 failures += await Draw(sheet, $"{sheet.Name}@{scale:0.##}x", scale);
             }
         }
+
+        // Which side of the difference between first-run-welcome and first-run-welcome@2x is the cold one. Both are the same
+        // tree at the same scale, both are reproducible across runs, and they differ by 18 pixels at delta 1 on glyph edges -
+        // so it is not jitter and it is not the sheet. Drawing the sheet once more, here, after the process has drawn it
+        // twice, gives a third file that is warm by construction: whichever of the two earlier files it matches is the warm
+        // one, and the other is what this content looks like the first time the process draws it.
+        {
+            var welcome = Sheets.All().First(s => s.Name == "first-run-welcome");
+            var latePath = Path.Combine(output, "warmup", "first-run-welcome-late.png");
+            var (_, lateWidth, lateHeight, latePixels) = await Render(welcome, latePath, welcome.Scale);
+            var lines = new List<string> { $"first-run-welcome drawn a third time at the end of the run, {lateWidth}x{lateHeight}:" };
+            foreach (var other in new[] { "first-run-welcome", "first-run-welcome@2x" })
+            {
+                if (!sheetPixels.TryGetValue(other, out var earlier))
+                {
+                    lines.Add($"  against {other}: that sheet was not drawn");
+                    continue;
+                }
+                var differing = DifferingPixels(latePixels, earlier, int.MaxValue);
+                lines.Add(differing == 0
+                    ? $"  against {other}: identical"
+                    : $"  against {other}: {differing} pixel(s) differ");
+            }
+            await File.AppendAllLinesAsync(Path.Combine(output, "warmup-probe.txt"), lines);
+            foreach (var line in lines) Console.WriteLine("warmup: " + line);
+        }
+
+        await File.WriteAllLinesAsync(Path.Combine(output, "render-state.txt"), renderState);
 
         if (exceptions.Count > 0)
         {
