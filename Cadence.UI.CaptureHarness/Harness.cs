@@ -1061,7 +1061,10 @@ internal static class Sheets
             "plan-sheet",
             () => PlanSheet(planned: 2),
             CadenceColor.Canvas.Value(false),
-            2);
+            2,
+            // From the picture: the question, the three groups, the field's own button, the quiet note and the two footer actions.
+            Proves: ["UI-SHEET-01", "UI-SHEET-02", "UI-SHEET-03", "UI-SHEET-04"],
+            Requires: ["What matters today?", "Carried over", "Suggested from your sources", "Added by you", "Start the day", "Later"]);
         yield return new Sheet("plan-sheet-quiet-note", () => PlanSheet(planned: 9), CadenceColor.Canvas.Value(false), 2);
         // One open task, with the three answers and their keys: Done with D, Move to tomorrow with M, Drop it with X
         // (WrapUpSheet.swift:520-560, docs/SPEC.md 4.8). No requirement on its first commit: the harness draws only on Windows,
@@ -1071,7 +1074,10 @@ internal static class Sheets
             "wrapup-task",
             () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Task),
             CadenceColor.Canvas.Value(false),
-            2);
+            2,
+            // The words are the ones the sheet carries, read off its own picture on run 51230862979 rather than assumed.
+            Proves: ["UI-SHEET-08", "UI-SHEET-12"],
+            Requires: ["How did this one go?", "Done", "Move to tomorrow", "Drop it", "Not yet"]);
         // Yesterday, still inside its grace window: the sheet says which day, leads with the late seal, and has no tiles.
         // Yesterday's wrap-up in the two places it says something different. The task step names the day it belongs to; the
         // ready step is where the late-seal sentence is drawn (WrapUpSheetView.ReadyStep), so that is the sheet that can prove
@@ -1113,14 +1119,21 @@ internal static class Sheets
             "wrapup-signals",
             () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Signals),
             CadenceColor.Canvas.Value(false),
-            2);
+            2,
+            // From the picture: the four tiles and their counts, and the line that says what a tap and a hold do. The note the
+            // harness sets is not drawn on the tile, so it is not required - requiring it would fail a sheet that is right.
+            Proves: ["UI-SHEET-10"],
+            Requires: ["Tap what happened.", "Led a meeting", "Challenged a decision", "Mentored someone", "Handled an incident", "Continue"]);
         // Ready to close: how many tasks are done of how many, the items logged, the stand-up preview and its copy hint, and the
         // seal with its key (WrapUpSheet.swift:544-570).
         yield return new Sheet(
             "wrapup-ready",
             () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Ready),
             CadenceColor.Canvas.Value(false),
-            2);
+            2,
+            // From the picture: the kicker, the count line, the copy hint and the two controls.
+            Proves: ["UI-SHEET-11"],
+            Requires: ["Ready to close", "3 of 3 done, and 9 items logged.", "Seal Thursday", "Not yet"]);
         // The sealing moment, in the two frames worth having: half way through the sweep, when the circle has covered the
         // ground the sheet was read on but not its words, and the end state it holds. A sheet of the end state alone could not
         // tell a sweep from a cut.
