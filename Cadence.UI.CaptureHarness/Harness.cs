@@ -147,11 +147,49 @@ internal static class Harness
                         failures++;
                     }
                 }
+                // A white box where a drawing should be. Tempo is rasterised into a bitmap, so the colour behind it is part of the
+                // picture: on the hero it was asked for the card's ground and arrived as a white rectangle on a coral one, which
+                // every word and tree check passed. Pure white on a coloured ground is measurable, and this is the measurement.
+                foreach (var (bx, by, bw, bh, maxWhite) in sheet.WhiteFree)
+                {
+                    var white = 0;
+                    var left = Math.Max(0, (int)Math.Round(bx * scale));
+                    var top = Math.Max(0, (int)Math.Round(by * scale));
+                    var right = Math.Min(width - 1, (int)Math.Round((bx + bw) * scale));
+                    var bottom = Math.Min(height - 1, (int)Math.Round((by + bh) * scale));
+                    for (var y = top; y <= bottom; y++)
+                    {
+                        for (var x = left; x <= right; x++)
+                        {
+                            var at = (y * width + x) * 4;
+                            if (pixels[at + 2] >= 250 && pixels[at + 1] >= 250 && pixels[at] >= 250) white++;
+                        }
+                    }
+
+                    if (white > maxWhite)
+                    {
+                        verdict.Add($"{name}: FAILED - the area {bx},{by} {bw}x{bh} is a white box: {white} pure white pixel(s), " +
+                            $"at most {maxWhite} allowed. A drawing rasterised onto the wrong ground looks exactly like this");
+                        Console.Error.WriteLine($"{name}: white box at {bx},{by}: {white} pixels");
+                        failures++;
+                    }
+                }
+
                 CadenceTheme.Current.ForcedDark = null;
                 CadenceTheme.Current.ForcedContrast = null;
                 CadenceTheme.Current.Refresh();
 
                 // What a person was being asked to check by eye, checked by the run instead.
+                if (sheet.ChecksLayers)
+                {
+                    foreach (var failure in TreeCheck.LayerOrder(root))
+                    {
+                        Console.Error.WriteLine($"{name}: {failure}");
+                        verdict.Add($"{name}: FAILED - {failure}");
+                        failures++;
+                    }
+                }
+
                 var tree = TreeCheck.Check(root, sheet.Expected, sheet.Words, sheet.Forbidden, sheet.Absences, sheet.Usable);
                 foreach (var failure in tree.Failures)
                 {
@@ -705,6 +743,8 @@ internal sealed record Sheet(
     IReadOnlyList<string>? Requires = null,
     IReadOnlyList<string>? Forbids = null,
     IReadOnlyList<string>? Absent = null,
+    bool BandLayers = false,
+    IReadOnlyList<(int X, int Y, int W, int H, int MaxWhite)>? NoWhiteIn = null,
     Func<Task<FrameworkElement>>? AsyncRoot = null,
     bool Reduced = false,
     IReadOnlyList<string>? Enabled = null)
@@ -751,6 +791,12 @@ internal sealed record Sheet(
     /// mark was still a mark.
     /// </summary>
     public IReadOnlyList<(int X, int Y, int Radius, int AtLeast)> Marks => ExpectsMarks ?? [];
+
+    /// <summary>Whether this sheet's band has to have its three layers in the order the drawing needs.</summary>
+    public bool ChecksLayers => BandLayers;
+
+    /// <summary>Areas that must not be a white box: a figure rasterised onto the wrong ground arrives as one.</summary>
+    public IReadOnlyList<(int X, int Y, int W, int H, int MaxWhite)> WhiteFree => NoWhiteIn ?? [];
 
     /// <summary>Words the sheet must carry.</summary>
     public IReadOnlyList<string> Words => Requires ?? [];
@@ -1011,7 +1057,12 @@ internal static class Sheets
             // The same page as today-yesterday-card with no last workday to wrap up: the card and its button are not drawn. Without
             // this, the pair of sheets would only prove that a card can be drawn, not that one is drawn when there is something to
             // wrap up and not otherwise.
-            Absent: ["Wrap up Thursday"]);
+            Absent: ["Wrap up Thursday"],
+            // The three layers of the drawing, in the order that makes them all visible at once: ribbon, ticks, dots. Three faults
+            // in one day were this one fault - the ribbon too faint to see, the dots under a solid fill, the ticks under it next -
+            // and each time the element was in the tree and this sheet passed. The check reads the canvas's own children, so it
+            // fails on the order whether or not this run's picture happens to hide one of them.
+            BandLayers: true);
         // The last workday's card (the Mac's YesterdayCard, TodayCards.swift:381-410): the summary in two lines and the one
         // action that closes the day. Proves UI-TODAY-21, whose state was that nothing on Today offered the card at all.
         //
@@ -1068,7 +1119,12 @@ internal static class Sheets
                     pose: Cadence.DesignSystem.Tempo.TempoPose.ForDayState(DayState.Morning).ToString().ToLowerInvariant()),
                 width: 1000),
             CadenceColor.Canvas.Value(false), 2,
-            Expects: ["Tempo"]);
+            Expects: ["Tempo"],
+            // And the figure must not arrive as a white box: Tempo is rasterised into a bitmap, so the colour behind it is part of
+            // the picture, and asking for the card's ground on a coral hero drew a white rectangle on coral. That passed every
+            // word and tree check. Pure white on a coloured ground is measurable, so this measures it, over the area the figure
+            // occupies at 1000 points.
+            NoWhiteIn: [(700, 30, 290, 260, 200)]);
         yield return new Sheet("today-day-off", () => TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2);
         // Today's log field with a line in it: the same two chips the panel draws, from the same control, plus the Log button the Mac
         // puts at the end of that row. This is the sheet UI-TODAY-18 was missing.
