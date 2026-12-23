@@ -2306,7 +2306,8 @@ internal static class Sheets
                 Proves: ["UI-RECAP-03", "UI-RECAP-04"],
                 // The last frame's pager reads Done rather than Next, because there is nothing after it: requiring Next there
                 // failed a sheet that was right, which is the same class of mistake as the upper-case chapter labels.
-                Requires: frame == 4 ? ["Back", "Done"] : ["Back", "Next"]);
+                Requires: frame == 4 ? ["Back", "Done"] : ["Back", "Next"],
+                FigureIn: TilesBand(frame));
         }
     }
 
@@ -2334,6 +2335,28 @@ internal static class Sheets
             "Every recap copies as plain text or Markdown.");
         view.Show(hub);
         return view;
+    }
+
+    /// <summary>
+    /// The band a frame's tiles land in, in the sheet's own points before the 2x scale: below the words, above the footer.
+    /// Null for the first and last frames, which carry no tiles and so are not asked for any.
+    /// <para>
+    /// On 23 Dec this sheet passed with that band empty. Run 51392632629 reported recap-story-frame3 green at 1,015 colours
+    /// and 5.9 per cent drawn, and the picture was a headline, a paragraph and four buttons over 530 consecutive rows of bare
+    /// ground: zero non-ground pixels at all 1,800 columns. Both of those figures are the whole sheet, and the words alone
+    /// supply them, so neither says anything about where the ink is. The tile count was no better: it counted squares in the
+    /// tree, and the tree is not the picture.
+    /// </para>
+    /// <para>
+    /// So the sheet asks the picture, with the rule the figure check already uses: the area's own dominant colour is its
+    /// ground, everything that is neither that nor white is drawn. Twenty thousand drawn pixels is far below the smallest
+    /// frame here - nine solid 56-point tiles are 112,896 at 2x - and far above the 0 an empty band measures.
+    /// </para>
+    /// </summary>
+    private static IReadOnlyList<(int X, int Y, int W, int H, int MinDrawn, int MaxWhitePermille)>? TilesBand(int frame)
+    {
+        if (frame >= 4) return null;
+        return [(32, 155, 836, 264, 20000, 100)];
     }
 
     /// <summary>
