@@ -1120,6 +1120,24 @@ internal static class Sheets
             ]);
         yield return new Sheet("settings-source-sheet", () => SourceSheet(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-restore-sheet", () => RestoreSheet(), CadenceColor.Canvas.Value(false), 2);
+        // The two settings sheets with the effects setting forced on. Both are an 820-wide view with the 540-wide sheet
+        // centred in it, so 410 is the sheet's own centre and, at half the padding, a point in its top band.
+        yield return new Sheet(
+            "settings-source-sheet-reduced",
+            () => SourceSheet(),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-A11Y-05"],
+            ExpectsPixels: [(410, (int)(CadenceSpace.SheetPadding / 2), CadenceTheme.ReducedGlassValue(false).ToHexRgb())],
+            Reduced: true);
+        yield return new Sheet(
+            "settings-restore-sheet-reduced",
+            () => RestoreSheet(),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-A11Y-05"],
+            ExpectsPixels: [(410, (int)(CadenceSpace.SheetPadding / 2), CadenceTheme.ReducedGlassValue(false).ToHexRgb())],
+            Reduced: true);
         // The window's own notice when Windows will not deliver notifications, so the one state that only appears on a machine
         // with them turned off is still judged from a capture.
         // Notifications denied: the window says so, says what it costs, and offers the one thing that fixes it. The words are
@@ -1422,13 +1440,26 @@ internal static class Sheets
             () => Panel(DayState.NothingLogged),
             CadenceColor.Canvas.Value(false),
             2,
+            Proves: ["UI-A11Y-05"],
             ExpectsPixels: [(32, 60, CadenceColor.Card.Value(false).ToHex())]);
         yield return new Sheet(
             "panel-nothing-logged-reduced",
             () => Panel(DayState.NothingLogged),
             CadenceColor.Canvas.Value(false),
             2,
+            Proves: ["UI-A11Y-05"],
             ExpectsPixels: [(32, 60, CadenceTheme.ReducedGlassValue(false).ToHexRgb())],
+            Reduced: true);
+        // The floating surface on its own, with the effects setting forced on. It is the sixth caller of the setting and the
+        // only one with no screen of its own, so it is drawn here as itself rather than inside somebody else's picture. The
+        // point is in its top padding band, which is InnerPadding, where nothing but the ground is drawn.
+        yield return new Sheet(
+            "surface-floating-reduced",
+            () => new Cadence.UI.Components.CadenceSurface { Kind = Cadence.UI.Components.SurfaceKind.Floating, Width = 400, Height = 160 },
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-A11Y-05"],
+            ExpectsPixels: [(200, (int)(CadenceSpace.S16 / 2), CadenceTheme.ReducedGlassValue(false).ToHexRgb())],
             Reduced: true);
         yield return new Sheet(
             "panel-sealed", () => Panel(
@@ -1479,6 +1510,17 @@ internal static class Sheets
                 "What matters today?", "Carried over", "Suggested from your sources", "Added by you",
                 "Start the day", "Later", "Not working today:", "Leave", "Sick", "Holiday", "Weekend",
             ]);
+        // The same plan sheet with the effects setting forced on. UI-A11Y-05 is the rule that glass becomes the solid panel
+        // colour, and the plan sheet is one of the five surfaces that ask the setting and had no sheet to prove it. The
+        // point is in the top padding band at the border's own centre, where nothing but the ground is drawn.
+        yield return new Sheet(
+            "plan-sheet-reduced",
+            () => PlanSheet(planned: 2),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-A11Y-05"],
+            ExpectsPixels: [((int)(CadenceSize.SheetWidth / 2), (int)(CadenceSpace.SheetPadding / 2), CadenceTheme.ReducedGlassValue(false).ToHexRgb())],
+            Reduced: true);
         // Eleven planned: a quiet note under the field rather than a block, and Start the day still there. The words are read off
         // its own picture on run 51230862979.
         yield return new Sheet(
@@ -1569,6 +1611,16 @@ internal static class Sheets
             // From the picture: the kicker, the count line, the copy hint and the two controls.
             Proves: ["UI-SHEET-11"],
             Requires: ["Ready to close", "3 of 3 done, and 9 items logged.", "Seal Thursday", "Not yet"]);
+        // The same ready step with the effects setting forced on: the same rule on a second surface, at the same point in the
+        // sheet's own padding band.
+        yield return new Sheet(
+            "wrapup-ready-reduced",
+            () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Ready),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-A11Y-05"],
+            ExpectsPixels: [((int)(CadenceSize.SheetWidth / 2), (int)(CadenceSpace.SheetPadding / 2), CadenceTheme.ReducedGlassValue(false).ToHexRgb())],
+            Reduced: true);
         // The sealing moment, in the two frames worth having: half way through the sweep, when the circle has covered the
         // ground the sheet was read on but not its words, and the end state it holds. A sheet of the end state alone could not
         // tell a sweep from a cut.
