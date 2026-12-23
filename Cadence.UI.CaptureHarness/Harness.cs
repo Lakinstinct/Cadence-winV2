@@ -1911,6 +1911,20 @@ internal static class Sheets
                 "Plan and wrap-up reminders do not run on Windows yet, so there is no switch for them here.",
                 "Finish",
             ]);
+        // The forming state: the page under fifteen counted workdays. It gives the count it has, the reason the chapters
+        // wait, and what is still true - not a bare sentence saying there is not enough yet.
+        yield return new Sheet(
+            "insights-forming",
+            () =>
+            {
+                var view = new InsightsView { Width = 876 };
+                view.Show(InsightsFormingSpecimen());
+                return view;
+            },
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-098"],
+            Requires: ["YOUR PATTERNS", "5", "of 15 workdays", "Trends appear after three weeks, because two points are not a pattern.", "Until then, here is what is already true."]);
         yield return new Sheet("insights-chapters", () => Insights(), CadenceColor.Canvas.Value(false), 2,
             Proves: ["UI-INSIGHT-01"]);
         // One sheet per picture, so each chart can be judged on its own and its parity row can move by itself.
@@ -2924,6 +2938,17 @@ internal static class Sheets
         var day = new DateOnly(2026, 10, 30);
         var range = new RangeDto(RangeKind.Cycle, day.AddDays(-90), day, "1 Aug to 30 Oct");
         return new InsightsDto(range, InsightsChapters(only), false);
+    }
+
+    /// <summary>
+    /// The forming read: five counted workdays of fifteen, which is the state under which the page stops short of chapters
+    /// (the Mac's InsightsView.swift:385-411). It had no sheet, so CORE-UI-098 had no picture to move it.
+    /// </summary>
+    internal static InsightsDto InsightsFormingSpecimen()
+    {
+        var day = new DateOnly(2026, 10, 30);
+        var range = new RangeDto(RangeKind.Cycle, day.AddDays(-90), day, "1 Aug to 30 Oct");
+        return new InsightsDto(range, [], true, null, 5, 15);
     }
 
     /// <summary>The nine chapters in the Mac's order, each with the figures and the table rows it draws.</summary>

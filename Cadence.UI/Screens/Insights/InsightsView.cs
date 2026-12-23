@@ -119,7 +119,7 @@ public sealed class InsightsView : UserControl
 
         if (insights.Forming)
         {
-            _column.Children.Add(Text(CadenceType.Sentence, insights.FormingNote ?? "Not enough workdays yet.", CadenceColor.Ink2));
+            _column.Children.Add(FormingCard(insights));
             return;
         }
 
@@ -127,6 +127,43 @@ public sealed class InsightsView : UserControl
         {
             _column.Children.Add(Chapter(chapter));
         }
+    }
+
+    /// <summary>
+    /// The Mac's <c>FormingCard</c> (InsightsView.swift:385-411): under fifteen counted workdays the page does not say only
+    /// that patterns are forming. It gives the count it has - "Your patterns, 5 of 15 workdays" - then the reason and what is
+    /// still true, in a card of the same shape as a chapter. The sentence this replaces said one thing and gave the person
+    /// nothing to read, and the count is the whole point of the state.
+    ///
+    /// The Mac draws Tempo beside the words when the page is wide; this page has no figure yet, so the words stand alone,
+    /// which is the Mac's own layout for a narrow page or a page without Tempo.
+    /// </summary>
+    private static CadenceSurface FormingCard(InsightsDto insights)
+    {
+        var stack = new StackPanel { Spacing = CadenceSpace.S8 };
+
+        stack.Children.Add(Text(CadenceType.Label, "YOUR PATTERNS", CadenceColor.Ink3));
+
+        var figure = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S6 };
+        figure.Children.Add(Text(CadenceType.Numeral, insights.FormingWorkdays.ToString(System.Globalization.CultureInfo.InvariantCulture), CadenceColor.Ink));
+        var unit = Text(CadenceType.NumeralUnit, $"of {insights.FormingOf} workdays", CadenceColor.Ink3);
+        unit.VerticalAlignment = VerticalAlignment.Bottom;
+        unit.Margin = new Thickness(0, 0, 0, CadenceSpace.S6);
+        figure.Children.Add(unit);
+        stack.Children.Add(figure);
+
+        stack.Children.Add(Text(
+            CadenceType.Claim,
+            insights.FormingNote ?? "Trends appear after three weeks, because two points are not a pattern.",
+            CadenceColor.Ink));
+        stack.Children.Add(Text(CadenceType.Comparison, "Until then, here is what is already true.", CadenceColor.Ink3));
+
+        return new CadenceSurface
+        {
+            Kind = SurfaceKind.Card,
+            InnerPadding = new Thickness(CadenceSpace.S16),
+            Inner = stack,
+        };
     }
 
     private static CadenceSurface Chapter(InsightsChapterDto chapter)
