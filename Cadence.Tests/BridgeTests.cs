@@ -218,7 +218,11 @@ public class BridgeTests
                 ["params"] = new JsonObject { ["seq"] = seq, ["at"] = DateTimeOffset.UtcNow.ToString("O") },
             });
         }
-        await Task.WhenAny(reader, Task.Delay(3000));
+        // The deadline is generous on purpose. What this test asserts is that the last state arrives and that nothing but
+        // a store change comes down the stream - not how fast. Three seconds was enough on an idle machine and not enough
+        // on a busy one, which made a green night go red for no reason and taught everyone to ignore red. The reader stops
+        // as soon as it sees seq 3, so a wide deadline costs nothing when the machine is quiet.
+        await Task.WhenAny(reader, Task.Delay(TimeSpan.FromSeconds(20)));
         stop.Cancel();
 
         lock (seen)
