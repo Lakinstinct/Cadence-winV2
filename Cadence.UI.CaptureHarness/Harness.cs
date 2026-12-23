@@ -237,12 +237,23 @@ internal static class Harness
             return (root, width, height, pixels);
         }
 
-        // Warm-up probe, before any sheet of the sweep is drawn: does a sheet's second draw match its first, and is that a
-        // property of the process or of the sheet? Two sheets are each drawn twice, back to back, at the very start. If the
-        // first sheet's pair differs and the second's does not, one throwaway draw at the start of a run warms everything
-        // after it and costs one draw. If both pairs differ, the price of a clean picture is a discard per sheet, which
-        // doubles the render step. The answer decides which of those is worth paying, so it is measured before either is
-        // written. It goes to warmup-probe.txt, not into verdict.txt, because it is a measurement and not a sheet.
+        // One throwaway draw before anything is measured or kept. The first draw in a process is not the same draw as the
+        // second: on run 51283526055, glyphs-24 drawn twice at the start differed by 118 pixels (delta up to 4, on glyph
+        // rows), and the sheet drawn immediately after it was byte-identical to its own second draw. That is a property of
+        // the process, not of the sheet, so one discarded draw warms everything that follows - and the two runs either side
+        // of it say so: first-run-welcome differed by 8 pixels between two runs without this, and was byte-identical across
+        // the two runs once the probe below had drawn four times first.
+        {
+            var warm = Sheets.All().First(s => s.Name == "glyphs-24");
+            await Render(warm, Path.Combine(output, "warmup-discarded.png"), warm.Scale);
+            File.Delete(Path.Combine(output, "warmup-discarded.png"));
+        }
+
+        // And the check that the warm-up above works: two sheets drawn twice, back to back, after it. Both pairs should be
+        // byte-identical. This is what answered the question the warm-up rests on - before it existed, the first pair
+        // differed by 118 pixels and the second did not, which is what says the effect belongs to the process rather than
+        // to the sheet - and it stays because it is the only thing that would notice the warm-up stopping working.
+        // It goes to warmup-probe.txt, not into verdict.txt, because it is a measurement and not a sheet.
         {
             var warmup = Path.Combine(output, "warmup");
             Directory.CreateDirectory(warmup);
