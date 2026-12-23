@@ -115,6 +115,8 @@ public sealed class CadenceFilterChip : Button
         // it on; a disabled chip keeps its shape and loses its text weight instead of disappearing.
         _capsule.BorderThickness = new Thickness(FocusState == FocusState.Unfocused ? 0 : 2);
         _capsule.BorderBrush = theme.Brush(CadenceColor.Focus);
-        Opacity = IsEnabled ? 1 : 0.45;
+        // The disabled opacity is the design's own number, in one place: a literal here would be the second place 0.45 lives
+        // and the first to drift (UI-SET-14).
+        Opacity = IsEnabled ? 1 : Cadence.DesignSystem.Panel.PanelMetrics.Disabled;
     }
 }
