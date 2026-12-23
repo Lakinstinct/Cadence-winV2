@@ -3584,10 +3584,15 @@ internal static class Sheets
         // retry never fires in a capture because nothing lays the view out. So the sheet lays it out. That is what a window
         // does for a person and what a capture was skipping - the tiles were never drawn in the first place, and the count
         // assertion added in CAD0549B is what said so: frames 2, 3 and 4 supplied 46, 15 and 27 and the view drew 0.
+        // The tiles are added BEFORE the layout pass, not after it. Adding them after the arrange put them in the tree and left
+        // them out of the picture: the count assertion passed with 15 squares and the sheet still showed empty ground, because a
+        // tree that is measured once and then given children is a tree whose children were never measured. A count is not a
+        // picture either, which is the lesson this whole evening keeps teaching in a new place.
+        story.LayOutTiles();
         story.Measure(new Windows.Foundation.Size(900, 560));
         story.Arrange(new Windows.Foundation.Rect(0, 0, 900, 560));
-        // And ask directly as well, because SizeChanged is an event and a capture should not depend on one firing. Either path is
-        // enough on its own; both are here so a run cannot come back red on a callback that did not arrive.
+        // And ask once more afterwards, for the same reason as before: SizeChanged is an event, and a capture should not depend on
+        // one firing. Both paths are here so a run cannot come back red on a callback that did not arrive.
         story.LayOutTiles();
 
         // The tiles the frame supplies, against the tiles drawn. A sheet that draws none of them passed every word and name check
