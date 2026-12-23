@@ -378,48 +378,6 @@ internal static class Harness
             }
         }
 
-        // The rows this run proves, one per line: row id, the sheet that proves it, and the sheet's size. tools/apply-proven.py
-        // reads this and moves the rows, so a run that passes moves the ledger without anybody's eyes.
-        // A sheet the rules failed after it drew must not appear here. The rows are written while the sheets are drawn, so
-        // a sheet that later lost the duplicate rule would still have claimed them: the ledger would move a row to DONE on
-        // the strength of a picture the same run recorded a failure against.
-        await File.WriteAllLinesAsync(
-            Path.Combine(output, "proven-rows.txt"),
-            proven.Where(line => !failedSheets.Contains(line.Split('\t')[1])));
-
-        // Two files, because a note and a failure are not the same thing and one file let them read as one. verdict.txt holds the
-        // verdict: a first line that counts sheets rather than lines, then one line per failure. notes.txt holds what is worth
-        // knowing and is not a failure. The count was verdict.Count before, so a run of 169 sheets announced 1441 of them.
-        // The exact rule above catches a pair that is byte-identical and nothing else. A pair that differs by a pixel is the
-        // same picture to a person and invisible to it, so those pairs are listed too - in a file, with the count, and never
-        // as a failure. A tolerance that failed the run would be calibrated against today's jitter, and a real regression of
-        // the same size would disappear into it; this way the judgement stays with a person until the jitter is zero.
-        const int NearLimit = 500;
-        var near = new List<(string A, string B, int Differing, int Total)>();
-        foreach (var group in sheetSizes.GroupBy(pair => pair.Value).Where(group => group.Count() > 1))
-        {
-            var names = group.Select(pair => pair.Key).ToList();
-            for (var i = 0; i < names.Count; i++)
-            {
-                for (var j = i + 1; j < names.Count; j++)
-                {
-                    var differing = DifferingPixels(sheetPixels[names[i]], sheetPixels[names[j]], NearLimit);
-                    if (differing > 0 && differing <= NearLimit)
-                    {
-                        near.Add((names[i], names[j], differing, group.Key.Width * group.Key.Height));
-                    }
-                }
-            }
-        }
-        near.Sort((left, right) => left.Differing.CompareTo(right.Differing));
-        await File.WriteAllLinesAsync(
-            Path.Combine(output, "near-duplicates.txt"),
-            near.Select(pair => $"{pair.A} vs {pair.B}: {pair.Differing} pixel(s) differ of {pair.Total} " +
-                                $"({(double)pair.Differing / pair.Total:P3})"));
-        Console.WriteLine($"near-duplicates: {near.Count} pair(s) within {NearLimit} pixels of each other; see near-duplicates.txt");
-
-        var summary = Path.Combine(output, "verdict.txt");
-
         // Every number in the first line is read off the lines under it, rather than counted while the run was happening.
         // A count kept in parallel with the document it describes will disagree with it eventually: the duplicate and theme
         // rules run over the finished pictures, after every sheet has already been counted, so run 51254485597 announced
@@ -451,6 +409,48 @@ internal static class Harness
                 verdict[index] = line.Replace(", passed", ", FAILED - a rule failed it after it drew", StringComparison.Ordinal);
             }
         }
+
+        // The rows this run proves, one per line: row id, the sheet that proves it, and the sheet's size. tools/apply-proven.py
+        // reads this and moves the rows, so a run that passes moves the ledger without anybody's eyes.
+        // A sheet the rules failed after it drew must not appear here. The rows are written while the sheets are drawn, so
+        // a sheet that later lost the duplicate rule would still have claimed them: the ledger would move a row to DONE on
+        // the strength of a picture the same run recorded a failure against.
+        await File.WriteAllLinesAsync(
+            Path.Combine(output, "proven-rows.txt"),
+            proven.Where(line => !failedSheets.Contains(line.Split('\t')[1])));
+
+        // Two files, because a note and a failure are not the same thing and one file let them read as one. verdict.txt holds the
+        // verdict: a first line that counts sheets rather than lines, then one line per failure. notes.txt holds what is worth
+        // knowing and is not a failure. The count was verdict.Count before, so a run of 169 sheets announced 1441 of them.
+        // The exact rule above catches a pair that is byte-identical and nothing else. A pair that differs by a pixel is the
+        // same picture to a person and invisible to it, so those pairs are listed too - in a file, with the count, and never
+        // as a failure. A tolerance that failed the run would be calibrated against today's jitter, and a real regression of
+        // the same size would disappear into it; this way the judgement stays with a person until the jitter is zero.
+        const int NearLimit = 500;
+        var near = new List<(string A, string B, int Differing, int Total)>();
+        foreach (var group in sheetSizes.GroupBy(pair => pair.Value).Where(group => group.Count() > 1))
+        {
+            var inGroup = group.Select(pair => pair.Key).ToList();
+            for (var i = 0; i < inGroup.Count; i++)
+            {
+                for (var j = i + 1; j < inGroup.Count; j++)
+                {
+                    var differing = DifferingPixels(sheetPixels[inGroup[i]], sheetPixels[inGroup[j]], NearLimit);
+                    if (differing > 0 && differing <= NearLimit)
+                    {
+                        near.Add((inGroup[i], inGroup[j], differing, group.Key.Width * group.Key.Height));
+                    }
+                }
+            }
+        }
+        near.Sort((left, right) => left.Differing.CompareTo(right.Differing));
+        await File.WriteAllLinesAsync(
+            Path.Combine(output, "near-duplicates.txt"),
+            near.Select(pair => $"{pair.A} vs {pair.B}: {pair.Differing} pixel(s) differ of {pair.Total} " +
+                                $"({(double)pair.Differing / pair.Total:P3})"));
+        Console.WriteLine($"near-duplicates: {near.Count} pair(s) within {NearLimit} pixels of each other; see near-duplicates.txt");
+
+        var summary = Path.Combine(output, "verdict.txt");
 
         var failed = failedSheets.Count;
         var passed = sheetCount - failed;
