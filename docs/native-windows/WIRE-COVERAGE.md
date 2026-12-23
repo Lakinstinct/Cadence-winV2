@@ -52,6 +52,12 @@ Missing, these draw zero, an empty list or a missing mark. Some are visible, som
 nothing, which is worse than a blank: a renamed key leaves "Day ends at 00:00" and an empty list, and a wrong fact looks
 more true than a missing one. Proved by mutation - renaming the payload key to `dayBoundaryHour` fails the test.
 
+**Covered since this commit, mutation-proved:** `with_titles`, `as_digests`, `as_hashes`, `sealed_workdays`,
+`counted_workdays`, `plan_done` and `planned`, by `WireTests.TheProofsCoverageCountsCrossTheWire`. These are the four
+numbers on Proof's coverage card - "356 items", "48 items", "8 items" and "19 sealed workdays" - and each is printed
+beside the sentence that explains what it counts. A dropped key draws 0, and "0 items" on a proof is not a blank: it is
+a claim that the file holds nothing. Proved by mutation - renaming `with_titles` to `withTitles` fails the test.
+
 ## Third: no view references it
 
 39 keys whose C# property no view or design-system file mentions. They are structural, or they are dead. Worth a look before anything is

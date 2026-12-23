@@ -430,6 +430,35 @@ public class WireTests
     }
 
     [Fact]
+    public void TheProofsCoverageCountsCrossTheWire()
+    {
+        // The four numbers on Proof's coverage card, each printed beside the sentence that explains it: "356 items" for the
+        // titles and links, "48 items" for the notes kept back, "8 items" for the entries reduced to hashes, and "19 sealed
+        // workdays" above them. A dropped key draws 0 there, and "0 items" on a proof is not a blank - it is a claim that the
+        // file holds nothing, which is the one thing this screen exists to answer truthfully.
+        const string payload = """
+        {
+          "range": {"from": "2026-10-01", "to": "2026-10-30"},
+          "entries": 412, "with_titles": 356, "as_digests": 48, "as_hashes": 8,
+          "days_sealed": 19, "days_open": 1, "events": 412,
+          "sealed_workdays": 19, "counted_workdays": 19, "plan_done": 15, "planned": 19,
+          "preview": []
+        }
+        """;
+
+        var coverage = Wire.FromJson<ProofCoverageDto>(payload);
+
+        Assert.Equal(412, coverage.Entries);
+        Assert.Equal(356, coverage.WithTitles);
+        Assert.Equal(48, coverage.AsDigests);
+        Assert.Equal(8, coverage.AsHashes);
+        Assert.Equal(19, coverage.SealedWorkdays);
+        Assert.Equal(19, coverage.CountedWorkdays);
+        Assert.Equal(15, coverage.PlanDone);
+        Assert.Equal(19, coverage.Planned);
+    }
+
+    [Fact]
     public void TheDayBoundaryAndTheWrapTimesCrossTheWire()
     {
         // Two keys a person reads as a fact about their own day: the hour the day ends, which Settings' General pane prints as
