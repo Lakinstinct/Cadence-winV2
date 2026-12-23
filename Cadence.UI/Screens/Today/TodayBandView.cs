@@ -52,22 +52,6 @@ public sealed class TodayBandView : Canvas
         var ink = CadenceTheme.Current.Brush(CadenceColor.Ink3);
         var strong = CadenceTheme.Current.Brush(CadenceColor.Ink);
 
-        // The ticks: their numbers, only where the band's own range can show them. The Mac draws no line with them - BandChart's
-        // ZStack is the canvas and then the three labels (TodayBandView.swift:65-83), and there is no hairline in that file - so the
-        // full-width line this view added was the port's own invention, and it was the thing that went invisible under a solid ribbon.
-        foreach (var tick in BandScale.Ticks)
-        {
-            if (!_scale.ShowsTick(tick)) continue;
-            var y = _scale.Y(tick);
-            var label = new TextBlock { Text = tick.ToString(System.Globalization.CultureInfo.InvariantCulture) };
-            label.FontFamily = new FontFamily(CadenceTypeface.Current.FamilyFor(Face.Mono));
-            label.FontSize = CadenceType.Comparison.Size;
-            label.Foreground = ink;
-            SetLeft(label, 0);
-            SetTop(label, Math.Max(0, y - label.FontSize - 2));
-            Children.Add(label);
-        }
-
         // The floor line is gone with the gridlines, and for the same reason: the Mac draws neither. The pending ring still rests on
         // the floor's own height, which is arithmetic rather than a drawn line.
         var floor = _scale.Y(_scale.Range.Bottom);
@@ -102,6 +86,27 @@ public sealed class TodayBandView : Canvas
                 }
                 Children.Add(outer);
             }
+        }
+
+        // The band's layers, in the one order this view draws them, stated here rather than corrected three times:
+        // the ribbon first, because it is the ground the marks sit on; the ticks second, because a number that a solid
+        // fill can cover has to be painted after that fill; the dots last, because they are the marks the ribbon exists to
+        // be read against. Each of the three was invisible on a picture that passed at some point today, and each time the
+        // cause was this order rather than the drawing.
+        // The ticks' numbers, only where the band's own range can show them, and no line with them: the Mac draws none
+        // (TodayBandView.swift:65-83), and the full-width line this view used to add was the port's own invention - it was also
+        // the first thing a solid ribbon made disappear.
+        foreach (var tick in BandScale.Ticks)
+        {
+            if (!_scale.ShowsTick(tick)) continue;
+            var y = _scale.Y(tick);
+            var label = new TextBlock { Text = tick.ToString(System.Globalization.CultureInfo.InvariantCulture) };
+            label.FontFamily = new FontFamily(CadenceTypeface.Current.FamilyFor(Face.Mono));
+            label.FontSize = CadenceType.Comparison.Size;
+            label.Foreground = ink;
+            SetLeft(label, 0);
+            SetTop(label, Math.Max(0, y - label.FontSize - 2));
+            Children.Add(label);
         }
 
         // The history's dots, drawn after the ribbon because the Mac draws them after it (TodayBandView.swift:152-164 follows the

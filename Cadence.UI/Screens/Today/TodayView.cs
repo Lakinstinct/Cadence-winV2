@@ -223,7 +223,12 @@ public sealed class TodayView : UserControl
         heroRow.Children.Add(words);
         // Discreet mode is the reason this is a decision rather than a flag: Tempo is a face, and a face on a shared screen
         // says more about the day than the words do.
-        _tempo = Privacy.Tempo(ShowTempo) ? TempoView.For(story.Pose, CadenceTheme.Current.IsDark) : null;
+        // The world's own ground, not the card's: the pose is rasterised into a bitmap, so whatever colour sits behind it is
+        // part of the picture. Without it the figure arrived in a white box on a coloured hero - the exact failure the overload's
+        // own comment names, and the way FirstRunView already calls it with the lilac panel's ground.
+        _tempo = Privacy.Tempo(ShowTempo)
+            ? TempoView.For(story.Pose, CadenceTheme.Current.IsDark, world.Bg.Value(CadenceTheme.Current.IsDark))
+            : null;
         if (_tempo is not null)
         {
             // Named, so a run can check that discreet mode leaves it out of the tree. A face on a shared screen is a picture
