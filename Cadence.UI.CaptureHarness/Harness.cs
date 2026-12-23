@@ -1176,7 +1176,9 @@ internal static class Sheets
                 CadenceColor.Canvas.Value(false),
                 2,
                 Proves: ["UI-RECAP-03", "UI-RECAP-04"],
-                Requires: ["Back", "Next"]);
+                // The last frame's pager reads Done rather than Next, because there is nothing after it: requiring Next there
+                // failed a sheet that was right, which is the same class of mistake as the upper-case chapter labels.
+                Requires: frame == 4 ? ["Back", "Done"] : ["Back", "Next"]);
         }
     }
 
