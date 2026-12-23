@@ -197,8 +197,9 @@ public sealed class StoryView : UserControl
         if (!StoryLayout.DrawsTiles(total)) return;
 
         var columns = StoryLayout.Columns(Math.Max(1, (int)Math.Ceiling(Math.Sqrt(total))));
-        var available = Math.Min(RecapTokens.GridWidth, Math.Max(1, ActualWidth - (3 * CadenceSpace.S32)));
-        var side = Math.Min(StoryLayout.TileSide(available, columns), RecapTokens.TileMax);
+        // The grid width, the column cap and the 56-point tile cap are the layout's own rule, so the view asks for the side
+        // rather than clamping it here: a clamp in a Windows-only view is one no test on the design side can hold.
+        var side = StoryLayout.TileSideInGrid(ActualWidth - (3 * CadenceSpace.S32), columns);
         if (side <= 0) return;
 
         for (var c = 0; c < columns; c++) _tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

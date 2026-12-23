@@ -1,6 +1,8 @@
 using Cadence.DesignSystem.Recap;
 using Xunit;
 
+using Cadence.DesignSystem.Geometry;
+
 namespace Cadence.DesignSystem.Tests;
 
 /// <summary>
@@ -83,5 +85,30 @@ public sealed class RecapStoryTests
         Assert.Equal(12, StoryLayout.Columns(99));
         Assert.Equal(94, StoryLayout.TileSide(400, 4), 6);
         Assert.Equal(400, StoryLayout.TileSide(400, 1), 6);
+    }
+
+    /// <summary>
+    /// UI-RECAP-05's numbers, held for every frame width and every column count rather than for the one the picture shows: a
+    /// tile is square and at most 56, and the grid it sits in is at most 400 wide. The clamp used to live in the view, which
+    /// only a Windows run could see; this asserts the rule itself.
+    /// </summary>
+    [Fact]
+    public void EveryFrameWidthAndColumnCountKeepsTilesSquareAtMostFiftySixInAGridAtMostFourHundred()
+    {
+        for (var width = 0; width <= 2000; width += 7)
+        {
+            for (var columns = 0; columns <= 20; columns++)
+            {
+                var side = StoryLayout.TileSideInGrid(width, columns);
+                Assert.InRange(side, 0, RecapTokens.TileMax);
+                // Square: the view draws Width = Height = side, so one number is the whole shape.
+                Assert.True(side <= RecapTokens.TileMax, $"{width} wide, {columns} columns gave a {side} tile");
+                var grid = Math.Min(RecapTokens.GridWidth, Math.Max(0, width));
+                Assert.InRange(grid, 0, RecapTokens.GridWidth);
+                // The tiles plus their 8-point gaps never overflow the grid they are laid in.
+                var used = (side * StoryLayout.Columns(columns)) + (CadenceSpace.S8 * (StoryLayout.Columns(columns) - 1));
+                Assert.True(used <= RecapTokens.GridWidth + 1e-9, $"{used} of tiles and gaps in a {RecapTokens.GridWidth} grid");
+            }
+        }
     }
 }

@@ -35,6 +35,19 @@ public static class StoryLayout
     /// <summary>A frame's columns, kept inside what the grid can draw.</summary>
     public static int Columns(int columns) => Math.Clamp(columns, 1, RecapTokens.MaxColumns);
 
+    /// <summary>
+    /// A tile's side as the frame draws it: the grid never exceeds <see cref="RecapTokens.GridWidth"/>, the columns stay inside
+    /// the cap, and the tile never exceeds <see cref="RecapTokens.TileMax"/> - a square, so its height is the same number.
+    ///
+    /// This lives here rather than in the view because the requirement is "square tiles at most 56, grid at most 400" and the
+    /// clamp was the view's alone: a Windows-only line is a line no test on this side can hold. The view asks this and nothing else.
+    /// </summary>
+    public static double TileSideInGrid(double available, int columns)
+    {
+        var grid = Math.Min(RecapTokens.GridWidth, Math.Max(0, available));
+        return Math.Min(TileSide(grid, columns), RecapTokens.TileMax);
+    }
+
     /// <summary>A tile's side in a grid of this width and this many columns, spaced eight apart.</summary>
     public static double TileSide(double gridWidth, int columns)
     {
