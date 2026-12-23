@@ -298,13 +298,14 @@ public sealed class PanelSection : UserControl, ISection
     /// <summary>Declares a day off, which is the panel's own Day off menu and the plan sheet's line.</summary>
     private async Task DeclareOffAsync(DayState state, DateOnly date)
     {
-        var kind = state switch
+        // The same shared rule the Today section uses. The fallthrough here declared a weekend for any state it did not know, which
+        // is a false day in the log rather than a refusal.
+        if (DayOff.KindOf(state) is not { } kind)
         {
-            DayState.Leave => DayKind.LeavePlanned,
-            DayState.Sick => DayKind.LeaveUnplanned,
-            DayState.Holiday => DayKind.Holiday,
-            _ => DayKind.Weekend,
-        };
+            Issue = "That is not a day-off reason, so nothing was declared.";
+            SheetClosed?.Invoke();
+            return;
+        }
 
         var result = await _bridge.DeclareDayAsync(new DeclareDayRequest(Guid.NewGuid().ToString("N"), date, kind));
         if (result is { IsOk: false }) Issue = result.Error?.Message ?? "The day off was not saved.";
