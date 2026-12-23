@@ -52,6 +52,35 @@ public sealed class InboxView : UserControl
     /// <summary>Raised with the proposals to dismiss.</summary>
     public event EventHandler<IReadOnlyList<string>>? DismissRequested;
 
+    /// <summary>Raised with the proposal whose title is to be edited in place.</summary>
+    public event EventHandler<string>? EditRequested;
+
+    /// <summary>Raised with the proposal and the title it now carries, when Done is pressed.</summary>
+    public event EventHandler<(string Id, string Title)>? TitleSaved;
+
+    /// <summary>Raised when Escape leaves the title as it was.</summary>
+    public event EventHandler? EditCancelled;
+
+    /// <summary>The field the open card is using, so Return can read the words that are in it.</summary>
+    private Control? _field;
+
+    /// <summary>The proposal whose title is a field right now, or null when every card shows its words.</summary>
+    private string? _editingId;
+
+    /// <summary>Opens the field on one proposal. The list is redrawn, so the card that is editing draws its field.</summary>
+    public void BeginEdit(string id, IReadOnlyList<InboxItemDto> items)
+    {
+        _editingId = id;
+        Show(items);
+    }
+
+    /// <summary>Closes the field without writing: the title stays as it was.</summary>
+    public void EndEdit(IReadOnlyList<InboxItemDto> items)
+    {
+        _editingId = null;
+        Show(items);
+    }
+
     /// <summary>Draws the proposals. Nothing here decides anything; the buttons ask the core.</summary>
     public void Show(IReadOnlyList<InboxItemDto> items)
     {
@@ -109,9 +138,22 @@ public sealed class InboxView : UserControl
         };
         Grid.SetColumn(dot, 0);
         head.Children.Add(dot);
-        var title = Text(CadenceType.Claim, Privacy.Title(item.Title, place), CadenceColor.Ink);
-        Grid.SetColumn(title, 1);
-        head.Children.Add(title);
+        var editing = _editingId == item.Id;
+        if (editing)
+        {
+            // The title becomes a field in the place it was drawn (InboxView.swift:168-176): the card does not jump, and the
+            // origin badge beside it is untouched, which is the whole point of the row - an edit changes the words, not where
+            // the entry came from.
+            var field = Field(item.Title);
+            Grid.SetColumn(field, 1);
+            head.Children.Add(field);
+        }
+        else
+        {
+            var title = Text(CadenceType.Claim, Privacy.Title(item.Title, place), CadenceColor.Ink);
+            Grid.SetColumn(title, 1);
+            head.Children.Add(title);
+        }
         stack.Children.Add(head);
 
         // Why the collector proposed it, in the collector's own words, and where it came from.
@@ -122,6 +164,30 @@ public sealed class InboxView : UserControl
             CadenceColor.Ink3));
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S8 };
+        if (editing)
+        {
+            // Done writes, and the words it writes are the field's: only the title changes, and the row says so by leaving the
+            // origin line exactly where it is (InboxModel.swift:91-118).
+            var done = new CadenceButton { Kind = ButtonKind.Primary, Label = "Done" };
+            done.Click += (_, _) =>
+            {
+                var text = FieldText();
+                if (text.Trim().Length == 0)
+                {
+                    // An empty title is refused here rather than sent: the core would refuse it too, and a round trip to be
+                    // told what the screen can see is a worse answer than the field staying open.
+                    return;
+                }
+                TitleSaved?.Invoke(this, (item.Id, text.Trim()));
+            };
+            actions.Children.Add(done);
+        }
+        else
+        {
+            var edit = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Edit" };
+            edit.Click += (_, _) => EditRequested?.Invoke(this, item.Id);
+            actions.Children.Add(edit);
+        }
         var accept = new CadenceButton { Kind = ButtonKind.Primary, Label = "Accept" };
         accept.Click += (_, _) => AcceptRequested?.Invoke(this, [item.Id]);
         var dismiss = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Dismiss" };
@@ -137,6 +203,62 @@ public sealed class InboxView : UserControl
             Inner = stack,
         };
     }
+
+    /// <summary>The title as a field, in the type and place the title had, so the card does not move when it opens.</summary>
+    private Control Field(string title)
+    {
+        Control field;
+        if (Discreet)
+        {
+            // The platform's own masked field, for the same reason the Log's link field uses one: a title shown while it is
+            // typed is the leak the mode exists to stop.
+            var masked = new PasswordBox { Password = title };
+            masked.KeyDown += OnFieldKey;
+            field = masked;
+        }
+        else
+        {
+            var plain = new TextBox { Text = title };
+            plain.KeyDown += OnFieldKey;
+            field = plain;
+        }
+
+        field.HorizontalAlignment = HorizontalAlignment.Stretch;
+        field.VerticalAlignment = VerticalAlignment.Center;
+        field.FontSize = CadenceType.Claim.Size;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(field, "The entry's title");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(field, "Return saves the title. Escape leaves it as it was.");
+        _field = field;
+        field.Loaded += (_, _) => field.Focus(FocusState.Programmatic);
+        return field;
+    }
+
+    /// <summary>Return saves, Escape leaves the title as it was: the Mac's InlineTitleField, which is the same two keys.</summary>
+    private void OnFieldKey(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs args)
+    {
+        if (args.Key == Windows.System.VirtualKey.Escape)
+        {
+            args.Handled = true;
+            EditCancelled?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        if (args.Key != Windows.System.VirtualKey.Enter) return;
+        args.Handled = true;
+        var text = FieldText().Trim();
+        // An empty title is refused where it is typed: the core would refuse it too, and a round trip to be told what the
+        // screen can already see is a worse answer than the field staying open.
+        if (text.Length == 0) return;
+        if (_editingId is not { } id) return;
+        TitleSaved?.Invoke(this, (id, text));
+    }
+
+    private string FieldText() => _field switch
+    {
+        PasswordBox masked => masked.Password,
+        TextBox plain => plain.Text,
+        _ => string.Empty,
+    };
 
     private static ColorToken ColourFor(Family family) => family switch
     {

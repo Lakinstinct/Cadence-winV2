@@ -38,6 +38,12 @@ public sealed class InboxSection : UserControl, ISection
         _view.AcceptRequested += async (_, ids) => await DecideAsync(ids, accept: true);
         _view.DismissRequested += async (_, ids) => await DecideAsync(ids, accept: false);
 
+        // An edit happens on the card, not on another screen: the title becomes a field where it was and the origin beside it
+        // never moves (InboxView.swift:155-215, InboxModel.swift:91-118). So the screen asks the core for nothing until Done.
+        _view.EditRequested += (_, id) => _view.BeginEdit(id, Items);
+        _view.EditCancelled += (_, _) => _view.EndEdit(Items);
+        _view.TitleSaved += async (_, change) => await SaveTitleAsync(change.Id, change.Title);
+
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -65,6 +71,31 @@ public sealed class InboxSection : UserControl, ISection
         Items = [];
         _notice.Text = result.Error?.Message ?? "The core did not answer.";
         _notice.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>
+    /// Writes a proposal's new title through the one write path, then reads the list again. Only the title changes: the origin
+    /// and the status stay, which is the promise the footnote under the list makes.
+    /// </summary>
+    private async Task SaveTitleAsync(string id, string title)
+    {
+        var result = await _bridge.UpdateEntryAsync(new UpdateEntryRequest(
+            Guid.NewGuid().ToString("N"), id, Title: title));
+
+        if (result is { IsOk: true })
+        {
+            _notice.Visibility = Visibility.Collapsed;
+            _view.EndEdit(Items);
+        }
+        else
+        {
+            // The field stays open with its words, and the line above says why the write did not land. Closing the card would
+            // lose what the person typed to a refusal they could not see.
+            _notice.Text = result.Error?.Message ?? "The title was not saved.";
+            _notice.Visibility = Visibility.Visible;
+        }
+
+        await LoadAsync();
     }
 
     /// <summary>Accepts or dismisses one proposal, then reads the list again so what is shown is what the store holds.</summary>
