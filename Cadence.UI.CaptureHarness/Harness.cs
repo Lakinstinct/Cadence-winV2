@@ -615,7 +615,13 @@ internal static class Sheets
             Requires: ["Item 1"]);
         // The Log narrowed by a chip and a search, and the Log with nothing matching: two different facts, two sentences.
         yield return new Sheet("log-filtered", () => Log(new LogFilterState("retry", Family.Delivery)), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("log-nothing-matches", () => Log(new LogFilterState("zzz")), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet(
+            "log-nothing-matches",
+            () => Log(new LogFilterState("zzz")),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-LOG-10"],
+            Requires: ["Nothing matches"]);
         // An entry logged after its day was wrapped: the mark beside its title.
         yield return new Sheet("log-after-wrap-up", () => Log(withLate: true), CadenceColor.Canvas.Value(false), 2);
         // An entry opened: the detail beside the list, with its versions and the actor that made each.
@@ -631,7 +637,15 @@ internal static class Sheets
         // The Log at a width where the chip rows cannot fit on one line, so the wrap has its own capture rather than being
         // inferred from the detail sheet's column.
         yield return new Sheet("log-narrow-chips", () => Log(width: 340), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("inbox-proposals", () => Inbox(), CadenceColor.Canvas.Value(false), 2);
+        // The footnote under the list is the row: what a proposal is worth until it is accepted, and that its origin does not
+        // change when it is edited. Required as words, so a sheet that lost the line cannot pass.
+        yield return new Sheet(
+            "inbox-proposals",
+            () => Inbox(),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-INBOX-03"],
+            Requires: ["Proposed entries count for nothing until you accept them."]);
         // The inbox with nothing waiting: two lines in the Mac's own words rather than a blank page.
         yield return new Sheet("inbox-empty", () => Inbox(empty: true), CadenceColor.Canvas.Value(false), 2);
         // Today and the Log, as sections: the page the app opens, fed by a bridge, so the read path above the view is what
@@ -656,6 +670,7 @@ internal static class Sheets
             () => Section(new Cadence.UI.Screens.Today.TodaySection(new FakeBridge(), discreet: () => true)),
             CadenceColor.Canvas.Value(false),
             2,
+            Proves: ["UI-TODAY-26"],
             Requires: ["Task 1"]);
         yield return new Sheet(
             "log-section-discreet",
