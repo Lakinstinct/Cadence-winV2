@@ -81,6 +81,16 @@ public sealed class InboxView : UserControl
             _rows.Children.Add(Card(item, place));
             place++;
         }
+
+        // The Mac's footnote under the list (InboxView.swift:144-147, InboxContent.swift:29-30): what a proposal is worth until
+        // it is accepted, and the promise that accepting does not rewrite where it came from.
+        var footnote = Text(
+            CadenceType.Comparison,
+            "Proposed entries count for nothing until you accept them. Their origin never changes, even after you edit them.",
+            CadenceColor.Ink3);
+        footnote.TextWrapping = TextWrapping.Wrap;
+        footnote.Margin = new Thickness(0, CadenceSpace.S8, 0, 0);
+        _rows.Children.Add(footnote);
     }
 
     private CadenceSurface Card(InboxItemDto item, int place)
