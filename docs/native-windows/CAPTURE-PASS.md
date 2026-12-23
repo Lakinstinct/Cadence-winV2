@@ -73,7 +73,7 @@ a hundred milliseconds, or under a system setting is not a picture: it is a sequ
 
 | Row | Path | Runner | Why |
 | --- | --- | --- | --- |
-| CORE-UI-151 | the skeleton, after a read passes 100 ms | **no** | the skeleton is the section's, and the claim is *when* it appears; forcing it visible proves the drawing and not the threshold |
+| CORE-UI-151 | the skeleton, after a read passes 100 ms | **yes, since the bridge** | `insights-section-skeleton` builds the section, starts a three-second read, photographs at 250 ms and forbids the chapter's own words: it can only pass by catching the skeleton before the answer |
 | UI-INBOX-04 | `InboxView` with no items | yes | the empty state, drawn by the same component the Log uses |
 
 ### D. Today and the window
@@ -112,10 +112,9 @@ a hundred milliseconds, or under a system setting is not a picture: it is a sequ
 
 ## What this leaves for the machine
 
-Six rows need an interactive desktop, in one sitting:
+Five rows need an interactive desktop, in one sitting:
 
 - CORE-UI-056 - seal, and catch the sweep and the held end state.
-- CORE-UI-151 - the skeleton, on a store slow enough to cross 100 ms.
 - UI-WIN-10 - Left, Left, Right, Escape.
 - UI-WIN-06 - scroll bars set to always show, then Log and Insights.
 - UI-SET-14 - one control in five states.
