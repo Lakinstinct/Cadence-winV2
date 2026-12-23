@@ -993,15 +993,26 @@ internal static class Sheets
         yield return new Sheet("glyphs-24", () => Glyphs(24, MarkDrawing.LightBar.Ink), LightBarGround, 3);
         yield return new Sheet("glyphs-16", () => Glyphs(16, MarkDrawing.LightBar.Ink), LightBarGround, 3);
         // The unplanned card, which no sheet drew: today-nothing-yet is the nothing-logged state and says a different thing.
-        // This is the picture of the card as it stands, and it claims no row, because the card is not yet the Mac's
-        // (TodayCards.swift:343-380): the Mac draws the carried rows, the log field and its own empty line inside this card, and
-        // this app draws a title, one sentence and the action. UI-TODAY-20 stays unverified until the card has those parts.
+        // Two sheets, because the Mac's card has two shapes: nothing carried, and tasks carried from an earlier day. Each has
+        // its own headline, and the second is the one that proves the carried row and its word.
         yield return new Sheet(
             "today-unplanned",
             () => TodayFor(Specimen(DayState.Morning, [], 0, withPlan: false)),
             CadenceColor.Canvas.Value(false),
             2,
-            Requires: ["TODAY", "Merges, reviews and sessions appear here as they happen."]);
+            Proves: ["UI-TODAY-20"],
+            Requires: ["You have not planned today yet", "Merges, reviews and sessions appear here as they happen."]);
+        yield return new Sheet(
+            "today-unplanned-carried",
+            () => TodayFor(Specimen(DayState.Morning, [], 0, withPlan: false) with
+            {
+                Carried = PanelTasks(SpecimenDay, [TaskStatus.Open, TaskStatus.Open]),
+            }),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-TODAY-20"],
+            Requires: ["Pick up where you left off", "Carried"],
+            Absent: ["You have not planned today yet"]);
         // UI-CAP-04 asks for eight chip roles and every capture sheet before this one drew four, so four roles had no picture
         // at all. The line here is the adapter's own for the first four; the last four are the stub's, drawn so the bar's
         // handling of each role is on a picture. Which roles the parser can find on a real line is the core's test.

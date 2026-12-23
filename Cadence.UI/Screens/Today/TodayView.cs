@@ -393,9 +393,13 @@ public sealed class TodayView : UserControl
                 _column.Children.Add(Card(Strings.ThisWeek, Text(CadenceType.Body, WeekLine(day), CadenceColor.Ink)));
                 break;
             case TodayLayout.Unplanned:
-                // The Mac's UnplannedCard: the day's sentence inside a card, with the one action the day needs under it. A
-                // sentence floating on the canvas is an empty state that says nothing about what to do next.
-                _column.Children.Add(Card(Strings.UnplannedTitle, ActionRow(Strings.Unplanned)));
+                // The Mac's UnplannedCard (TodayCards.swift:343-380): its own headline, the carried tasks when there are any,
+                // and inside the card the log field and the day's action. It used to be a label reading TODAY with one
+                // sentence and an action, which named nothing a person would recognise as their own day.
+                _column.Children.Add(UnplannedCard(day));
+                // The hint is the page's, not the card's, and only where logging is possible: the Mac draws it after the
+                // card for the same reason (TodayView.swift:42-47).
+                if (Save is not null) _column.Children.Add(Note(Strings.Unplanned));
                 break;
             default:
                 if (day.Tasks.Count == 0)
@@ -1100,6 +1104,78 @@ public sealed class TodayView : UserControl
         return grid;
     }
 
+    /// <summary>
+    /// The Mac's <c>UnplannedCard</c>: a card for a day with nothing planned and nothing found. Its headline is the Mac's
+    /// own rule (TodayInput.swift:333-338) - "Pick up where you left off" when tasks were carried, otherwise "You have not
+    /// planned today yet" - then a row per carried task, then the log field and the day's action inside the same card, because
+    /// a person with an empty day needs the place to write in it rather than a sentence telling them the day is empty.
+    /// </summary>
+    private UIElement UnplannedCard(DayStateDto day)
+    {
+        var carried = day.Carried ?? [];
+        var title = carried.Count > 0 ? Strings.UnplannedCarried : Strings.UnplannedEmpty;
+
+        var stack = new StackPanel { Spacing = CadenceSpace.S8 };
+        stack.Children.Add(Text(CadenceType.Claim, title, CadenceColor.Ink));
+
+        for (var index = 0; index < carried.Count; index++)
+        {
+            if (index > 0)
+            {
+                stack.Children.Add(new Border { Height = 1, Background = CadenceTheme.Current.Brush(CadenceColor.Line) });
+            }
+
+            stack.Children.Add(CarriedRow(carried[index], index));
+        }
+
+        // The field and the action, side by side as the Mac draws them, and only what this page can actually do: no field
+        // where there is nothing to save through, and no button where the day has no action.
+        if (Save is not null || Action is { })
+        {
+            var row = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = CadenceSpace.S8,
+                Margin = new Thickness(0, CadenceSpace.S12, 0, 0),
+            };
+            if (Save is not null) row.Children.Add(LogField());
+            if (Action is { } action) row.Children.Add(ActionButton(action));
+            stack.Children.Add(row);
+        }
+
+        var surface = new CadenceSurface
+        {
+            Kind = SurfaceKind.Card,
+            InnerPadding = new Thickness(CadenceSpace.S16),
+            Inner = stack,
+        };
+        AutomationProperties.SetName(surface, title);
+        return surface;
+    }
+
+    /// <summary>
+    /// A task carried from an earlier day: its name, and the word the Mac puts beside it. It has no tick, because a carried
+    /// task is not this day's to finish from here - the Mac's own row is not editable either (TodayCards.swift:353-360).
+    /// </summary>
+    private UIElement CarriedRow(PlanTaskDto task, int index)
+    {
+        var row = new Grid { Height = CadenceSize.TaskRow, ColumnSpacing = CadenceSpace.S8 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var shown = Privacy.Title(task.Title, index, "Task");
+        var title = Text(CadenceType.Body, shown, CadenceColor.Ink);
+        title.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(title, 0);
+        row.Children.Add(title);
+
+        var note = Text(CadenceType.Comparison, Strings.Carried, CadenceColor.Ink3);
+        note.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(note, 1);
+        row.Children.Add(note);
+        return row;
+    }
+
     private static CadenceSurface Card(string label, UIElement content)
     {
         var stack = new StackPanel { Spacing = CadenceSpace.S12 };
@@ -1153,7 +1229,11 @@ public sealed class TodayView : UserControl
         public const string ThisWeek = "THIS WEEK";
         public const string NoPlan = "Nothing is planned for today yet.";
         public const string NoWeek = "No sealed days yet this week.";
-        public const string UnplannedTitle = "TODAY";
+        // The Mac's own headline rules (TodayInput.swift:333-338). The card used to be labelled TODAY, which is a page
+        // name rather than anything about the day in front of the person reading it.
+        public const string UnplannedEmpty = "You have not planned today yet";
+        public const string UnplannedCarried = "Pick up where you left off";
+        public const string Carried = "Carried";
         public const string Unplanned =
             "Merges, reviews and sessions appear here as they happen.";
     }

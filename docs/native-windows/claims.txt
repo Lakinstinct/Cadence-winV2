@@ -303,3 +303,5 @@ CORE-UI-112	recap-story-from-the-core
 CORE-UI-113	recap-story-from-the-core
 CORE-UI-114	recap-story-from-the-core
 UI-CAP-04	capture-bar-all-chips
+UI-TODAY-20	today-unplanned
+UI-TODAY-20	today-unplanned-carried
