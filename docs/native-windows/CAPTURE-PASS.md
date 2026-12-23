@@ -128,3 +128,30 @@ Five rows need an interactive desktop, in one sitting:
 Plus the four in section G, which are not captures at all.
 
 Everything else on the 28 is a sheet the build can produce, and the pass is worth running for that alone.
+
+## A duplicate-picture audit over the whole captures branch
+
+The harness fails a run when two sheets in one family draw the same pixels (the dark/light pairs, the discreet twins,
+the numbered series, the reduced panel, the capture bar's variants). That covers the families it knows about. This is
+the other half: a check over every picture on the branch at once, which catches a duplicate across families.
+
+How it was run: list the branch's PNGs through the contents API, download all of them, and group them by sha256.
+
+    curl -sS "https://api.github.com/repos/Lakinstinct/Cadence-winV2/contents/?ref=captures" -o /tmp/contents.json
+    # then download each name from raw.githubusercontent.com/<owner>/<repo>/captures/<name>
+    sha256sum *.png | awk '{print $1}' | sort | uniq -c | sort -rn | awk '$1>1'
+
+207 files, 206 pictures, three groups of identical bytes:
+
+- `capture-bar`, `capture-bar-note`, `capture-bar-duplicate` - the same picture under three names. A real defect, and
+  fixed in 7c7999b: the bar's chips and its duplicate offer arrive from a parse the view awaits, and the sheets were
+  built and captured in the same turn, so they drew the field and the hint and no chips at all. The sheets now wait for
+  the parse, and a variant that draws nothing of its own fails the run.
+- `settings-general.png` and `settings-general@2x.png` - both 1640x1120, so the plain name is a copy of the 2x capture
+  rather than a 1x one. That is the publishing step's naming, not a drawing defect: the sheet at scale 1 is drawn and
+  then overwritten by the one at scale 2 under the plain name.
+- `inbox-empty` and `empty-inbox-light-200` - two sheets that draw the same empty inbox at the same scale. Redundant,
+  not wrong: both are honest pictures of that state, and the 100 and 200 text-scale pair does differ (720x236 against
+  1440x472).
+
+Nothing else on the branch is a duplicate, which is the useful result: every other picture is its own drawing.
