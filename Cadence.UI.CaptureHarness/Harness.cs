@@ -745,6 +745,16 @@ internal static class Sheets
             2,
             Requires: [Cadence.DesignSystem.Sheets.WrapUpFlow.StandupHidden]);
 
+        // The detail with its title open as a field: the Edit button reads Done, and the field sits where the title was. The
+        // field is opened through the same method the button calls, so the sheet shows the state the button produces.
+        yield return new Sheet(
+            "log-detail-title-edit",
+            () => LogDetailEditing(),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-LOG-08"],
+            Requires: ["Done"]);
+
         // The Inbox *section*, built the way the app builds it and fed by a bridge that answers, so the read path above the
         // view is the one under test: the count line, the footnote, and the notice on a refusal. The switch is named on the
         // sheet, because a slow read and a failed read must not look like the same picture.
@@ -2153,6 +2163,16 @@ internal static class Sheets
 
         // The mode is the sheet's own property, which is how the app sets it, and the sheet decides what to withhold.
         return new Cadence.UI.Screens.Sheets.WrapUpSheetView(flow) { DiscreetMode = discreet };
+    }
+
+    /// <summary>One entry's detail with its title as a field, which is the state the Edit button puts it in.</summary>
+    private static FrameworkElement LogDetailEditing()
+    {
+        var detail = new LogDetail { Discreet = false };
+        var entry = LogEntries().First();
+        detail.Show(entry, []);
+        detail.BeginTitleEdit();
+        return detail;
     }
 
     /// <summary>

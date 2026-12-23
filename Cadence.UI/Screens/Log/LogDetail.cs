@@ -28,6 +28,7 @@ public sealed class LogDetail : UserControl
     private readonly StackPanel _titleRow = new() { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S8 };
     private readonly TextBlock _titleProblem;
     private Control? _titleField;
+    private CadenceButton? _editTitle;
     private EntryDto? _entry;
 
     public LogDetail()
@@ -41,10 +42,16 @@ public sealed class LogDetail : UserControl
         // The title and its Edit button share a line, and the problem line sits under them: the Mac puts the field in the
         // title's own place and says why a save was refused underneath (LogView.swift:122-175, LogParts.swift:122-174).
         _titleRow.Children.Add(_title);
-        var editTitle = new CadenceButton { Kind = ButtonKind.Quiet, Label = Cadence.DesignSystem.Log.TitleEdit.Edit };
-        AutomationProperties.SetName(editTitle, Cadence.DesignSystem.Log.TitleEdit.EditTitle);
-        editTitle.Click += (_, _) => ShowTitleField();
-        _titleRow.Children.Add(editTitle);
+        _editTitle = new CadenceButton { Kind = ButtonKind.Quiet, Label = Cadence.DesignSystem.Log.TitleEdit.Edit };
+        AutomationProperties.SetName(_editTitle, Cadence.DesignSystem.Log.TitleEdit.EditTitle);
+        // One button, two jobs: it opens the field and then saves it, and its word says which (the Mac's Edit becoming Done,
+        // LogView.swift:199-205). Two buttons would leave the closed one doing nothing while the field was open.
+        _editTitle.Click += (_, _) =>
+        {
+            if (_titleField is null) BeginTitleEdit();
+            else SaveTitleField();
+        };
+        _titleRow.Children.Add(_editTitle);
         _titleProblem = Text(Cadence.DesignSystem.Log.TitleEdit.Empty, CadenceColor.Warn, CadenceType.Comparison);
         _titleProblem.Visibility = Visibility.Collapsed;
 
@@ -177,6 +184,24 @@ public sealed class LogDetail : UserControl
     /// Opens the title as a field, in the place the title was. Return saves, Escape leaves the entry as it was, and a title of
     /// spaces says why rather than closing (the Mac's InlineTitleField, LogParts.swift:122-155).
     /// </summary>
+    public void BeginTitleEdit() => ShowTitleField();
+
+    /// <summary>Saves what is in the field, or says why it will not. The same rule the Return key uses.</summary>
+    private void SaveTitleField()
+    {
+        if (_titleField is null) return;
+        var typed = _titleField is PasswordBox masked ? masked.Password : ((TextBox)_titleField).Text;
+        if (Cadence.DesignSystem.Log.TitleEdit.Problem(typed) is { } problem)
+        {
+            _titleProblem.Text = problem;
+            _titleProblem.Visibility = Visibility.Visible;
+            return;
+        }
+
+        if (Cadence.DesignSystem.Log.TitleEdit.Clean(typed) is { } title) TitleSaved?.Invoke(title);
+        CloseTitleField();
+    }
+
     private void ShowTitleField()
     {
         if (_titleField is not null || _entry is not { } entry) return;
@@ -200,19 +225,15 @@ public sealed class LogDetail : UserControl
 
             if (args.Key != Windows.System.VirtualKey.Enter) return;
             args.Handled = true;
-            var typed = _titleField is PasswordBox masked ? masked.Password : ((TextBox)_titleField!).Text;
-            if (Cadence.DesignSystem.Log.TitleEdit.Problem(typed) is { } problem)
-            {
-                _titleProblem.Text = problem;
-                _titleProblem.Visibility = Visibility.Visible;
-                return;
-            }
-
-            if (Cadence.DesignSystem.Log.TitleEdit.Clean(typed) is { } title) TitleSaved?.Invoke(title);
-            CloseTitleField();
+            SaveTitleField();
         };
 
         _title.Visibility = Visibility.Collapsed;
+        if (_editTitle is not null)
+        {
+            _editTitle.Content = Cadence.DesignSystem.Log.TitleEdit.Done;
+            AutomationProperties.SetName(_editTitle, "Save the title");
+        }
         _titleRow.Children.Insert(0, field);
         _titleField = field;
         field.Loaded += (_, _) => field.Focus(FocusState.Programmatic);
@@ -226,6 +247,11 @@ public sealed class LogDetail : UserControl
         _titleField = null;
         _title.Visibility = Visibility.Visible;
         _titleProblem.Visibility = Visibility.Collapsed;
+        if (_editTitle is not null)
+        {
+            _editTitle.Content = Cadence.DesignSystem.Log.TitleEdit.Edit;
+            AutomationProperties.SetName(_editTitle, Cadence.DesignSystem.Log.TitleEdit.EditTitle);
+        }
     }
 
     /// <summary>
