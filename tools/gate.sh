@@ -58,5 +58,9 @@ python3 tools/winui-check/workflow-lint.py . || { echo "FAILED: a workflow would
 
 step "the trace and shape checks"
 python3 tools/pre-bundle-check.py || { echo "FAILED: pre-bundle checks"; exit 1; }
+# The script that moves rows on a run's proof used to write its own sentence over the strongest line a row can hold - a
+# picture somebody read - and clear the note beside it. The self-test holds that down, and it runs here so the fix is not a
+# comment: without this line the next edit to apply-proven could quietly downgrade the ledger again.
+python3 tools/apply-proven.py --self-test || { echo "FAILED: apply-proven would overwrite a stronger line"; exit 1; }
 
 printf '\nthe gate passed\n'
