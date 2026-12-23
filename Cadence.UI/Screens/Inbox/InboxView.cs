@@ -6,6 +6,7 @@ using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 
 namespace Cadence.UI.Screens.Inbox;
@@ -228,6 +229,22 @@ public sealed class InboxView : UserControl
         field.HorizontalAlignment = HorizontalAlignment.Stretch;
         field.VerticalAlignment = VerticalAlignment.Center;
         field.FontSize = CadenceType.Claim.Size;
+
+        // The Mac's inline field is a plain text field on a rounded track with a focus ring, not a boxed control with an
+        // underline (LogParts.swift:131-155): the field has to sit where the title was without turning the card into a form.
+        if (field is TextBox boxed) boxed.CornerRadius = new CornerRadius(CadenceRadius.Small);
+        if (field is PasswordBox maskedBox) maskedBox.CornerRadius = new CornerRadius(CadenceRadius.Small);
+        field.Background = CadenceTheme.Current.Brush(CadenceColor.Track);
+        field.BorderThickness = new Thickness(1);
+        field.BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        field.GotFocus += (_, _) =>
+        {
+            field.BorderBrush = CadenceTheme.Current.Brush(CadenceColor.Focus);
+        };
+        field.LostFocus += (_, _) =>
+        {
+            field.BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(field, "The entry's title");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(field, "Return saves the title. Escape leaves it as it was.");
         _field = field;
