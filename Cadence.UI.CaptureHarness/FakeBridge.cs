@@ -54,11 +54,19 @@ public sealed class FakeBridge : ICadenceBridge
         yield break;
     }
 
-    /// <summary>Not answered by this fake yet: a row that needs it names it here before the sheet can be trusted.</summary>
-    public Task<CadenceResult<DayStateDto>> GetDayAsync(DayRequest request) => Unanswered<DayStateDto>("GetDayAsync");
+    /// <summary>The day the harness hands over before the sheets are built, for the same reason the Insights page is: this
+    /// file is compiled on its own, so the specimen comes in rather than being reached for.</summary>
+    public static DayStateDto? Day { get; set; }
 
-    /// <summary>Not answered by this fake yet: a row that needs it names it here before the sheet can be trusted.</summary>
-    public Task<CadenceResult<DayStateDto>> GetDayStateAsync(DayRequest request) => Unanswered<DayStateDto>("GetDayStateAsync");
+    public Task<CadenceResult<DayStateDto>> GetDayAsync(DayRequest request) => Current switch
+    {
+        Mode.Fails => Task.FromResult(CadenceResult<DayStateDto>.Fail(
+            CadenceError.Other("The store refused the day.", "fake bridge: GetDayAsync"))),
+        _ when Day is { } day => Task.FromResult(CadenceResult<DayStateDto>.Ok(day)),
+        _ => Unanswered<DayStateDto>("GetDayAsync"),
+    };
+
+    public Task<CadenceResult<DayStateDto>> GetDayStateAsync(DayRequest request) => GetDayAsync(request);
 
     /// <summary>Not answered by this fake yet: a row that needs it names it here before the sheet can be trusted.</summary>
     public Task<CadenceResult<DayStoryDto>> GetDayStoryAsync(DayRequest request) => Unanswered<DayStoryDto>("GetDayStoryAsync");
@@ -111,8 +119,17 @@ public sealed class FakeBridge : ICadenceBridge
     /// <summary>Not answered by this fake yet: a row that needs it names it here before the sheet can be trusted.</summary>
     public Task<CadenceResult<EntryDto>> SetEntryStatusAsync(SetEntryStatusRequest request) => Unanswered<EntryDto>("SetEntryStatusAsync");
 
-    /// <summary>Not answered by this fake yet: a row that needs it names it here before the sheet can be trusted.</summary>
-    public Task<CadenceResult<EntryPageDto>> QueryEntriesAsync(QueryEntriesRequest request) => Unanswered<EntryPageDto>("QueryEntriesAsync");
+    /// <summary>The entries the harness hands over, in the page shape the bridge returns.</summary>
+    public static IReadOnlyList<EntryDto>? Entries { get; set; }
+
+    public Task<CadenceResult<EntryPageDto>> QueryEntriesAsync(QueryEntriesRequest request) => Current switch
+    {
+        Mode.Fails => Task.FromResult(CadenceResult<EntryPageDto>.Fail(
+            CadenceError.Other("The store refused the log.", "fake bridge: QueryEntriesAsync"))),
+        Mode.Empty => Task.FromResult(CadenceResult<EntryPageDto>.Ok(new EntryPageDto([], null))),
+        _ when Entries is { } entries => Task.FromResult(CadenceResult<EntryPageDto>.Ok(new EntryPageDto(entries, null))),
+        _ => Unanswered<EntryPageDto>("QueryEntriesAsync"),
+    };
 
     /// <summary>Not answered by this fake yet: a row that needs it names it here before the sheet can be trusted.</summary>
     public Task<CadenceResult<IReadOnlyList<EntryVersionDto>>> GetEntryHistoryAsync(EntryRequest request) => Unanswered<IReadOnlyList<EntryVersionDto>>("GetEntryHistoryAsync");

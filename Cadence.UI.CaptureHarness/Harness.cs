@@ -455,6 +455,8 @@ internal static class Sheets
         // The specimen the bridged sheets read, handed to the bridge once: the bridge cannot build it, because the gate
         // compiles that file on its own, so the harness gives it the same DTOs the bare-view sheets draw.
         FakeBridge.Insights = InsightsSpecimen();
+        FakeBridge.Day = Specimen(DayState.InRhythm, [], 0, withPlan: true);
+        FakeBridge.Entries = LogEntries();
 
         // A sheet that must fail, so a run can be shown going red on purpose instead of on trust. The colour it declares is not
         // the colour it draws, so the check that catches it is the sheet disagreeing with itself rather than an assertion about
@@ -624,6 +626,21 @@ internal static class Sheets
         yield return new Sheet("inbox-proposals", () => Inbox(), CadenceColor.Canvas.Value(false), 2);
         // The inbox with nothing waiting: two lines in the Mac's own words rather than a blank page.
         yield return new Sheet("inbox-empty", () => Inbox(empty: true), CadenceColor.Canvas.Value(false), 2);
+        // Today and the Log, as sections: the page the app opens, fed by a bridge, so the read path above the view is what
+        // the sheet shows. Both name the specimen the bridge was given.
+        yield return new Sheet(
+            "today-section",
+            () => Section(new Cadence.UI.Screens.Today.TodaySection(new FakeBridge())),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Requires: ["Today"]);
+        yield return new Sheet(
+            "log-section",
+            () => Section(new Cadence.UI.Screens.Log.LogSection(new FakeBridge())),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Requires: ["Log"]);
+
         // The Insights *section*, built the way the app builds it and fed by a bridge that answers: the page, and the notice
         // it draws when the store refuses the read. Two sheets, because a page and a refusal must not look like the same thing.
         yield return new Sheet(
