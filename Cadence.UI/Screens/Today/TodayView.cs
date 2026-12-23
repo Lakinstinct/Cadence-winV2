@@ -145,7 +145,27 @@ public sealed class TodayView : UserControl
     /// Saves a line typed into Today's own field. The host answers it, because the write is the bridge's and this view only
     /// draws; a null answer means it landed.
     /// </summary>
-    public Func<string, Task<string?>>? Save { get; set; }
+    public Func<string, EntryKind?, Task<string?>>? Save { get; set; }
+
+    /// <summary>
+    /// The parser's answer for a line typed into Today's field: the same answer the capture bar and the panel draw, read through the
+    /// same adapter, so the three surfaces cannot disagree about a kind. Null while nothing has been read.
+    /// </summary>
+    public Func<string, Task<CaptureParseDto?>>? Parse { get; set; }
+
+    // The field's own state: the parser's last answer, the kind picked on the chip (which stays until the field is cleared), and the
+    // count that drops a late answer for a line that has moved on. The field and the button are kept so a sheet can type into them.
+    private CaptureParseDto? _parse;
+    private EntryKind? _picked;
+    private int _parseToken;
+    private TextBox? _field;
+    private CadenceButton? _logButton;
+
+    /// <summary>
+    /// Puts a line in the field, which is what a sheet does. It takes the same path a typed line does, so the chips are drawn from
+    /// the parser's answer and never from a second guess about the words.
+    /// </summary>
+    public void SetLine(string text) => _field?.Text = text;
 
     /// <summary>Opens the Log, which is what the found card's "See everything" asks for.</summary>
     public Action? OpenLog { get; set; }
@@ -532,18 +552,94 @@ public sealed class TodayView : UserControl
             Padding = new Thickness(0),
             FontFamily = new FontFamily(CadenceTypeface.Current.FamilyFor(Face.Text)),
             FontSize = CadenceType.Body.Size,
+            VerticalAlignment = VerticalAlignment.Center,
         };
         var message = Text(CadenceType.Body, string.Empty, CadenceColor.Ink3);
         message.Visibility = Visibility.Collapsed;
 
-        field.KeyDown += async (_, args) =>
+        // The Mac's row (TodayControls.swift:335-372): the field, the two chips once there are words, and the Log button, which is
+        // disabled while the line is empty. One row, so the chips sit inside the field's own border rather than under it.
+        var chipsRow = new StackPanel
         {
-            if (args.Key != Windows.System.VirtualKey.Enter) return;
-            args.Handled = true;
+            Orientation = Orientation.Horizontal,
+            Spacing = CadenceSpace.S6,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var trailing = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = CadenceSpace.S8,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        trailing.Children.Add(chipsRow);
+
+        var row = new Grid { ColumnSpacing = CadenceSpace.S8 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.Children.Add(field);
+        Grid.SetColumn(trailing, 1);
+        row.Children.Add(trailing);
+
+        var log = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Log", VerticalAlignment = VerticalAlignment.Center };
+        log.IsEnabled = false;
+
+        void DrawTrailing()
+        {
+            chipsRow.Children.Clear();
+            var chips = LogFieldChips.Build(_parse, _picked, Discreet, picked =>
+            {
+                _picked = picked;
+                DrawTrailing();
+            });
+            foreach (var chip in chips) chipsRow.Children.Add(chip);
+        }
+
+        async void Reparse()
+        {
+            var line = field.Text;
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                _parse = null;
+                _picked = null;
+                log.IsEnabled = false;
+                DrawTrailing();
+                return;
+            }
+
+            log.IsEnabled = Save is not null;
+            if (Parse is not { } parse)
+            {
+                _parse = null;
+                DrawTrailing();
+                return;
+            }
+
+            var token = ++_parseToken;
+            CaptureParseDto? answer;
+            try
+            {
+                answer = await parse(line);
+            }
+            catch (Exception error)
+            {
+                // A parse that throws does not cost the line: the field draws no chip rather than a kind nobody read.
+                _parse = null;
+                _ = error;
+                DrawTrailing();
+                return;
+            }
+
+            if (token != _parseToken) return;
+            _parse = answer;
+            DrawTrailing();
+        }
+
+        async Task Submit()
+        {
             var line = field.Text;
             if (string.IsNullOrWhiteSpace(line) || Save is null) return;
 
-            var failure = await Save(line);
+            var failure = await Save(line, _picked);
             if (failure is null)
             {
                 if (field.Text == line) field.Text = string.Empty;
@@ -553,10 +649,25 @@ public sealed class TodayView : UserControl
 
             message.Text = failure;
             message.Visibility = Visibility.Visible;
-        };
+        }
 
-        stack.Children.Add(field);
+        // Every change of the line asks the parser, including a line set in code, which is how the sheet draws the chips.
+        field.TextChanged += (_, _) => Reparse();
+        field.KeyDown += async (_, args) =>
+        {
+            if (args.Key != Windows.System.VirtualKey.Enter) return;
+            args.Handled = true;
+            await Submit();
+        };
+        log.Click += async (_, _) => await Submit();
+        _logButton = log;
+
+        trailing.Children.Add(log);
+        DrawTrailing();
+
+        stack.Children.Add(row);
         stack.Children.Add(message);
+        _field = field;
         return stack;
     }
 

@@ -495,12 +495,22 @@ public sealed class PanelSection : UserControl, ISection
             StopHoldClock();
             _ = LoadAsync();
         },
-        Log = async text =>
+        // The parser the field's chips read: the same call the capture bar makes, so a kind the panel shows is a kind the core
+        // read from the same words. A parse that fails draws no chip rather than a guess.
+        Parse = async text =>
+        {
+            var answer = await _bridge.ParseCaptureAsync(
+                new ParseCaptureRequest(Guid.NewGuid().ToString("N"), text));
+            return answer.IsOk ? answer.Value : null;
+        },
+        Discreet = _discreet,
+        Log = async (text, kind) =>
         {
             try
             {
                 var result = await _bridge.LogEntryAsync(
-                    new CaptureRequestDto(Guid.NewGuid().ToString("N"), text, Day: DateOnly.FromDateTime(DateTime.Now)));
+                    new CaptureRequestDto(
+                        Guid.NewGuid().ToString("N"), text, kind, Day: DateOnly.FromDateTime(DateTime.Now)));
                 if (result is { IsOk: false })
                 {
                     Issue = result.Error?.Message ?? "The line was not saved.";

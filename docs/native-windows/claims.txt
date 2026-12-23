@@ -291,3 +291,5 @@ UI-WIN-03	window-frame-inbox-badge
 UI-WIN-05	today-width-wide
 UI-WIN-05	today-width-narrow
 UI-WIN-05	today-width-compact
+UI-PANEL-16	panel-log-typed
+UI-TODAY-18	today-log-typed

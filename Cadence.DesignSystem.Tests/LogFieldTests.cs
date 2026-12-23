@@ -72,4 +72,55 @@ public sealed class LogFieldTests
         Assert.DoesNotContain("PR", LogField.LinkChip(["https://github.com/acme/api/pull/88"], discreet: true));
         Assert.DoesNotContain("acme", LogField.LinkChip(["https://github.com/acme/api/pull/88"], discreet: true));
     }
+
+    [Fact]
+    public void TheFamilyOfAKindIsTheMacsOwnMapping()
+    {
+        // EntryKind.swift:24-34, family by family, one kind from each so a wrong arm cannot hide behind a right one.
+        Assert.Equal(Family.Delivery, LogField.FamilyOf(EntryKind.Shipped));
+        Assert.Equal(Family.Review, LogField.FamilyOf(EntryKind.ReviewGiven));
+        Assert.Equal(Family.Initiative, LogField.FamilyOf(EntryKind.InitiativeProgress));
+        Assert.Equal(Family.Ownership, LogField.FamilyOf(EntryKind.OncallShift));
+        Assert.Equal(Family.Leadership, LogField.FamilyOf(EntryKind.DocWritten));
+        Assert.Equal(Family.Ai, LogField.FamilyOf(EntryKind.GenaiUsage));
+        Assert.Equal(Family.Presence, LogField.FamilyOf(EntryKind.Note));
+    }
+
+    [Fact]
+    public void TheMenuOffersEveryKindAPersonLogsAndNoneTheAppMeasures()
+    {
+        var offered = LogField.KindsByFamily.SelectMany(group => group.Kinds).ToArray();
+
+        // Every kind is either offered or measured, and nothing is in both: the Mac's own partition (LogContent.swift:371-376).
+        Assert.Equal(Enum.GetValues<EntryKind>().Length - 3, offered.Length);
+        Assert.DoesNotContain(EntryKind.PresenceSpan, offered);
+        Assert.DoesNotContain(EntryKind.GenaiSession, offered);
+        Assert.DoesNotContain(EntryKind.GenaiUsage, offered);
+        Assert.Contains(EntryKind.MeetingAttended, offered);
+        Assert.Contains(EntryKind.Note, offered);
+
+        // Each kind is under its own family, and no family is drawn with nothing under it.
+        foreach (var group in LogField.KindsByFamily)
+        {
+            Assert.NotEmpty(group.Kinds);
+            Assert.All(group.Kinds, kind => Assert.Equal(group.Family, LogField.FamilyOf(kind)));
+        }
+    }
+
+    [Fact]
+    public void ANameTheCoreAlreadyChoseIsNotRenamedButAnAddressIs()
+    {
+        // The capture bar draws the adapter's own name, so the field takes it as it comes; an address the Log holds is named here.
+        Assert.Equal("PR #88", LogField.LinkChip(["PR #88"], discreet: false));
+        Assert.Equal("PR #88", LogField.LinkChip(["https://github.com/acme/api/pull/88"], discreet: false));
+        Assert.Equal("PR #88 +1", LogField.LinkChip(["PR #88", "https://github.com/acme/api/pull/91"], discreet: false));
+    }
+
+    [Fact]
+    public void TheChipsVoiceSaysWhatItIsAndWhatPressingItDoes()
+    {
+        Assert.Equal("Kind, Review. Change kind", LogField.KindVoice("Review"));
+        Assert.Equal("Link, PR #88", LogField.LinkVoice("PR #88", discreet: false));
+        Assert.Equal("Link", LogField.LinkVoice("Link", discreet: true));
+    }
 }

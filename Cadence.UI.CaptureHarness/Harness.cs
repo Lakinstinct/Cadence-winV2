@@ -961,6 +961,12 @@ internal static class Sheets
             "today-width-compact", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 420),
             CadenceColor.Canvas.Value(false), 2, Proves: ["CORE-UI-086", "UI-WIN-05"]);
         yield return new Sheet("today-day-off", () => TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2);
+        // Today's log field with a line in it: the same two chips the panel draws, from the same control, plus the Log button the Mac
+        // puts at the end of that row. This is the sheet UI-TODAY-18 was missing.
+        yield return new Sheet("today-log-typed", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), typed: LogLine),
+            CadenceColor.Canvas.Value(false), 2,
+            Proves: ["UI-TODAY-18"],
+            Requires: ["Review", "PR #88", "Log"]);
         // A workday with nothing logged yet and no metric to show: the TODAY card has no figures, so it says what will appear
         // there instead. No requirement yet - the sentence is written from the picture this draws, not from the code that
         // happens to hold it.
@@ -1730,6 +1736,12 @@ internal static class Sheets
         // (PanelSpecimens.swift): the same state, the same plan, the same note. A row can be judged and moved on its own.
         yield return new Sheet("panel-first-run", () => Panel(DayState.FirstRun), CadenceColor.Canvas.Value(false), 2,
             Proves: ["CORE-UI-029"]);
+        // The panel's field with a line in it. This is the sheet UI-PANEL-16 was missing: the Mac's kind chip and link chip inside
+        // the field, in the place of the key hint, and the hint gone because the chips take its place (PanelView.swift:355-360).
+        yield return new Sheet("panel-log-typed", () => Panel(DayState.Morning, typed: LogLine), CadenceColor.Canvas.Value(false), 2,
+            Proves: ["UI-PANEL-16"],
+            Requires: ["Review", "PR #88"],
+            Absent: ["Ctrl+Alt+L"]);
         yield return new Sheet(
             "panel-morning-no-plan", () => Panel(DayState.Morning, carried: PanelTasks(SpecimenDay, [TaskStatus.Open, TaskStatus.Open], Origin.SelfReported)),
             CadenceColor.Canvas.Value(false), 2,
@@ -2689,7 +2701,7 @@ internal static class Sheets
 
     private static FrameworkElement TodayFor(
         DayStateDto day, double width = 720, StoreFailureKind failure = StoreFailureKind.Other, bool discreet = false,
-        bool bandTable = false, bool earlier = false, DateTimeOffset? sealedAt = null)
+        bool bandTable = false, bool earlier = false, DateTimeOffset? sealedAt = null, string? typed = null)
     {
         if (sealedAt is not null) day = day with { SealedAt = sealedAt };
         // A capture does not scroll: the sheet is the page's own height, the same rule for every state.
@@ -2707,9 +2719,29 @@ internal static class Sheets
             BandAsTable = bandTable,
             EarlierDay = earlier,
         };
+        // The same parser answer the panel's field reads, so the two sheets prove one control rather than two drawings of it.
+        view.Parse = _ => Task.FromResult<CaptureParseDto?>(LogLineAnswer());
         view.Show(day);
+        if (typed is { } line) view.SetLine(line);
         return view;
     }
+
+    /// <summary>
+    /// The chips the core's adapter answers for the sheet's own line, "Review the retry budget ACME-482913 .../pull/88": the kind
+    /// the words name, the ticket they carry, and the link. A stub for the drawing, named as a stub; the real answer comes from
+    /// <c>entry.parse</c>, which the bar's sheet pins against CaptureAdapter.chips.
+    /// </summary>
+    private static CaptureParseDto LogLineAnswer() => new(
+        [
+            new CaptureChipDto(CaptureChipType.Kind, "kind", "Review", Editable: false, Family: Family.Review),
+            new CaptureChipDto(CaptureChipType.Ticket, "ticket", "ACME-482913", Editable: true, Detail: "assigned"),
+            new CaptureChipDto(CaptureChipType.Link, "link", "PR #88", Editable: false),
+            new CaptureChipDto(CaptureChipType.Time, "time", "now", Editable: false),
+        ],
+        []);
+
+    /// <summary>The line both log-field sheets type, which is the specimen the Mac's own panel shows.</summary>
+    private const string LogLine = "Review the retry budget ACME-482913 https://github.com/acme/app/pull/88";
 
     /// <summary>A state's name as a sheet name: "EditedAfterWrapUp" becomes "edited-after-wrap-up".</summary>
     private static string Kebab(string name)
@@ -3094,6 +3126,7 @@ internal static class Sheets
         string? startedAt = null,
         string? sealedAt = null,
         string? pausedUntil = null,
+        string? typed = null,
         string? behindSource = null,
         string? behindLastSync = null,
         bool discreet = false)
@@ -3121,7 +3154,14 @@ internal static class Sheets
         };
 
         var content = new Cadence.DesignSystem.Panel.PanelContent(input);
-        var view = new Cadence.UI.Screens.Panel.PanelView(content);
+        // The parser the field's chips read, answered with the four chips the core's adapter returns for this line: the kind the
+        // words name, a ticket, a link, and the "now" the line carries. A stub, and named as one, so the sheet proves the drawing.
+        var handlers = new Cadence.UI.Screens.Panel.PanelHandlers
+        {
+            Parse = _ => Task.FromResult<CaptureParseDto?>(LogLineAnswer()),
+        };
+        var view = new Cadence.UI.Screens.Panel.PanelView(content, handlers);
+        if (typed is { } line) view.SetLine(line);
 
         // The character the core would name for this state, drawn through the renderer the pose comparison measures. The names
         // are the core's own mapping, quoted here for the specimen only: `TempoPose.name(for:)` gives walk for a day in

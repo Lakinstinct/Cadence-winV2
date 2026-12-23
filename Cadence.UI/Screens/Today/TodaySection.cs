@@ -53,10 +53,16 @@ public sealed class TodaySection : UserControl, ISection
 
         // Today's own field saves through the same call the panel uses, and its found card leads to the Log rather than to a
         // second list. Both are the host's, so this section stays a reader of the bridge and a drawer of the day.
-        _view.Save = async text =>
+        _view.Parse = async text =>
+        {
+            var answer = await _bridge.ParseCaptureAsync(
+                new ParseCaptureRequest(Guid.NewGuid().ToString("N"), text));
+            return answer.IsOk ? answer.Value : null;
+        };
+        _view.Save = async (text, kind) =>
         {
             var result = await _bridge.LogEntryAsync(
-                new CaptureRequestDto(Guid.NewGuid().ToString("N"), text, Day: DateOnly.FromDateTime(DateTime.Now)));
+                new CaptureRequestDto(Guid.NewGuid().ToString("N"), text, kind, Day: DateOnly.FromDateTime(DateTime.Now)));
             if (result is { IsOk: false })
             {
                 // A write that did not land is the window's to say, once, at the top: the Mac's IssueBanner, with the reason,

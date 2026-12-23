@@ -13,6 +13,50 @@ public static class LogField
     /// <summary>"Automatic" in the kind menu, which takes a picked kind back. The Mac's own word.</summary>
     public const string Automatic = "Automatic";
 
+    /// <summary>The kinds the menu leaves out because the app measures them rather than a person typing them: the Mac's own set
+    /// (LogContent.swift:371, <c>measured</c>), so a menu cannot offer a kind nothing can be logged as.</summary>
+    private static readonly EntryKind[] Measured =
+        [EntryKind.PresenceSpan, EntryKind.GenaiSession, EntryKind.GenaiUsage];
+
+    /// <summary>
+    /// The family a kind belongs to, which is the dot's colour on the chip (the Mac's <c>EntryKind.defaultFamily</c>,
+    /// EntryKind.swift:24-34). Presence and notes are the family of everything that is not work, and they draw in ink.
+    /// </summary>
+    public static Family FamilyOf(EntryKind kind) => kind switch
+    {
+        EntryKind.PrOpened or EntryKind.PrMerged or EntryKind.Shipped or EntryKind.WorkDone => Family.Delivery,
+        EntryKind.ReviewGiven or EntryKind.DocReviewed => Family.Review,
+        EntryKind.InitiativeStarted or EntryKind.InitiativeProgress => Family.Initiative,
+        EntryKind.IncidentHandled or EntryKind.OncallShift => Family.Ownership,
+        EntryKind.DiscussionRaised or EntryKind.DecisionChallenged or EntryKind.MeetingLed or EntryKind.Mentoring
+            or EntryKind.DocWritten => Family.Leadership,
+        EntryKind.GenaiSession or EntryKind.GenaiUsage => Family.Ai,
+        _ => Family.Presence,
+    };
+
+    /// <summary>One family's kinds, in the menu's own order.</summary>
+    public sealed record KindGroup(Family Family, IReadOnlyList<EntryKind> Kinds);
+
+    /// <summary>
+    /// The kinds a person logs, under their work kind, in the order the enum declares them: the Mac's
+    /// <c>TitleEdit.kindsByFamily</c> (LogContent.swift:373-376). A family with nothing left to offer is not in the list, so the
+    /// menu cannot draw an empty heading.
+    /// </summary>
+    public static IReadOnlyList<KindGroup> KindsByFamily { get; } =
+        Enum.GetValues<Family>()
+            .Select(family => new KindGroup(
+                family,
+                Enum.GetValues<EntryKind>().Where(kind => FamilyOf(kind) == family && !Measured.Contains(kind)).ToArray()))
+            .Where(group => group.Kinds.Count > 0)
+            .ToArray();
+
+    /// <summary>"Kind, Review. Change kind" - what the chip says to a screen reader, in the Mac's words.</summary>
+    public static string KindVoice(string kindName) => $"Kind, {kindName}. Change kind";
+
+    /// <summary>"Link, PR #88" - the link chip's name for a screen reader; in discreet mode the words alone, which are already
+    /// all there is to say.</summary>
+    public static string LinkVoice(string chip, bool discreet) => discreet ? chip : $"Link, {chip}";
+
     /// <summary>
     /// The kind a line saves as: the one picked on the chip, else the one the parser read from the words, else Note - which is what
     /// a line that names no kind of work saves as (the Capture pane says so in its own words).
@@ -29,7 +73,12 @@ public static class LogField
     public static string? LinkChip(IReadOnlyList<string>? links, bool discreet)
     {
         if (links is null || links.Count == 0) return null;
-        var name = discreet ? "Link" : LinkName(links[0]);
+        // The core's own adapter already names a link ("PR #88"), and the capture bar draws that name as it comes. A name is
+        // therefore taken as it is; only an address is named here, which is what the Log's rows hold.
+        var first = links[0];
+        var name = discreet
+            ? "Link"
+            : Uri.TryCreate(first, UriKind.Absolute, out _) ? LinkName(first) : first;
         return links.Count > 1 ? $"{name} +{links.Count - 1}" : name;
     }
 
