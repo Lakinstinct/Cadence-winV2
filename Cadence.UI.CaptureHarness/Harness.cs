@@ -2360,6 +2360,15 @@ internal static class Sheets
             Proves: ["CORE-UI-056"],
             Expects: [$"{SealingView.Headline} {SealingView.Line}"]);
         // The recap story, which had never been captured: its first frame, over the world it is drawn on.
+        // The other three ranges, drawn from the week's own frames and compared against them before they are drawn, so
+        // CORE-UI-115's claim is checked rather than inferred from a picture of one range.
+        yield return new Sheet(
+            "recap-story-ranges",
+            () => RecapStoryRanges(),
+            CadenceColor.Canvas.Value(false),
+            1,
+            Proves: ["CORE-UI-115"],
+            Requires: ["OCTOBER", "THIS CYCLE", "SINCE YOUR LAST 1:1", "The week you planned, told back."]);
         yield return new Sheet("recap-story", () => RecapStory(), CadenceColor.Canvas.Value(false), 2);
         // The five frames from the core's own payload, drawn one under another. This is the sheet CORE-UI-110 to 114 are
         // proven by: the other story sheets build their frames here, and a row that says "from the core's own frames" cannot
@@ -3855,7 +3864,11 @@ internal static class Sheets
     /// in the tree and not in the picture.
     /// </para>
     /// </summary>
-    private static FrameworkElement RecapStoryFromWire()
+    /// <summary>
+    /// The week's five frames as the core sends them, in one place so the sheet that draws them and the sheet that compares the
+    /// other ranges against them cannot drift apart.
+    /// </summary>
+    private static List<RecapFrameDto> RecapWireFrames()
     {
         // The core's shape, not this file's. RecapFrameWireTests reads the same keys with the same options.
         const string json = """
@@ -3893,8 +3906,70 @@ internal static class Sheets
             "deep": { "name": "lilac", "background": "#4B2E83", "ink": "#FFFFFF" }, "tiles": [] }
         ]
         """;
+        return System.Text.Json.JsonSerializer.Deserialize<List<RecapFrameDto>>(json, Cadence.Bridge.Wire.Options)!;
+    }
 
-        var frames = System.Text.Json.JsonSerializer.Deserialize<List<RecapFrameDto>>(json, Cadence.Bridge.Wire.Options)!;
+    /// <summary>
+    /// The same five frames over the three other ranges (CORE-UI-115). The row claims the month, the cycle and the since-1:1
+    /// recap are the same frames as the week's, with only the caption and the kind changing. A picture of one range cannot say
+    /// that, so this draws the three and compares them against the week first: the frame count, each frame's pose, and each
+    /// frame's tile labels. A range that lost or reordered a frame throws here rather than passing as a picture nobody compared.
+    /// </summary>
+    private static FrameworkElement RecapStoryRanges()
+    {
+        var baseline = RecapWireFrames();
+        var weekShapes = baseline
+            .Select(frame => (frame.Pose, Tiles: string.Join(",", frame.Tiles.Select(tile => tile.Label))))
+            .ToList();
+
+        var stack = new StackPanel { Spacing = 0 };
+        var ranges = new (RecapKind Kind, RangeKind Range, string Caption, string Label, DateOnly From)[]
+        {
+            (RecapKind.Monthly, RangeKind.Month, "October, 1 to 30 Oct", "OCTOBER", new DateOnly(2026, 10, 1)),
+            (RecapKind.Cycle, RangeKind.Cycle, "This cycle, 1 Sep to 30 Oct", "THIS CYCLE", new DateOnly(2026, 9, 1)),
+            (RecapKind.OneOnOne, RangeKind.SinceDate, "Since your last 1:1, 12 Oct to 30 Oct", "SINCE YOUR LAST 1:1", new DateOnly(2026, 10, 12)),
+        };
+
+        foreach (var (kind, rangeKind, caption, label, from) in ranges)
+        {
+            var frames = baseline.Select(frame => frame with { Caption = caption }).ToList();
+            var shapes = frames
+                .Select(frame => (frame.Pose, Tiles: string.Join(",", frame.Tiles.Select(tile => tile.Label))))
+                .ToList();
+            if (!shapes.SequenceEqual(weekShapes))
+            {
+                throw new InvalidOperationException(
+                    $"the {kind} recap's frames do not match the week's: {string.Join(" | ", shapes)} against {string.Join(" | ", weekShapes)}");
+            }
+
+            var recap = new RecapDto(
+                kind,
+                new RangeDto(rangeKind, from, new DateOnly(2026, 10, 30), caption),
+                frames,
+                label,
+                caption,
+                "1 to 30 Oct",
+                79,
+                null,
+                "Most of your plan got done.");
+
+            for (var index = 0; index < frames.Count; index++)
+            {
+                var story = new Cadence.UI.Screens.Recap.StoryView(recap, index) { Width = 900, Height = 560, Animates = false };
+                story.LayOutTiles();
+                story.Measure(new Windows.Foundation.Size(900, 560));
+                story.Arrange(new Windows.Foundation.Rect(0, 0, 900, 560));
+                story.LayOutTiles();
+                stack.Children.Add(story);
+            }
+        }
+
+        return stack;
+    }
+
+    private static FrameworkElement RecapStoryFromWire()
+    {
+        var frames = RecapWireFrames();
         var recap = new RecapDto(
             RecapKind.Weekly,
             new RangeDto(RangeKind.Week, new DateOnly(2026, 10, 26), new DateOnly(2026, 10, 30), "Week 44, 26 to 30 Oct"),

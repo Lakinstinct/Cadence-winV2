@@ -306,3 +306,4 @@ UI-CAP-04	capture-bar-all-chips
 UI-TODAY-20	today-unplanned
 UI-TODAY-20	today-unplanned-carried
 CORE-UI-098	insights-forming
+CORE-UI-115	recap-story-ranges
