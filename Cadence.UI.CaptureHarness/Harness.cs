@@ -49,6 +49,11 @@ internal static class Harness
         // pixels: a theme that was accepted and then ignored shows up as two names with one picture, which is what happened to the
         // first dark sheets - byte-identical to their light twins.
         var drawn = new Dictionary<string, Reading>(StringComparer.Ordinal);
+        // The pixels themselves, so the near-duplicate pass at the end can count how far apart two sheets are. This is the
+        // run's largest allocation by far - about 1.4 GB for 212 sheets - and it is the price of an exact count rather than
+        // an estimate from a hash.
+        var sheetPixels = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        var sheetSizes = new Dictionary<string, (int Width, int Height)>(StringComparer.Ordinal);
         var notes = new List<string>();
         var sheetCount = 0;
         var names = new HashSet<string>(StringComparer.Ordinal);
@@ -109,22 +114,32 @@ internal static class Harness
                 host.Height = double.NaN;
                 frame.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
                 var desired = frame.DesiredSize;
+
+                // Whole points, before the pixels are read. A text run ends where it ends, so the frame's measured width is
+                // fractional - 899.5 points - and the capture renders ceil(width) * scale pixels into that fractional box:
+                // an effective scale a hair off the one asked for, which resamples every glyph and frame edge. Two draws of
+                // one sheet then disagree by a level on a handful of edge pixels, which is what 52 of the 207 sheets common
+                // to runs 51248237036 and 51254485597 did, and what let two different sheets differ by a single pixel and
+                // pass the duplicate rule. Rounding up here makes the render exactly `scale`.
+                var whole = new Windows.Foundation.Size(Math.Ceiling(desired.Width), Math.Ceiling(desired.Height));
+                frame.Width = whole.Width;
+                frame.Height = whole.Height;
+                if (double.IsNaN(root.Width)) root.Width = whole.Width;
+                if (double.IsNaN(root.Height)) root.Height = whole.Height;
+                host.Width = whole.Width;
+                host.Height = whole.Height;
                 var raster = host.XamlRoot?.RasterizationScale ?? 1.0;
                 window.AppWindow.Resize(new SizeInt32(
-                    Math.Max(1, (int)Math.Ceiling(desired.Width * raster)),
-                    Math.Max(1, (int)Math.Ceiling(desired.Height * raster))));
-                if (double.IsNaN(root.Width)) root.Width = desired.Width;
-                frame.Width = desired.Width;
-                if (double.IsNaN(root.Height)) root.Height = desired.Height;
-                frame.Height = desired.Height;
-                host.Width = frame.Width;
-                host.Height = frame.Height;
+                    Math.Max(1, (int)Math.Ceiling(whole.Width * raster)),
+                    Math.Max(1, (int)Math.Ceiling(whole.Height * raster))));
                 await Settle(frame);
 
                 var path = Path.Combine(output, name + ".png");
                 var (width, height, pixels) = await Capture(frame, path, scale);
                 var check = PixelCheck.Check(width, height, pixels);
                 drawn[name] = new Reading(MeanBrightness(pixels), BodyBrightness(width, height, pixels), Hash(pixels));
+                sheetPixels[name] = pixels;
+                sheetSizes[name] = (width, height);
 
                 // The sheet's own ground, at a corner: a capture taken without it is a black sheet whatever the theme says, which
                 // is how the light empty states came out at a mean brightness of 1.0. Reported rather than failed, because a sheet
@@ -371,6 +386,34 @@ internal static class Harness
         // Two files, because a note and a failure are not the same thing and one file let them read as one. verdict.txt holds the
         // verdict: a first line that counts sheets rather than lines, then one line per failure. notes.txt holds what is worth
         // knowing and is not a failure. The count was verdict.Count before, so a run of 169 sheets announced 1441 of them.
+        // The exact rule above catches a pair that is byte-identical and nothing else. A pair that differs by a pixel is the
+        // same picture to a person and invisible to it, so those pairs are listed too - in a file, with the count, and never
+        // as a failure. A tolerance that failed the run would be calibrated against today's jitter, and a real regression of
+        // the same size would disappear into it; this way the judgement stays with a person until the jitter is zero.
+        const int NearLimit = 500;
+        var near = new List<(string A, string B, int Differing, int Total)>();
+        foreach (var group in sheetSizes.GroupBy(pair => pair.Value).Where(group => group.Count() > 1))
+        {
+            var names = group.Select(pair => pair.Key).ToList();
+            for (var i = 0; i < names.Count; i++)
+            {
+                for (var j = i + 1; j < names.Count; j++)
+                {
+                    var differing = DifferingPixels(sheetPixels[names[i]], sheetPixels[names[j]], NearLimit);
+                    if (differing > 0 && differing <= NearLimit)
+                    {
+                        near.Add((names[i], names[j], differing, group.Key.Width * group.Key.Height));
+                    }
+                }
+            }
+        }
+        near.Sort((left, right) => left.Differing.CompareTo(right.Differing));
+        await File.WriteAllLinesAsync(
+            Path.Combine(output, "near-duplicates.txt"),
+            near.Select(pair => $"{pair.A} vs {pair.B}: {pair.Differing} pixel(s) differ of {pair.Total} " +
+                                $"({(double)pair.Differing / pair.Total:P3})"));
+        Console.WriteLine($"near-duplicates: {near.Count} pair(s) within {NearLimit} pixels of each other; see near-duplicates.txt");
+
         var summary = Path.Combine(output, "verdict.txt");
 
         // Every number in the first line is read off the lines under it, rather than counted while the run was happening.
@@ -458,6 +501,35 @@ internal static class Harness
     {
         using var sha = System.Security.Cryptography.SHA256.Create();
         return Convert.ToHexString(sha.ComputeHash(pixels));
+    }
+
+    /// <summary>
+    /// How many pixels two captures of the same size disagree on, counting no further than <paramref name="limit"/>.
+    /// Eight bytes at a time and it gives up once the limit is passed: most pairs of sheets are different everywhere and
+    /// there is no reason to count to two million pixels to learn that.
+    /// </summary>
+    private static int DifferingPixels(byte[] a, byte[] b, int limit)
+    {
+        if (a.Length != b.Length) return int.MaxValue;
+        var differing = 0;
+        for (var i = 0; i + 8 <= a.Length; i += 8)
+        {
+            if (a[i] == b[i] && a[i + 1] == b[i + 1] && a[i + 2] == b[i + 2] && a[i + 3] == b[i + 3] &&
+                a[i + 4] == b[i + 4] && a[i + 5] == b[i + 5] && a[i + 6] == b[i + 6] && a[i + 7] == b[i + 7])
+            {
+                continue;
+            }
+            for (var k = 0; k < 8; k += 4)
+            {
+                if (a[i + k] != b[i + k] || a[i + k + 1] != b[i + k + 1] ||
+                    a[i + k + 2] != b[i + k + 2] || a[i + k + 3] != b[i + k + 3])
+                {
+                    differing++;
+                }
+            }
+            if (differing > limit) return differing;
+        }
+        return differing;
     }
 
     private static async Task Settle(FrameworkElement element)
