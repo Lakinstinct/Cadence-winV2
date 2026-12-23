@@ -119,9 +119,12 @@ public sealed class RecapView : UserControl
         var kicker = Block(CadenceType.Label, "EARLIER", CadenceColor.Ink3);
         kicker.Margin = new Thickness(0, 0, 0, CadenceSpace.S4);
         _earlier.Children.Add(kicker);
-        foreach (var recap in hub.Earlier)
+        // The place is the row's place in the list, counted here rather than taken from the children: the kicker above is a
+        // child too, so counting children made the first earlier recap "Item 2" and there was no "Item 1" on the page at all.
+        // A person would have seen that as a bug, and it took a capture to see it.
+        for (var place = 0; place < hub.Earlier.Count; place++)
         {
-            _earlier.Children.Add(EarlierRow(recap, _earlier.Children.Count));
+            _earlier.Children.Add(EarlierRow(hub.Earlier[place], place));
         }
         if (hub.Earlier.Count == 0)
         {
