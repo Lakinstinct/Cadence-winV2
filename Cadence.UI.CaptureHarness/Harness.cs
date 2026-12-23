@@ -1527,7 +1527,7 @@ internal static class Sheets
             // The three chips, by the whole name each one carries - the chip's visible words, not its label alone, which is what
             // a screen reader announces. These are exact: the check compares names, not substrings, so "Shipped" alone would
             // never match "kind Shipped" and the sheet would fail while the picture was right.
-            Expects: ["kind Shipped", "ticket ACME-482913 assigned", "duration 45m"],
+            Expects: ["kind Shipped", "ticket ACME-482913 assigned", "duration 45m", "time now"],
             Proves: ["CORE-UI-043", "UI-CAP-03"]);
         // The bar before anything is typed: the empty line's own message, which is the one state with no chips on it.
         yield return new Sheet(
@@ -1542,8 +1542,9 @@ internal static class Sheets
             () => CaptureBar(note: true),
             CadenceColor.Canvas.Value(false),
             2,
-            // The kind the shortcut starts with, and nothing read from the words: one chip, named for what it says.
-            Expects: ["kind Note"]);
+            // The kind the shortcut starts with, and the same tokens under it: what makes this sheet its own picture is the
+            // kind chip reading Note where the words would have given Shipped.
+            Expects: ["kind Note", "ticket ACME-482913 assigned", "duration 45m", "time now"]);
         // The duplicate offer: an entry a collector already found that this line looks like, with the two answers the core's
         // own sentence names.
         yield return new Sheet(
@@ -2479,16 +2480,19 @@ internal static class Sheets
             KindHint = Cadence.DesignSystem.Capture.CaptureBar.StartKind(
                 note ? Cadence.DesignSystem.Capture.CaptureMode.Note : Cadence.DesignSystem.Capture.CaptureMode.Capture),
         };
-        bar.Parse = _ => Task.FromResult<Cadence.Contracts.CaptureParseDto?>(note
-            ? new Cadence.Contracts.CaptureParseDto(
-                [new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Kind, "kind", "Note", Editable: false)],
-                [])
-            : new Cadence.Contracts.CaptureParseDto(
+        // The four chips the core's own adapter answers with for this line, copied from CaptureAdapter.chips and pinned there
+        // by core/Tests/CadenceLogicTests/CaptureAdapterChipsTests.swift: kind, ticket, duration, and the "now" the bar adds
+        // when the line names no time. A stub that answered three would draw a bar the app never draws, which is the fault
+        // this seam replaced.
+        bar.Parse = _ => Task.FromResult<Cadence.Contracts.CaptureParseDto?>(
+            new Cadence.Contracts.CaptureParseDto(
                 [
-                    new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Kind, "kind", "Shipped", Editable: false),
+                    new Cadence.Contracts.CaptureChipDto(
+                        Cadence.Contracts.CaptureChipType.Kind, "kind", note ? "Note" : "Shipped", Editable: false),
                     new Cadence.Contracts.CaptureChipDto(
                         Cadence.Contracts.CaptureChipType.Ticket, "ticket", "ACME-482913", Editable: true, Detail: "assigned"),
                     new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Duration, "duration", "45m", Editable: true),
+                    new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Time, "time", "now", Editable: false),
                 ],
                 duplicate
                     ? [new Cadence.Contracts.DuplicateOfferDto(
