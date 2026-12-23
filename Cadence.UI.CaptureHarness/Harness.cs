@@ -78,6 +78,9 @@ internal static class Harness
                 // The palette the sheet is drawn in. A dark sheet is the same code with the other set of token values, which is the
                 // only way dark can be looked at on a machine that is not set to it.
                 CadenceTheme.Current.ForcedDark = sheet.Dark ? true : null;
+                // The same seam for the effects setting: a view resolves the reduced panel colour when it is constructed, so this
+                // has to be set before the tree is built, not after.
+                CadenceTheme.Current.ForcedReduceTransparency = sheet.Reduced ? true : null;
                 CadenceTheme.Current.Refresh();
                 host.Background = new SolidColorBrush(CadenceTheme.ToColour(sheet.Background));
 
@@ -283,6 +286,25 @@ internal static class Harness
             }
         }
 
+        // The same rule for the effects setting: a reduced sheet that is the plain sheet with a flag nobody read is a picture that
+        // claims a setting it does not have.
+        foreach (var (name, reduced) in drawn)
+        {
+            if (!name.Contains("-reduced", StringComparison.Ordinal)) continue;
+            var twinName = name.Replace("-reduced", string.Empty, StringComparison.Ordinal);
+            if (!drawn.TryGetValue(twinName, out var plain)) continue;
+            if (reduced.Hash == plain.Hash)
+            {
+                verdict.Add($"{name}: FAILED - identical to {twinName}; the effects setting reached nothing");
+                Console.Error.WriteLine($"{name}: identical to {twinName}");
+                failures++;
+            }
+            else
+            {
+                verdict.Add($"{name}: differs from {twinName} as the setting says");
+            }
+        }
+
         // A numbered series must actually differ. The frame sheets exist to show one thing's several frames, and a specimen
         // that carried one frame made recap-story-frame2 to frame5 five names for one picture: they passed their requirements,
         // because the one frame they all showed was the right one, and proved nothing. A series that draws the same pixels
@@ -413,7 +435,8 @@ internal sealed record Sheet(
     IReadOnlyList<string>? Requires = null,
     IReadOnlyList<string>? Forbids = null,
     IReadOnlyList<string>? Absent = null,
-    Func<Task<FrameworkElement>>? AsyncRoot = null)
+    Func<Task<FrameworkElement>>? AsyncRoot = null,
+    bool Reduced = false)
 {
     /// <summary>
     /// The ledger rows this sheet is evidence for, when the run's own checks are enough to prove them. A row named here moves to
@@ -1076,7 +1099,23 @@ internal static class Sheets
                 items: 9,
                 startedAt: "09:41"),
             CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("panel-nothing-logged", () => Panel(DayState.NothingLogged), CadenceColor.Canvas.Value(false), 2);
+        // A11Y-05: glass becomes the solid panel colour. The two sheets are the same panel at the same state, one built with the
+        // setting off and one with it on, and each states the colour its card is drawn in at a point inside the card's own ground.
+        // That is the requirement measured rather than described: if the flag reached nothing, the second sheet asserts the panel
+        // colour and the run fails on the pixel.
+        yield return new Sheet(
+            "panel-nothing-logged",
+            () => Panel(DayState.NothingLogged),
+            CadenceColor.Canvas.Value(false),
+            2,
+            ExpectsPixels: [(32, 60, CadenceColor.Card.Value(false).ToHex())]);
+        yield return new Sheet(
+            "panel-nothing-logged-reduced",
+            () => Panel(DayState.NothingLogged),
+            CadenceColor.Canvas.Value(false),
+            2,
+            ExpectsPixels: [(32, 60, CadenceColor.Panel.Value(false).ToHex())],
+            Reduced: true);
         yield return new Sheet(
             "panel-sealed", () => Panel(
                 DayState.Sealed,

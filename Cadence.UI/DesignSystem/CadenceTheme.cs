@@ -71,11 +71,19 @@ public sealed class CadenceTheme
     /// <summary>True under a Windows contrast theme. The palette stays; strokes thicken and hairlines strengthen.</summary>
     public bool IncreaseContrast { get; private set; }
 
+    /// <summary>
+    /// Forces the reduce-transparency answer for a capture, or leaves it null to follow the system, which is what the app does.
+    /// The harness cannot change the machine's effects setting, so without this a sheet of the reduced panel could not exist and
+    /// the setting would be built and never looked at - the same gap <see cref="ForcedDark"/> closes for the palette.
+    /// </summary>
+    public bool? ForcedReduceTransparency { get; set; }
+
     /// <summary>True when the system asks for less transparency, which makes glass the opaque panel colour.</summary>
     public bool ReduceTransparency
     {
         get
         {
+            if (ForcedReduceTransparency is { } forced) return forced;
             try
             {
                 return !_settings.AdvancedEffectsEnabled;
