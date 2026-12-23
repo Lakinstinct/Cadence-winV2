@@ -246,12 +246,16 @@ internal static class Harness
             return (root, width, height, pixels);
         }
 
-        // And the check that the warm-up above works: two sheets drawn twice, back to back, after it. Both pairs should be
-        // byte-identical. This is what answered the question the warm-up rests on - before it existed, the first pair
-        // differed by 118 pixels and the second did not, which is what says the effect belongs to the process rather than
-        // to the sheet - and it stays because it is the only thing that would notice the warm-up stopping working.
-        // The lines go to warmup-probe.txt; a pair that differs also fails the run, because a warm-up that has stopped working
-        // makes every picture after it suspect and that must not arrive as a green run with a note attached.
+        // Two sheets drawn twice each, back to back, at the head of the run. A measurement, not a gate: what it measures is
+        // normal and expected, so failing a run on it would be failing a run on the truth.
+        //
+        // What it has established, and what the next person should read before rebuilding anything around it: the same
+        // content has at least three phases inside one run. On 51291570664, first-run-welcome drawn in the All() pass and
+        // again at @2x in the sweep came out byte-identical, while a third draw at the end of the run differed from both by
+        // 27 pixels at delta up to 9; on the run before, the same two files differed by 18. The phase depends on where in the
+        // run a draw happens, not on how many times it has happened - which is why one discarded draw (CAD0408W, reverted in
+        // CAD0433) could not make the process deterministic, and why the pairs that agree are not the early ones. What is
+        // reproducible is a draw at the same position: the same file is byte-identical from one run to the next.
         {
             var warmup = Path.Combine(output, "warmup");
             Directory.CreateDirectory(warmup);
@@ -281,17 +285,6 @@ internal static class Harness
                                : $"{differing} pixel(s) differ of {size.Width * size.Height}");
                 measured.Add(line);
                 Console.WriteLine("warmup: " + line);
-                if (differing != 0)
-                {
-                    // A gate, not a note. If a sheet drawn twice at the head of the run differs from itself, the warm-up above is
-                    // not working, and every picture this run draws is suspect: the sweep's own numbers were taken after it. A
-                    // run that says so in notes.txt and carries on green would let a broken warm-up be read as a clean run.
-                    var failure = $"warmup-probe: FAILED - {pick.Name} drawn twice at the start of the run differs by " +
-                                  $"{differing} pixel(s), so the warm-up is not working and every sheet after it is suspect";
-                    verdict.Add(failure);
-                    Console.Error.WriteLine(failure);
-                    failures++;
-                }
             }
             await File.WriteAllLinesAsync(Path.Combine(output, "warmup-probe.txt"), measured);
         }
