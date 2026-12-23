@@ -305,6 +305,24 @@ internal static class Harness
             }
         }
 
+        // The capture bar's two variants - the quick note's kind and the duplicate offer - must differ from the plain bar. They
+        // were three names for one picture until the sheet waited for the parse, and this is what would have said so.
+        foreach (var (name, variant) in drawn)
+        {
+            var suffix = name.Contains("-note", StringComparison.Ordinal) ? "-note"
+                : name.Contains("-duplicate", StringComparison.Ordinal) ? "-duplicate"
+                : null;
+            if (suffix is null) continue;
+            var twinName = name.Replace(suffix, string.Empty, StringComparison.Ordinal);
+            if (!drawn.TryGetValue(twinName, out var plain)) continue;
+            if (variant.Hash == plain.Hash)
+            {
+                verdict.Add($"{name}: FAILED - identical to {twinName}; the variant drew nothing of its own");
+                Console.Error.WriteLine($"{name}: identical to {twinName}");
+                failures++;
+            }
+        }
+
         // A numbered series must actually differ. The frame sheets exist to show one thing's several frames, and a specimen
         // that carried one frame made recap-story-frame2 to frame5 five names for one picture: they passed their requirements,
         // because the one frame they all showed was the right one, and proved nothing. A series that draws the same pixels
@@ -1084,14 +1102,44 @@ internal static class Sheets
         yield return new Sheet("window-issue-banner-no-text", () => IssueBanner(canCopy: false), CadenceColor.Canvas.Value(false), 2);
         // The floating capture bar, with a line the core's parser would have chipped: the one surface that is a window rather
         // than a section, so a capture is the only way to judge it without a desktop.
-        yield return new Sheet("capture-bar", () => CaptureBar(), CadenceColor.Canvas.Value(false), 2);
+        // The chips and the duplicate offer arrive from the parse, which the view awaits: a sheet built and captured in one turn
+        // drew the field and the hint and no chips at all, which is how capture-bar, capture-bar-note and capture-bar-duplicate
+        // came out byte-identical. The sheet now waits for the parse to land before it is captured.
+        async Task<FrameworkElement> BarSheet(string? text = "shipped the parser ACME-482913 for 45m", bool note = false, bool duplicate = false)
+        {
+            var bar = CaptureBar(text, note, duplicate);
+            await Task.Delay(250);
+            return bar;
+        }
+
+        yield return new Sheet(
+            "capture-bar",
+            () => CaptureBar(),
+            CadenceColor.Canvas.Value(false),
+            2,
+            AsyncRoot: () => BarSheet());
         // The bar before anything is typed: the empty line's own message, which is the one state with no chips on it.
-        yield return new Sheet("capture-bar-empty", () => CaptureBar(text: null), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet(
+            "capture-bar-empty",
+            () => CaptureBar(text: null),
+            CadenceColor.Canvas.Value(false),
+            2,
+            AsyncRoot: () => BarSheet(text: null));
         // The quick-note shortcut's bar: the kind starts as a note rather than being read from the words.
-        yield return new Sheet("capture-bar-note", () => CaptureBar(note: true), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet(
+            "capture-bar-note",
+            () => CaptureBar(note: true),
+            CadenceColor.Canvas.Value(false),
+            2,
+            AsyncRoot: () => BarSheet(note: true));
         // The duplicate offer: an entry a collector already found that this line looks like, with the two answers the core's
         // own sentence names.
-        yield return new Sheet("capture-bar-duplicate", () => CaptureBar(duplicate: true), CadenceColor.Canvas.Value(false), 2);
+        yield return new Sheet(
+            "capture-bar-duplicate",
+            () => CaptureBar(duplicate: true),
+            CadenceColor.Canvas.Value(false),
+            2,
+            AsyncRoot: () => BarSheet(duplicate: true));
         // First run, at the three steps that carry something besides words: the store's own facts, a command to approve, and
         // the one permission that exists on this side.
         // The words are read off this sheet's own picture (first-run-welcome.png on run 51236931415): the headline, the promise
