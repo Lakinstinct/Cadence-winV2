@@ -746,7 +746,9 @@ internal static class Sheets
             () => Section(new Cadence.UI.Screens.Insights.InsightsSection(new FakeBridge())),
             CadenceColor.Canvas.Value(false),
             2,
-            Requires: ["Plan", "Streak"]);
+            // The chapter labels are drawn as kickers, so the words on the sheet are upper case: a requirement in sentence case
+            // fails against a page that is right, which is how this sheet failed its first run.
+            Requires: ["PLAN", "STREAK"]);
         yield return new Sheet(
             "insights-section-refused",
             () => Section(new Cadence.UI.Screens.Insights.InsightsSection(new FakeBridge(FakeBridge.Mode.Fails))),

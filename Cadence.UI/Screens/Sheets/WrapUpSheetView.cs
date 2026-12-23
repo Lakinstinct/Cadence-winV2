@@ -65,7 +65,20 @@ public sealed class WrapUpSheetView : UserControl
     /// Discreet mode. The stand-up is made of the day's titles, so it is said to be hidden rather than drawn back
     /// (WrapUpSheet.swift:603-614).
     /// </summary>
-    public bool DiscreetMode { get; set; }
+    public bool DiscreetMode
+    {
+        get => _discreetMode;
+        set
+        {
+            if (_discreetMode == value) return;
+            _discreetMode = value;
+            // The mode decides what is drawn, so setting it after the sheet is built has to redraw: the app can turn discreet
+            // mode on while a sheet is open, and a property that only stores the value leaves the old words on screen.
+            Refresh();
+        }
+    }
+
+    private bool _discreetMode;
 
     /// <summary>
     /// Whether Tempo is drawn in the sealing moment. It is on in Settings and not discreet, as it is on the page: the sheet

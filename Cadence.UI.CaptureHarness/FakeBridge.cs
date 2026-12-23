@@ -45,6 +45,13 @@ public sealed class FakeBridge : ICadenceBridge
 
     private TimeSpan Slow => _slowFor ?? DefaultSlow;
 
+    /// <summary>Answers after this bridge's slow delay, which is how a sheet catches a read still in flight.</summary>
+    private async Task<CadenceResult<T>> Delayed<T>(CadenceResult<T> answer)
+    {
+        await Task.Delay(Slow).ConfigureAwait(false);
+        return answer;
+    }
+
     private async Task<CadenceResult<T>> Unanswered<T>(string member)
     {
         if (Current == Mode.Slow) await Task.Delay(Slow).ConfigureAwait(false);
@@ -191,6 +198,9 @@ public sealed class FakeBridge : ICadenceBridge
             CadenceError.Other("The store refused the Insights.", "fake bridge: GetInsightsAsync"))),
         Mode.Empty when Insights is { } empty => Task.FromResult(CadenceResult<InsightsDto>.Ok(
             empty with { Chapters = new List<InsightsChapterDto>() })),
+        // Slow has to be honoured here too, or a sheet that means to catch a read in flight photographs a page that answered at
+        // once - which is exactly what happened the first time this read was answered.
+        Mode.Slow when Insights is { } page => Delayed(CadenceResult<InsightsDto>.Ok(page)),
         _ when Insights is { } page => Task.FromResult(CadenceResult<InsightsDto>.Ok(page)),
         _ => Unanswered<InsightsDto>("GetInsightsAsync"),
     };
