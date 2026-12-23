@@ -43,7 +43,7 @@ every instruction that changed what is built, in the order it was given.
 ## 4. What is built today
 
 Row-by-row truth is `docs/native-windows/UI-PARITY.csv` (343 UI rows) and `docs/native-windows/FEATURE-PARITY.csv` (98 core
-rows). At the time of writing: **110 DONE, 182 BUILT_UNVERIFIED, 51 NOT_STARTED** of the UI set; **6 / 15 / 77** of the core
+rows). At the time of writing: **110 DONE, 186 BUILT_UNVERIFIED, 47 NOT_STARTED** of the UI set; **6 / 15 / 77** of the core
 set. A row is DONE only when the thing a person would see is produced and proven - code plus a drawing that nothing draws is
 not done - and `docs/native-windows/CAPTURE-PASS.md` says, for each row that needs a picture, whether the build can take that
 picture itself or whether it needs a desktop.
