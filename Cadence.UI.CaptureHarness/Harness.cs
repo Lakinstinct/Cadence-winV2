@@ -941,8 +941,41 @@ internal static class Sheets
         // that the pane draws rather than a claim that it does.
         yield return new Sheet("settings-general", () => SettingsPane("General", GeneralRows()), CadenceColor.Canvas.Value(false), 2,
             Proves: ["UI-SET-01"]);
-        yield return new Sheet("settings-reminders", () => SettingsPane("Reminders", ReminderRows()), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("settings-capture", () => SettingsPane("Capture", CaptureRows()), CadenceColor.Canvas.Value(false), 2);
+        // Read off settings-reminders.png on run 51236931415: the row, the three times with one chosen, the way to add another,
+        // and the sentence that says when a change is kept.
+        yield return new Sheet(
+            "settings-reminders",
+            () => SettingsPane("Reminders", ReminderRows()),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-SET-05"],
+            Requires:
+            [
+                "Reminders",
+                "Wrap-up reminders",
+                "17:00",
+                "17:30",
+                "18:00",
+                "Add time",
+                "Changes are saved as you pick them.",
+            ]);
+        // Read off settings-capture.png: the three shortcuts, each in its own key capsule.
+        yield return new Sheet(
+            "settings-capture",
+            () => SettingsPane("Capture", CaptureRows()),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-SET-06"],
+            Requires:
+            [
+                "Capture",
+                "Capture hotkey",
+                "Ctrl+Alt+L",
+                "Quick note",
+                "Ctrl+Alt+N",
+                "Discreet mode",
+                "Ctrl+Alt+D",
+            ]);
         yield return new Sheet("settings-sources", () => SettingsPane("Sources", SourceRows()), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("settings-tickets", () => SettingsPane("Tickets", TicketRows()), CadenceColor.Canvas.Value(false), 2,
             Proves: ["UI-SET-08"]);
