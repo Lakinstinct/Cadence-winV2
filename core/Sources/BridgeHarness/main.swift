@@ -57,6 +57,19 @@ check(
         && (day?["result"]?["context"]?["entries"]?.arrayValue?.count ?? 0) >= 1,
     String(describing: day))
 
+// The last workday's card (the Mac's YesterdayCard). Null when there is nothing to wrap up, which is the ordinary case, and an
+// object with the five fields when there is. The check is written so that deleting the key fails it: a card the shell cannot
+// see is a card it cannot draw, and a missing member reads as nil here exactly as it would on the other side of the wire.
+let yesterday = day?["result"]?["yesterday"]
+check(
+    "day.get carries yesterday, null or with its five fields",
+    yesterday != nil
+        && (yesterday?.isNull == true
+            || (yesterday?["date"]?.stringValue != nil && yesterday?["name"]?.stringValue != nil
+                && yesterday?["line"]?.stringValue != nil && yesterday?["detail"]?.stringValue != nil
+                && yesterday?["action"]?.stringValue != nil)),
+    String(describing: yesterday))
+
 let state = await call("3", "day.state", #"{"date":"\#(today)"}"#)
 check("day.state answers the same shape", state?["result"]?["ring"]?["beads"] != nil, String(describing: state))
 

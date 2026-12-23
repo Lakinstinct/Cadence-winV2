@@ -62,10 +62,21 @@ public sealed record DayStateDto(
     TodayBandDto? Band = null,
     IReadOnlyList<PlanTaskDto>? Carried = null,
     DayBehindDto? Behind = null,
-    string? WrapUpReminder = null);
+    string? WrapUpReminder = null,
+    YesterdayDto? Yesterday = null);
 
 /// <summary>A source that is behind: its name, and the local clock time of its last run (the Mac's <c>DayStory.Behind</c>).</summary>
 public sealed record DayBehindDto(string Source, string LastSync);
+
+/// <summary>
+/// The last workday while its grace window is still open, for the card that offers to wrap it up (the Mac's
+/// <c>YesterdayCard</c>, TodayCards.swift:381-410). Null when there is nothing to wrap up, so a day with no card is told
+/// so rather than given empty words.
+///
+/// <see cref="Line"/> already carries the weekday - "Wednesday: 4 of 5 planned done, 8 items logged" - because the Mac's
+/// <c>TodayInput.yesterdaySummary</c> builds it that way; the shell prints the line as it stands.
+/// </summary>
+public sealed record YesterdayDto(DateOnly Date, string Name, string Line, string Detail, string Action);
 
 /// <summary>One part of a metric's value: a number and its small unit, as the numeral role sets it.</summary>
 public sealed record DayMetricPartDto(string Number, string Unit = "");

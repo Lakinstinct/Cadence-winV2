@@ -66,6 +66,30 @@ public enum Contract {
             // The rhythm band, when there is a usual range to draw it against. Nil is a real answer - the app is still
             // learning, or nothing has been counted - so it is null rather than an empty band that would draw as one.
             "band": input.band.map(band) ?? .null,
+            // The last workday while its grace window is still open, for the card that offers to wrap it up (the Mac's
+            // `YesterdayCard`, TodayCards.swift:381-410). Null when there is nothing to wrap up, which is the ordinary case: a
+            // card with no subject is not drawn, so the shell is told there is no card rather than given empty words.
+            "yesterday": yesterday(input),
+        ]
+    }
+
+    /// `YesterdayDto`: the last workday's summary and the one action that closes it. The words are the logic layer's own
+    /// `TodayInput.yesterdaySummary`, which is the port of the Mac's, so the shell cannot compose a different sentence from
+    /// the same numbers. The action's title is the logic layer's `TodayAction` too, for the same reason.
+    ///
+    /// The card's own fallback - "Wednesday is not sealed yet" - is not modelled: `yesterdaySummary` and `yesterday` carry
+    /// identical guards, so a day that has a card always has its summary, and a fallback that cannot be reached would be a
+    /// state the shell draws and the core never sends.
+    private static func yesterday(_ input: TodayInput) -> JSONValue {
+        guard let name = input.yesterday, let summary = input.yesterdaySummary, let previous = input.day.previous else {
+            return .null
+        }
+        return [
+            "date": .string(previous.date.description),
+            "name": .string(name),
+            "line": .string(summary.line),
+            "detail": .string(summary.detail),
+            "action": .string(TodayAction.wrapUpYesterday(name).title),
         ]
     }
 

@@ -183,6 +183,12 @@ public sealed class TodayView : UserControl
     /// <summary>What the day's action asks the host to do. The host opens the sheet or makes the call; this only draws.</summary>
     public Action<PanelAction>? RunAction { get; set; }
 
+    /// <summary>
+    /// The last workday's card asks the host to wrap that day up. The page is on today, so the host is the only one that can
+    /// fetch the previous day and open its sheet; a card that drew a button and raised nothing would be a dead control.
+    /// </summary>
+    public Action<YesterdayDto>? WrapUpYesterday { get; set; }
+
     /// <summary>Ticks a plan row. The host writes it and re-reads the day, so the page never shows a tick the store refused.</summary>
     public Action<PlanTaskDto>? Tick { get; set; }
 
@@ -354,7 +360,17 @@ public sealed class TodayView : UserControl
         _column.Children.Add(_hero);
 
         // The layout, exactly as the Mac's TodayInput decides it: the state first, then whether the day has anything in it.
-        switch (LayoutOf(day))
+        var layout = LayoutOf(day);
+
+        // The last workday's card, first in the column, in the two layouts the Mac draws it in (TodayView.swift:41-58): an
+        // unplanned day and a populated one. A first run, a store problem or a day off has nothing to wrap up, and the Mac draws
+        // no card there either. It is drawn above the day's own cards because it is the one thing on the page with a deadline.
+        if (day.Yesterday is { } yesterday && layout is TodayLayout.Unplanned or TodayLayout.Full)
+        {
+            _column.Children.Add(YesterdayCard(yesterday));
+        }
+
+        switch (layout)
         {
             case TodayLayout.FirstRun:
                 // The setup steps are a later slice, so the card is the Mac's own placeholder for the case where setup cannot
@@ -622,6 +638,62 @@ public sealed class TodayView : UserControl
         AutomationProperties.SetHelpText(button, $"Ctrl+Enter, Alt+{Cadence.DesignSystem.Panel.AccessKeys.TodayAction}");
         button.Click += (_, _) => RunAction?.Invoke(action);
         return button;
+    }
+
+    /// <summary>
+    /// The Mac's <c>YesterdayCard</c> (TodayCards.swift:381-410): the last workday's summary in two lines and the one action that
+    /// closes it, side by side at the wide and narrow widths and stacked when compact, which is how the Mac lays it out.
+    /// </summary>
+    private UIElement YesterdayCard(YesterdayDto yesterday)
+    {
+        var words = new StackPanel { Spacing = 0, VerticalAlignment = VerticalAlignment.Center };
+        var line = Text(CadenceType.Sentence, yesterday.Line, CadenceColor.Ink);
+        // The Mac sets the summary line in the sentence role and then makes it bold (TodayCards.swift:394-396), so the card's
+        // first line is the heaviest thing in it and the detail under it is the quieter comparison.
+        line.FontWeight = Microsoft.UI.Text.FontWeights.Bold;
+        words.Children.Add(line);
+        words.Children.Add(Text(CadenceType.Comparison, yesterday.Detail, CadenceColor.Ink3));
+
+        var action = new CadenceButton
+        {
+            Kind = ButtonKind.Primary,
+            Label = yesterday.Action,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        AutomationProperties.SetName(action, yesterday.Action);
+        AutomationProperties.SetHelpText(action, $"Wrap up {yesterday.Name}, the day before this one.");
+        action.Click += (_, _) => WrapUpYesterday?.Invoke(yesterday);
+
+        var compact = Cadence.DesignSystem.Today.TodayGeometry.Of(_windowWidth) == Cadence.DesignSystem.Today.TodayWidth.Compact;
+        FrameworkElement inner;
+        if (compact)
+        {
+            var stack = new StackPanel { Spacing = CadenceSpace.S12 };
+            stack.Children.Add(words);
+            stack.Children.Add(action);
+            inner = stack;
+        }
+        else
+        {
+            var row = new Grid { ColumnSpacing = CadenceSpace.S12 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(words);
+            Grid.SetColumn(action, 1);
+            row.Children.Add(action);
+            inner = row;
+        }
+
+        var card = new CadenceSurface
+        {
+            Kind = SurfaceKind.Card,
+            InnerPadding = new Thickness(CadenceSpace.S16),
+            Inner = inner,
+        };
+        // The Mac's card is one element to a screen reader and reads as its two lines together (TodayCards.swift:407-409).
+        AutomationProperties.SetName(card, $"{yesterday.Line}. {yesterday.Detail}");
+        return card;
     }
 
     /// <summary>A card's own line with the day's action under it, for a state that has nothing else to draw.</summary>

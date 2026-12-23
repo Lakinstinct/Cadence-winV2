@@ -1,6 +1,6 @@
 # The wire keys no C# test names, sorted by what happens if one drifts
 
-225 keys are written by Contract.swift; 89 of them appear in no C# test. A key with no test is not automatically a hole, so this file sorts
+226 keys are written by Contract.swift; 89 of them appear in no C# test. A key with no test is not automatically a hole, so this file sorts
 them the way the audit asked: by what a person would see if the key stopped arriving, not by how easy it is to test.
 
 **How the sort was made, so its limits show.** Two mechanical facts per key: the type of the C# property that binds it, and whether any view or
@@ -15,6 +15,9 @@ than tested.
 These are strings a view draws. If one stops arriving, the row or card is still there with nothing in it, which is the failure a person
 notices immediately and a sheet with a specimen will never show.
 
+- `yesterday` - **covered since `CAD0531R`**, mutation-proved: renaming the member in the payload fails
+  `WireTests.TheLastWorkdaysCardTravelsWithItsOwnWords`. The last workday's card on Today, whose two lines are the card, and
+  whose absence is the difference between a card and a button with no subject.
 - `folder_display` - **covered since `CAD0519E`**: `WireTests.TheStoresFolderAndSizeCrossTheWire` binds it and the store's size and backups in
   the bridge's own shape, and a second test pins an absent size as null rather than zero bytes. Proved by mutation: with the field deleted
   from the payload the test fails. The log folder path in Settings' Data pane, where blank meant "Back up now" sitting above nothing.

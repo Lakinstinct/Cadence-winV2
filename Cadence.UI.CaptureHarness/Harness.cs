@@ -1007,7 +1007,32 @@ internal static class Sheets
             // over it passes every word and tree check there is, and two sheets passed on this control while the marks were covered - the
             // points below had 0 dark pixels within twelve of them on the picture that passed. The picture's own pixels are the only
             // instrument that can say "the drawing is still there".
-            ExpectsMarks: [(520, 258, 6, 40), (108, 272, 6, 40)]);
+            ExpectsMarks: [(520, 258, 6, 40), (108, 272, 6, 40)],
+            // The same page as today-yesterday-card with no last workday to wrap up: the card and its button are not drawn. Without
+            // this, the pair of sheets would only prove that a card can be drawn, not that one is drawn when there is something to
+            // wrap up and not otherwise.
+            Absent: ["Wrap up Thursday"]);
+        // The last workday's card (the Mac's YesterdayCard, TodayCards.swift:381-410): the summary in two lines and the one
+        // action that closes the day. Proves UI-TODAY-21, whose state was that nothing on Today offered the card at all.
+        //
+        // The day is Friday 30 October 2026, so its last workday is Thursday the 29th, and the words are the core's own: the line
+        // already carries the weekday because the Mac's summary builds it that way. The action label is the control, so it is an
+        // Expects; the two lines are text the sheet has to show, so they are Requires.
+        yield return new Sheet(
+            "today-yesterday-card",
+            () => TodayFor(Specimen(
+                DayState.InRhythm, [], 0, withPlan: true,
+                yesterday: new YesterdayDto(
+                    new DateOnly(2026, 10, 29),
+                    "Thursday",
+                    "Thursday: 4 of 5 planned done, 8 items logged",
+                    "1 task is still open. Sealing takes under a minute.",
+                    "Wrap up Thursday"))),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-TODAY-21"],
+            Requires: ["Thursday: 4 of 5 planned done, 8 items logged", "1 task is still open. Sealing takes under a minute."],
+            Expects: ["Wrap up Thursday"]);
         // The band under Increase Contrast: the third clause of UI-A11Y-04, which could not be drawn while the ribbon did not exist.
         // The same page as today-band-chart with the stronger values, so the difference on the sheet is the edge and the strengthened
         // hairlines and nothing else.
@@ -2855,7 +2880,9 @@ internal static class Sheets
     };
 
     /// <summary>One specimen day. <paramref name="withPlan"/> adds the three tasks and the ring the populated sheet shows.</summary>
-    private static DayStateDto Specimen(DayState state, IReadOnlyList<EntryDto> entries, int sealedThisWeek, bool withPlan = false, bool withMetrics = true)
+    private static DayStateDto Specimen(
+        DayState state, IReadOnlyList<EntryDto> entries, int sealedThisWeek, bool withPlan = false, bool withMetrics = true,
+        YesterdayDto? yesterday = null)
     {
         var day = new DateOnly(2026, 10, 30);
         IReadOnlyList<PlanTaskDto> tasks = withPlan
@@ -2904,6 +2931,9 @@ internal static class Sheets
             // The four metric cards as the core sends them, so the capture shows what the wide layout puts beside the plan.
             // A band needs a usual range to draw against. A first run, a first sync and a day still being learned have none, so
             // they draw no band rather than eight specimen workdays that the day itself does not have.
+            // The last workday's card, when the sheet is about it: the specimen day is Friday 30 October 2026, so its previous
+            // workday is Thursday the 29th, and the words are the shape the core sends (TodayInput.yesterdaySummary).
+            Yesterday = yesterday,
             Band = state is DayState.Weekend or DayState.StoreProblem or DayState.FirstRun or DayState.FirstSync
                 or DayState.Learning
                 ? null

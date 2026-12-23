@@ -50,6 +50,7 @@ public sealed class TodaySection : UserControl, ISection
         _view.StepRequested += by => _ = StepAsync(by);
         _view.BackToTodayRequested += () => _ = BackToTodayAsync();
         _view.ReopenRequested += () => _ = ReopenAsync();
+        _view.WrapUpYesterday = yesterday => _ = WrapUpYesterdayAsync(yesterday);
 
         // Today's own field saves through the same call the panel uses, and its found card leads to the Log rather than to a
         // second list. Both are the host's, so this section stays a reader of the bridge and a drawer of the day.
@@ -216,30 +217,8 @@ public sealed class TodaySection : UserControl, ISection
             }
 
             case PanelActionKind.WrapUp:
-            {
-                var merged = (day.Context?.Entries ?? [])
-                    .Where(entry => entry.Kind == EntryKind.PrMerged && entry.Ticket is not null)
-                    .Select(entry => entry.Ticket!.Key)
-                    .ToHashSet();
-                // The day being wrapped up is the day the page is on; today is today. On an earlier day those differ, and that
-                // is what makes it yesterday's wrap-up inside its grace window rather than today's (WrapUpSheet.swift:13-37).
-                var flow = new WrapUpFlow(new WrapUpDay(
-                    day.Date, DateOnly.FromDateTime(DateTime.Now), day.Tasks, day.Context?.Entries.Count ?? 0, merged));
-                var writer = new BridgeWrapUpWriter(_bridge, () => { });
-                var sheet = new WrapUpSheetView(flow, writer)
-                {
-                    Title = (text, index) => new Cadence.DesignSystem.Privacy.Discreet(_discreet).Title(text, index, "Task"),
-                    DiscreetMode = _discreet,
-                    ShowsTempo = _showsTempo && !_discreet,
-                };
-                sheet.Closed += async () =>
-                {
-                    SheetClosed?.Invoke();
-                    await LoadAsync(day.Date);
-                };
-                SheetRequested?.Invoke(sheet);
+                PresentWrapUp(day, reload: day.Date);
                 break;
-            }
 
             case PanelActionKind.SealAsEmpty:
                 _ = SealAsEmptyAsync(day.Date);
@@ -254,6 +233,56 @@ public sealed class TodaySection : UserControl, ISection
                 _openSection?.Invoke("Settings");
                 break;
         }
+    }
+
+    /// <summary>
+    /// The wrap-up sheet for one day, whether the page is on it or it is the last workday offered by its card. The day being
+    /// wrapped up is the day passed in; today is today. On an earlier day those differ, and that is what makes it yesterday's
+    /// wrap-up inside its grace window rather than today's (WrapUpSheet.swift:13-37).
+    ///
+    /// <paramref name="reload"/> is the day the page reads again once the sheet closes: the day the page is on, not necessarily
+    /// the day that was wrapped up, because wrapping up the last workday from today's page leaves the page on today.
+    /// </summary>
+    private void PresentWrapUp(DayStateDto day, DateOnly reload)
+    {
+        var merged = (day.Context?.Entries ?? [])
+            .Where(entry => entry.Kind == EntryKind.PrMerged && entry.Ticket is not null)
+            .Select(entry => entry.Ticket!.Key)
+            .ToHashSet();
+        var flow = new WrapUpFlow(new WrapUpDay(
+            day.Date, DateOnly.FromDateTime(DateTime.Now), day.Tasks, day.Context?.Entries.Count ?? 0, merged));
+        var writer = new BridgeWrapUpWriter(_bridge, () => { });
+        var sheet = new WrapUpSheetView(flow, writer)
+        {
+            Title = (text, index) => new Cadence.DesignSystem.Privacy.Discreet(_discreet).Title(text, index, "Task"),
+            DiscreetMode = _discreet,
+            ShowsTempo = _showsTempo && !_discreet,
+        };
+        sheet.Closed += async () =>
+        {
+            SheetClosed?.Invoke();
+            await LoadAsync(reload);
+        };
+        SheetRequested?.Invoke(sheet);
+    }
+
+    /// <summary>
+    /// The last workday's card asks for its own day: the page is on today, so the sheet needs the previous day's plan and items,
+    /// which only the core can give. The read is the same call the page makes, and a refusal is said in the window's notice
+    /// rather than opening a sheet with nothing in it.
+    /// </summary>
+    private async Task WrapUpYesterdayAsync(YesterdayDto yesterday)
+    {
+        var result = await _bridge.GetDayStateAsync(new DayRequest(Guid.NewGuid().ToString("N"), yesterday.Date));
+        if (result is { IsOk: true, Value: { } state })
+        {
+            PresentWrapUp(state, reload: DateOnly.FromDateTime(DateTime.Now));
+            return;
+        }
+
+        var error = result.Error ?? CadenceError.Other("The last workday could not be read.");
+        _notice.Text = error.Message;
+        _notice.Visibility = Visibility.Visible;
     }
 
     /// <summary>Seals a day with nothing in it, which is a real answer rather than an empty day.</summary>

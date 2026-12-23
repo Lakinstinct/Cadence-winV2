@@ -98,6 +98,38 @@ public class WireTests
     }
 
     [Fact]
+    public void TheLastWorkdaysCardTravelsWithItsOwnWords()
+    {
+        // The core's own answer for a day whose last workday is still open (Contract.dayState's `yesterday`). The words are the
+        // logic layer's, not the shell's: a shell that composed its own sentence from the same numbers could say something the
+        // Mac does not.
+        var json = """
+            {"date":"2026-10-30","yesterday":{"date":"2026-10-29","name":"Thursday",
+             "line":"Thursday: 4 of 5 planned done, 8 items logged",
+             "detail":"1 task is still open. Sealing takes under a minute.","action":"Wrap up Thursday"}}
+            """;
+
+        var day = Wire.FromJson<DayStateDto>(json);
+
+        Assert.NotNull(day.Yesterday);
+        Assert.Equal(new DateOnly(2026, 10, 29), day.Yesterday!.Date);
+        Assert.Equal("Thursday", day.Yesterday.Name);
+        Assert.Equal("Thursday: 4 of 5 planned done, 8 items logged", day.Yesterday.Line);
+        Assert.Equal("1 task is still open. Sealing takes under a minute.", day.Yesterday.Detail);
+        Assert.Equal("Wrap up Thursday", day.Yesterday.Action);
+    }
+
+    [Fact]
+    public void ADayWithNothingToWrapUpCarriesNoCard()
+    {
+        // Null is a real answer and the ordinary one: the shell draws no card rather than an empty one, so a null that read as an
+        // empty card would put a button with no subject on the page.
+        var day = Wire.FromJson<DayStateDto>("""{"date":"2026-10-30","yesterday":null}""");
+
+        Assert.Null(day.Yesterday);
+    }
+
+    [Fact]
     public void AnErrorObjectBecomesTheContractsFailure()
     {
         var node = JsonNode.Parse("""
