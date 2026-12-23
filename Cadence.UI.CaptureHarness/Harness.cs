@@ -1372,16 +1372,6 @@ internal static class Sheets
         yield return new Sheet("window-issue-banner-no-text", () => IssueBanner(canCopy: false), CadenceColor.Canvas.Value(false), 2);
         // The floating capture bar, with a line the core's parser would have chipped: the one surface that is a window rather
         // than a section, so a capture is the only way to judge it without a desktop.
-        // The chips and the duplicate offer arrive from the parse, which the view awaits: a sheet built and captured in one turn
-        // drew the field and the hint and no chips at all, which is how capture-bar, capture-bar-note and capture-bar-duplicate
-        // came out byte-identical. The sheet now waits for the parse to land before it is captured.
-        async Task<FrameworkElement> BarSheet(string? text = "shipped the parser ACME-482913 for 45m", bool note = false, bool duplicate = false)
-        {
-            var bar = CaptureBar(text, note, duplicate);
-            await Task.Delay(250);
-            return bar;
-        }
-
         yield return new Sheet(
             "capture-bar",
             () => CaptureBar(),
@@ -1391,7 +1381,6 @@ internal static class Sheets
             // no chips at all and said so only by drawing the note and duplicate variants identically, so the chips are now asked
             // for by name: if they are missing from the tree the run fails here and names them rather than leaving a blank space.
             Expects: ["Shipped", "ACME-482913", "45m"],
-            AsyncRoot: () => BarSheet(),
             Proves: ["CORE-UI-043", "UI-CAP-03"]);
         // The bar before anything is typed: the empty line's own message, which is the one state with no chips on it.
         yield return new Sheet(
@@ -1399,15 +1388,13 @@ internal static class Sheets
             () => CaptureBar(text: null),
             CadenceColor.Canvas.Value(false),
             2,
-            AsyncRoot: () => BarSheet(text: null),
             Proves: ["CORE-UI-042"]);
         // The quick-note shortcut's bar: the kind starts as a note rather than being read from the words.
         yield return new Sheet(
             "capture-bar-note",
             () => CaptureBar(note: true),
             CadenceColor.Canvas.Value(false),
-            2,
-            AsyncRoot: () => BarSheet(note: true));
+            2);
         // The duplicate offer: an entry a collector already found that this line looks like, with the two answers the core's
         // own sentence names.
         yield return new Sheet(
@@ -1415,7 +1402,6 @@ internal static class Sheets
             () => CaptureBar(duplicate: true),
             CadenceColor.Canvas.Value(false),
             2,
-            AsyncRoot: () => BarSheet(duplicate: true),
             Proves: ["CORE-UI-047"]);
         // First run, at the three steps that carry something besides words: the store's own facts, a command to approve, and
         // the one permission that exists on this side.
