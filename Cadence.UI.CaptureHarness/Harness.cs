@@ -83,7 +83,7 @@ internal static class Harness
 
                 // Built here, after the theme is forced: a view resolves every token into a brush when it is constructed, so a tree
                 // built while the machine was light stays light whatever the flag says afterwards.
-                var root = sheet.Build();
+                var root = sheet.Async is { } pending ? await pending() : sheet.Build();
 
                 // The sheet is captured with its ground, not through the host. A view is transparent where it draws nothing, and a
                 // transparent capture on a black bitmap is a black sheet: the light empty states came out at a mean brightness of
@@ -388,7 +388,8 @@ internal sealed record Sheet(
     IReadOnlyList<(int X, int Y, string Hex)>? ExpectsPixels = null,
     IReadOnlyList<string>? Requires = null,
     IReadOnlyList<string>? Forbids = null,
-    IReadOnlyList<string>? Absent = null)
+    IReadOnlyList<string>? Absent = null,
+    Func<Task<FrameworkElement>>? AsyncRoot = null)
 {
     /// <summary>
     /// The ledger rows this sheet is evidence for, when the run's own checks are enough to prove them. A row named here moves to
@@ -410,6 +411,13 @@ internal sealed record Sheet(
     /// dark edge passed the mean-brightness check. There is no second path here to forget.
     /// </summary>
     public FrameworkElement Build() => Root();
+
+    /// <summary>
+    /// The sheet's tree when building it has to wait. Only a sheet that has to catch something in flight needs this - the
+    /// skeleton while a read is slow is the case it exists for - because a section draws its placeholder on a timer, and a
+    /// sheet built after the read lands shows the finished page and proves the wrong thing.
+    /// </summary>
+    public Func<Task<FrameworkElement>>? Async => AsyncRoot;
 
     /// <summary>
     /// Pixels this sheet must contain, as a point and a colour. A hero that is supposed to be the day's colour world and is not is
@@ -662,6 +670,26 @@ internal static class Sheets
             CadenceColor.Canvas.Value(false),
             2,
             Requires: ["Item 1"]);
+
+        // The skeleton, caught while the read is genuinely in flight: the section is built the way the app builds it, asked for
+        // its page against a bridge that takes three seconds, and photographed at 250 ms - past the 100 ms the section waits
+        // before it draws a placeholder, well before the answer. The chapters' own words are forbidden, so if the page had
+        // landed the sheet would say so rather than passing as a skeleton.
+        yield return new Sheet(
+            "insights-section-skeleton",
+            () => new Grid(),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-151"],
+            Forbids: ["You finished 21 of the 25 tasks you planned."],
+            AsyncRoot: async () =>
+            {
+                var section = new Cadence.UI.Screens.Insights.InsightsSection(
+                    new FakeBridge(FakeBridge.Mode.Slow, TimeSpan.FromSeconds(3)));
+                _ = section.LoadAsync();
+                await Task.Delay(250);
+                return section;
+            });
 
         // The Insights *section*, built the way the app builds it and fed by a bridge that answers: the page, and the notice
         // it draws when the store refuses the read. Two sheets, because a page and a refusal must not look like the same thing.

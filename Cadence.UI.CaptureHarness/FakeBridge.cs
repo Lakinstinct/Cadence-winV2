@@ -29,12 +29,21 @@ public sealed class FakeBridge : ICadenceBridge
         Fails,
     }
 
-    public FakeBridge(Mode mode = Mode.Answers) => Current = mode;
+    public FakeBridge(Mode mode = Mode.Answers, TimeSpan? slowFor = null)
+    {
+        Current = mode;
+        _slowFor = slowFor;
+    }
+
+    /// <summary>How long a slow read takes for this bridge, when a sheet needs the window to be wider than the default.</summary>
+    private readonly TimeSpan? _slowFor;
 
     public Mode Current { get; }
 
     /// <summary>How long a slow read takes. Longer than the 100 ms the skeleton waits for, and short enough to run in CI.</summary>
-    private static readonly TimeSpan Slow = TimeSpan.FromMilliseconds(260);
+    private static readonly TimeSpan DefaultSlow = TimeSpan.FromMilliseconds(260);
+
+    private TimeSpan Slow => _slowFor ?? DefaultSlow;
 
     private async Task<CadenceResult<T>> Unanswered<T>(string member)
     {
