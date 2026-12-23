@@ -985,7 +985,21 @@ internal static class Sheets
             2,
             Proves: ["UI-PROOF-10"],
             Absent: ["Tempo"]);
-        yield return new Sheet("proof-exported", () => Proof(withOutcome: true), CadenceColor.Canvas.Value(false), 2);
+        // The screen after an export that passed: the codes that went into a stand-up, what leaves the machine in plain lines,
+        // the export's own button and the status block that says the chain is intact. Every word here was read off the picture
+        // this sheet drew on run 51230862979.
+        yield return new Sheet(
+            "proof-exported",
+            () => Proof(withOutcome: true),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-PROOF-05", "UI-PROOF-06", "UI-PROOF-07", "UI-PROOF-09"],
+            Requires:
+            [
+                "CODES YOU COPIED", "Copy codes", "W7K2QD",
+                "WHAT LEAVES THIS MAC", "The app itself makes no network calls.",
+                "Export and check", "Exported and checked.", "Chain intact",
+            ]);
         // Recap's hub: four cards on their colour worlds, the earlier list, and the line under them.
         // The hub's four cards and the earlier list: last full week, this month, the cycle and since the last 1:1
         // (RecapHub, the Mac's four kinds). The words are required, so a hub missing a kind cannot pass.
