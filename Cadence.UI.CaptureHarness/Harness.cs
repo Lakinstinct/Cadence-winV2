@@ -524,6 +524,15 @@ internal static class Sheets
         yield return new Sheet("window-frame", () => Frame(), CadenceColor.Canvas.Value(false), 2);
         // The Inbox segment with its count, which is the Mac's tray symbol and badge. The number is a picture of a number, so
         // the sheet requires the announced name rather than hunting for a glyph.
+        // The same frame with nothing waiting: no badge, and the name a screen reader gets is the plain one rather than a
+        // count of zero, which is the other half of the row (WindowRoot.swift:291-311).
+        yield return new Sheet(
+            "window-frame-inbox-none",
+            () => Frame(inbox: 0),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-INBOX-05"],
+            Requires: ["Inbox"]);
         yield return new Sheet(
             "window-frame-inbox-badge",
             () => Frame(inbox: 3),
