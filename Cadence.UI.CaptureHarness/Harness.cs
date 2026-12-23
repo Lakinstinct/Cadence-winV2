@@ -706,6 +706,21 @@ internal static class Sheets
                 return section;
             });
 
+        // The two refusals: what Today and the Log draw when the store will not answer. Each names the refusal it was given, so
+        // the notice on the sheet is the section's own error path rather than a caption somebody typed.
+        yield return new Sheet(
+            "today-section-refused",
+            () => Section(new Cadence.UI.Screens.Today.TodaySection(new FakeBridge(FakeBridge.Mode.Fails))),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Requires: ["The store refused the day."]);
+        yield return new Sheet(
+            "log-section-refused",
+            () => Section(new Cadence.UI.Screens.Log.LogSection(new FakeBridge(FakeBridge.Mode.Fails))),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Requires: ["The store refused the log."]);
+
         // The Insights *section*, built the way the app builds it and fed by a bridge that answers: the page, and the notice
         // it draws when the store refuses the read. Two sheets, because a page and a refusal must not look like the same thing.
         yield return new Sheet(
