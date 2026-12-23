@@ -62,6 +62,7 @@ cat > "$work/hc.csproj" <<PROJECT
     <ProjectReference Include="$root/Cadence.UI/Cadence.UI.csproj" />
     <ProjectReference Include="$root/Cadence.Capture/Cadence.Capture.csproj" />
     <ProjectReference Include="$root/Cadence.DesignSystem/Cadence.DesignSystem.csproj" />
+    <ProjectReference Include="$root/Cadence.CoreBridge/Cadence.CoreBridge.csproj" />
   </ItemGroup>
 </Project>
 PROJECT

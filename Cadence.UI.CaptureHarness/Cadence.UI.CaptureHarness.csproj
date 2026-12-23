@@ -34,5 +34,7 @@
     <ProjectReference Include="../Cadence.UI/Cadence.UI.csproj" />
     <ProjectReference Include="../Cadence.Capture/Cadence.Capture.csproj" />
     <ProjectReference Include="../Cadence.DesignSystem/Cadence.DesignSystem.csproj" />
+    <!-- The core's wire options, so the sheet that draws the core's own frames reads the payload exactly as the bridge does. -->
+    <ProjectReference Include="../Cadence.CoreBridge/Cadence.CoreBridge.csproj" />
   </ItemGroup>
 </Project>

@@ -2278,6 +2278,27 @@ internal static class Sheets
             Expects: [$"{SealingView.Headline} {SealingView.Line}"]);
         // The recap story, which had never been captured: its first frame, over the world it is drawn on.
         yield return new Sheet("recap-story", () => RecapStory(), CadenceColor.Canvas.Value(false), 2);
+        // The five frames from the core's own payload, drawn one under another. This is the sheet CORE-UI-110 to 114 are
+        // proven by: the other story sheets build their frames here, and a row that says "from the core's own frames" cannot
+        // be proven by a frame this file invented. The band under each frame that carries tiles is asked for 10,000 drawn
+        // pixels, the same floor as the other story sheets, at the same place in that frame.
+        yield return new Sheet(
+            "recap-story-from-the-core",
+            RecapStoryFromWire,
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-110", "CORE-UI-111", "CORE-UI-112", "CORE-UI-113", "CORE-UI-114"],
+            Requires: [
+                "The week you planned, told back.", "21 of 25 planned tasks done.", "Nine merges, six reviews.",
+                "In rhythm four days of five.", "Sealed on Friday, 30 October.",
+                "25 Planned", "21 Done", "9 Merged", "6 Reviewed", "9 Usual start", "18 Usual end",
+                "Back", "Next", "Done",
+            ],
+            FigureIn: [
+                (511, 68 + 560, 357, 300, 10000, 850),
+                (511, 68 + 1120, 357, 300, 10000, 850),
+                (511, 68 + 1680, 357, 300, 10000, 850),
+            ]);
         // Discreet mode on the two screens most likely to be on a shared one: a recap is named after what happened and a proof is
         // the thing people send each other, so both say "Item 1" and neither prints a real title or a ticket key.
         yield return new Sheet(
@@ -3603,6 +3624,85 @@ internal static class Sheets
         public Task<bool> LogAsync(Cadence.DesignSystem.Sheets.WrapUpLogRequest request) => Task.FromResult(true);
         public Task<Cadence.DesignSystem.Sheets.WrapUpSealResult?> SealAsync(DateOnly day, bool standup) =>
             Task.FromResult<Cadence.DesignSystem.Sheets.WrapUpSealResult?>(null);
+    }
+
+    /// <summary>
+    /// The five story frames as the core sends them, drawn: one payload in the core's own shape, read through the bridge's own
+    /// options, and each frame photographed as a person sees it.
+    /// <para>
+    /// This sheet exists because CORE-UI-110 to 114 say the frames are "from the core's own frames", and the other five story
+    /// sheets build their frames in this file. A hand-built frame would make that half of the sentence untrue, so the frames
+    /// here come from JSON with the core's keys - snake_case, a level as a string, tiles with their own style - and the same
+    /// payload shape is what RecapFrameWireTests reads. A key that stops arriving fails there and shows here.
+    /// </para>
+    /// <para>
+    /// Five frames, one under another, because a story view shows one frame at a time and a row per frame is what the ledger
+    /// holds. Each one is laid out before it is measured, for the reason RecapStory explains: tiles added after the arrange are
+    /// in the tree and not in the picture.
+    /// </para>
+    /// </summary>
+    private static FrameworkElement RecapStoryFromWire()
+    {
+        // The core's shape, not this file's. RecapFrameWireTests reads the same keys with the same options.
+        const string json = """
+        [
+          { "index": 0, "caption": "Week 44, 26 to 30 Oct", "text": "The week you planned, told back.",
+            "headline": "The week you planned, told back.",
+            "paragraph": "Four of five workdays, and the plan held its shape.",
+            "pose": "reviewer", "level": "1.000",
+            "deep": { "name": "butter", "background": "#FFC53D", "ink": "#1B1500" }, "tiles": [] },
+          { "index": 1, "caption": "Week 44, 26 to 30 Oct", "text": "21 of 25 planned tasks done.",
+            "headline": "21 of 25 planned tasks done.",
+            "paragraph": "Two moved to next week, two dropped.",
+            "pose": "tick", "level": "0.800",
+            "deep": { "name": "blue", "background": "#0B63A8", "ink": "#FFFFFF" },
+            "tiles": [ { "label": "Planned", "count": 25, "style": "solid", "outlined": false, "family": null },
+                       { "label": "Done", "count": 21, "style": "outlined", "outlined": true, "family": null } ] },
+          { "index": 2, "caption": "Week 44, 26 to 30 Oct", "text": "Nine merges, six reviews.",
+            "headline": "Nine merges, six reviews.",
+            "paragraph": "Four of the merges were your own idea.",
+            "pose": "parcel", "level": "0.600",
+            "deep": { "name": "mint", "background": "#06402E", "ink": "#FFFFFF" },
+            "tiles": [ { "label": "Merged", "count": 9, "style": "solid", "outlined": false, "family": null },
+                       { "label": "Reviewed", "count": 6, "style": "solid", "outlined": false, "family": null } ] },
+          { "index": 3, "caption": "Week 44, 26 to 30 Oct", "text": "In rhythm four days of five.",
+            "headline": "In rhythm four days of five.",
+            "paragraph": "One day ran long; the week still closed on time.",
+            "pose": "friend", "level": "0.500",
+            "deep": { "name": "rose", "background": "#A8124A", "ink": "#FFFFFF" },
+            "tiles": [ { "label": "Usual start", "count": 9, "style": "solid", "outlined": false, "family": null },
+                       { "label": "Usual end", "count": 18, "style": "solid", "outlined": false, "family": null } ] },
+          { "index": 4, "caption": "Week 44, 26 to 30 Oct", "text": "Sealed on Friday, 30 October.",
+            "headline": "Sealed on Friday, 30 October.",
+            "paragraph": "Everything above is on your proof, and nothing is sent unless you send it.",
+            "pose": "chat", "level": "1.000",
+            "deep": { "name": "lilac", "background": "#4B2E83", "ink": "#FFFFFF" }, "tiles": [] }
+        ]
+        """;
+
+        var frames = System.Text.Json.JsonSerializer.Deserialize<List<RecapFrameDto>>(json, Cadence.Bridge.Wire.Options)!;
+        var recap = new RecapDto(
+            RecapKind.Weekly,
+            new RangeDto(RangeKind.Week, new DateOnly(2026, 10, 26), new DateOnly(2026, 10, 30), "Week 44, 26 to 30 Oct"),
+            frames,
+            "Week 44",
+            "Week 44, 26 to 30 Oct",
+            "26 to 30 Oct",
+            79,
+            null,
+            "Most of your plan got done.");
+
+        var stack = new StackPanel { Spacing = 0 };
+        for (var index = 0; index < frames.Count; index++)
+        {
+            var story = new Cadence.UI.Screens.Recap.StoryView(recap, index) { Width = 900, Height = 560, Animates = false };
+            story.LayOutTiles();
+            story.Measure(new Windows.Foundation.Size(900, 560));
+            story.Arrange(new Windows.Foundation.Rect(0, 0, 900, 560));
+            story.LayOutTiles();
+            stack.Children.Add(story);
+        }
+        return stack;
     }
 
     /// <summary>The sealing moment's end state, which needs no animation to be photographed.</summary>
