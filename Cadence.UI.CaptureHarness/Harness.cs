@@ -1330,9 +1330,25 @@ internal static class Sheets
     /// </summary>
     private static FrameworkElement Insights(ChartKind? only = null, bool showStreak = true)
     {
+        var view = new InsightsView { Width = 720, ShowsStreak = showStreak };
+        view.Show(InsightsSpecimen(only));
+        return view;
+    }
+
+    /// <summary>
+    /// The same page at the DTO level, so a section fed by the fake bridge draws the specimen these bare-view sheets draw
+    /// rather than a second copy that could drift. <paramref name="only"/> keeps one chapter, as the chart sheets do.
+    /// </summary>
+    internal static InsightsDto InsightsSpecimen(ChartKind? only = null)
+    {
         var day = new DateOnly(2026, 10, 30);
         var range = new RangeDto(RangeKind.Cycle, day.AddDays(-90), day, "1 Aug to 30 Oct");
-        var view = new InsightsView { Width = 720, ShowsStreak = showStreak };
+        return new InsightsDto(range, InsightsChapters(only), false);
+    }
+
+    /// <summary>The nine chapters in the Mac's order, each with the figures and the table rows it draws.</summary>
+    private static List<InsightsChapterDto> InsightsChapters(ChartKind? only)
+    {
         // `var x = new List<T>` followed by a collection expression reads as an array creation and wants a size, so the
         // type is written out and the expression is the initialiser.
         List<InsightsChapterDto> chapters =
@@ -1356,8 +1372,8 @@ internal static class Sheets
             Chapter(InsightsChapter.Ai, "AI", "19", null, "Claude Code sessions, on 12 of 20 workdays.",
                 "7 of your 23 merged PRs were AI-assisted.", ChartKind.CountTiles, Tiles(), [["Count", "Value"], ["Claude Code sessions", "19"]]),
         ];
-        view.Show(new InsightsDto(range, only is { } kind ? chapters.Where(c => c.Chart == kind).ToList() : chapters, false));
-        return view;
+
+        return only is { } kind ? chapters.Where(c => c.Chart == kind).ToList() : chapters;
     }
 
     private static InsightsChapterDto Chapter(
