@@ -40,6 +40,9 @@ public sealed class InboxSection : UserControl, ISection
 
         // An edit happens on the card, not on another screen: the title becomes a field where it was and the origin beside it
         // never moves (InboxView.swift:155-215, InboxModel.swift:91-118). So the screen asks the core for nothing until Done.
+        // Accept all is the same write as one accept with every id, so it goes through the same path and reports refusals the
+        // same way rather than having a second way to fail.
+        _view.AcceptAllRequested += async (_, _) => await DecideAsync(Items.Select(item => item.Id).ToList(), accept: true);
         _view.EditRequested += (_, id) => _view.BeginEdit(id, Items);
         _view.EditCancelled += (_, _) => _view.EndEdit(Items);
         _view.TitleSaved += async (_, change) => await SaveTitleAsync(change.Id, change.Title);

@@ -5,6 +5,7 @@ using Cadence.DesignSystem.Type;
 using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
@@ -29,14 +30,24 @@ public sealed class InboxView : UserControl
     /// <summary>The rules, from the one place the Log and Today use too.</summary>
     private Cadence.DesignSystem.Privacy.Discreet Privacy => new(Discreet);
     private readonly TextBlock _count;
+    private readonly CadenceButton _acceptAll;
 
     public InboxView()
     {
         _count = CadenceTypeface.Current.Block(CadenceType.Label);
         _count.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink3);
 
+        // Accept all sits beside the count and only when something is waiting (InboxView.swift:96-106), because a button that
+        // accepts nothing is a control that does nothing.
+        _acceptAll = new CadenceButton { Kind = ButtonKind.Quiet, Label = "Accept all", Visibility = Visibility.Collapsed };
+        AutomationProperties.SetName(_acceptAll, "Accept all");
+        _acceptAll.Click += (_, _) => AcceptAllRequested?.Invoke(this, EventArgs.Empty);
+        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = CadenceSpace.S8 };
+        head.Children.Add(_count);
+        head.Children.Add(_acceptAll);
+
         var column = new StackPanel { Spacing = CadenceSpace.S12 };
-        column.Children.Add(_count);
+        column.Children.Add(head);
         column.Children.Add(_rows);
         Content = new ScrollViewer
         {
@@ -52,6 +63,9 @@ public sealed class InboxView : UserControl
 
     /// <summary>Raised with the proposals to dismiss.</summary>
     public event EventHandler<IReadOnlyList<string>>? DismissRequested;
+
+    /// <summary>Raised when every waiting proposal is to be accepted at once.</summary>
+    public event EventHandler? AcceptAllRequested;
 
     /// <summary>Raised with the proposal whose title is to be edited in place.</summary>
     public event EventHandler<string>? EditRequested;
@@ -94,6 +108,8 @@ public sealed class InboxView : UserControl
             1 => "1 entry waiting for you.",
             _ => $"{items.Count} entries waiting for you.",
         };
+
+        _acceptAll.Visibility = items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
 
         if (items.Count == 0)
         {
