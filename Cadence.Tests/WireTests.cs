@@ -236,4 +236,40 @@ public class WireTests
 
         Assert.Null(Wire.FromJson<DayMetricDto>(payload).Picture);
     }
+
+    [Fact]
+    public void TheRecapsPlanPercentageCrossesTheWire()
+    {
+        // The pattern for the value-visible keys, and the worst of them: a percentage that goes missing is a number a person reads as a
+        // fact. Written in the bridge's own shape (Contract.swift, the recap writer), asserting the value rather than naming a key.
+        const string payload = """
+        {
+          "kind": "weekly", "range": {"from": "2026-12-14", "to": "2026-12-20"}, "frames": [],
+          "name": "Last week", "title": "A steady week", "span": "14 to 20 Dec",
+          "plan_percent": 62, "plan_line": "You finished 8 of the 13 you planned.",
+          "note": "n", "plain_text": "p", "markdown": "m"
+        }
+        """;
+
+        var recap = Wire.FromJson<RecapDto>(payload);
+
+        Assert.Equal(62, recap.PlanPercent);
+        Assert.Equal("You finished 8 of the 13 you planned.", recap.PlanLine);
+    }
+
+    [Fact]
+    public void ARecapWithNoPercentageBindsNullRatherThanZero()
+    {
+        // Zero is a plausible number and a missing one is not: the view draws "-" for null (RecapView.cs:166) and only appends the sign
+        // when there is one, so a dropped field is visible as an absence rather than read as nought per cent. This pins the null that
+        // makes that possible.
+        const string payload = """
+        {"kind": "weekly", "range": {"from": "2026-12-14", "to": "2026-12-20"}, "frames": [], "name": "n"}
+        """;
+
+        var recap = Wire.FromJson<RecapDto>(payload);
+
+        Assert.Null(recap.PlanPercent);
+        Assert.Null(recap.PlanLine);
+    }
 }
