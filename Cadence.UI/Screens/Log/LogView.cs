@@ -145,7 +145,9 @@ public sealed class LogView : UserControl
         var index = 0;
         var inDay = 0;
         var inDayCount = 0;
-        foreach (var entry in entries.OrderByDescending(e => e.Day).ThenByDescending(e => e.OccurredAt))
+        // The order is the design system's rule (LogDays.Group), so the day grouping and the order inside a day are asserted by
+        // a test rather than by whatever a picture happens to show.
+        foreach (var entry in Cadence.DesignSystem.Log.LogDays.Group(entries).SelectMany(day => day.Entries))
         {
             if (showing != entry.Day)
             {
