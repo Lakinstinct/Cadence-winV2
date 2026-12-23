@@ -976,7 +976,15 @@ internal static class Sheets
             Proves: ["UI-INSIGHT-17"],
             Forbids: ["Streak"]);
         // Proof: the four cards from a specimen range, and the same cards after an export that passed.
-        yield return new Sheet("proof-cards", () => Proof(), CadenceColor.Canvas.Value(false), 2);
+        // Proof draws no Tempo: the screen is what leaves the app, and a mood figure on it would be a claim about the person
+        // rather than about the work. The sheet says so by absence, which is the only way a still can prove nothing is there.
+        yield return new Sheet(
+            "proof-cards",
+            () => Proof(),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-PROOF-10"],
+            Absent: ["Tempo"]);
         yield return new Sheet("proof-exported", () => Proof(withOutcome: true), CadenceColor.Canvas.Value(false), 2);
         // Recap's hub: four cards on their colour worlds, the earlier list, and the line under them.
         // The hub's four cards and the earlier list: last full week, this month, the cycle and since the last 1:1
