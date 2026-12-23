@@ -20,8 +20,12 @@ Each check exists because it cost a CI cycle once:
 7. Insights must not move (UI-INSIGHT-18). A negative cannot be proven by a picture - a still frame looks the same whether
    the screen was still or the animation had finished - so any motion API under Screens/Insights fails the gate instead.
 
+8. A sheet and the ledger row it claims must both exist. A row a sheet claims has to be in UI-PARITY.csv and must not be
+   NOT_STARTED, so a typo or a deleted row cannot leave a sheet proving nothing. The other direction - a row naming a
+   sheet that does not claim it back - is counted and printed rather than failed, and the reason is in the check.
 Exit code 1 with the file, line and what to do. Run it from the repository root before cutting a bundle.
 """
+import csv
 import os
 import re
 import sys
@@ -246,6 +250,95 @@ def check_no_motion_in_insights(path, lines):
     return problems
 
 
+LEDGER = "docs/native-windows/UI-PARITY.csv"
+HARNESS = "Cadence.UI.CaptureHarness/Harness.cs"
+
+
+def sheet_claims(path=HARNESS):
+    """Every sheet the harness builds with a literal name, and the ledger rows it says it proves.
+
+    A generated name - `inbox-words-{theme}`, `recap-story-frame{n}` - cannot be read from source, so a sheet whose name
+    is not a literal is skipped rather than guessed at. A check that invents a name is a check that lies.
+    """
+    claims = {}
+    try:
+        text = open(path, encoding="utf-8").read()
+    except OSError:
+        return claims
+    for match in re.finditer(r"new Sheet\(", text):
+        start, depth, i, in_string, escaped = match.end(), 1, match.end(), False, False
+        while i < len(text) and depth:
+            char = text[i]
+            if in_string:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == '"':
+                    in_string = False
+            elif char == '"':
+                in_string = True
+            elif char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+            i += 1
+        body = text[start:i]
+        name = re.match(r'\s*"([^"]+)"', body)
+        if not name:
+            continue
+        proves = re.search(r"Proves:\s*\[(.*?)\]", body, re.S)
+        for row in re.findall(r'"([^"]+)"', proves.group(1)) if proves else []:
+            claims.setdefault(row, set()).add(name.group(1))
+    return claims
+
+
+def check_ledger_wiring():
+    """8. A sheet and the ledger row it claims must both exist.
+
+    Three faults on this line were the same shape: five frame sheets that were one picture under five names, a sheet that
+    passed while showing the loaded page, and a row whose named evidence was never wired to it. Each half looked right on
+    its own and nothing compared them. This is the comparison, in the one direction that is exact without a run: a row a
+    sheet claims must be in the ledger and must not be NOT_STARTED.
+
+    The other direction - a row whose prose names a sheet that does not claim it back - is counted and printed rather than
+    failed. 112 rows are in that state today, because the ledger's prose was written before sheets declared what they
+    prove, and failing on them would fail the gate on a third of the ledger, which is how a check gets skipped. The rule to
+    enforce once the count reaches zero is the one this prints.
+    """
+    problems = []
+    try:
+        rows = list(csv.reader(open(LEDGER, newline="", encoding="utf-8")))
+    except OSError:
+        return problems
+    if not rows:
+        return problems
+    index = {name: i for i, name in enumerate(rows[0])}
+    ledger = {row[0]: row for row in rows[1:] if row and row[0]}
+    claims = sheet_claims()
+    for row_id, sheets in sorted(claims.items()):
+        who = ", ".join(sorted(sheets))
+        if row_id not in ledger:
+            problems.append((LEDGER, 1, f"sheet(s) {who} claim row {row_id}, which the ledger does not have"))
+        elif ledger[row_id][index["status"]] == "NOT_STARTED":
+            problems.append((LEDGER, 1, f"sheet(s) {who} claim row {row_id}, which the ledger marks NOT_STARTED"))
+    try:
+        text = open(HARNESS, encoding="utf-8").read()
+    except OSError:
+        text = ""
+    names = set(re.findall(r'new Sheet\(\s*"([^"]+)"', text))
+    drift = 0
+    for row_id, row in ledger.items():
+        if row_id in claims or row[index["status"]] == "NOT_STARTED":
+            continue
+        if any(re.search(r"(?<![\w-])" + re.escape(name) + r"(?![\w-])", row[index["verification"]]) for name in names):
+            drift += 1
+    if drift:
+        print(f"note: {drift} ledger row(s) name a sheet that does not claim them back; when that reaches zero, every row "
+              f"naming a sheet must be claimed by it (see check_ledger_wiring)")
+    return problems
+
+
 def main():
     problems = []
     pairs = static_class_pairs()
@@ -259,6 +352,7 @@ def main():
         problems += check_missing_namespace_for_type(path, lines)
         problems += check_static_class_used_as_value(path, lines, pairs)
         problems += check_no_motion_in_insights(path, lines)
+    problems += check_ledger_wiring()
     for path, line, message in problems:
         print(f"{path}:{line}: {message}")
     if problems:
