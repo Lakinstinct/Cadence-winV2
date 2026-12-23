@@ -46,6 +46,12 @@ Missing, these draw zero, an empty list or a missing mark. Some are visible, som
 - States and flags: `forming`, `after_seal`, `backfilled`, `enabled`, `accepted`, `notification_titles`, `encrypted_at_rest`,
   `day_boundary_hour`, `day_boundary_minute`, `every_minutes`, `duration_seconds`, `occurred_at`, `mentored`, `gen_ai`, `chain`, `env`.
 
+**Covered since this commit, mutation-proved:** `day_boundary_hour`, `day_boundary_minute` and `wrap_times`, by
+`WireTests.TheDayBoundaryAndTheWrapTimesCrossTheWire`. The day boundary is the row Settings' General pane prints as
+"Day ends at 04:00" and the wrap times are the list the Reminders pane draws. Both were sent by the core and asserted by
+nothing, which is worse than a blank: a renamed key leaves "Day ends at 00:00" and an empty list, and a wrong fact looks
+more true than a missing one. Proved by mutation - renaming the payload key to `dayBoundaryHour` fails the test.
+
 ## Third: no view references it
 
 39 keys whose C# property no view or design-system file mentions. They are structural, or they are dead. Worth a look before anything is

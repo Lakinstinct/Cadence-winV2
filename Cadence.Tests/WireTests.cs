@@ -430,6 +430,30 @@ public class WireTests
     }
 
     [Fact]
+    public void TheDayBoundaryAndTheWrapTimesCrossTheWire()
+    {
+        // Two keys a person reads as a fact about their own day: the hour the day ends, which Settings' General pane prints as
+        // "Day ends at 04:00", and the wrap-up times the Reminders pane lists. Both were written by the core and asserted by
+        // nothing, so a rename in Contract.swift would have left "Day ends at 00:00" and an empty reminders list on screen,
+        // which is a wrong fact rather than a blank one - the worse of the two, because a blank looks broken and a zero looks true.
+        const string payload = """
+        {
+          "sounds": "subtle", "reminders": [], "collectors": [],
+          "tickets": {"prefix": "ACME", "start": 1, "self_initiated": "self"},
+          "day_boundary_hour": 4, "day_boundary_minute": 30, "notification_titles": true,
+          "wrap_times": ["17:00", "18:30"],
+          "hotkey_capture": "c", "hotkey_quick_note": "n", "hotkey_discreet": "d"
+        }
+        """;
+
+        var config = Wire.FromJson<ConfigDto>(payload);
+
+        Assert.Equal(4, config.DayBoundaryHour);
+        Assert.Equal(30, config.DayBoundaryMinute);
+        Assert.Equal(["17:00", "18:30"], config.WrapTimes);
+    }
+
+    [Fact]
     public void TheTicketRulesAndACollectorsBuiltinCrossTheWire()
     {
         // Two more value-visible strings: the word a ticket class is called by, and the name of the collector a person did not write
