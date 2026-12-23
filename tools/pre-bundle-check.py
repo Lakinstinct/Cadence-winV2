@@ -343,6 +343,27 @@ def check_ledger_wiring():
     return problems
 
 
+def check_today_ignores_the_streak_setting():
+    """9. No Today view reads the streak setting, because no Today view in the Mac does.
+
+    The General pane's "Show my streak" takes the Insights chapter and nothing else. This build gated Today's count on it as well, which
+    was a Windows difference nobody asked for, and CAD0420Z removed the gate with the property and the rule behind it. Removing it is not
+    enough on its own: with the property gone there is nothing left to fail if a later commit puts the gate back, and every check would
+    stay green while the behaviour returned. So the absence is the rule, and this is what enforces it.
+    """
+    problems = []
+    for path in ("Cadence.UI/Screens/Today/TodayView.cs", "Cadence.UI/Screens/Today/TodaySection.cs"):
+        try:
+            text = open(path, encoding="utf-8").read()
+        except OSError:
+            continue
+        for name in ("ShowStreak", "StreakVisible"):
+            if name in text:
+                problems.append((path, 1, f"{name} is back in a Today screen: the Mac's Today hero never reads the streak setting, so "
+                                           f"the toggle takes the Insights chapter and nothing else (CAD0420Z)"))
+    return problems
+
+
 CLAIMS = "docs/native-windows/claims.txt"
 
 
@@ -441,6 +462,7 @@ def main():
         problems += check_static_class_used_as_value(path, lines, pairs)
         problems += check_no_motion_in_insights(path, lines)
     problems += check_ledger_wiring()
+    problems += check_today_ignores_the_streak_setting()
     problems += check_claims_baseline()
     for path, line, message in problems:
         print(f"{path}:{line}: {message}")
