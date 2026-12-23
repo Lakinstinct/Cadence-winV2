@@ -59,7 +59,8 @@ public sealed class RecapSection : UserControl, ISection
         ArgumentNullException.ThrowIfNull(recap);
         if (recap.Frames.Count == 0) return;
 
-        var story = new StoryView(recap);
+        // Discreet mode is the screen's, not the hub's: a story opened from a discreet recap hides Tempo, as the Mac does.
+        var story = new StoryView(recap) { Discreet = _view.Discreet };
         story.Closed += CloseStory;
         _overlay.Children.Clear();
         _overlay.Children.Add(story);

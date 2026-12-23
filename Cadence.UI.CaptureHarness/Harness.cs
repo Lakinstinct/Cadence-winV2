@@ -184,7 +184,12 @@ internal static class Harness
                     {
                         var isWhite = ((colour >> 16) & 0xFF) >= 250 && ((colour >> 8) & 0xFF) >= 250 && (colour & 0xFF) >= 250;
                         if (isWhite) white += count;
-                        else if (colour != areaGround) drawn += count;
+                        // Everything that is not the area's own ground is ink, white included. The recap story's tiles are drawn in
+                        // the frame's ink, which is #FFFFFF on four of the five deep worlds, so counting white out of the floor made
+                        // a band full of white tiles measure zero drawn pixels: the check could not see the thing it was added for.
+                        // A box that covers the area still fails, because then the area's dominant colour is white itself and
+                        // nothing is left that is not the ground.
+                        if (colour != areaGround) drawn += count;
                         // When white is the dominant colour the "ground" this derived is white itself, so the count of what is drawn
                         // can read as a negative in a failure message. The verdict is right either way; the number reads oddly, and a
                         // failure message nobody can read is a failure message nobody acts on.
@@ -2306,7 +2311,10 @@ internal static class Sheets
                 Proves: ["UI-RECAP-03", "UI-RECAP-04"],
                 // The last frame's pager reads Done rather than Next, because there is nothing after it: requiring Next there
                 // failed a sheet that was right, which is the same class of mistake as the upper-case chapter labels.
-                Requires: frame == 4 ? ["Back", "Done"] : ["Back", "Next"],
+                // The legend prints every count beside its tile, which is the Mac's rule for a frame's table. Requiring one of
+                // the frame's own lines makes the sheet prove the legend is drawn, not only that the tiles are.
+                Requires: (frame == 4 ? new[] { "Back", "Done" } : new[] { "Back", "Next" })
+                    .Concat(Legend(frame)).ToArray(),
                 FigureIn: TilesBand(frame));
         }
     }
@@ -2356,7 +2364,20 @@ internal static class Sheets
     private static IReadOnlyList<(int X, int Y, int W, int H, int MinDrawn, int MaxWhitePermille)>? TilesBand(int frame)
     {
         if (frame >= 4) return null;
-        return [(32, 155, 836, 264, 20000, 100)];
+        // The frame lays itself out as the Mac does: above 720 points the words take 1.25 shares of the inner width and the
+        // tiles take the rest, right-aligned. On a 900-point sheet that is the words to x 479 and the figures from 511 to 868,
+        // under the caption at y 68. The old band was the full width under the words, which is where a stacked frame puts its
+        // tiles - and the frames are not stacked at this width.
+        //
+        // The floor is 10,000 and the lightest banded frame here draws 47,000: fifteen tiles of 56 points on the 15-tile frame,
+        // 54,000 on the 27-tile one and 81,000 on the 46-tile one, all at 2x. An empty band draws 0, so the floor sits five times
+        // below the emptiest drawn frame and above nothing at all.
+        //
+        // The white cap is 850 rather than the 100 this check used to carry, because on four of the five deep worlds the frame's
+        // ink IS #FFFFFF: a band of white tiles is 700 to 760 per mille white and is the drawing, not a box over it. The floor is
+        // what catches a missing drawing; a box covering the whole band still fails it, because then the band's dominant colour
+        // is white itself and nothing is left that is not the ground.
+        return [(511, 68, 357, 300, 10000, 850)];
     }
 
     /// <summary>
@@ -2366,30 +2387,45 @@ internal static class Sheets
     /// </summary>
     private static List<RecapFrameDto> Frames(string title) =>
     [
-        new(0, title, "The week you planned, told back.", "opening",
+        new(0, title, "The week you planned, told back.", "reviewer",
             Headline: "The week you planned, told back.",
             Paragraph: "Four of five workdays, and the plan held its shape.",
-            Deep: new RecapDeepDto("butter", "#F7D774", "#1B1500")),
-        new(1, title, "What you planned, and what held.", "plan", 0.8,
+            Deep: Deep(Cadence.DesignSystem.Recap.RecapTokens.Butter)),
+        new(1, title, "What you planned, and what held.", "tick", 0.8,
             Tiles: [new RecapTileDto("Planned", 25), new RecapTileDto("Done", 21, Outlined: true)],
             Headline: "21 of 25 planned tasks done.",
             Paragraph: "Two moved to next week, two dropped.",
-            Deep: new RecapDeepDto("blue", "#123A5C", "#F4F9FF")),
-        new(2, title, "What reached other people.", "delivery", 0.6,
+            Deep: Deep(Cadence.DesignSystem.Recap.RecapTokens.Blue)),
+        new(2, title, "What reached other people.", "parcel", 0.6,
             Tiles: [new RecapTileDto("Merged", 9, Cadence.Contracts.Family.Delivery), new RecapTileDto("Reviewed", 6, Cadence.Contracts.Family.Review)],
             Headline: "Nine merges, six reviews.",
             Paragraph: "Four of the merges were your own idea.",
-            Deep: new RecapDeepDto("mint", "#123A2B", "#F1FBF6")),
-        new(3, title, "The shape of your days.", "rhythm", 0.5,
+            Deep: Deep(Cadence.DesignSystem.Recap.RecapTokens.Mint)),
+        new(3, title, "The shape of your days.", "friend", 0.5,
             Tiles: [new RecapTileDto("Usual start", 9), new RecapTileDto("Usual end", 18)],
             Headline: "In rhythm four days of five.",
             Paragraph: "One day ran long; the week still closed on time.",
-            Deep: new RecapDeepDto("rose", "#4A1220", "#FFF5F7")),
-        new(4, title, "Sealed, and what it is worth.", "closing",
+            Deep: Deep(Cadence.DesignSystem.Recap.RecapTokens.Rose)),
+        new(4, title, "Sealed, and what it is worth.", "chat",
             Headline: "Sealed on Friday, 30 October.",
             Paragraph: "Everything above is on your proof, and nothing is sent unless you send it.",
-            Deep: new RecapDeepDto("lilac", "#2B1B4A", "#F7F4FF")),
+            Deep: Deep(Cadence.DesignSystem.Recap.RecapTokens.Lilac)),
     ];
+
+    /// <summary>
+    /// The words a frame's legend prints, one line per run with a count: "21 Done". Read off the frames' own tiles rather than
+    /// written again, so a frame whose counts change cannot leave the requirement behind.
+    /// </summary>
+    private static IEnumerable<string> Legend(int frame) =>
+        Frames("Week 44")[frame].Tiles?.Where(tile => tile.Count > 0).Select(tile => $"{tile.Count} {tile.Label}") ?? [];
+
+    /// <summary>
+    /// A frame's deep world, taken from the design tokens rather than written here: the five hexes used to be literals in this
+    /// file, and four of the five were not the Mac's - the rose frame was drawn on #4A1220 where the Mac draws #A8124A, which
+    /// is a different colour and not a shading of it. A fixture that writes its own tokens cannot be wrong about them.
+    /// </summary>
+    private static RecapDeepDto Deep(Cadence.DesignSystem.Recap.RecapDeep deep) =>
+        new(deep.Name, deep.Background, deep.Ink);
 
     /// <summary>Proof's four cards, from a range built the way the core answers one.</summary>
     private static FrameworkElement Proof(bool withOutcome = false, bool discreet = false)
