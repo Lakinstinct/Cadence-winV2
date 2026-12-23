@@ -3018,11 +3018,13 @@ internal static class Sheets
     {
         var frame = new WindowFrame { Width = 960, Height = 600 };
         frame.Register("Today", () => Today());
-        // The app's own sections in the app's own order (Cadence.App/MainWindow.xaml.cs): Today, Log, Insights, Recap, Panel,
-        // Proof, Inbox, Settings. This sheet used to register Today and Inbox alone, so it drew a two-segment toolbar and a
-        // Settings button - a toolbar no person ever sees. The five pages this file has no builder for stand in as their own
-        // names: the sheet proves the toolbar's shape, and says plainly that it is not a picture of those five pages.
-        foreach (var name in new[] { "Log", "Insights", "Recap", "Panel", "Proof" })
+        // The app's own sections in the app's own order (Cadence.App/MainWindow.xaml.cs): Today, Log, Insights, Recap, Proof,
+        // Inbox, Settings - seven, and five of them tabs. This sheet used to register Today and Inbox alone, so it drew a
+        // two-segment toolbar and a Settings button, a toolbar no person ever sees. The four pages this file has no builder for
+        // stand in as their own names: the sheet proves the toolbar's shape and says plainly that it is not a picture of them.
+        // Panel is not among them: the Mac's window has no Panel section (WindowRoot.swift:9-13), and this app's panel is the
+        // tray's. A section registered here that no control can reach would be a picture of a page nobody can open.
+        foreach (var name in new[] { "Log", "Insights", "Recap", "Proof" })
         {
             var section = name;
             frame.Register(section, () => new TextBlock { Text = section, Margin = new Thickness(CadenceSpace.S24) });

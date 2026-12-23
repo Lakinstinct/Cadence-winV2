@@ -73,13 +73,9 @@ public sealed partial class MainWindow : Window
             _shell.Bridge, () => _shell.Settings.EffectivePreferences.ShowStreak));
         frame.Register("Recap", () => new RecapSection(
             _shell.Bridge, () => _shell.Settings.EffectivePreferences.Discreet));
-        frame.Register("Panel", () => new Cadence.UI.Screens.Panel.PanelSection(
-            _shell.Bridge,
-            () => _shell.Settings.EffectivePreferences.ShowTempo,
-            cue => _shell.Sounds.Play(cue),
-            () => _shell.MilestonesPlayed(),
-            played => _shell.RecordMilestones(played),
-            () => _shell.Settings.EffectivePreferences.Discreet));
+        // No Panel section here: the Mac's window has none (WindowRoot.swift:9-13 has seven sections and five tabs, and the
+        // panel is its status-item popover). This app's panel is the tray's, built in App.StartPanel, so a second one registered
+        // in the window would be a page no Mac user can reach and a second copy of the same read.
         frame.Register("Proof", () => new ProofSection(
             _shell.Bridge, () => _shell.Settings.EffectivePreferences.Discreet));
         frame.Register("Inbox", () => new InboxSection(

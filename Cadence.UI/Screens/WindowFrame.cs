@@ -23,20 +23,36 @@ public interface ISection
 }
 
 /// <summary>
-/// The window's frame (the Mac's <c>Window/WindowRoot.swift</c>): a toolbar with one segment per section, and the section
-/// itself below it.
+/// The window's frame (the Mac's <c>Window/WindowRoot.swift</c>): a toolbar with a segmented control over the five pages, the
+/// Inbox and Settings beside it, and the section itself below.
 ///
 /// A section is added here by the commit that builds it — <see cref="Register"/> — so the toolbar can never offer a place
-/// to go that leads nowhere. The Mac's toolbar also carries the Inbox count and Settings; those arrive with their own
-/// sections and their own segments.
+/// to go that leads nowhere. The control is the Mac's own shape (<c>WindowRoot.swift:13</c>, <c>:177-212</c>): five segments
+/// for Today, Log, Insights, Recap and Proof, with the Inbox and its count as a control beside them and Settings at the
+/// trailing edge. Inbox and Settings are not members of the control, so nothing is highlighted while either is open.
 /// </summary>
 public sealed class WindowFrame : UserControl
 {
+    /// <summary>
+    /// The sections the segmented control carries, in the Mac's order (<c>WindowRoot.swift:13</c>). Inbox and Settings are
+    /// controls beside the segments rather than members of it, which is why they are not here.
+    /// </summary>
+    private static readonly string[] Pages = ["Today", "Log", "Insights", "Recap", "Proof"];
+
     private readonly StackPanel _segments = new()
     {
         Orientation = Orientation.Horizontal,
         Spacing = CadenceSpace.S4,
         VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    /// <summary>The controls beside the segments: the Inbox, when its section arrives, and Settings at the edge.</summary>
+    private readonly StackPanel _trailing = new()
+    {
+        Orientation = Orientation.Horizontal,
+        Spacing = CadenceSpace.S4,
+        VerticalAlignment = VerticalAlignment.Center,
+        HorizontalAlignment = HorizontalAlignment.Right,
     };
 
     private readonly ContentControl _host = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
@@ -92,6 +108,8 @@ public sealed class WindowFrame : UserControl
         toolbar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         Grid.SetColumn(_segments, 0);
         toolbar.Children.Add(_segments);
+        Grid.SetColumn(_trailing, 1);
+        toolbar.Children.Add(_trailing);
 
         // The gear sits at the trailing edge, always in the same place, and it opens Settings from anywhere. Ctrl+, does the
         // same thing, which is what a Windows user reaches for.
@@ -119,9 +137,7 @@ public sealed class WindowFrame : UserControl
             Open("Settings");
         };
         _gear.KeyboardAccelerators.Add(gearKey);
-        _gear.HorizontalAlignment = HorizontalAlignment.Right;
-        Grid.SetColumn(_gear, 1);
-        toolbar.Children.Add(_gear);
+        _trailing.Children.Add(_gear);
 
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -261,13 +277,39 @@ public sealed class WindowFrame : UserControl
     /// <summary>The section that is showing, or null before the first one is opened.</summary>
     public string? OpenSection => _open;
 
-    /// <summary>Adds a section and its segment. The factory runs the first time the section is opened.</summary>
+    /// <summary>
+    /// Adds a section, and the control that reaches it. The factory runs the first time the section is opened. A page gets a
+    /// segment and its Ctrl+number; the Inbox gets the control beside the segments that carries its count; Settings gets
+    /// nothing, because the trailing button the constructor made already opens it.
+    /// </summary>
     public void Register(string title, Func<UIElement> factory)
     {
         ArgumentException.ThrowIfNullOrEmpty(title);
         ArgumentNullException.ThrowIfNull(factory);
         if (_sections.ContainsKey(title)) throw new ArgumentException($"the section {title} is already registered", nameof(title));
         _sections[title] = factory;
+
+        if (Array.IndexOf(Pages, title) < 0)
+        {
+            // The Inbox carries the count of what is waiting, which is the Mac's tray symbol with its badge
+            // (WindowRoot.swift:291-311): a count when something waits, nothing when the list is clear, and nothing before
+            // the store has been read - a badge that says "0" is a badge that means "not read".
+            if (string.Equals(title, "Inbox", StringComparison.Ordinal))
+            {
+                var inbox = new CadenceButton
+                {
+                    Kind = ButtonKind.Quiet,
+                    Label = "Inbox",
+                    Height = CadenceSize.ControlToolbar,
+                };
+                inbox.Click += (_, _) => Open(title);
+                _inbox = inbox;
+                ShowInboxCount();
+                _trailing.Children.Insert(0, inbox);
+            }
+
+            return;
+        }
 
         var button = new CadenceButton
         {
@@ -277,34 +319,22 @@ public sealed class WindowFrame : UserControl
         };
         button.Click += (_, _) => Open(title);
 
-        // The Inbox segment carries the count of what is waiting, which is the Mac's tray symbol with its badge
-        // (WindowRoot.swift:291-311): a count when something waits, nothing when the list is clear, and nothing before the
-        // store has been read - a badge that says "0" is a badge that means "not read".
-        if (string.Equals(title, "Inbox", StringComparison.Ordinal))
+        // Ctrl+1 to Ctrl+5 open the five pages, which is the Mac's own shortcut set (WindowRoot.swift:27-38: 1 to 5 for the
+        // tabs, comma for Settings, and no key for the Inbox). The accelerator is attached to the button so it works wherever
+        // the keyboard is inside the window, and the button's own tooltip carries the key so the shortcut is discoverable.
+        var number = Array.IndexOf(Pages, title) + 1;
+        var accelerator = new KeyboardAccelerator
         {
-            _inbox = button;
-            ShowInboxCount();
-        }
-
-
-        // Ctrl+1 to Ctrl+5 (and on through the registered order) open a section, which is the Mac's own shortcut set
-        // (docs/SPEC.md's toolbar section). The accelerator is attached to the button so it works wherever the keyboard is
-        // inside the window, and the button's own tooltip carries the key so the shortcut is discoverable.
-        if (_sections.Count <= 9)
+            Key = Windows.System.VirtualKey.Number0 + number,
+            Modifiers = Windows.System.VirtualKeyModifiers.Control,
+        };
+        accelerator.Invoked += (_, args) =>
         {
-            var accelerator = new KeyboardAccelerator
-            {
-                Key = Windows.System.VirtualKey.Number0 + _sections.Count,
-                Modifiers = Windows.System.VirtualKeyModifiers.Control,
-            };
-            accelerator.Invoked += (_, args) =>
-            {
-                args.Handled = true;
-                Open(title);
-            };
-            button.KeyboardAccelerators.Add(accelerator);
-            AutomationProperties.SetHelpText(button, $"Ctrl+{_sections.Count}");
-        }
+            args.Handled = true;
+            Open(title);
+        };
+        button.KeyboardAccelerators.Add(accelerator);
+        AutomationProperties.SetHelpText(button, $"Ctrl+{number}");
 
         _buttons[title] = button;
         _segments.Children.Add(button);
