@@ -1057,7 +1057,15 @@ internal static class Sheets
         // The sheets: the morning plan, the wrap-up at three of its steps, and the sealing moment's end state.
         yield return new Sheet("plan-sheet", () => PlanSheet(planned: 2), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("plan-sheet-quiet-note", () => PlanSheet(planned: 9), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("wrapup-task", () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Task), CadenceColor.Canvas.Value(false), 2);
+        // One open task, with the three answers and their keys: Done with D, Move to tomorrow with M, Drop it with X
+        // (WrapUpSheet.swift:520-560, docs/SPEC.md 4.8). The words are required, so a step that lost an answer cannot pass.
+        yield return new Sheet(
+            "wrapup-task",
+            () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Task),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-SHEET-08", "UI-SHEET-12"],
+            Requires: ["Done", "Move to", "Drop it", "Not yet"]);
         // Yesterday, still inside its grace window: the sheet says which day, leads with the late seal, and has no tiles.
         // Yesterday's wrap-up in the two places it says something different. The task step names the day it belongs to; the
         // ready step is where the late-seal sentence is drawn (WrapUpSheetView.ReadyStep), so that is the sheet that can prove
