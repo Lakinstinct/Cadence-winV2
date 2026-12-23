@@ -166,6 +166,8 @@ public sealed class LogDetail : UserControl
         if (_field is TextBox plain) plain.PlaceholderText = Cadence.DesignSystem.Log.LinkEdit.Placeholder;
         if (_field is PasswordBox masked) masked.PlaceholderText = Cadence.DesignSystem.Log.LinkEdit.Placeholder;
         _field.FontSize = CadenceType.Body.Size;
+        // The same look as the Inbox's title field, because the Mac uses one field style for both (LogView.swift:683-694).
+        CadenceField.Dress(_field);
         AutomationProperties.SetName(_field, Cadence.DesignSystem.Log.LinkEdit.AddLink);
         AutomationProperties.SetHelpText(_field, Cadence.DesignSystem.Log.LinkEdit.CancelHint);
         _field.KeyDown += (_, args) =>
