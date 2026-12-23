@@ -76,67 +76,8 @@ internal static class Harness
 
             try
             {
-                host.Children.Clear();
-
-                // The palette the sheet is drawn in. A dark sheet is the same code with the other set of token values, which is the
-                // only way dark can be looked at on a machine that is not set to it.
-                CadenceTheme.Current.ForcedDark = sheet.Dark ? true : null;
-                // The same seam for the effects setting: a view resolves the reduced panel colour when it is constructed, so this
-                // has to be set before the tree is built, not after.
-                CadenceTheme.Current.ForcedReduceTransparency = sheet.Reduced ? true : null;
-                CadenceTheme.Current.Refresh();
-                host.Background = new SolidColorBrush(CadenceTheme.ToColour(sheet.Background));
-
-                // Built here, after the theme is forced: a view resolves every token into a brush when it is constructed, so a tree
-                // built while the machine was light stays light whatever the flag says afterwards.
-                var root = sheet.Async is { } pending ? await pending() : sheet.Build();
-
-                // The sheet is captured with its ground, not through the host. A view is transparent where it draws nothing, and a
-                // transparent capture on a black bitmap is a black sheet: the light empty states came out at a mean brightness of
-                // 1.0 for that reason. The frame carries the ground and the view sits in it.
-                var frame = new Border
-                {
-                    Background = new SolidColorBrush(CadenceTheme.ToColour(sheet.Background)),
-                    Child = root,
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                    VerticalAlignment = VerticalAlignment.Top,
-                };
-                host.Children.Add(frame);
-
-                // Size the window to the sheet before rendering, so nothing is cut off at the window's edge, and give the
-                // root an explicit size so the layout does not depend on the window's own default.
-                // The sheet is measured on its own, not through the host: a Grid stretches its child to the window, so a host
-                // measured while the window was still large reported the window's height rather than the ink's, and the sheet
-                // came out several times taller than what was drawn on it.
-                root.HorizontalAlignment = HorizontalAlignment.Left;
-                root.VerticalAlignment = VerticalAlignment.Top;
-                host.Width = double.NaN;
-                host.Height = double.NaN;
-                frame.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-                var desired = frame.DesiredSize;
-
-                // Whole points, before the pixels are read. A text run ends where it ends, so the frame's measured width is
-                // fractional - 899.5 points - and the capture renders ceil(width) * scale pixels into that fractional box:
-                // an effective scale a hair off the one asked for, which resamples every glyph and frame edge. Two draws of
-                // one sheet then disagree by a level on a handful of edge pixels, which is what 52 of the 207 sheets common
-                // to runs 51248237036 and 51254485597 did, and what let two different sheets differ by a single pixel and
-                // pass the duplicate rule. Rounding up here makes the render exactly `scale`.
-                var whole = new Windows.Foundation.Size(Math.Ceiling(desired.Width), Math.Ceiling(desired.Height));
-                frame.Width = whole.Width;
-                frame.Height = whole.Height;
-                if (double.IsNaN(root.Width)) root.Width = whole.Width;
-                if (double.IsNaN(root.Height)) root.Height = whole.Height;
-                host.Width = whole.Width;
-                host.Height = whole.Height;
-                var raster = host.XamlRoot?.RasterizationScale ?? 1.0;
-                var windowPixels = new SizeInt32(
-                    Math.Max(1, (int)Math.Ceiling(whole.Width * raster)),
-                    Math.Max(1, (int)Math.Ceiling(whole.Height * raster)));
-                window.AppWindow.Resize(windowPixels);
-                await Settle(frame, window, windowPixels.Width, windowPixels.Height);
-
                 var path = Path.Combine(output, name + ".png");
-                var (width, height, pixels) = await Capture(frame, path, scale);
+                var (root, width, height, pixels) = await Render(sheet, path, scale);
                 var check = PixelCheck.Check(width, height, pixels);
                 drawn[name] = new Reading(MeanBrightness(pixels), BodyBrightness(width, height, pixels), Hash(pixels));
                 sheetPixels[name] = pixels;
@@ -226,6 +167,113 @@ internal static class Harness
                 Console.Error.WriteLine(line);
                 return 1;
             }
+        }
+
+        // One sheet drawn: the theme it is drawn in, its tree, its frame, its layout, the window sized to it, the settle, and
+        // the capture. Extracted so the warm-up probe below draws through the same pipeline the sheets use, rather than
+        // through a second copy of it that would drift.
+        async Task<(FrameworkElement Root, int Width, int Height, byte[] Pixels)> Render(Sheet sheet, string path, double scale)
+        {
+                host.Children.Clear();
+
+                // The palette the sheet is drawn in. A dark sheet is the same code with the other set of token values, which is the
+                // only way dark can be looked at on a machine that is not set to it.
+                CadenceTheme.Current.ForcedDark = sheet.Dark ? true : null;
+                // The same seam for the effects setting: a view resolves the reduced panel colour when it is constructed, so this
+                // has to be set before the tree is built, not after.
+                CadenceTheme.Current.ForcedReduceTransparency = sheet.Reduced ? true : null;
+                CadenceTheme.Current.Refresh();
+                host.Background = new SolidColorBrush(CadenceTheme.ToColour(sheet.Background));
+
+                // Built here, after the theme is forced: a view resolves every token into a brush when it is constructed, so a tree
+                // built while the machine was light stays light whatever the flag says afterwards.
+                var root = sheet.Async is { } pending ? await pending() : sheet.Build();
+
+                // The sheet is captured with its ground, not through the host. A view is transparent where it draws nothing, and a
+                // transparent capture on a black bitmap is a black sheet: the light empty states came out at a mean brightness of
+                // 1.0 for that reason. The frame carries the ground and the view sits in it.
+                var frame = new Border
+                {
+                    Background = new SolidColorBrush(CadenceTheme.ToColour(sheet.Background)),
+                    Child = root,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top,
+                };
+                host.Children.Add(frame);
+
+                // Size the window to the sheet before rendering, so nothing is cut off at the window's edge, and give the
+                // root an explicit size so the layout does not depend on the window's own default.
+                // The sheet is measured on its own, not through the host: a Grid stretches its child to the window, so a host
+                // measured while the window was still large reported the window's height rather than the ink's, and the sheet
+                // came out several times taller than what was drawn on it.
+                root.HorizontalAlignment = HorizontalAlignment.Left;
+                root.VerticalAlignment = VerticalAlignment.Top;
+                host.Width = double.NaN;
+                host.Height = double.NaN;
+                frame.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+                var desired = frame.DesiredSize;
+
+                // Whole points, before the pixels are read. A text run ends where it ends, so the frame's measured width is
+                // fractional - 899.5 points - and the capture renders ceil(width) * scale pixels into that fractional box:
+                // an effective scale a hair off the one asked for, which resamples every glyph and frame edge. Two draws of
+                // one sheet then disagree by a level on a handful of edge pixels, which is what 52 of the 207 sheets common
+                // to runs 51248237036 and 51254485597 did, and what let two different sheets differ by a single pixel and
+                // pass the duplicate rule. Rounding up here makes the render exactly `scale`.
+                var whole = new Windows.Foundation.Size(Math.Ceiling(desired.Width), Math.Ceiling(desired.Height));
+                frame.Width = whole.Width;
+                frame.Height = whole.Height;
+                if (double.IsNaN(root.Width)) root.Width = whole.Width;
+                if (double.IsNaN(root.Height)) root.Height = whole.Height;
+                host.Width = whole.Width;
+                host.Height = whole.Height;
+                var raster = host.XamlRoot?.RasterizationScale ?? 1.0;
+                var windowPixels = new SizeInt32(
+                    Math.Max(1, (int)Math.Ceiling(whole.Width * raster)),
+                    Math.Max(1, (int)Math.Ceiling(whole.Height * raster)));
+                window.AppWindow.Resize(windowPixels);
+                await Settle(frame, window, windowPixels.Width, windowPixels.Height);
+
+                var (width, height, pixels) = await Capture(frame, path, scale);
+            return (root, width, height, pixels);
+        }
+
+        // Warm-up probe, before any sheet of the sweep is drawn: does a sheet's second draw match its first, and is that a
+        // property of the process or of the sheet? Two sheets are each drawn twice, back to back, at the very start. If the
+        // first sheet's pair differs and the second's does not, one throwaway draw at the start of a run warms everything
+        // after it and costs one draw. If both pairs differ, the price of a clean picture is a discard per sheet, which
+        // doubles the render step. The answer decides which of those is worth paying, so it is measured before either is
+        // written. It goes to warmup-probe.txt, not into verdict.txt, because it is a measurement and not a sheet.
+        {
+            var warmup = Path.Combine(output, "warmup");
+            Directory.CreateDirectory(warmup);
+            var measured = new List<string>();
+            foreach (var pick in Sheets.All().Where(s => s.Name is "glyphs-24" or "components-textbox-plain"))
+            {
+                var draws = new List<byte[]>();
+                var size = (Width: 0, Height: 0);
+                for (var pass = 1; pass <= 2; pass++)
+                {
+                    var (_, w, h, px) = await Render(pick, Path.Combine(warmup, $"{pick.Name}-{pass}.png"), pick.Scale);
+                    draws.Add(px);
+                    size = (w, h);
+                }
+                var differing = 0;
+                if (draws[0].Length == draws[1].Length)
+                {
+                    for (var i = 0; i < draws[0].Length; i += 4)
+                    {
+                        if (draws[0][i] != draws[1][i] || draws[0][i + 1] != draws[1][i + 1] ||
+                            draws[0][i + 2] != draws[1][i + 2] || draws[0][i + 3] != draws[1][i + 3]) differing++;
+                    }
+                }
+                var line = $"{pick.Name} at {pick.Scale:0.##}x, drawn twice at the start of the run: " +
+                           (differing == 0
+                               ? "byte-identical"
+                               : $"{differing} pixel(s) differ of {size.Width * size.Height}");
+                measured.Add(line);
+                Console.WriteLine("warmup: " + line);
+            }
+            await File.WriteAllLinesAsync(Path.Combine(output, "warmup-probe.txt"), measured);
         }
 
         foreach (var sheet in Sheets.All()) failures += await Draw(sheet, sheet.Name, sheet.Scale);
