@@ -846,6 +846,26 @@ internal static class Sheets
             Expects: [$"{SealingView.Headline} {SealingView.Line}"]);
         // The recap story, which had never been captured: its first frame, over the world it is drawn on.
         yield return new Sheet("recap-story", () => RecapStory(), CadenceColor.Canvas.Value(false), 2);
+        // Discreet mode on the two screens most likely to be on a shared one: a recap is named after what happened and a proof is
+        // the thing people send each other, so both say "Item 1" and neither prints a real title or a ticket key.
+        yield return new Sheet(
+            "recap-hub-discreet",
+            () => Recap(discreet: true),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-RECAP-08"],
+            // Only the place form is required here, and nothing is forbidden: a recap is named after a range, so "Week 44" is a
+            // date label rather than a work title, and forbidding it would fail a correct sheet. The rule this row carries is
+            // about a recap's own name, which is what EarlierRow and the card's announced name redact.
+            Requires: ["Item 1"]);
+        yield return new Sheet(
+            "proof-discreet",
+            () => Proof(discreet: true),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-PROOF-11"],
+            Requires: ["Item 1"],
+            Forbids: ["Merged the retry budget for the capture path", "ACME-482913"]);
         // One sheet per frame of the story, so each frame's row can be judged on its own page rather than on the first one.
         for (var frame = 1; frame < 5; frame++)
         {
@@ -854,9 +874,9 @@ internal static class Sheets
     }
 
     /// <summary>Recap's hub, built the way the core answers one.</summary>
-    private static FrameworkElement Recap()
+    private static FrameworkElement Recap(bool discreet = false)
     {
-        var view = new RecapView { Width = 900 };
+        var view = new RecapView { Width = 900, Discreet = discreet };
         RecapDto Card(RecapKind kind, string name, string title, string span, DateOnly from, DateOnly to, int percent, string note) =>
             new(kind, new RangeDto(RangeKind.Week, from, to, title), Frames(title), name, title, span, percent, null, note);
 
@@ -885,9 +905,9 @@ internal static class Sheets
     ];
 
     /// <summary>Proof's four cards, from a range built the way the core answers one.</summary>
-    private static FrameworkElement Proof(bool withOutcome = false)
+    private static FrameworkElement Proof(bool withOutcome = false, bool discreet = false)
     {
-        var view = new ProofView { Width = 900 };
+        var view = new ProofView { Width = 900, Discreet = discreet };
         var range = new RangeDto(RangeKind.Month, new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 30), "1 to 30 Oct");
         var day = new DateOnly(2026, 10, 29);
         List<ProofPreviewItemDto> preview =
