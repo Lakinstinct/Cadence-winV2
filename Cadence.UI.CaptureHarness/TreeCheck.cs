@@ -93,9 +93,17 @@ internal static class TreeCheck
 
         // 4. The names this sheet is supposed to contain. A row that says "the day's action is drawn" is proven by the control
         // being in the tree under the name it is announced by, which the run can check and a picture cannot.
-        foreach (var expected in expectedNames ?? [])
+        // One line per sheet, found before missing. "The sheet should contain X and does not" cannot tell a tree with no
+        // chips from a tree with three chips named differently, and that ambiguity cost a run on the capture bar: the
+        // found list says whether the elements were built and misnamed, or never built at all.
+        var missing = (expectedNames ?? []).Where(expected => !found.Contains(expected)).ToList();
+        if (missing.Count > 0)
         {
-            if (!found.Contains(expected)) failures.Add($"the sheet should contain \"{expected}\" and does not");
+            var present = found.Count == 0
+                ? "nothing"
+                : string.Join(", ", found.OrderBy(name => name, StringComparer.Ordinal));
+            failures.Add(
+                $"found: {present}. missing: {string.Join(", ", missing.OrderBy(name => name, StringComparer.Ordinal))}");
         }
 
         // 4b. Names the sheet must not contain. Discreet mode's Tempo is a picture with no words on it, so the only thing a run
