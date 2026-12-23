@@ -50,6 +50,47 @@ public static class LogField
             .Where(group => group.Kinds.Count > 0)
             .ToArray();
 
+    /// <summary>
+    /// What the kind chip says: the picked kind's name and family when one is picked, otherwise the parser's own answer. It is the
+    /// same precedence <see cref="KindOf"/> saves with, which is the whole point of it being one rule: a chip that showed the parsed
+    /// kind while the save took a picked one would tell a person one thing and save another.
+    /// </summary>
+    public static (string Name, Family Family) KindWords(
+        EntryKind? picked, string? parsedName, Family? parsedFamily)
+    {
+        if (picked is { } chosen) return (KindNameOf(chosen), FamilyOf(chosen));
+        return (parsedName ?? KindNameOf(EntryKind.Note), parsedFamily ?? Family.Presence);
+    }
+
+    /// <summary>
+    /// A kind's name in the Mac's own words. It lives here rather than on the Log screen because the field's chip needs it and the
+    /// design system cannot see a screen; <c>EntryWords.KindName</c> delegates to it, so there is one list and not two that drift.
+    /// </summary>
+    public static string KindNameOf(EntryKind kind) => kind switch
+    {
+        EntryKind.PrOpened => "PR opened",
+        EntryKind.PrMerged => "PR merged",
+        EntryKind.Shipped => "Shipped",
+        EntryKind.WorkDone => "Work done",
+        EntryKind.ReviewGiven => "Review",
+        EntryKind.DocReviewed => "Doc reviewed",
+        EntryKind.InitiativeStarted => "Initiative",
+        EntryKind.InitiativeProgress => "Initiative progress",
+        EntryKind.IncidentHandled => "Incident",
+        EntryKind.OncallShift => "On call",
+        EntryKind.DiscussionRaised => "Discussion",
+        EntryKind.DecisionChallenged => "Decision challenged",
+        EntryKind.MeetingLed => "Meeting led",
+        EntryKind.Mentoring => "Mentoring",
+        EntryKind.DocWritten => "Doc",
+        EntryKind.GenaiSession => "AI session",
+        EntryKind.GenaiUsage => "AI usage",
+        EntryKind.PresenceSpan => "Presence",
+        EntryKind.MeetingAttended => "Meeting",
+        EntryKind.Note => "Note",
+        _ => kind.ToString(),
+    };
+
     /// <summary>"Kind, Review. Change kind" - what the chip says to a screen reader, in the Mac's words.</summary>
     public static string KindVoice(string kindName) => $"Kind, {kindName}. Change kind";
 

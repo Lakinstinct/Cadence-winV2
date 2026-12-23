@@ -2719,8 +2719,11 @@ internal static class Sheets
             BandAsTable = bandTable,
             EarlierDay = earlier,
         };
-        // The same parser answer the panel's field reads, so the two sheets prove one control rather than two drawings of it.
+        // The same parser answer the panel's field reads, so the two sheets prove one control rather than two drawings of it. The save
+        // is a stub that does nothing and says it landed: the sheet is the row a person sees, and a Log button drawn greyed because the
+        // harness has no store would be a picture of the harness rather than of the app.
         view.Parse = _ => Task.FromResult<CaptureParseDto?>(LogLineAnswer());
+        view.Save = (_, _) => Task.FromResult<string?>(null);
         view.Show(day);
         if (typed is { } line) view.SetLine(line);
         return view;

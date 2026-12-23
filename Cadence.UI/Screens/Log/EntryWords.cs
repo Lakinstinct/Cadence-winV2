@@ -22,31 +22,9 @@ public static class EntryWords
         _ => family.ToString(),
     };
 
-    /// <summary>The kind as the Log names it, in the Mac's own words.</summary>
-    public static string KindName(EntryKind kind) => kind switch
-    {
-        EntryKind.PrOpened => "PR opened",
-        EntryKind.PrMerged => "PR merged",
-        EntryKind.Shipped => "Shipped",
-        EntryKind.WorkDone => "Work done",
-        EntryKind.ReviewGiven => "Review",
-        EntryKind.DocReviewed => "Doc reviewed",
-        EntryKind.InitiativeStarted => "Initiative",
-        EntryKind.InitiativeProgress => "Initiative progress",
-        EntryKind.IncidentHandled => "Incident",
-        EntryKind.OncallShift => "On call",
-        EntryKind.DiscussionRaised => "Discussion",
-        EntryKind.DecisionChallenged => "Decision challenged",
-        EntryKind.MeetingLed => "Meeting led",
-        EntryKind.Mentoring => "Mentoring",
-        EntryKind.DocWritten => "Doc",
-        EntryKind.GenaiSession => "AI session",
-        EntryKind.GenaiUsage => "AI usage",
-        EntryKind.PresenceSpan => "Presence",
-        EntryKind.MeetingAttended => "Meeting",
-        EntryKind.Note => "Note",
-        _ => kind.ToString(),
-    };
+    /// <summary>The kind as the Log names it, in the Mac's own words: one list, held by LogField.KindNameOf because the log field's
+    /// chip reads it too and the design system cannot see a screen.</summary>
+    public static string KindName(EntryKind kind) => Cadence.DesignSystem.Capture.LogField.KindNameOf(kind);
 
     /// <summary>The origin as a detail row reads it: "Self-reported", not "SelfReported".</summary>
     public static string OriginName(Origin origin) => origin switch

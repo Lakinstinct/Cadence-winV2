@@ -39,8 +39,8 @@ public static class LogFieldChips
             .Select(chip => chip.Value)
             .ToArray();
 
-        var name = picked is { } chosen ? EntryWords.KindName(chosen) : kind?.Value ?? EntryWords.KindName(EntryKind.Note);
-        var family = picked is { } chosenKind ? LogField.FamilyOf(chosenKind) : kind?.Family ?? Family.Presence;
+        // The chip's words and colour come from the same rule the save uses, so a pick cannot be shown as one kind and saved as another.
+        var (name, family) = LogField.KindWords(picked, kind?.Value, kind?.Family);
 
         var chips = new List<FrameworkElement>
         {
@@ -134,11 +134,11 @@ public sealed class LogKindChip : Button
             {
                 var item = new ToggleMenuFlyoutItem
                 {
-                    Text = EntryWords.KindName(kind),
+                    Text = LogField.KindNameOf(kind),
                     IsChecked = picked == kind,
                 };
                 item.Click += (_, _) => pick(kind);
-                AutomationProperties.SetName(item, $"{EntryWords.KindName(kind)}, {EntryWords.FamilyName(group.Family)}");
+                AutomationProperties.SetName(item, $"{LogField.KindNameOf(kind)}, {EntryWords.FamilyName(group.Family)}");
                 menu.Items.Add(item);
             }
         }

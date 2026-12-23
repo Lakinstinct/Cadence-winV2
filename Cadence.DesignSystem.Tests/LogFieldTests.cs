@@ -123,4 +123,25 @@ public sealed class LogFieldTests
         Assert.Equal("Link, PR #88", LogField.LinkVoice("PR #88", discreet: false));
         Assert.Equal("Link", LogField.LinkVoice("Link", discreet: true));
     }
+
+    [Fact]
+    public void TheChipSaysWhatWillBeSavedNotWhatWasParsedOnceAKindIsPicked()
+    {
+        // The parent's question, as an instrument: the words a pick is saved as and the words the chip shows are one answer.
+        Assert.Equal(("Review", Family.Review), LogField.KindWords(EntryKind.ReviewGiven, "Shipped", Family.Delivery));
+        Assert.Equal(("Shipped", Family.Delivery), LogField.KindWords(null, "Shipped", Family.Delivery));
+        Assert.Equal(("Note", Family.Presence), LogField.KindWords(null, null, null));
+
+        // And the save takes the same precedence, so the two cannot disagree.
+        Assert.Equal(EntryKind.ReviewGiven, LogField.KindOf(EntryKind.ReviewGiven, EntryKind.Shipped));
+    }
+
+    [Fact]
+    public void AKindIsNamedInTheMacsWords()
+    {
+        // The one list: EntryWords.KindName delegates here, so the field and the Log cannot drift apart.
+        Assert.Equal("PR merged", LogField.KindNameOf(EntryKind.PrMerged));
+        Assert.Equal("Review", LogField.KindNameOf(EntryKind.ReviewGiven));
+        Assert.Equal("On call", LogField.KindNameOf(EntryKind.OncallShift));
+    }
 }
