@@ -597,7 +597,15 @@ internal static class Sheets
         // An entry logged after its day was wrapped: the mark beside its title.
         yield return new Sheet("log-after-wrap-up", () => Log(withLate: true), CadenceColor.Canvas.Value(false), 2);
         // An entry opened: the detail beside the list, with its versions and the actor that made each.
-        yield return new Sheet("log-detail", () => LogWithDetail(), CadenceColor.Canvas.Value(false), 2);
+        // The detail with its links: each one with a Remove named for what it removes, and the way to add one. The row is a
+        // write that already existed (entry.update carries a links array), so the sheet is the whole proof of the control.
+        yield return new Sheet(
+            "log-detail",
+            () => LogWithDetail(),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-LOG-09"],
+            Requires: ["Add a link", "Remove"]);
         // The Log at a width where the chip rows cannot fit on one line, so the wrap has its own capture rather than being
         // inferred from the detail sheet's column.
         yield return new Sheet("log-narrow-chips", () => Log(width: 340), CadenceColor.Canvas.Value(false), 2);
