@@ -14,6 +14,19 @@ public enum InsightsRange { Week, Month, Cycle }
 /// </summary>
 public static class InsightsRanges
 {
+    /// <summary>
+    /// The segment a range kind belongs to, or null for the two kinds that have no segment of their own - Custom and
+    /// SinceDate - which is what keeps the page showing the range it was showing rather than an empty bar. The rule lived as a
+    /// private switch inside the view, where nothing could check it; here it is a value that can.
+    /// </summary>
+    public static InsightsRange? Segment(RangeKind kind) => kind switch
+    {
+        RangeKind.Week => InsightsRange.Week,
+        RangeKind.Month => InsightsRange.Month,
+        RangeKind.Cycle => InsightsRange.Cycle,
+        _ => null,
+    };
+
     /// <summary>The three ranges in the Mac's own order: Week, Month, Cycle.</summary>
     public static IReadOnlyList<InsightsRange> All { get; } = [InsightsRange.Week, InsightsRange.Month, InsightsRange.Cycle];
 

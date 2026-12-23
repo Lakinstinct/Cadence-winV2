@@ -84,13 +84,10 @@ public sealed class InsightsView : UserControl
     }
 
     /// <summary>The segment a core range belongs to, or null for one the segment does not offer.</summary>
-    private static Cadence.DesignSystem.Insights.InsightsRange? RangeFor(RangeKind kind) => kind switch
-    {
-        RangeKind.Week => Cadence.DesignSystem.Insights.InsightsRange.Week,
-        RangeKind.Month => Cadence.DesignSystem.Insights.InsightsRange.Month,
-        RangeKind.Cycle => Cadence.DesignSystem.Insights.InsightsRange.Cycle,
-        _ => null,
-    };
+    // The rule is the design system's now (InsightsRanges.Segment), so the two kinds with no segment of their own are
+    // checked by a test rather than by reading this switch.
+    private static Cadence.DesignSystem.Insights.InsightsRange? RangeFor(RangeKind kind) =>
+        Cadence.DesignSystem.Insights.InsightsRanges.Segment(kind);
 
     /// <summary>Marks the range the page is showing, so the segment and the chapters cannot disagree.</summary>
     public void SetRange(Cadence.DesignSystem.Insights.InsightsRange range)

@@ -1,3 +1,4 @@
+using Cadence.Contracts;
 using Cadence.DesignSystem.Insights;
 using Xunit;
 
@@ -54,5 +55,20 @@ public sealed class InsightsRangeTests
         var range = InsightsRange.Week.ToRange(Friday);
         Assert.Equal(Cadence.Contracts.RangeKind.Week, range.Kind);
         Assert.Equal("26 Oct to 30 Oct", range.Label);
+    }
+
+    /// <summary>
+    /// Which segment a range kind belongs to (CORE-UI-108). The rule matters for the two kinds that have none: Custom and
+    /// SinceDate must leave the segment where it was rather than blanking the bar, so the page never shows a range with no
+    /// segment under it.
+    /// </summary>
+    [Fact]
+    public void TheThreeRangesHaveTheirOwnSegmentAndTheOtherKindsHaveNone()
+    {
+        Assert.Equal(InsightsRange.Week, InsightsRanges.Segment(RangeKind.Week));
+        Assert.Equal(InsightsRange.Month, InsightsRanges.Segment(RangeKind.Month));
+        Assert.Equal(InsightsRange.Cycle, InsightsRanges.Segment(RangeKind.Cycle));
+        Assert.Null(InsightsRanges.Segment(RangeKind.Custom));
+        Assert.Null(InsightsRanges.Segment(RangeKind.SinceDate));
     }
 }
