@@ -30,8 +30,13 @@ picture. Two constraints came out of building it:
    while the bridge answers synchronously; a sheet that needs the Slow switch has to pump the dispatcher instead, and no
    sheet claims a skeleton until it does.
 
-Bridged sheets so far: `today-section`, `log-section`, `insights-section`, `inbox-section`, their discreet variants, and a
-refused variant for Insights and the Inbox, so the notice on a failed read is a picture and not a promise.
+Bridged sheets so far: `today-section`, `log-section`, `insights-section`, `inbox-section`, their discreet variants, a refused
+variant for each of the four, so the notice on a failed read is a picture and not a promise, and `insights-section-skeleton`,
+which starts a three-second read and photographs at 250 ms.
+
+Two things the sheets taught, both of which were app defects rather than sheet mistakes: a placeholder that appeared a hundred
+milliseconds after a *fast* read had already drawn the page and stayed there, and a recap list that started at "Item 2" because
+the kicker above it was counted as a row. A sheet is worth more than its row when it can fail for a reason nobody expected.
 
 Three things follow, and each one is a place a sheet can fail:
 
