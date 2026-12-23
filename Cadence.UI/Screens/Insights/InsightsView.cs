@@ -83,6 +83,15 @@ public sealed class InsightsView : UserControl
         }
     }
 
+    /// <summary>The segment a core range belongs to, or null for one the segment does not offer.</summary>
+    private static Cadence.DesignSystem.Insights.InsightsRange? RangeFor(RangeKind kind) => kind switch
+    {
+        RangeKind.Week => Cadence.DesignSystem.Insights.InsightsRange.Week,
+        RangeKind.Month => Cadence.DesignSystem.Insights.InsightsRange.Month,
+        RangeKind.Cycle => Cadence.DesignSystem.Insights.InsightsRange.Cycle,
+        _ => null,
+    };
+
     /// <summary>Marks the range the page is showing, so the segment and the chapters cannot disagree.</summary>
     public void SetRange(Cadence.DesignSystem.Insights.InsightsRange range)
     {
@@ -101,6 +110,10 @@ public sealed class InsightsView : UserControl
     {
         ArgumentNullException.ThrowIfNull(insights);
         _column.Children.Clear();
+        // The segment follows the range the core answered with, not the last one anybody clicked: the page opens on a cycle,
+        // and a segment still reading "Month" over a label reading "1 AUG TO 30 OCT" is the page disagreeing with itself.
+        // Custom and SinceDate have no segment of their own, so the segment keeps the range it was showing for those.
+        if (RangeFor(insights.Range.Kind) is { } shown) SetRange(shown);
         _range.Text = insights.Range.Label.ToUpperInvariant();
         _column.Children.Add(_head);
 
