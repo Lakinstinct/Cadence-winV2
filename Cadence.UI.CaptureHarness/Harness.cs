@@ -998,7 +998,21 @@ internal static class Sheets
                 "runs only a command you approve",
                 "Get started",
             ]);
-        yield return new Sheet("first-run-your-data", () => FirstRun(FirstRunStep.YourData), CadenceColor.Canvas.Value(false), 2);
+        // Read off first-run-your-data.png on the same run: where the log lives, that it is optional, and the drive's own fact.
+        yield return new Sheet(
+            "first-run-your-data",
+            () => FirstRun(FirstRunStep.YourData),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Requires:
+            [
+                "Your log lives here.",
+                "It is optional, and you can change it in Settings.",
+                "~/AppData/Roaming/Cadence",
+                "BitLocker is on for this drive, so your log is encrypted at rest.",
+                "Back",
+                "Continue",
+            ]);
         // Read off first-run-github.png on the same run: the exact command, what it reads and sends, and the three ways on.
         yield return new Sheet(
             "first-run-github",
@@ -1016,9 +1030,37 @@ internal static class Sheets
                 "Continue",
             ]);
         // The two steps that had no sheet: Claude Code and History, the pair that offer Skip.
-        yield return new Sheet("first-run-claude-code", () => FirstRun(FirstRunStep.ClaudeCode), CadenceColor.Canvas.Value(false), 2);
+        // Read off first-run-claude-code.png: the command, what it does not read, and the three ways on.
+        yield return new Sheet(
+            "first-run-claude-code",
+            () => FirstRun(FirstRunStep.ClaudeCode),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Requires:
+            [
+                "Log your Claude Code sessions?",
+                "cadence setup claude-code --apply",
+                "Nothing from your code or prompts is read.",
+                "Copy the command",
+                "Skip for now",
+                "Continue",
+            ]);
         yield return new Sheet("first-run-history", () => FirstRun(FirstRunStep.History), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("first-run-permissions", () => FirstRun(FirstRunStep.Permissions), CadenceColor.Canvas.Value(false), 2);
+        // Read off first-run-permissions.png: the one switch, and the honest sentence about what Windows does not have yet.
+        yield return new Sheet(
+            "first-run-permissions",
+            () => FirstRun(FirstRunStep.Permissions),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Requires:
+            [
+                "One small permission.",
+                "Both are optional, and you can change them in Settings.",
+                "Open Cadence at login",
+                "So your day is tracked without you thinking about it.",
+                "Plan and wrap-up reminders do not run on Windows yet, so there is no switch for them here.",
+                "Finish",
+            ]);
         yield return new Sheet("insights-chapters", () => Insights(), CadenceColor.Canvas.Value(false), 2);
         // One sheet per picture, so each chart can be judged on its own and its parity row can move by itself.
         yield return new Sheet("insights-plan-weeks", () => Insights(ChartKind.PlanWeeks), CadenceColor.Canvas.Value(false), 2,
