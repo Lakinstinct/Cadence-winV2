@@ -269,6 +269,31 @@ public sealed class CaptureBarView : UserControl
             AutomationProperties.SetName(drawn, ChipText(chip));
             _chips.Children.Add(drawn);
         }
+
+        // The bar grows as its chips wrap, which is what the Mac does: the window is placed once, so the one thing that can make
+        // it taller is the chip row growing a line, and this is the only place that happens. The host asks for the new height
+        // rather than the view resizing itself, because a view inside a window cannot move that window.
+        HeightWanted?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Raised when the chip row has changed, which is when the bar may need to be taller. The host measures and resizes; nothing
+    /// here touches a window.
+    /// </summary>
+    public event EventHandler? HeightWanted;
+
+    /// <summary>
+    /// How tall the bar's content wants to be at the width it has, measured rather than guessed: the column's own desired height.
+    /// Zero before the first layout, which the host reads as "not yet".
+    /// </summary>
+    public double WantedHeight
+    {
+        get
+        {
+            var width = ActualWidth > 0 ? ActualWidth : Cadence.DesignSystem.Capture.CaptureBar.BarWidth;
+            _column.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
+            return _column.DesiredSize.Height;
+        }
     }
 
     /// <summary>The chip's words: its own text, its value, and its quiet note when it has one.</summary>

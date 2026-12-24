@@ -990,6 +990,40 @@ def check_scroll_gutter():
     return problems
 
 
+def check_capture_bar_grows():
+    """19. UI-CAP-14: the capture bar grows as its chips wrap, and its top edge never moves.
+
+    The height of a window is not something a sheet can draw: the harness draws the bar's content, and the window that holds it is the
+    app's. So the claim rests on two calls - the view saying its content changed, and the window measuring and resizing from the top edge
+    down - and both are one line that can go without a picture noticing.
+
+    Known limit: this holds the code that grows the bar. Whether the bar looks right while it grows is a fact about a real window.
+    """
+    problems = []
+    for path, needles in (
+        ("Cadence.UI/Screens/Capture/CaptureBarView.cs", (
+            ("HeightWanted?.Invoke", "the bar no longer says its chip row changed, so the window never grows as the chips wrap "
+                                     "(UI-CAP-14)"),
+            ("_column.Measure(", "the bar no longer measures its own content, so there is no height for the window to take "
+                                "(UI-CAP-14)"),
+        )),
+        ("Cadence.App/CaptureBarWindow.cs", (
+            ("_view.HeightWanted +=", "the window no longer listens for the bar's height (UI-CAP-14)"),
+            ("AppWindow.MoveAndResize(new RectInt32(current.X, current.Y, current.Width, wanted))",
+             "the window no longer resizes from its own top-left, so a taller bar would move its top edge (UI-CAP-14)"),
+        )),
+    ):
+        try:
+            text = open(path, encoding="utf-8-sig").read()
+        except OSError:
+            problems.append((path, 1, "missing: the bar's height lives here"))
+            continue
+        for needle, message in needles:
+            if needle not in text:
+                problems.append((path, 1, message))
+    return problems
+
+
 def main():
     if "--write-claims" in sys.argv:
         return write_claims()
@@ -1015,6 +1049,7 @@ def main():
     problems += check_delivery_and_proof_facts()
     problems += check_window_and_placeholder_facts()
     problems += check_scroll_gutter()
+    problems += check_capture_bar_grows()
     problems += check_claims_baseline()
     problems += check_trace_codes()
     for path, line, message in problems:

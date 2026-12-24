@@ -72,6 +72,10 @@ public sealed class CaptureBarWindow : Window
         };
 
         _view.Closed += Hide;
+        // The bar grows downward as its chips wrap, which is the Mac's rule and the one thing this window has to do after it is
+        // placed: the top edge never moves, so the bar's own top stays where the person saw it open. A height that has not changed
+        // is not a resize, which is what keeps this from looping on every layout pass.
+        _view.HeightWanted += (_, _) => FitToContent();
 
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
@@ -101,6 +105,25 @@ public sealed class CaptureBarWindow : Window
             Height + (2 * margin)));
         Activate();
         _view.FocusField();
+        FitToContent();
+    }
+
+    /// <summary>
+    /// Grows or shrinks the window to the bar's own content, keeping the top edge where it is. The content is measured at the bar's
+    /// width, and the window is the bar plus the shadow's margin on every side, so the arithmetic is the same one ShowBar does.
+    /// Nothing happens before the first layout, when the content has no height to offer.
+    /// </summary>
+    private void FitToContent()
+    {
+        var content = _view.WantedHeight;
+        if (content <= 0) return;
+
+        var margin = (int)CadenceShadow.Margin;
+        var wanted = (int)Math.Ceiling(content) + (2 * margin);
+        var current = AppWindow.Size;
+        if (Math.Abs(current.Height - wanted) < 1) return;
+
+        AppWindow.MoveAndResize(new RectInt32(current.X, current.Y, current.Width, wanted));
     }
 
     /// <summary>
