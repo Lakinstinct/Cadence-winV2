@@ -900,6 +900,66 @@ def check_delivery_and_proof_facts():
     return problems
 
 
+def check_window_and_placeholder_facts():
+    """17. The panel's window behaviour and the Insights placeholder (UI-PANEL-02, UI-PANEL-03, UI-INSIGHT-15).
+
+    Two of these are about a window that is not a picture: opening without taking the keyboard, and being built once at launch so
+    a click does not create a window. The third is a timing rule - a placeholder only after a hundred milliseconds - which a still
+    frame cannot show at all, because the frame is either before the placeholder or after it.
+
+    Known limit: this holds the code and the tests that pin the rules. Whether a click really lands in the panel without pulling
+    the editor forward, and whether the panel opens inside a hundred milliseconds, are facts about a real desktop.
+    """
+    problems = []
+    try:
+        text = open("Cadence.UI/Shell/PanelFlyout.cs", encoding="utf-8-sig").read()
+        if "SW_SHOWNOACTIVATE" not in text:
+            problems.append(("Cadence.UI/Shell/PanelFlyout.cs", 1,
+                "the panel no longer opens with SW_SHOWNOACTIVATE, so opening it pulls the editor forward (UI-PANEL-02)"))
+        # The row says the panel deliberately does not use WS_EX_NOACTIVATE, and the file's own comment explains why. A comment may
+        # say the name; code may not use it.
+        for number, line in enumerate(text.split("\n"), start=1):
+            stripped = line.strip()
+            if stripped.startswith("//"):
+                continue
+            if "WS_EX_NOACTIVATE" in stripped:
+                problems.append(("Cadence.UI/Shell/PanelFlyout.cs", number,
+                    "the panel now uses WS_EX_NOACTIVATE, and a window that can never be activated cannot take typing (UI-PANEL-02)"))
+                break
+    except OSError:
+        problems.append(("Cadence.UI/Shell/PanelFlyout.cs", 1, "missing: this is where the panel's window style is set"))
+    try:
+        text = open("Cadence.App/App.xaml.cs", encoding="utf-8-sig").read()
+        if "PanelSection(" not in text:
+            problems.append(("Cadence.App/App.xaml.cs", 1,
+                "the panel is no longer built at launch, so opening it has to create a window and cannot meet UI-PANEL-03's "
+                "hundred milliseconds"))
+    except OSError:
+        problems.append(("Cadence.App/App.xaml.cs", 1, "missing: this is where the panel is built"))
+    try:
+        text = open("Cadence.UI/Screens/Insights/InsightsSection.cs", encoding="utf-8-sig").read()
+        for needle, message in (
+            ("InsightsPlaceholder.ThresholdMilliseconds", "the Insights skeleton no longer waits for the hundred-millisecond "
+                                                          "threshold, so a fast read flashes a placeholder (UI-INSIGHT-15)"),
+            ("InsightsPlaceholder.Stands(", "the skeleton no longer asks whether it still stands, so a read that already "
+                                            "answered can be covered by it (UI-INSIGHT-15)"),
+        ):
+            if needle not in text:
+                problems.append(("Cadence.UI/Screens/Insights/InsightsSection.cs", 1, message))
+    except OSError:
+        problems.append(("Cadence.UI/Screens/Insights/InsightsSection.cs", 1, "missing: this is where the skeleton is drawn"))
+    for test in ("TheThresholdIsAHundredMilliseconds", "AFastReadNeverShowsIt", "ASupersededReadNeverShowsIt"):
+        path = "Cadence.DesignSystem.Tests/InsightsPlaceholderTests.cs"
+        try:
+            text = open(path, encoding="utf-8-sig").read()
+        except OSError:
+            problems.append((path, 1, f"missing: {test} is one of the placeholder rules"))
+            break
+        if test not in text:
+            problems.append((path, 1, f"{test} is gone, and it is what pins the placeholder rule UI-INSIGHT-15 claims"))
+    return problems
+
+
 def main():
     if "--write-claims" in sys.argv:
         return write_claims()
@@ -923,6 +983,7 @@ def main():
     problems += check_tray_facts()
     problems += check_quiet_and_contrast_facts()
     problems += check_delivery_and_proof_facts()
+    problems += check_window_and_placeholder_facts()
     problems += check_claims_baseline()
     problems += check_trace_codes()
     for path, line, message in problems:

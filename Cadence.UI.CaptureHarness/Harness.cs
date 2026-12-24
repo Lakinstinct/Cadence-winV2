@@ -2129,7 +2129,7 @@ internal static class Sheets
             // UI-CAP-05 and is not claimed here. Requires matches text anywhere in the tree, so this says the words are drawn;
             // the picture is what shows them under the field, and nothing in the tree says where they sit.
             Requires: [Cadence.DesignSystem.Capture.CaptureBar.Hint],
-            Proves: ["CORE-UI-043", "UI-CAP-03", "UI-CAP-11"]);
+            Proves: ["CORE-UI-043", "UI-CAP-03", "UI-CAP-11", "UI-CAP-01"]);
         // The bar before anything is typed: the empty line's own message, which is the one state with no chips on it.
         yield return new Sheet(
             "capture-bar-empty",
@@ -2476,7 +2476,7 @@ internal static class Sheets
                 items: 8,
                 startedAt: "09:41"),
             CadenceColor.Canvas.Value(false), 2,
-            Proves: ["CORE-UI-032", "CORE-UI-040", "UI-PANEL-06", "UI-PANEL-12"],
+            Proves: ["CORE-UI-032", "CORE-UI-040", "UI-PANEL-06", "UI-PANEL-12", "UI-PANEL-01"],
             // UI-PANEL-12: a done row is dimmer than an open one. The two areas are the first done row's line and the first open
             // row's line on this sheet, and the measure is each area's ink - the mean of its darkest tenth - so the shared ground
             // cancels. Measured on the capture at 2x: the done row's ink is 134.8 against the open row's 105.9.
