@@ -133,12 +133,16 @@ public sealed class CaptureBarView : UserControl
         _column.Children.Add(_message);
         _column.Children.Add(_hint);
 
-        Content = new CadenceSurface
+        var surface = new CadenceSurface
         {
             Kind = SurfaceKind.Card,
             InnerPadding = new Thickness(CadenceSpace.S16),
             Inner = _column,
         };
+        Content = surface;
+
+        // UI-CAP-01's shadow is carried by the ShadowHost the bar's window wraps this view in, which also gives it the 48 points
+        // of margin the shadow needs; the bar itself keeps its 620 width.
 
         Loaded += (_, _) =>
         {

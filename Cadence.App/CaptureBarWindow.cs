@@ -1,4 +1,5 @@
 using Cadence.Contracts;
+using Cadence.UI.Components;
 using Cadence.UI.Screens.Capture;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -12,8 +13,8 @@ namespace Cadence.App;
 /// doing without bringing the main window forward.
 ///
 /// The Mac's bar is 620 wide and sits near the top of the screen. This one is the same size and is centred on the display the
-/// app is on; the rest of the Mac's chrome - the non-activating behaviour, the shadow margin, the grow-downward rule - is not
-/// built yet and the row for it says so.
+/// app is on, inside the same 48 point margin the Mac gives it so its shadow has room to fall; the rest of the Mac's chrome -
+/// the non-activating behaviour and the grow-downward rule - is not built yet and the row for it says so.
 /// </summary>
 public sealed class CaptureBarWindow : Window
 {
@@ -29,7 +30,8 @@ public sealed class CaptureBarWindow : Window
     {
         ArgumentNullException.ThrowIfNull(bridge);
         Title = "Cadence";
-        Content = _view;
+        // The bar sits inside the margin its shadow needs; the window is sized around this wrapper below.
+        Content = new ShadowHost(_view);
 
         _view.Parse = async text =>
         {
@@ -89,11 +91,14 @@ public sealed class CaptureBarWindow : Window
 
         var display = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
         var area = display.WorkArea;
+        // The window is the bar plus the shadow's margin on every side: the bar keeps its 620 width and lands where it did, and
+        // the shadow has somewhere to fall instead of being clipped at the window's edge.
+        var margin = (int)CadenceShadow.Margin;
         AppWindow.MoveAndResize(new RectInt32(
-            area.X + ((area.Width - Width) / 2),
-            area.Y + (area.Height / 6),
-            Width,
-            Height));
+            area.X + ((area.Width - Width) / 2) - margin,
+            area.Y + (area.Height / 6) - margin,
+            Width + (2 * margin),
+            Height + (2 * margin)));
         Activate();
         _view.FocusField();
     }
