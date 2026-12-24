@@ -33,6 +33,26 @@ namespace Cadence.UI.CaptureHarness;
 /// <summary>Draws every sheet, writes it to PNG, and refuses to call a blank or empty render a success.</summary>
 internal static class Harness
 {
+    /// <summary>
+    /// Exceptions that reached the dispatcher rather than a sheet's own try. Written from the application's unhandled handler,
+    /// which runs on the UI thread, and read by the run loop, so it is locked.
+    /// </summary>
+    private static readonly List<string> Escaped = [];
+
+    /// <summary>
+    /// Records an exception the framework could not deliver to a sheet, and lets the run go on. Called from the application's
+    /// unhandled handler, which sets Handled: a harness that stops at the first throw proves nothing about the sheets after it,
+    /// and run 51546203692 stopped at sheet 94 of 224 with 130 never drawn.
+    /// </summary>
+    internal static void EscapedFromTheDispatcher(Exception error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        var line = "harness: FAILED - an exception reached the dispatcher while a sheet was drawing: " +
+                   $"{error.GetType().Name}: {error.Message}";
+        lock (Escaped) Escaped.Add(line);
+        Console.Error.WriteLine(line);
+    }
+
     public static async Task<int> RunAsync(string output)
     {
         Directory.CreateDirectory(output);
@@ -328,8 +348,20 @@ internal static class Harness
                 Console.Error.WriteLine(error.ToString());
                 exceptions.Add($"=== {name} ===");
                 exceptions.Add(error.ToString());
+                // Every flag the sheet forced, not two of the three, and the window cleared: a half-built tree left in the window is
+                // what makes the sheet after a failure fail for a reason that belongs to the one before it.
                 CadenceTheme.Current.ForcedDark = null;
+                CadenceTheme.Current.ForcedContrast = null;
+                CadenceTheme.Current.ForcedReduceTransparency = null;
                 CadenceTheme.Current.Refresh();
+                try
+                {
+                    host.Children.Clear();
+                }
+                catch (Exception clearFailure)
+                {
+                    Console.Error.WriteLine($"{name}: the window could not be cleared after the failure: {clearFailure.Message}");
+                }
                 var line = $"{name}: FAILED - {error.GetType().Name}: {error.Message}";
                 verdict.Add(line);
                 Console.Error.WriteLine(line);
@@ -464,6 +496,19 @@ internal static class Harness
         // file at all: run 51541026948 threw during the render pass and the whole run became unreadable, with the sheets before
         // it never recorded and the gate's own annotation step reduced to labelling the log. The head says "so far" until the
         // end, so a partial file cannot be mistaken for a finished one.
+        // An exception raised on the dispatcher does not come back through the await in Draw, so it is collected here and the run
+        // carries on to the sheets after it.
+        List<string> TakeEscaped()
+        {
+            lock (Escaped)
+            {
+                if (Escaped.Count == 0) return [];
+                var taken = new List<string>(Escaped);
+                Escaped.Clear();
+                return taken;
+            }
+        }
+
         // Counted from the lines rather than from the sheet bookkeeping, which is declared further down: this file has to be
         // written from the first sheet onwards.
         string SoFar() =>
@@ -485,6 +530,11 @@ internal static class Harness
         foreach (var sheet in Sheets.All())
         {
             failures += await Draw(sheet, sheet.Name, sheet.Scale);
+            foreach (var escaped in TakeEscaped())
+            {
+                verdict.Add(escaped);
+                failures++;
+            }
             await FlushVerdict(SoFar());
         }
 
@@ -496,6 +546,11 @@ internal static class Harness
             foreach (var sheet in Sheets.Sweep())
             {
                 failures += await Draw(sheet, $"{sheet.Name}@{scale:0.##}x", scale);
+                foreach (var escaped in TakeEscaped())
+                {
+                    verdict.Add(escaped);
+                    failures++;
+                }
                 await FlushVerdict(SoFar());
             }
         }
@@ -1271,7 +1326,11 @@ internal static class Sheets
             // with "the mark at 738,290 is not drawn: 0 dark pixel(s) within 6, expected at least 40" and the same at 169,276 -
             // the band had moved 33 points down under the old numbers, so the check was reading empty canvas and was right to
             // fail. Each dot here is a 6 by 6 point blob of about 170 dark pixels, well above the floor of 40.
-            ExpectsMarks: [(741, 324, 6, 40), (157, 309, 6, 40)],
+            // Re-measured on run 51546203692's picture, which is the first that drew this page in the wide layout the 1,200 point
+            // sheet is built for: the band sits 85 points higher than it did when the page was drawn compact, so the second dot's
+            // mark moved from y 309 to y 224. The dot at 157,224 measures 70 dark pixels within six points, and the one at 741,324
+            // still measures 128, both well above the floor of 40.
+            ExpectsMarks: [(741, 324, 6, 40), (157, 224, 6, 40)],
             // The same page as today-yesterday-card with no last workday to wrap up: the card and its button are not drawn. Without
             // this, the pair of sheets would only prove that a card can be drawn, not that one is drawn when there is something to
             // wrap up and not otherwise.

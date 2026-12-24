@@ -52,7 +52,15 @@ public static class Program
                 // drives its own window. (The parameter is named `startup` rather than `_` because a lambda parameter
                 // called `_` turns every `_ = ...` in the body into an assignment to it, which is how this line failed to
                 // compile once.)
-                new HarnessApp();
+                var app = new HarnessApp();
+                // An exception on the UI thread that no sheet caught is recorded and marked handled, so the run carries on: the
+                // sheets after a throwing one still get drawn and the verdict names the one that threw. Run 51546203692 stopped at
+                // sheet 94 of 224, which is a run nobody can read.
+                app.UnhandledException += (_, unhandled) =>
+                {
+                    unhandled.Handled = true;
+                    Harness.EscapedFromTheDispatcher(unhandled.Exception);
+                };
             }
             catch (Exception error)
             {

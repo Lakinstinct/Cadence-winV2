@@ -1312,7 +1312,11 @@ public sealed class TodayView : UserControl
         // arrangement until it is built again. Without this a window resized across the 800 point boundary kept the stacked
         // arrangement it started with, and a page built before its first layout pass - a capture sheet is built before it is
         // measured - was built at a width of zero, which is the compact class, so every width sheet drew the stacked page.
-        if (_day is { } day && width != _builtAt)
+        // Only a window that is on screen and has a real width rebuilds. A page built off-screen - a capture sheet is built before
+        // it is measured - reports a width of zero on its first layout pass, and rebuilding on that pass threw the page away and
+        // built it again as the compact one: it is why a one-word sentence measured 0 high on run 51546203692. The harness sets
+        // WindowWidth instead, so its pages are built at the right width the first time and never rebuilt at all.
+        if (IsLoaded && windowWidth > 0 && _day is { } day && width != _builtAt)
         {
             Show(day);
         }
