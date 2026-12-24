@@ -30,6 +30,8 @@ Each check exists because it cost a CI cycle once:
 10. Every trace code in the commits a bundle carries must compute, because a code nothing checks is a comment.
 11. Nothing Cadence sends carries a streak, a nag or a time-sensitive level (UI-NOTIF-05). Two of those three are absences
    in the notification sources, and the third is pinned by three named tests that this check refuses to lose.
+12. The panel's Tempo is the 44-point slot and is dropped when the setting is off or the panel is discreet (UI-PANEL-05),
+   which no sheet can see: the figure is decorative and a font size is not a picture fact.
 Exit code 1 with the file, line and what to do. Run it from the repository root before cutting a bundle.
 """
 import csv
@@ -571,6 +573,57 @@ def check_no_nag_in_notifications(root="."):
     return problems
 
 
+def check_panel_tempo_slot():
+    """12. UI-PANEL-05: the panel's Tempo is the 44-point slot, and it is dropped when Tempo is off or the panel is discreet.
+
+    None of this is visible to a sheet. The figure is an Image with no automation name - decorative on purpose, which is what
+    the Mac does too - so a word check finds nothing to require and an absence check passes for the wrong reason; and a font
+    size is not something a picture reports. Three source facts make the claim true, and every one of them is the kind that
+    goes quiet when a later commit drops it: the token is 44, the panel sizes the figure from that token, and the section
+    builds the figure only when the setting is on and the panel is not discreet.
+
+    Known limit: this holds the code that produces the 44-point figure, not a measurement of one. A person confirming the
+    size on a real display is the other half, and the row says so.
+    """
+    problems = []
+    space = "Cadence.DesignSystem/Geometry/CadenceSpace.cs"
+    panel = "Cadence.UI/Screens/Panel/PanelView.cs"
+    section = "Cadence.UI/Screens/Panel/PanelSection.cs"
+    try:
+        text = open(space, encoding="utf-8-sig").read()
+        found = re.search(r"PanelTempo\s*=\s*([0-9.]+)", text)
+        if not found:
+            problems.append((space, 1, "PanelTempo is gone, and UI-PANEL-05's forty-four points are that token"))
+        elif float(found.group(1)) != 44:
+            problems.append((space, 1,
+                f"PanelTempo is {found.group(1)} and the Mac's panel slot is 44 points (UI-PANEL-05); a size that drifts is a "
+                f"layout nobody measured against the Mac again"))
+    except OSError:
+        problems.append((space, 1, "missing: UI-PANEL-05's forty-four points are this file's token"))
+    try:
+        lines = open(panel, encoding="utf-8-sig").read().split("\n")
+        for axis in ("Width", "Height"):
+            if not any(f"tempo.{axis} = CadenceSize.PanelTempo" in line for line in lines):
+                problems.append((panel, 1,
+                    f"the panel no longer sizes the Tempo figure's {axis} from CadenceSize.PanelTempo, so the forty-four-point "
+                    f"slot UI-PANEL-05 claims is whatever the image asks for"))
+    except OSError:
+        problems.append((panel, 1, "missing: this is where the panel sizes its Tempo slot"))
+    try:
+        text = open(section, encoding="utf-8-sig").read()
+        if "GeneralPane.TempoVisible(" not in text:
+            problems.append((section, 1,
+                "the panel no longer asks TempoVisible before drawing the figure, so the Show Tempo setting stops hiding it "
+                "(UI-PANEL-05)"))
+        if not re.search(r"ShowsTempo\s*=\s*_showTempo\(\)\s*&&\s*!_discreet\(\)", text):
+            problems.append((section, 1,
+                "the panel's ShowsTempo no longer includes !_discreet(), and discreet mode is one of the two states "
+                "UI-PANEL-05 says must hide the figure"))
+    except OSError:
+        problems.append((section, 1, "missing: this is where the panel decides whether to draw Tempo at all"))
+    return problems
+
+
 def main():
     if "--write-claims" in sys.argv:
         return write_claims()
@@ -589,6 +642,7 @@ def main():
     problems += check_ledger_wiring()
     problems += check_today_ignores_the_streak_setting()
     problems += check_no_nag_in_notifications()
+    problems += check_panel_tempo_slot()
     problems += check_claims_baseline()
     problems += check_trace_codes()
     for path, line, message in problems:
