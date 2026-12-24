@@ -1832,6 +1832,18 @@ internal static class Sheets
             Proves: ["UI-CAP-09"],
             Requires: ["The store is busy."]);
 
+        // A log field with more words than it can show, unfocused (UI-PANEL-16). The Mac's field truncates at the tail with an
+        // ellipsis when it is not being edited (CaptureBarView.swift:390-393); a WinUI text box clips instead, which cut the
+        // panel's own line to "Review the retry budge". The picture is for a person to read, and the builder throws unless the
+        // trimmed line is the one showing, which is the half a tree cannot see.
+        yield return new Sheet(
+            "panel-log-long-line",
+            LogFieldLongLine,
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-PANEL-16"],
+            Requires: [LongLine]);
+
         // The up arrow's recall (UI-CAP-12): the field carries the last line logged today and says it is editing, and saving
         // replaces that line rather than adding a second one. A sheet cannot press a key, so the builder asks for the recall
         // and then the save, and throws if either half of the rule did not happen.
@@ -3247,6 +3259,33 @@ internal static class Sheets
 
     /// <summary>Today with a day in it. The specimen is the Mac's own ACME example, not a production path.</summary>
     private static FrameworkElement Today() => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true));
+
+    /// <summary>The line the long-line sheet types: more words than the field can show at its width.</summary>
+    private const string LongLine =
+        "Review the retry budget for the capture path and the two follow-ups that came out of it";
+
+    /// <summary>
+    /// The panel's log field with a line longer than it can show, unfocused (UI-PANEL-16). The field must be showing its trimmed
+    /// line rather than letting the text box clip it, so this throws when it is not - and the sheet requires the line's words,
+    /// which are on the trimmed block and nowhere else in the tree.
+    /// </summary>
+    private static FrameworkElement LogFieldLongLine()
+    {
+        var box = new Cadence.UI.Components.LogFieldBox(
+            Cadence.DesignSystem.Type.CadenceType.Body.Size, "L", "Log something")
+        {
+            Width = 420,
+        };
+        box.Parse = _ => Task.FromResult<Cadence.Contracts.CaptureParseDto?>(null);
+        box.Text = LongLine;
+        if (!box.ShowsTrimmedLine)
+        {
+            throw new InvalidOperationException(
+                "the field is not showing its line trimmed with an ellipsis, so the picture would be of a clipped line");
+        }
+
+        return new StackPanel { Width = 520, Children = { box } };
+    }
 
     /// <summary>The two sentences the reserved box is compared with: one well short of a line, one past a line.</summary>
     private const string SentenceShort = "Steady.";

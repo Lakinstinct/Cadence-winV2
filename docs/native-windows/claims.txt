@@ -311,3 +311,4 @@ UI-TODAY-19	today-day-off
 UI-TODAY-05	today-sentence-two-lengths
 UI-CAP-09	capture-bar-save-failure
 UI-CAP-12	capture-bar-recall
+UI-PANEL-16	panel-log-long-line
