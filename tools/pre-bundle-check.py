@@ -794,6 +794,58 @@ def check_tray_facts():
     return problems
 
 
+def check_quiet_and_contrast_facts():
+    """15. Four rows whose whole content is a fact in code: CORE-UI-028, CORE-UI-025, UI-A11Y-01, UI-PANEL-24.
+
+    Each of these claims something a picture cannot show. The contrast bar is a mapping from a theme fact to a drawing; the tooltip
+    is a string the shell holds, not a pixel in a window; its being rewritten only when the words change is the absence of a
+    flicker; and a polite live region is a thing a screen reader hears. Every one of them is one line of code that can go without a
+    sheet noticing, so they are held here, and the two tests that already pin the contrast mapping and the reduce-motion end state
+    are held with them.
+
+    Known limit: this reads the calls and the tests' existence, not their results. A person with a screen reader, and a person
+    watching the tray for a flicker, are the other half.
+    """
+    problems = []
+    for path, needles in (
+        ("Cadence.App/App.xaml.cs", (
+            ("_markVoice = day.Story.Voice", "the tray's tooltip no longer comes from the day's own voice line (CORE-UI-025, UI-A11Y-01)"),
+            ("ShowMark(Cadence.DesignSystem.Mark.MarkDrawing.Of(form, bar, motion), _markVoice)",
+             "the tray's mark is no longer drawn from the day's state with its voice line (UI-TRAY-02, CORE-UI-025)"),
+        )),
+        ("Cadence.UI/Shell/TrayIcon.cs", (
+            ("if (text == _tip) return;", "the tooltip is rewritten every time now, so it flickers while the day is unchanged "
+                                          "(UI-A11Y-01)"),
+        )),
+        ("Cadence.UI/Screens/Panel/PanelView.cs", (
+            ("AutomationLiveSetting.Polite", "the panel's count is no longer a polite live region, so a screen reader stops "
+                                            "announcing it as it changes (UI-PANEL-24)"),
+            ("LiveRegionChanged", "the panel no longer raises the live-region event, so a polite region that never changes is "
+                                  "silent (UI-PANEL-24)"),
+        )),
+    ):
+        try:
+            text = open(path, encoding="utf-8-sig").read()
+        except OSError:
+            problems.append((path, 1, "missing: one of the quiet facts lives here"))
+            continue
+        for needle, message in needles:
+            if needle not in text:
+                problems.append((path, 1, message))
+    for path, test in (
+        ("Cadence.DesignSystem.Tests/DrawingAndIconTests.cs", "AHighContrastThemeDrawsTheHeavierBarAndNothingElseDoes"),
+        ("Cadence.DesignSystem.Tests/SystemTests.cs", "ReduceMotionReturnsTheEndStateAtOnce"),
+    ):
+        try:
+            text = open(path, encoding="utf-8-sig").read()
+        except OSError:
+            problems.append((path, 1, f"missing: {test} is one of the two facts these rows rest on"))
+            continue
+        if test not in text:
+            problems.append((path, 1, f"{test} is gone, and it is what pins the fact the row claims"))
+    return problems
+
+
 def main():
     if "--write-claims" in sys.argv:
         return write_claims()
@@ -815,6 +867,7 @@ def main():
     problems += check_panel_tempo_slot()
     problems += check_keyboard_wiring()
     problems += check_tray_facts()
+    problems += check_quiet_and_contrast_facts()
     problems += check_claims_baseline()
     problems += check_trace_codes()
     for path, line, message in problems:
