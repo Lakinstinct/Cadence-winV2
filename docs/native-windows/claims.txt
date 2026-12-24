@@ -324,3 +324,7 @@ UI-TODAY-24	today-first-run
 UI-CAP-06	capture-bar-all-chips
 CORE-UI-110	recap-story
 UI-FR-02	first-run-welcome
+UI-PANEL-12	panel-in-rhythm
+CORE-UI-087	today-width-wide
+CORE-UI-087	today-width-narrow
+CORE-UI-087	today-width-compact

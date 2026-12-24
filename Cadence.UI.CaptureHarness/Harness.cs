@@ -80,6 +80,33 @@ internal static class Harness
                 var path = Path.Combine(output, name + ".png");
                 var (root, width, height, pixels) = await Render(sheet, path, scale);
                 var check = PixelCheck.Check(width, height, pixels);
+
+                // The ink of an area: the mean brightness of its darkest tenth, in logical coordinates scaled like every other
+                // box. Null when the area is not on the sheet, which the dimming check fails on rather than skips.
+                double? Ink(int bx, int by, int bw, int bh)
+                {
+                    var left = Math.Max(0, (int)Math.Round(bx * scale));
+                    var top = Math.Max(0, (int)Math.Round(by * scale));
+                    var right = Math.Min(width - 1, (int)Math.Round((bx + bw) * scale));
+                    var bottom = Math.Min(height - 1, (int)Math.Round((by + bh) * scale));
+                    if (right <= left || bottom <= top) return null;
+                    var values = new List<int>((right - left + 1) * (bottom - top + 1));
+                    for (var y = top; y <= bottom; y++)
+                    {
+                        for (var x = left; x <= right; x++)
+                        {
+                            var at = (y * width + x) * 4;
+                            values.Add((pixels[at + 2] * 299 + pixels[at + 1] * 587 + pixels[at] * 114) / 1000);
+                        }
+                    }
+                    if (values.Count == 0) return null;
+                    values.Sort();
+                    var take = Math.Max(1, values.Count / 10);
+                    var sum = 0;
+                    for (var i = 0; i < take; i++) sum += values[i];
+                    return (double)sum / take;
+                }
+
                 drawn[name] = new Reading(MeanBrightness(pixels), BodyBrightness(width, height, pixels), Hash(pixels));
                 sheetPixels[name] = pixels;
                 sheetSizes[name] = (width, height);
@@ -211,6 +238,43 @@ internal static class Harness
                         verdict.Add($"{name}: FAILED - the figure's area {bx},{by} {bw}x{bh} is {whitePermille} per mille pure white, " +
                             $"at most {maxWhitePermille} allowed, so the ground is not the one the drawing was made on");
                         Console.Error.WriteLine($"{name}: too white at {bx},{by}: {whitePermille} per mille");
+                        failures++;
+                    }
+                }
+
+                // A dimmed thing, measured against the thing it is dimmer than. The measure is the mean of the darkest tenth
+                // of each area - the ink - because a done row and an open row share their ground and differ only in the ink.
+                foreach (var (dx1, dy1, dw1, dh1, dx2, dy2, dw2, dh2, minDelta) in sheet.Dimmer)
+                {
+                    var dim = Ink(dx1, dy1, dw1, dh1);
+                    var bright = Ink(dx2, dy2, dw2, dh2);
+                    if (dim is null || bright is null)
+                    {
+                        verdict.Add($"{name}: FAILED - the dimming check needs both areas inside the sheet, and " +
+                            $"{dx1},{dy1} {dw1}x{dh1} or {dx2},{dy2} {dw2}x{dh2} is not");
+                        Console.Error.WriteLine($"{name}: dimming area outside the sheet");
+                        failures++;
+                        continue;
+                    }
+                    if (dim.Value < bright.Value + minDelta)
+                    {
+                        verdict.Add($"{name}: FAILED - the area at {dx1},{dy1} is not dimmer than {dx2},{dy2}: its ink measures " +
+                            $"{dim.Value:0.0} against {bright.Value:0.0}, and at least {minDelta} lighter was expected");
+                        Console.Error.WriteLine($"{name}: not dimmer: {dim.Value:0.0} vs {bright.Value:0.0}");
+                        failures++;
+                    }
+                }
+
+                // The sheet's own width, against the width it declares. A designed width is a fact about the sheet's size, and
+                // a builder that used the wrong one would otherwise pass every word and every pixel on it.
+                if (sheet.DeclaredWidth is { } declared)
+                {
+                    var want = (int)Math.Round(declared * scale);
+                    if (Math.Abs(width - want) > 1)
+                    {
+                        verdict.Add($"{name}: FAILED - the sheet is {width} pixels wide at {scale:0.##}x, so its content is " +
+                            $"{width / scale:0.#} logical, and the row claims {declared}");
+                        Console.Error.WriteLine($"{name}: width {width} at {scale:0.##}x, wanted {want}");
                         failures++;
                     }
                 }
@@ -785,6 +849,12 @@ internal sealed record Sheet(
     IReadOnlyList<string>? Absent = null,
     bool BandLayers = false,
     IReadOnlyList<(int X, int Y, int W, int H, int MinDrawn, int MaxWhitePermille)>? FigureIn = null,
+    // Two areas of the same sheet, the first of which must be drawn dimmer than the second: the ink brightness of the first
+    // has to be at least MinDelta lighter. Dimming is a comparison, and no single area can carry it.
+    IReadOnlyList<(int X, int Y, int W, int H, int X2, int Y2, int W2, int H2, int MinDelta)>? DimmerThan = null,
+    // The logical width this sheet's content must be drawn at. The three designed widths are a claim about the sheet's own
+    // size, which nothing else on the sheet can measure.
+    int? WidthIs = null,
     Func<Task<FrameworkElement>>? AsyncRoot = null,
     bool Reduced = false,
     IReadOnlyList<string>? Enabled = null)
@@ -841,6 +911,12 @@ internal sealed record Sheet(
     /// and a figure drawn correctly has thousands of pixels of its own colours in it.
     /// </summary>
     public IReadOnlyList<(int X, int Y, int W, int H, int MinDrawn, int MaxWhitePermille)> Figures => FigureIn ?? [];
+
+    /// <summary>The pairs this sheet says are drawn dimmer than each other, the first against the second.</summary>
+    public IReadOnlyList<(int X, int Y, int W, int H, int X2, int Y2, int W2, int H2, int MinDelta)> Dimmer => DimmerThan ?? [];
+
+    /// <summary>The logical width this sheet's content is drawn at, when the sheet declares one.</summary>
+    public int? DeclaredWidth => WidthIs;
 
     /// <summary>Words the sheet must carry.</summary>
     public IReadOnlyList<string> Words => Requires ?? [];
@@ -1204,13 +1280,15 @@ internal static class Sheets
         // pinned by SystemTests at 479, 480, 800, 801 and 1200.
         yield return new Sheet(
             "today-width-wide", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 1000),
-            CadenceColor.Canvas.Value(false), 2, Proves: ["UI-WIN-05"]);
+            // CORE-UI-087: three designed widths, and each sheet declares the one it must be drawn at, so a builder that used
+            // the wrong number fails the run instead of drawing a convincing page at the wrong size.
+            CadenceColor.Canvas.Value(false), 2, Proves: ["UI-WIN-05", "CORE-UI-087"], WidthIs: 1000);
         yield return new Sheet(
             "today-width-narrow", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 760),
-            CadenceColor.Canvas.Value(false), 2, Proves: ["UI-WIN-05"]);
+            CadenceColor.Canvas.Value(false), 2, Proves: ["UI-WIN-05", "CORE-UI-087"], WidthIs: 760);
         yield return new Sheet(
             "today-width-compact", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 420),
-            CadenceColor.Canvas.Value(false), 2, Proves: ["CORE-UI-086", "UI-WIN-05"],
+            CadenceColor.Canvas.Value(false), 2, Proves: ["CORE-UI-086", "UI-WIN-05", "CORE-UI-087"], WidthIs: 420,
             // The compact page is the same day at 420 points, so the words that must survive the narrowest layout are the day's
             // own: its headline and its sentence, read from the same words the specimen draws.
             Requires: [WordsFor(DayState.InRhythm, 0).Headline, WordsFor(DayState.InRhythm, 0).Sentence]);
@@ -2208,7 +2286,11 @@ internal static class Sheets
                 items: 8,
                 startedAt: "09:41"),
             CadenceColor.Canvas.Value(false), 2,
-            Proves: ["CORE-UI-032", "CORE-UI-040", "UI-PANEL-06"],
+            Proves: ["CORE-UI-032", "CORE-UI-040", "UI-PANEL-06", "UI-PANEL-12"],
+            // UI-PANEL-12: a done row is dimmer than an open one. The two areas are the first done row's line and the first open
+            // row's line on this sheet, and the measure is each area's ink - the mean of its darkest tenth - so the shared ground
+            // cancels. Measured on the capture at 2x: the done row's ink is 134.8 against the open row's 105.9.
+            DimmerThan: [(67, 133, 280, 20, 67, 253, 280, 20, 12)],
             // Read off panel-in-rhythm.png on run 51236931415: the tick that is still waiting for its four seconds, the count
             // that says so, and the one action that takes it back.
             Requires:
