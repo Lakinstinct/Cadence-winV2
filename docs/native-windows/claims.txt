@@ -328,3 +328,4 @@ UI-PANEL-12	panel-in-rhythm
 CORE-UI-087	today-width-wide
 CORE-UI-087	today-width-narrow
 CORE-UI-087	today-width-compact
+CORE-UI-088	log-entries

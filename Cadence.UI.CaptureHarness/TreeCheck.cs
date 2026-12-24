@@ -31,7 +31,8 @@ internal static class TreeCheck
         IReadOnlyList<string>? requires = null,
         IReadOnlyList<string>? forbids = null,
         IReadOnlyList<string>? absent = null,
-        IReadOnlyList<string>? usable = null)
+        IReadOnlyList<string>? usable = null,
+        IReadOnlyList<(string First, string Second)>? ordered = null)
     {
         var failures = new List<string>();
         var warnings = new List<string>();
@@ -138,6 +139,25 @@ internal static class TreeCheck
             if (!spoken.Any(text => text.Contains(required, StringComparison.Ordinal)))
             {
                 failures.Add($"the sheet should say \"{required}\" and does not");
+            }
+        }
+
+        // Words the sheet must carry in this order. Order is the one thing a picture cannot show: two headings look the
+        // same whichever way round they are, and every other check here would pass a list that had been reversed. The walk
+        // has already collected every word in tree order, so this compares positions in that list.
+        foreach (var (first, second) in ordered ?? [])
+        {
+            var atFirst = spoken.FindIndex(text => text.Contains(first, StringComparison.Ordinal));
+            var atSecond = spoken.FindIndex(text => text.Contains(second, StringComparison.Ordinal));
+            if (atFirst < 0 || atSecond < 0)
+            {
+                var missing = atFirst < 0 ? first : second;
+                failures.Add($"the sheet should say \"{missing}\" to be checked for order, and does not");
+                continue;
+            }
+            if (atFirst > atSecond)
+            {
+                failures.Add($"the sheet says \"{first}\" after \"{second}\", and the order it claims is the other way round");
             }
         }
 

@@ -294,7 +294,7 @@ internal static class Harness
                     }
                 }
 
-                var tree = TreeCheck.Check(root, sheet.Expected, sheet.Words, sheet.Forbidden, sheet.Absences, sheet.Usable);
+                var tree = TreeCheck.Check(root, sheet.Expected, sheet.Words, sheet.Forbidden, sheet.Absences, sheet.Usable, sheet.Ordered);
                 foreach (var failure in tree.Failures)
                 {
                     Console.Error.WriteLine($"{name}: {failure}");
@@ -855,6 +855,9 @@ internal sealed record Sheet(
     // The logical width this sheet's content must be drawn at. The three designed widths are a claim about the sheet's own
     // size, which nothing else on the sheet can measure.
     int? WidthIs = null,
+    // Two words the sheet must carry in this order. A picture cannot show order: two headings look the same either way
+    // round, and every other check here would pass a list that had been reversed.
+    IReadOnlyList<(string First, string Second)>? OrderedWords = null,
     Func<Task<FrameworkElement>>? AsyncRoot = null,
     bool Reduced = false,
     IReadOnlyList<string>? Enabled = null)
@@ -917,6 +920,9 @@ internal sealed record Sheet(
 
     /// <summary>The logical width this sheet's content is drawn at, when the sheet declares one.</summary>
     public int? DeclaredWidth => WidthIs;
+
+    /// <summary>The pairs of words this sheet must carry in this order, first before second.</summary>
+    public IReadOnlyList<(string First, string Second)> Ordered => OrderedWords ?? [];
 
     /// <summary>Words the sheet must carry.</summary>
     public IReadOnlyList<string> Words => Requires ?? [];
@@ -1282,10 +1288,14 @@ internal static class Sheets
             "today-width-wide", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 1000),
             // CORE-UI-087: three designed widths, and each sheet declares the one it must be drawn at, so a builder that used
             // the wrong number fails the run instead of drawing a convincing page at the wrong size.
-            CadenceColor.Canvas.Value(false), 2, Proves: ["UI-WIN-05", "CORE-UI-087"], WidthIs: 1000);
+            CadenceColor.Canvas.Value(false), 2, Proves: ["UI-WIN-05", "CORE-UI-087"], WidthIs: 1000,
+            // The same words the compact sheet requires, so a layout that stopped keeping the day's own words at this width
+            // fails here rather than passing because only the narrowest page was checked.
+            Requires: [WordsFor(DayState.InRhythm, 0).Headline, WordsFor(DayState.InRhythm, 0).Sentence]);
         yield return new Sheet(
             "today-width-narrow", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 760),
-            CadenceColor.Canvas.Value(false), 2, Proves: ["UI-WIN-05", "CORE-UI-087"], WidthIs: 760);
+            CadenceColor.Canvas.Value(false), 2, Proves: ["UI-WIN-05", "CORE-UI-087"], WidthIs: 760,
+            Requires: [WordsFor(DayState.InRhythm, 0).Headline, WordsFor(DayState.InRhythm, 0).Sentence]);
         yield return new Sheet(
             "today-width-compact", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 420),
             CadenceColor.Canvas.Value(false), 2, Proves: ["CORE-UI-086", "UI-WIN-05", "CORE-UI-087"], WidthIs: 420,
@@ -1428,8 +1438,11 @@ internal static class Sheets
             () => Log(),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-LOG-01", "UI-LOG-02"],
-            Requires: ["Everything, in order.", "LOG"]);
+            Proves: ["UI-LOG-01", "UI-LOG-02", "CORE-UI-088"],
+            Requires: ["Everything, in order.", "LOG"],
+            // CORE-UI-088: day groups run newest first. Read off log-entries.png: Fri 30 Oct is above Thu 29 Oct. A picture
+            // cannot prove this - the two headings are the same colour and either order draws - so it is asserted on the tree.
+            OrderedWords: [("Fri 30 Oct", "Thu 29 Oct")]);
         // The Log with discreet mode on: rows are their place in the day and no ticket key is drawn (LogView.swift:339-376).
         yield return new Sheet(
             "log-entries-discreet",
