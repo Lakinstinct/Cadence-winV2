@@ -1832,6 +1832,17 @@ internal static class Sheets
             Proves: ["UI-CAP-09"],
             Requires: ["The store is busy."]);
 
+        // The up arrow's recall (UI-CAP-12): the field carries the last line logged today and says it is editing, and saving
+        // replaces that line rather than adding a second one. A sheet cannot press a key, so the builder asks for the recall
+        // and then the save, and throws if either half of the rule did not happen.
+        yield return new Sheet(
+            "capture-bar-recall",
+            () => CaptureBar(recalled: true),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-CAP-12"],
+            Requires: [Cadence.DesignSystem.Capture.CaptureBar.EditingHint]);
+
         // The quick-note shortcut's bar: the kind starts as a note rather than being read from the words.
         yield return new Sheet(
             "capture-bar-note",
@@ -2880,7 +2891,7 @@ internal static class Sheets
 
     private static FrameworkElement CaptureBar(
         string? text = "shipped the parser ACME-482913 for 45m", bool note = false, bool duplicate = false,
-        bool refused = false, bool allChips = false, string? saveFailure = null)
+        bool refused = false, bool allChips = false, string? saveFailure = null, bool recalled = false)
     {
         // A known answer, not the bridge. These sheets used to supply a parse written here, which made the picture prove the
         // drawing of a chip the app never draws - and then, when that was removed, drew a bar with no chips at all and could
@@ -2951,8 +2962,55 @@ internal static class Sheets
             }
         }
 
+        // The up arrow's recall, then a save of what came back (UI-CAP-12). The last line is the store's answer, the save is a
+        // stub that records what it was handed, and the three checks are the parts a still cannot carry: the field's words,
+        // the line the save received, and the recalled state being dismissed once the new version landed.
+        if (recalled)
+        {
+            string? saved = null;
+            var dismissed = false;
+            bar.LastLine = () => Task.FromResult<string?>(RecalledLine);
+            bar.DismissRecalled = () => { dismissed = true; return Task.CompletedTask; };
+            bar.Save = line => { saved = line; return Task.FromResult<string?>(null); };
+            if (!bar.RecallLast().GetAwaiter().GetResult())
+            {
+                throw new InvalidOperationException("the up arrow brought nothing back, so the sheet has no recalled state to show");
+            }
+
+            if (bar.Text != RecalledLine)
+            {
+                throw new InvalidOperationException($"the field did not take the recalled line: it reads \"{bar.Text}\"");
+            }
+
+            bar.SaveOnce().GetAwaiter().GetResult();
+            if (saved != RecalledLine)
+            {
+                throw new InvalidOperationException($"saving a recalled line saved \"{saved}\" instead of the line it recalled");
+            }
+
+            if (!dismissed)
+            {
+                throw new InvalidOperationException("the recalled state was not dismissed after its new version was saved");
+            }
+
+            // Put the bar back into the recalled state the sheet is a picture of: a save that landed clears the editing hint
+            // and returns the field to the plain one, so a sheet drawn after the save would show a field with no editing hint
+            // at all - and the requirement on that hint would fail on a sheet that was drawing the wrong moment.
+            // The field still holds the saved line, and the up arrow only acts on an empty field, so it is emptied first: that
+            // is the state the arrow is pressed in, not a trick to make the recall succeed.
+            bar.SetText(string.Empty);
+            bar.Save = _ => Task.FromResult<string?>(null);
+            if (!bar.RecallLast().GetAwaiter().GetResult())
+            {
+                throw new InvalidOperationException("the bar would not return to the recalled state after a save");
+            }
+        }
+
         return bar;
     }
+
+    /// <summary>The line the up arrow brings back: a real entry as the store returns it, worded by the bar's own rule.</summary>
+    private const string RecalledLine = "Review the retry budget ACME-4821 @14:30";
 
     private static FrameworkElement IssueBanner(bool canCopy = true) => new StackPanel
     {

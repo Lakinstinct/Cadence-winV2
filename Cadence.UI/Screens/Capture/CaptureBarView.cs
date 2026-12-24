@@ -264,6 +264,12 @@ public sealed class CaptureBarView : UserControl
     /// thing the app does. Returns whether it refused.
     /// </summary>
     /// <summary>
+    /// The up arrow's recall, for the same reason: a sheet cannot press a key, and the two things worth seeing about the
+    /// recalled state are the hint the field carries and what a save does with it. Returns whether it acted, as the key does.
+    /// </summary>
+    public Task<bool> RecallLast() => Recall();
+
+    /// <summary>
     /// The save Enter makes, for the two callers that cannot press a key: the window's Enter path goes through the field, and a
     /// sheet that has to show a save that did not land asks for the save here. It is the same method either way, so a picture
     /// of a failed save is a picture of the real path rather than of a status line set by hand.
