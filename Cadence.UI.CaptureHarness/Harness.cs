@@ -1841,7 +1841,20 @@ internal static class Sheets
             () => SourceSheet(),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["CORE-UI-127"]);
+            Proves: ["CORE-UI-127"],
+            // UI-SET-12's source half: the words the sheet draws, read off settings-source-sheet.png - the question, the
+            // promise that it runs only after approval, the command, the one variable it reads, and both buttons. The row's
+            // other two parts are the restore sheet (CORE-UI-131, which asserts its own) and the hotkey recorder, which no
+            // sheet draws at all.
+            Requires:
+            [
+                "Approve GitHub?",
+                "It runs only after you approve",
+                "gh pr list --author @me",
+                "Reads one variable: GH_TOKEN",
+                "Cancel",
+                "Approve this command",
+            ]);
         // The restore sheet, claimed on its own picture: read on run 51236931415 and drawing "Restore from a backup", the Mac's
         // sentence, three dated backups each with Show in folder, the folder they sit in, and Done (CORE-UI-131).
         yield return new Sheet(
