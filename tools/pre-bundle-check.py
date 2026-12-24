@@ -708,6 +708,20 @@ def check_keyboard_wiring():
                 problems.append((frame, 1, message))
     except OSError:
         problems.append((frame, 1, "missing: this is where the window's own shortcuts are attached"))
+    # UI-A11Y-08: every surface's access keys are one letter each and no two controls on a surface share one. The rule and its
+    # tests are in the design system; what this holds is that the four tests still exist, so the rule cannot be dropped quietly.
+    for test in ("NoSurfaceGivesTwoControlsTheSameLetter", "EveryKeyIsOneLetter",
+                 "TheTwoTypingSurfacesBothReachTheirFieldAndTheirAction", "ASurfaceWithNoKeysSaysSoRatherThanBorrowingAnothers"):
+        path = "Cadence.DesignSystem.Tests/AccessKeysTests.cs"
+        try:
+            text = open(path, encoding="utf-8-sig").read()
+        except OSError:
+            problems.append((path, 1, f"missing: {test} is what pins the access keys (UI-A11Y-08)"))
+            break
+        if test not in text:
+            problems.append((path, 1,
+                f"{test} is gone, and it is one of the four that pin the access keys every surface offers (UI-A11Y-08). Put it "
+                f"back, or say in the commit which surface changed with it"))
     for path, test in (
         ("Cadence.DesignSystem.Tests/PanelKeysTests.cs", "DownStartsAtTheFirstRowAndUpComesBackToTheField"),
         ("Cadence.DesignSystem.Tests/PanelKeysTests.cs", "TheListStopsAtItsEndsRatherThanWrapping"),
