@@ -2340,9 +2340,22 @@ internal static class Sheets
         // The page as it opens: the range segments, and the chapters under them. It asserted nothing of its own until CORE-UI-108
         // came to it - a sheet that draws a whole page and requires no words is a sheet that only has to be non-blank.
         yield return new Sheet("insights-chapters", () => Insights(), CadenceColor.Canvas.Value(false), 2,
-            Proves: ["UI-INSIGHT-01", "CORE-UI-108"],
-            // The three segments in the Mac's own order, from the design system's own labels rather than retyped here.
-            Requires: [.. Cadence.DesignSystem.Insights.InsightsRanges.All.Select(range => Cadence.DesignSystem.Insights.InsightsRanges.Title(range))]);
+            Proves: ["UI-INSIGHT-01", "CORE-UI-108", "UI-INSIGHT-13"],
+            // The three segments in the Mac's own order, from the design system's own labels rather than retyped here, and the twin
+            // link every chapter with a picture carries while its picture is up.
+            Requires:
+            [
+                .. Cadence.DesignSystem.Insights.InsightsRanges.All.Select(range => Cadence.DesignSystem.Insights.InsightsRanges.Title(range)),
+                "Show table",
+            ]);
+        // The same page with every picture put away: each chapter shows its table and the capsule says Show chart, which is the other
+        // half of the twin. Without this sheet the label's second word would be a claim about code rather than a picture.
+        yield return new Sheet("insights-chapter-tables", () => Insights(tables: true), CadenceColor.Canvas.Value(false), 2,
+            Proves: ["UI-INSIGHT-13"],
+            Requires: ["Show chart"],
+            // The picture must be gone, not merely hidden behind the table: the label is the same either way, so the absence is what
+            // says the switch happened.
+            Forbids: ["Show table"]);
         // One sheet per picture, so each chart can be judged on its own and its parity row can move by itself.
         yield return new Sheet("insights-plan-weeks", () => Insights(ChartKind.PlanWeeks), CadenceColor.Canvas.Value(false), 2,
             Proves: ["CORE-UI-099", "CORE-UI-109"],
@@ -3530,10 +3543,16 @@ internal static class Sheets
     /// The chapters, or only the one whose picture is `only`. One sheet per picture is what lets a row in UI-PARITY move on
     /// its own: a sheet of nine proves they all render, and cannot be looked at closely enough to judge one of them.
     /// </summary>
-    private static FrameworkElement Insights(ChartKind? only = null, bool showStreak = true)
+    private static FrameworkElement Insights(ChartKind? only = null, bool showStreak = true, bool tables = false)
     {
         var view = new InsightsView { Width = 876, ShowsStreak = showStreak };
-        view.Show(InsightsSpecimen(only));
+        var specimen = InsightsSpecimen(only);
+        view.Show(specimen);
+        if (!tables) return view;
+
+        // The other half of the twin: every chapter that has a picture is put into its table, through the same call the capsule
+        // makes, so the sheet draws the state a press produces rather than a state built beside it.
+        foreach (var chapter in specimen.Chapters.Where(chapter => chapter.Chart is not null)) view.ToggleTwin(chapter.Id);
         return view;
     }
 

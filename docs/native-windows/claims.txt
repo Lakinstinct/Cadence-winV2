@@ -252,6 +252,8 @@ UI-INBOX-04	inbox-section-empty
 UI-INBOX-05	window-frame
 UI-INBOX-06	inbox-section-discreet
 UI-INSIGHT-01	insights-chapters
+UI-INSIGHT-13	insights-chapter-tables
+UI-INSIGHT-13	insights-chapters
 UI-INSIGHT-17	insights-streak-hidden
 UI-LOG-01	log-entries
 UI-LOG-02	log-detail
