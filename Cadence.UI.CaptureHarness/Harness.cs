@@ -2004,23 +2004,32 @@ internal static class Sheets
             Proves: ["UI-INSIGHT-01"]);
         // One sheet per picture, so each chart can be judged on its own and its parity row can move by itself.
         yield return new Sheet("insights-plan-weeks", () => Insights(ChartKind.PlanWeeks), CadenceColor.Canvas.Value(false), 2,
-            Proves: ["CORE-UI-099", "CORE-UI-109"]);
+            Proves: ["CORE-UI-099", "CORE-UI-109"],
+            Requires: ChapterWords(ChartKind.PlanWeeks));
         yield return new Sheet("insights-streak-road", () => Insights(ChartKind.StreakRoad), CadenceColor.Canvas.Value(false), 2,
-            Proves: ["CORE-UI-100", "CORE-UI-109"]);
+            Proves: ["CORE-UI-100", "CORE-UI-109"],
+            Requires: ChapterWords(ChartKind.StreakRoad));
         yield return new Sheet("insights-consistency-calendar", () => Insights(ChartKind.ConsistencyCalendar), CadenceColor.Canvas.Value(false), 2,
-            Proves: ["CORE-UI-101", "CORE-UI-109"]);
+            Proves: ["CORE-UI-101", "CORE-UI-109"],
+            Requires: ChapterWords(ChartKind.ConsistencyCalendar));
         yield return new Sheet("insights-split-bar", () => Insights(ChartKind.SplitBar), CadenceColor.Canvas.Value(false), 2,
-            Proves: ["CORE-UI-102", "CORE-UI-109"]);
+            Proves: ["CORE-UI-102", "CORE-UI-109"],
+            Requires: ChapterWords(ChartKind.SplitBar));
         yield return new Sheet("insights-week-bars", () => Insights(ChartKind.WeekBars), CadenceColor.Canvas.Value(false), 2,
-            Proves: ["CORE-UI-103", "CORE-UI-109"]);
+            Proves: ["CORE-UI-103", "CORE-UI-109"],
+            Requires: ChapterWords(ChartKind.WeekBars));
         yield return new Sheet("insights-strata", () => Insights(ChartKind.Strata), CadenceColor.Canvas.Value(false), 2,
-            Proves: ["CORE-UI-104", "CORE-UI-109"]);
+            Proves: ["CORE-UI-104", "CORE-UI-109"],
+            Requires: ChapterWords(ChartKind.Strata));
         yield return new Sheet("insights-slip-reasons", () => Insights(ChartKind.SlipReasons), CadenceColor.Canvas.Value(false), 2,
-            Proves: ["CORE-UI-105", "CORE-UI-109"]);
+            Proves: ["CORE-UI-105", "CORE-UI-109"],
+            Requires: ChapterWords(ChartKind.SlipReasons));
         yield return new Sheet("insights-day-shape", () => Insights(ChartKind.DayShape), CadenceColor.Canvas.Value(false), 2,
-            Proves: ["CORE-UI-106", "CORE-UI-109"]);
+            Proves: ["CORE-UI-106", "CORE-UI-109"],
+            Requires: ChapterWords(ChartKind.DayShape));
         yield return new Sheet("insights-count-tiles", () => Insights(ChartKind.CountTiles), CadenceColor.Canvas.Value(false), 2,
-            Proves: ["CORE-UI-107", "CORE-UI-109"]);
+            Proves: ["CORE-UI-107", "CORE-UI-109"],
+            Requires: ChapterWords(ChartKind.CountTiles));
         // The streak chapter with the setting that hides it: the chapter is gone rather than drawn at zero, and the other
         // eight are still there, which is what UI-INSIGHT-17 claims (InsightsView.swift:39-52, 82-85).
         yield return new Sheet(
@@ -3103,6 +3112,18 @@ internal static class Sheets
         var day = new DateOnly(2026, 10, 30);
         var range = new RangeDto(RangeKind.Cycle, day.AddDays(-90), day, "1 Aug to 30 Oct");
         return new InsightsDto(range, [], true, null, 5, 15);
+    }
+
+    /// <summary>
+    /// The words a chapter's sheet must carry: the chapter's own label, number and claim, read from the specimen the sheet draws.
+    /// These sheets were registered with a Proves line and no requirement at all, so "passed every check the harness makes" meant
+    /// "it drew" and the run could not tell a chapter that lost its claim from one that kept it. Reading the words from the same
+    /// chapter the sheet draws means a chapter that changes its words changes what its sheet requires.
+    /// </summary>
+    private static IReadOnlyList<string> ChapterWords(ChartKind kind)
+    {
+        var chapter = InsightsSpecimen(kind).Chapters[0];
+        return [chapter.Label, chapter.Number, chapter.Claim];
     }
 
     /// <summary>The nine chapters in the Mac's order, each with the figures and the table rows it draws.</summary>
