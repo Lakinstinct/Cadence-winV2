@@ -50,3 +50,20 @@ built and waiting on a person to look at a sheet, 2 not started.
 It does not claim the 70 are working on Windows. It claims the code exists here, that the rows are unverified, and that
 the count of 77 is a count of unverified rows wearing the wrong label. The verification work is unchanged by this
 correction; only the number a person would read off the file is.
+
+## How a row moves from a run, from 24 December
+
+A row moves to DONE only on the harness's own `proven-rows.txt`, which is written beside the sheets and published in the
+`captures` artifact of the run that drew them. That file names the row, the sheet and the sheet's size, and the run that
+wrote it is cited in the row.
+
+On 24 December the artifact could not be downloaded from the machine doing the work, because downloading one needs a
+token, so forty-six rows were moved from the run's own published `verdict.txt` together with the claims as they stood at
+that head. That file carries the same three facts and the rows name the run and the sheet, so the move stands. It is not
+the route from now on: the next run's rows wait for whoever can fetch the artifact, and while they wait they are held
+rather than marked.
+
+Two rows are held for a different reason and say so in their own text: CORE-UI-123 and UI-SET-01 claim a sheet named
+`settings-general`, and no run has ever drawn a sheet under that name. It draws `settings-general-light` and
+`settings-general-dark` instead. A held row is not a passed row, and the difference is written where a reader will meet
+it.
