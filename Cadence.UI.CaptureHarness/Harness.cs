@@ -1081,6 +1081,9 @@ internal static class Sheets
         // state means a row moves on its own picture rather than on a sheet of all twenty-three at once.
         foreach (var state in Enum.GetValues<DayState>())
         {
+            // The first run is drawn once, below, under a literal name: a generated name cannot be read out of source, so a
+            // loop sheet cannot claim a row, and two names for one picture is what the duplicate rule fails.
+            if (state == DayState.FirstRun) continue;
             yield return new Sheet(
                 $"today-{Kebab(state.ToString())}", () => TodayFor(Specimen(state, [], state is DayState.Sealed or DayState.EditedAfterWrapUp ? 3 : 0, withPlan: HasPlan(state))),
                 CadenceColor.Canvas.Value(false), 2);
@@ -1845,11 +1848,13 @@ internal static class Sheets
             // so both top corners are canvas while the ground eight pixels down the middle is the card. The width is not a pixel
             // check: the bar fills the sheet, so 1240 at 2x is 620 logical is what the run's own capture line reports.
             // Points are strictly inside the sheet, and the colours are six digits: an eight digit hex with alpha never matches.
+            // Logical points: the checker multiplies by the sheet's scale before sampling, so a 2x capture's pixel
+            // coordinates are these doubled. At 2x, (1,1) is pixel (2,2), (619,1) is (1238,2) and (310,4) is (620,8).
             ExpectsPixels:
             [
-                (2, 2, "#F2F1F7"),
-                (1237, 2, "#F2F1F7"),
-                (620, 8, "#FFFFFF"),
+                (1, 1, "#F2F1F7"),
+                (619, 1, "#F2F1F7"),
+                (310, 4, "#FFFFFF"),
             ],
             Proves: ["CORE-UI-043", "UI-CAP-03"]);
         // The bar before anything is typed: the empty line's own message, which is the one state with no chips on it.
@@ -2210,14 +2215,16 @@ internal static class Sheets
             // The sheet is the panel plus the host's 24 padding, so at 2x the panel runs x48..x727 with the canvas either side,
             // and its top-left corner at (48,48) is canvas because the corner is round - a square corner would be panel there.
             // The shadow is still not asserted by anything.
+            // Logical points, as above: the panel is 340 wide at x24..x363, its corner starts at (24,24), and the middle of a
+            // 527 high sheet is y263. At 2x those are pixels 48..727 across, which is what the capture measures.
             ExpectsPixels:
             [
-                (47, 527, "#F2F1F7"),
-                (48, 527, "#FFFFFF"),
-                (727, 527, "#FFFFFF"),
-                (728, 527, "#F2F1F7"),
-                (48, 48, "#F2F1F7"),
-                (96, 48, "#FFFFFF"),
+                (23, 263, "#F2F1F7"),
+                (24, 263, "#FFFFFF"),
+                (363, 263, "#FFFFFF"),
+                (364, 263, "#F2F1F7"),
+                (24, 24, "#F2F1F7"),
+                (48, 24, "#FFFFFF"),
             ]);
         yield return new Sheet(
             "panel-wrap-up-due", () => Panel(

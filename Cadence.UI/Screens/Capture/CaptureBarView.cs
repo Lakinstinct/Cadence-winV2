@@ -192,6 +192,10 @@ public sealed class CaptureBarView : UserControl
         // line before it is shown - a harness sheet, or a bar reopened with a kept draft - therefore kept an empty chip row,
         // and the sheet drew a bar with no chips on it while the run said only that three words were missing.
         if (Cadence.DesignSystem.Capture.CaptureBar.ParsesOnSet(changed, _textChangedRan)) _ = Parsed();
+        // The trimmed line is decided here as well as on the change event, for the same reason the parse is: a set on a field
+        // that is not in the tree yet raises nothing, so a bar given its line before it is shown - a capture sheet, or the bar
+        // reopened with a kept draft - would show the text box's own clipped drawing instead of the trimmed line.
+        SyncTrimmed();
     }
 
     /// <summary>Puts the bar in front of the person with the caret in the field.</summary>

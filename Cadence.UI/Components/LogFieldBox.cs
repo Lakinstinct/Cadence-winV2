@@ -166,6 +166,9 @@ public sealed class LogFieldBox : Grid
             // The set parses here, and not through the change event: a set that raises nothing - which is what a box not yet in the
             // tree does - would otherwise leave the chips empty, which is the fault this control exists to end.
             _ = ReparseAsync();
+            // The trimmed line for the same reason: without this the display block stayed collapsed on a box set before it was
+            // in the tree, so the field drew the text box's clipped line and no sheet could see the ellipsis at all.
+            SyncDisplay();
         }
     }
 
