@@ -83,14 +83,36 @@ public sealed class CadenceChip : Grid
     /// The work family a chip's dot carries, or null for a chip with no dot. The Mac draws an eight-point dot before the label when
     /// the chip names a family (CaptureBarView.swift:207-209), which is how the kind chip shows its colour without colouring its words.
     /// </summary>
-    public WorkFamily? Family { get; set; }
+    public WorkFamily? Family
+    {
+        get => _family;
+        set
+        {
+            _family = value;
+            // The dot is decided in Apply, and a chip is built with its text and then given its facts, so a property that does not
+            // repaint is a property that draws nothing - which is what capture-bar-all-chips showed on run 51670909254.
+            Apply();
+        }
+    }
+
+    private WorkFamily? _family;
 
     /// <summary>
     /// Whether the chip's value is a figure - a ticket, a time - and so is set in the figure face. The Mac applies the face to the value
     /// alone (CaptureBarView.swift:214); this chip is one run of words, so the face is the whole chip's, which is a difference the row
     /// says out loud rather than a difference nobody notices.
     /// </summary>
-    public bool IsFigure { get; set; }
+    public bool IsFigure
+    {
+        get => _isFigure;
+        set
+        {
+            _isFigure = value;
+            Apply();
+        }
+    }
+
+    private bool _isFigure;
 
     public void Refresh() => Apply();
 
