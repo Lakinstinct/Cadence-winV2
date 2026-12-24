@@ -27,6 +27,9 @@ Each check exists because it cost a CI cycle once:
    claim that vanishes in a hand application has nothing to notice it: twenty-eight of them went missing that way on
    23 December, between one commit that wrote them and the next that did not carry them, and the ledger went on
    naming those sheets as the evidence for rows nothing checked. `--write-claims` records the tree's claims.
+10. Every trace code in the commits a bundle carries must compute, because a code nothing checks is a comment.
+11. Nothing Cadence sends carries a streak, a nag or a time-sensitive level (UI-NOTIF-05). Two of those three are absences
+   in the notification sources, and the third is pinned by three named tests that this check refuses to lose.
 Exit code 1 with the file, line and what to do. Run it from the repository root before cutting a bundle.
 """
 import csv
@@ -254,6 +257,35 @@ def check_no_motion_in_insights(path, lines):
                 break
     return problems
 
+
+# The files that decide what a reminder says and when it appears. The rule below reads these and nothing else.
+NOTIFICATION_SOURCES = (
+    "Cadence.UI/Notifications/ReminderSurface.cs",
+    "Cadence.UI/Notifications/ToastChannel.cs",
+    "Cadence.DesignSystem/Notifications/NotificationDelivery.cs",
+    "Cadence.DesignSystem/Notifications/NotificationPlan.cs",
+    "Cadence.DesignSystem/Notifications/NotificationSnoozes.cs",
+)
+
+# What asks Windows to raise a toast above what the person is doing: a priority, a scenario, or a suppression of the
+# popup. The Mac's notifications ask for none of them, and a reminder that can interrupt is the nag UI-NOTIF-05 rules out.
+INTERRUPTION_LEVELS = (
+    "AppNotificationPriority",
+    "AppNotificationScenario",
+    "Scenario.Urgent",
+    "Scenario.Alarm",
+    "TimeSensitive",
+    "SuppressPopup",
+)
+
+# The no-nag half is a rule about what happens over time - a put-off replaces rather than stacks, a due put-off is shown
+# once - and a source scan cannot see that. These tests can, so the check fails when one of them disappears instead of
+# letting the rule go quietly.
+NAG_TESTS = (
+    ("Cadence.DesignSystem.Tests/NotificationSnoozesTests.cs", "PuttingItOffTwiceReplacesRatherThanStacks"),
+    ("Cadence.DesignSystem.Tests/NotificationSnoozesTests.cs", "ADuePutOffIsShownOnceAndThenForgotten"),
+    ("Cadence.DesignSystem.Tests/NotificationSnoozesTests.cs", "SkipTodayRemovesThePlanPromptAndAnyPutOffPlanReminder"),
+)
 
 BUNDLE_BASE = os.path.join(os.path.dirname(__file__), "..", "docs", "native-windows", ".bundle-base")
 LEDGER = "docs/native-windows/UI-PARITY.csv"
@@ -490,6 +522,55 @@ def check_trace_codes():
     return problems
 
 
+def check_no_nag_in_notifications(root="."):
+    """11. UI-NOTIF-05: nothing Cadence sends carries a streak, a nag or a time-sensitive level.
+
+    Three negatives, and a negative is the one shape a picture cannot show: a still frame of a toast looks the same whether
+    it was the only one or the third of a series, and the same whether it interrupted or waited. So the absences are rules
+    here, each naming the thing that would break it.
+
+    Two of the three are absences in the sources that decide what a reminder says and when it appears: no interruption
+    level named anywhere (a priority, a scenario, a suppressed popup), and no streak in the copy a reminder carries. A
+    comment may say why there is no streak; code may not use the word.
+
+    The third is a rule about what happens over time, which a source scan cannot see, so it is pinned by three named tests
+    and this check fails when one of them disappears. Known limit: that the tests still exist, not that they passed - their
+    result is the run's, and this gate runs before there is a run.
+    """
+    problems = []
+    for path in NOTIFICATION_SOURCES:
+        try:
+            lines = open(os.path.join(root, path), encoding="utf-8-sig").read().split("\n")
+        except OSError:
+            problems.append((path, 1, "missing: UI-NOTIF-05's rule reads this file, so a rename has to move it too"))
+            continue
+        for i, line in enumerate(lines):
+            stripped = line.strip()
+            if stripped.startswith("//"):
+                continue
+            for api in INTERRUPTION_LEVELS:
+                if api in stripped:
+                    problems.append((path, i + 1,
+                        f"{api} asks the platform to raise a reminder above what the person is doing, and the Mac's "
+                        f"notifications never ask for one (UI-NOTIF-05: no time-sensitive level, no nag)"))
+            if "streak" in stripped.lower():
+                problems.append((path, i + 1,
+                    "a reminder carries the word streak, and no Cadence reminder mentions one (UI-NOTIF-05): a count of "
+                    "days running is the nag the Mac's notification rules leave out"))
+    for path, test in NAG_TESTS:
+        try:
+            text = open(os.path.join(root, path), encoding="utf-8-sig").read()
+        except OSError:
+            problems.append((path, 1, f"missing: {test} is what pins the no-nag half of UI-NOTIF-05"))
+            continue
+        if test not in text:
+            problems.append((path, 1,
+                f"{test} is gone, and it is what pins the no-nag half of UI-NOTIF-05: a put-off replaces rather than "
+                f"stacks, a due put-off is shown once, and skipping the plan takes its put-off with it. Put the test back, "
+                f"or say in the commit why the rule changed"))
+    return problems
+
+
 def main():
     if "--write-claims" in sys.argv:
         return write_claims()
@@ -507,6 +588,7 @@ def main():
         problems += check_no_motion_in_insights(path, lines)
     problems += check_ledger_wiring()
     problems += check_today_ignores_the_streak_setting()
+    problems += check_no_nag_in_notifications()
     problems += check_claims_baseline()
     problems += check_trace_codes()
     for path, line, message in problems:

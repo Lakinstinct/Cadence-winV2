@@ -216,6 +216,7 @@ UI-CAP-04	capture-bar-all-chips
 UI-CAP-06	capture-bar-all-chips
 UI-CAP-08	capture-bar-empty-save
 UI-CAP-09	capture-bar-save-failure
+UI-CAP-11	capture-bar
 UI-CAP-12	capture-bar-recall
 UI-FR-01	first-run-claude-code
 UI-FR-01	first-run-github

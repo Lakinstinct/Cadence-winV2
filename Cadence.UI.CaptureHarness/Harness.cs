@@ -2099,7 +2099,12 @@ internal static class Sheets
                 (619, 1, "#F2F1F7"),
                 (310, 4, "#FFFFFF"),
             ],
-            Proves: ["CORE-UI-043", "UI-CAP-03"]);
+            // UI-CAP-11: the hint under the field, in the Mac's own words (CaptureAdapter.swift:52). The row is the half a person
+            // reads on screen; what the words promise - Tab moving between chips, a click changing one - belongs to UI-CAP-13 and
+            // UI-CAP-05 and is not claimed here. Requires matches text anywhere in the tree, so this says the words are drawn;
+            // the picture is what shows them under the field, and nothing in the tree says where they sit.
+            Requires: [Cadence.DesignSystem.Capture.CaptureBar.Hint],
+            Proves: ["CORE-UI-043", "UI-CAP-03", "UI-CAP-11"]);
         // The bar before anything is typed: the empty line's own message, which is the one state with no chips on it.
         yield return new Sheet(
             "capture-bar-empty",
