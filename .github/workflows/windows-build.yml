@@ -670,6 +670,10 @@ jobs:
         # A failure is reported with the test's own name and the first line of its message, because the run's log needs
         # repository admin to download and the annotation does not.
         shell: bash
+        # 20 minutes rather than the job's 45, and a step of its own so a hang names itself. On three runs in a row this
+        # step never finished and the log said only that it had started: the command's output was captured into a
+        # variable, so nothing reached the log until it ended, and no timeout was closer than the job's.
+        timeout-minutes: 20
         env:
           # docs/SPEC.md section 8.6 gives its read budgets for the machine it was written on. A shared windows-2022
           # runner in a debug build is not that machine: the Insights summary measured 205 ms against the 100 ms gate and
@@ -679,22 +683,30 @@ jobs:
           CADENCE_BUDGET_SLACK: '2.5'
         run: |
           # Budget suites: see core-budget. Everything else blocks.
-          out=$(swift test --package-path core --skip BudgetTests 2>&1) || {
+          # The whole run goes to a file and straight into the job log, as the Linux job's does. It used to be captured
+          # into a variable and printed only on failure, which is why a step that never finished left no line saying
+          # which test it was on.
+          log="$RUNNER_TEMP/core-tests-windows.log"
+          set +e
+          swift test --package-path core --skip BudgetTests 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
             # Every issue, not a tail: the summary says how many there were, and a failure that scrolls past the last
             # eighty lines is a failure nobody can act on.
-            echo "$out" | tail -400
-            echo "$out" | grep -E '(recorded an issue|error:|✘|CADENCE-DIAG)' | head -60 | while IFS= read -r line; do
+            tail -400 "$log"
+            grep -E '(recorded an issue|error:|✘|CADENCE-DIAG)' "$log" | head -60 | while IFS= read -r line; do
               safe=$(printf '%s' "$line" | sed 's/%/%25/g')
               echo "::error title=A core test failed on Windows::$safe"
             done
-            echo "$out" | grep -E 'Test run with' | tail -1 | while IFS= read -r line; do
+            grep -E 'Test run with' "$log" | tail -1 | while IFS= read -r line; do
               safe=$(printf '%s' "$line" | sed 's/%/%25/g')
               echo "::error title=The Windows test run::$safe"
             done
             exit 1
-          }
-          echo "$out" | grep -E 'Test run with' | tail -1
-          echo "$out" | tail -5
+          fi
+          grep -E 'Test run with' "$log" | tail -1
+          tail -5 "$log"
       - name: The core imports no networking symbols
         # Security model S-02: the core is the half that could reach the network, and it must not be able to. dumpbin lists
         # the import table of the release binary; a hit on any of these is a failure, not a warning.
