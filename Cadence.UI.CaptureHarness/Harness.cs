@@ -1195,7 +1195,10 @@ internal static class Sheets
             CadenceColor.Canvas.Value(false), 2, Proves: ["UI-WIN-05"]);
         yield return new Sheet(
             "today-width-compact", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 420),
-            CadenceColor.Canvas.Value(false), 2, Proves: ["CORE-UI-086", "UI-WIN-05"]);
+            CadenceColor.Canvas.Value(false), 2, Proves: ["CORE-UI-086", "UI-WIN-05"],
+            // The compact page is the same day at 420 points, so the words that must survive the narrowest layout are the day's
+            // own: its headline and its sentence, read from the same words the specimen draws.
+            Requires: [WordsFor(DayState.InRhythm, 0).Headline, WordsFor(DayState.InRhythm, 0).Sentence]);
         // The hero with Tempo on it. No Today capture has ever drawn the figure, for two separate reasons: every one of them is
         // taken at 720 points, where the Mac hides Tempo on purpose (TodayGeometry.TempoFor), and the specimen carried no pose at
         // all, so there was nothing to draw even at a width that shows it. This sheet is 1000 points, the wide layout, and carries
