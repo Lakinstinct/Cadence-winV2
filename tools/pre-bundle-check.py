@@ -960,6 +960,36 @@ def check_window_and_placeholder_facts():
     return problems
 
 
+def check_scroll_gutter():
+    """18. UI-WIN-06: the scrollbar gutter is reserved around every section, the Windows way.
+
+    The claim is about what does not happen when a person switches sections: nothing shifts sideways because a scrollbar appeared.
+    A still frame cannot show a shift that did not happen, and the rule itself is a Windows fact - an overlay bar takes no room, a
+    bar set to always show reserves its width, and the width follows the display scale. The rule is ScrollGutter's, tested; what
+    nothing watched is that the frame still uses it.
+    """
+    problems = []
+    frame = "Cadence.UI/Screens/WindowFrame.cs"
+    try:
+        text = open(frame, encoding="utf-8-sig").read()
+        if "ScrollGutter" not in text:
+            problems.append((frame, 1,
+                "the frame no longer reserves the scrollbar gutter, so switching to a section that scrolls shifts everything "
+                "sideways (UI-WIN-06)"))
+    except OSError:
+        problems.append((frame, 1, "missing: this is where the gutter is reserved"))
+    for test in ("AnOverlayScrollBarTakesNoRoom", "AScrollBarThatAlwaysShowsReservesItsOwnWidth", "TheGutterFollowsTheDisplayScale"):
+        path = "Cadence.DesignSystem.Tests/ScrollGutterTests.cs"
+        try:
+            text = open(path, encoding="utf-8-sig").read()
+        except OSError:
+            problems.append((path, 1, f"missing: {test} is one of the gutter rules"))
+            break
+        if test not in text:
+            problems.append((path, 1, f"{test} is gone, and it is what pins the gutter rule UI-WIN-06 claims"))
+    return problems
+
+
 def main():
     if "--write-claims" in sys.argv:
         return write_claims()
@@ -984,6 +1014,7 @@ def main():
     problems += check_quiet_and_contrast_facts()
     problems += check_delivery_and_proof_facts()
     problems += check_window_and_placeholder_facts()
+    problems += check_scroll_gutter()
     problems += check_claims_baseline()
     problems += check_trace_codes()
     for path, line, message in problems:
