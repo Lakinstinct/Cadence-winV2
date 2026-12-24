@@ -262,7 +262,14 @@ public sealed class CaptureBarView : UserControl
         _chips.Children.Clear();
         foreach (var chip in _current)
         {
-            var drawn = new CadenceChip { Text = ChipText(chip) };
+            // The chip carries the two facts the Mac draws it from: the family, which is the dot before the label, and whether its value
+            // is a figure - a ticket, a time - which is the face the value is set in (CaptureBarView.swift:207-214).
+            var drawn = new CadenceChip
+            {
+                Text = ChipText(chip),
+                Family = chip.Family is { } family ? FamilyOf(family) : null,
+                IsFigure = chip.IsFigure,
+            };
             // The name is the chip's whole visible words, not its label alone. A chip whose name is "ticket" tells a screen
             // reader nothing about the ticket, and an expectation written against names could not tell a chip that read the
             // line from one that read nothing: "ticket" is present either way, "ticket ACME-482913 assigned" is not.
@@ -295,6 +302,21 @@ public sealed class CaptureBarView : UserControl
             return _column.DesiredSize.Height;
         }
     }
+
+    /// <summary>
+    /// The contract's family as the design system's own work family, so a chip's dot and a row's dot in Today are the same colour for the
+    /// same family. The two enums are separate because the contract is the core's; this is the one place they meet in the bar.
+    /// </summary>
+    private static Cadence.DesignSystem.Colour.WorkFamily FamilyOf(Family family) => family switch
+    {
+        Family.Review => Cadence.DesignSystem.Colour.WorkFamily.Review,
+        Family.Initiative => Cadence.DesignSystem.Colour.WorkFamily.Initiative,
+        Family.Ownership => Cadence.DesignSystem.Colour.WorkFamily.Ownership,
+        Family.Leadership => Cadence.DesignSystem.Colour.WorkFamily.Leadership,
+        Family.Ai => Cadence.DesignSystem.Colour.WorkFamily.Ai,
+        Family.Presence => Cadence.DesignSystem.Colour.WorkFamily.Presence,
+        _ => Cadence.DesignSystem.Colour.WorkFamily.Delivery,
+    };
 
     /// <summary>The chip's words: its own text, its value, and its quiet note when it has one.</summary>
     private static string ChipText(CaptureChipDto chip) =>

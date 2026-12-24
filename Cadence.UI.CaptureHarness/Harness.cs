@@ -3405,8 +3405,10 @@ internal static class Sheets
         var chips = allChips
             ? new[]
               {
-                  new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Kind, "kind", "Shipped", Editable: false),
-                  new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Ticket, "ticket", "ACME-482913", Editable: true, Detail: "assigned"),
+                  // The kind carries its family, which is the dot before the label, and the ticket is a figure, which is the face its value
+                  // is set in - the two facts the Mac draws a chip from (CaptureBarView.swift:207-214).
+                  new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Kind, "kind", "Shipped", Editable: false, Family: Cadence.Contracts.Family.Delivery),
+                  new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Ticket, "ticket", "ACME-482913", Editable: true, Detail: "assigned", IsFigure: true),
                   new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Link, "link", "PR #88", Editable: true),
                   new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Time, "time", "now", Editable: false),
                   new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Day, "day", "yesterday", Editable: true),
@@ -3417,11 +3419,12 @@ internal static class Sheets
             : new[]
               {
                   new Cadence.Contracts.CaptureChipDto(
-                      Cadence.Contracts.CaptureChipType.Kind, "kind", note ? "Note" : "Shipped", Editable: false),
+                      Cadence.Contracts.CaptureChipType.Kind, "kind", note ? "Note" : "Shipped", Editable: false,
+                      Family: note ? Cadence.Contracts.Family.Presence : Cadence.Contracts.Family.Delivery),
                   new Cadence.Contracts.CaptureChipDto(
-                      Cadence.Contracts.CaptureChipType.Ticket, "ticket", "ACME-482913", Editable: true, Detail: "assigned"),
+                      Cadence.Contracts.CaptureChipType.Ticket, "ticket", "ACME-482913", Editable: true, Detail: "assigned", IsFigure: true),
                   new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Duration, "duration", "45m", Editable: true),
-                  new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Time, "time", "now", Editable: false),
+                  new Cadence.Contracts.CaptureChipDto(Cadence.Contracts.CaptureChipType.Time, "time", "now", Editable: false, IsFigure: true),
               };
         bar.Parse = _ => Task.FromResult<Cadence.Contracts.CaptureParseDto?>(
             new Cadence.Contracts.CaptureParseDto(

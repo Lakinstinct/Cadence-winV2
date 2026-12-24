@@ -1024,6 +1024,36 @@ def check_capture_bar_grows():
     return problems
 
 
+def check_chip_drawing():
+    """20. UI-CAP-07: a chip carries its family as a dot and its figure as a face.
+
+    The row is about how a chip is drawn, and the two facts it is drawn from come from the core: the kind chip's family, which is the dot,
+    and whether the value is a figure, which is the face. A sheet can see the result - the dot and the face are in the picture - but nothing
+    would notice if the view stopped passing the facts, because the words stay the same either way.
+    """
+    problems = []
+    for path, needles in (
+        ("Cadence.UI/Screens/Capture/CaptureBarView.cs", (
+            ("Family = chip.Family is { } family ? FamilyOf(family) : null",
+             "the capture bar no longer gives a chip its family, so the kind chip loses its dot (UI-CAP-07)"),
+            ("IsFigure = chip.IsFigure", "the capture bar no longer gives a chip its figure face (UI-CAP-07)"),
+        )),
+        ("Cadence.UI/Components/CadenceChip.cs", (
+            ("_dot.Fill = theme.Brush(CadenceColor.Family(family))", "the chip no longer paints its family dot (UI-CAP-07)"),
+            ("IsFigure ? CadenceType.Figure : CadenceType.Label", "the chip no longer sets a figure's face (UI-CAP-07)"),
+        )),
+    ):
+        try:
+            text = open(path, encoding="utf-8-sig").read()
+        except OSError:
+            problems.append((path, 1, "missing: the chip's drawing lives here"))
+            continue
+        for needle, message in needles:
+            if needle not in text:
+                problems.append((path, 1, message))
+    return problems
+
+
 def main():
     if "--write-claims" in sys.argv:
         return write_claims()
@@ -1050,6 +1080,7 @@ def main():
     problems += check_window_and_placeholder_facts()
     problems += check_scroll_gutter()
     problems += check_capture_bar_grows()
+    problems += check_chip_drawing()
     problems += check_claims_baseline()
     problems += check_trace_codes()
     for path, line, message in problems:
