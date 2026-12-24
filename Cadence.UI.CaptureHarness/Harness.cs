@@ -1218,7 +1218,13 @@ internal static class Sheets
             // cent white. The thresholds sit between those two, and both numbers are in the comment because a threshold nobody can
             // check against a measurement is a number somebody made up.
             FigureIn: [(870, 64, 124, 172, 2000, 400)]);
-        yield return new Sheet("today-day-off", () => TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2);
+        // The day off's card is the Mac's WeekCard: the label, "You sealed", the numeral with its unit, and the line about
+        // days off. All four slots are words on the sheet, so the sheet can require them and the run fails if the card loses
+        // one - which is what happened when it drew a single sentence of its own instead.
+        yield return new Sheet(
+            "today-day-off", () => TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2,
+            Proves: ["UI-TODAY-19"],
+            Requires: ["You sealed", "of 4 workdays", "Days off are never counted against you"]);
         // Today's log field with a line in it: the same two chips the panel draws, from the same control, plus the Log button the Mac
         // puts at the end of that row. This is the sheet UI-TODAY-18 was missing.
         yield return new Sheet("today-log-typed", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), typed: LogLine),
@@ -3254,7 +3260,12 @@ internal static class Sheets
             ? null
             : new WeekSealsDto(
                 Enumerable.Range(1, sealedThisWeek).Select(i => day.AddDays(-i)).ToArray(),
-                day.AddDays(-4));
+                day.AddDays(-4),
+                // The counts the Mac's week card draws: the workdays the week has had through this day, and how many were
+                // sealed. A day off is not one of them, so the day-off sheet reads "3 of 4 workdays" - which is the whole
+                // point of the card on a day that does not count against you.
+                Workdays: state == DayState.Weekend ? 4 : 5,
+                SealedCount: sealedThisWeek);
         return new DayStateDto(
             day,
             state == DayState.Weekend ? DayKind.Weekend : DayKind.Workday,

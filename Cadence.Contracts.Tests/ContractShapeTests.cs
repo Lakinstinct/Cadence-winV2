@@ -133,7 +133,7 @@ public class ContractShapeTests
                 Array.Empty<FindingDto>(),
                 DateTimeOffset.Parse("2026-10-29T09:41:00+05:30"),
                 null,
-                new WeekSealsDto(new[] { new DateOnly(2026, 10, 26) }, new DateOnly(2026, 10, 26)),
+                new WeekSealsDto(new[] { new DateOnly(2026, 10, 26) }, new DateOnly(2026, 10, 26), 5, 1),
                 0));
 
         var json = JsonSerializer.Serialize(day);

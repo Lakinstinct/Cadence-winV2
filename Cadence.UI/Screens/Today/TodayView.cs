@@ -390,7 +390,10 @@ public sealed class TodayView : UserControl
                 _column.Children.Add(new FailureCard(FailureCopy.For(FailureKind), OnFailure));
                 break;
             case TodayLayout.DayOff:
-                _column.Children.Add(Card(Strings.ThisWeek, Text(CadenceType.Body, WeekLine(day), CadenceColor.Ink)));
+                // The Mac's WeekCard (TodayCards.swift:327-342, CardSlots at TodayControls.swift:93-118): four slots, not a
+                // sentence of our own. The card used to read "3 sealed workdays this week", which dropped the numeral, the
+                // "You sealed" sentence and the line that tells a person on a day off that the day costs them nothing.
+                _column.Children.Add(WeekCard(day));
                 break;
             case TodayLayout.Unplanned:
                 // The Mac's UnplannedCard (TodayCards.swift:343-380): its own headline, the carried tasks when there are any,
@@ -466,13 +469,63 @@ public sealed class TodayView : UserControl
         _ => day.Tasks.Count == 0 && (day.Context?.Entries.Count ?? 0) == 0 ? TodayLayout.Unplanned : TodayLayout.Full,
     };
 
-    /// <summary>The week card's one line: the sealed workdays the core reported for this week.</summary>
-    private static string WeekLine(DayStateDto day)
+    /// <summary>
+    /// The Mac's <c>WeekCard</c>: the label, "You sealed", the numeral with its unit ("3 of 5 workdays"), and the line
+    /// that says days off are never counted against you. Each is drawn in the Mac's own slot height, so the card keeps its
+    /// shape whether or not the core has a week to report: a week the core did not send draws the Mac's unknown numeral and
+    /// keeps the other three slots, because the rule about days off is true on every day off.
+    /// </summary>
+    private static CadenceSurface WeekCard(DayStateDto day)
     {
-        if (day.Context?.Week is not { } week) return Strings.NoWeek;
-        return week.Sealed.Count == 1
-            ? "1 sealed workday this week"
-            : $"{week.Sealed.Count} sealed workdays this week";
+        var stack = new StackPanel { Spacing = 0 };
+        stack.Children.Add(Text(CadenceType.Label, Strings.ThisWeek, CadenceColor.Ink3));
+
+        var sentence = Text(CadenceType.Sentence, TodayWeekCard.Sentence, CadenceColor.Ink);
+        sentence.MinHeight = CadenceSize.SentenceSlot;
+        sentence.Margin = new Thickness(0, CadenceSpace.S4, 0, 0);
+        stack.Children.Add(sentence);
+
+        stack.Children.Add(WeekNumeral(day.Context?.Week));
+
+        var comparison = Text(CadenceType.Comparison, TodayWeekCard.Comparison, CadenceColor.Ink3);
+        comparison.MinHeight = CadenceSize.ComparisonSlot;
+        stack.Children.Add(comparison);
+
+        return new CadenceSurface
+        {
+            Kind = SurfaceKind.Card,
+            InnerPadding = new Thickness(CadenceSpace.S16),
+            Inner = stack,
+        };
+    }
+
+    /// <summary>
+    /// The week card's numeral: the sealed workdays out of the workdays the week has had (the Mac's <c>weekValue</c>,
+    /// TodayInput.swift:497-500). A week the core did not send, or one with no workday in it yet, draws the Mac's unknown
+    /// mark rather than a zero, which would read as "you sealed nothing" on a Monday morning.
+    /// </summary>
+    private static StackPanel WeekNumeral(WeekSealsDto? week)
+    {
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = CadenceSpace.S4,
+            Height = CadenceSize.NumberSlot,
+        };
+
+        var number = Text(CadenceType.Numeral, TodayWeekCard.Number(week), CadenceColor.Ink);
+        number.VerticalAlignment = VerticalAlignment.Bottom;
+        row.Children.Add(number);
+
+        // "of 4 workdays", and "of 1 workday" when the week has had one: the rule is the portable one, tested beside it.
+        var unitText = TodayWeekCard.Unit(week);
+        if (unitText.Length == 0) return row;
+
+        var unit = Text(CadenceType.NumeralUnit, unitText, CadenceColor.Ink);
+        unit.VerticalAlignment = VerticalAlignment.Bottom;
+        unit.Margin = new Thickness(0, 0, 0, CadenceSpace.S6);
+        row.Children.Add(unit);
+        return row;
     }
 
     /// <summary>What the day holds: one line per entry, titled as the entry is titled.</summary>
@@ -1228,7 +1281,6 @@ public sealed class TodayView : UserControl
         public const string Metrics = "TODAY";
         public const string ThisWeek = "THIS WEEK";
         public const string NoPlan = "Nothing is planned for today yet.";
-        public const string NoWeek = "No sealed days yet this week.";
         // The Mac's own headline rules (TodayInput.swift:333-338). The card used to be labelled TODAY, which is a page
         // name rather than anything about the day in front of the person reading it.
         public const string UnplannedEmpty = "You have not planned today yet";
