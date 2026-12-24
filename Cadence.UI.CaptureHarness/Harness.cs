@@ -1906,7 +1906,9 @@ internal static class Sheets
         // and then the save, and throws if either half of the rule did not happen.
         yield return new Sheet(
             "capture-bar-recall",
-            () => CaptureBar(recalled: true),
+            // An empty field, because up belongs to the caret when there are words: CaptureBar.Recall refuses a line when the
+            // field already holds one, which is why this sheet brought nothing back on run 51506177512.
+            () => CaptureBar(text: null, recalled: true),
             CadenceColor.Canvas.Value(false),
             2,
             Proves: ["UI-CAP-12"],
@@ -3186,7 +3188,9 @@ internal static class Sheets
     private static IReadOnlyList<string> ChapterWords(ChartKind kind)
     {
         var chapter = InsightsSpecimen(kind).Chapters[0];
-        return [chapter.Label, chapter.Number, chapter.Claim];
+        // The view draws the chapter's label uppercased (InsightsView.swift:170 in the Mac, InsightsView.cs:170 here), so the
+        // sheet asks for the label as it is drawn. Requiring the mixed-case label failed six sheets on run 51506177512.
+        return [chapter.Label.ToUpperInvariant(), chapter.Number, chapter.Claim];
     }
 
     /// <summary>The nine chapters in the Mac's order, each with the figures and the table rows it draws.</summary>
@@ -3362,6 +3366,11 @@ internal static class Sheets
     private static FrameworkElement CaptureBarLongLine()
     {
         var bar = CaptureBar(text: LongLine);
+        // The trimmed block is shown when the field's own layout finds the line wider than the field, and no layout has happened
+        // when the builder runs. Measuring and arranging first is what the renderer would do anyway; without it the check throws
+        // on a bar that is in fact trimmed, which is how run 51506177512 failed this sheet.
+        bar.Measure(new Windows.Foundation.Size(Cadence.DesignSystem.Capture.CaptureBar.BarWidth, double.PositiveInfinity));
+        bar.Arrange(new Windows.Foundation.Rect(0, 0, Cadence.DesignSystem.Capture.CaptureBar.BarWidth, bar.DesiredSize.Height));
         if (bar is not Cadence.UI.Screens.Capture.CaptureBarView view || !view.ShowsTrimmedLine)
         {
             throw new InvalidOperationException(
@@ -3389,6 +3398,10 @@ internal static class Sheets
         };
         box.Parse = _ => Task.FromResult<Cadence.Contracts.CaptureParseDto?>(null);
         box.Text = LongLine;
+        // Laid out before it is asked, for the same reason as the bar: the trimmed block appears when the field measures the
+        // line against its own width, and nothing has measured it yet when this builder runs.
+        box.Measure(new Windows.Foundation.Size(420, double.PositiveInfinity));
+        box.Arrange(new Windows.Foundation.Rect(0, 0, 420, box.DesiredSize.Height));
         if (!box.ShowsTrimmedLine)
         {
             throw new InvalidOperationException(
