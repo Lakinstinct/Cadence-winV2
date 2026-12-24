@@ -107,12 +107,22 @@ compile() {
     shift 3
 
     # A project whose App is a XAML partial cannot be type-checked from its sources alone: InitializeComponent is written by the
-    # XAML compiler, which does not run here. Those projects are named as skipped rather than failed, because failing them would
-    # say the code is wrong when the tool simply cannot see the generated half. tools/app-check.sh covers the app with a stub;
-    # the harness is covered by its own build in the gate.
+    # XAML compiler, which does not run here. Those projects get a stub for that one method and are compiled as a library, so
+    # every line of their own code is still type-checked. They used to be skipped, and the skip cost a twenty-eight minute run:
+    # the harness had no local compile at all, so a CS0136 in a check nobody could build went to CI and came back as a run with
+    # no verdict. A stub is the difference between "this tool cannot see it" and "nobody looked".
+    local stub=""
     if [ -f "$root/$name/App.xaml" ]; then
-        echo "skipped: $name needs its XAML-generated InitializeComponent, which this check does not generate"
-        return 0
+        stub="$work/$name.InitializeComponent.cs"
+        {
+            # The file-scoped namespace is copied from the project's own App.xaml.cs so the stub lands in the same one. A block
+            # is not allowed at namespace scope, so the stub class sits straight after the declaration.
+            echo "namespace $(sed -n 's/^namespace \([A-Za-z0-9_.]*\);/\1/p' "$root/$name/App.xaml.cs" | head -1);"
+            echo "public sealed partial class HarnessApp { private void InitializeComponent() { } }"
+            echo "public partial class App { private void InitializeComponent() { } }"
+        } >"$stub"
+        echo "note: $name has a XAML App, so its InitializeComponent is stubbed and it is compiled as a library"
+        target=library
     fi
     local files=()
     while IFS= read -r f; do files+=("$f"); done < <(find "$root/$name" -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*')
@@ -129,7 +139,7 @@ compile() {
     done
 
     "$dotnet" exec "$csc" -nologo -target:"$target" -nullable:enable -langversion:latest \
-        -out:"$out" "${ownrefs[@]}" "${files[@]}" "$work/GlobalUsings.cs" >"$log" 2>&1
+        -out:"$out" "${ownrefs[@]}" "${files[@]}" "$work/GlobalUsings.cs" ${stub:+"$stub"} >"$log" 2>&1
     # CS1701/CS1702 are the compiler noting that the SDK's own assemblies were built against an older .NET; not ours.
     grep -P 'error|warning CS(?!1701|1702)' "$log" | head -40
     if grep -qE 'error CS[0-9]+' "$log"; then
