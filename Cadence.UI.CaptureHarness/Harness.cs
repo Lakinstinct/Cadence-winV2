@@ -2195,6 +2195,19 @@ internal static class Sheets
                 "Insights",
                 "Recap",
                 "Day off",
+            ],
+            // UI-PANEL-01: the panel's 340 width and its rounded corner, measured off panel-in-rhythm.png rather than described.
+            // The sheet is the panel plus the host's 24 padding, so at 2x the panel runs x48..x727 with the canvas either side,
+            // and its top-left corner at (48,48) is canvas because the corner is round - a square corner would be panel there.
+            // The shadow is still not asserted by anything.
+            ExpectsPixels:
+            [
+                (47, 527, CadenceColor.Canvas.Value(false).ToHex()),
+                (48, 527, CadenceColor.Card.Value(false).ToHex()),
+                (727, 527, CadenceColor.Card.Value(false).ToHex()),
+                (728, 527, CadenceColor.Canvas.Value(false).ToHex()),
+                (48, 48, CadenceColor.Canvas.Value(false).ToHex()),
+                (96, 48, CadenceColor.Card.Value(false).ToHex()),
             ]);
         yield return new Sheet(
             "panel-wrap-up-due", () => Panel(
