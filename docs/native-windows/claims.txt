@@ -308,3 +308,4 @@ UI-TODAY-20	today-unplanned-carried
 CORE-UI-098	insights-forming
 CORE-UI-115	recap-story-ranges
 UI-TODAY-19	today-day-off
+UI-TODAY-05	today-sentence-two-lengths

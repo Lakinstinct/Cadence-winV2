@@ -1226,6 +1226,17 @@ internal static class Sheets
             "today-day-off", () => TodayFor(Specimen(DayState.Weekend, [], 3)), CadenceColor.Canvas.Value(false), 2,
             Proves: ["UI-TODAY-19"],
             Requires: ["You sealed", "of 4 workdays", "Days off are never counted against you"]);
+        // The hero's sentence box with two sentences of different lengths (UI-TODAY-05). The row says the Mac reserves two
+        // lines for the sentence; one sheet cannot show a reserved height rather than a fitted one, so this draws both and
+        // measures the two sentence blocks in the drawn tree, failing unless they are the same height.
+        yield return new Sheet(
+            "today-sentence-two-lengths",
+            TodaySentenceLengths,
+            CadenceColor.Canvas.Value(false),
+            1,
+            Proves: ["UI-TODAY-05"],
+            Requires: [SentenceShort, SentenceLong]);
+
         // Today's log field with a line in it: the same two chips the panel draws, from the same control, plus the Log button the Mac
         // puts at the end of that row. This is the sheet UI-TODAY-18 was missing.
         yield return new Sheet("today-log-typed", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), typed: LogLine),
@@ -3150,6 +3161,61 @@ internal static class Sheets
 
     /// <summary>Today with a day in it. The specimen is the Mac's own ACME example, not a production path.</summary>
     private static FrameworkElement Today() => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true));
+
+    /// <summary>The two sentences the reserved box is compared with: one well short of a line, one past a line.</summary>
+    private const string SentenceShort = "Steady.";
+
+    private const string SentenceLong =
+        "Eight items logged, two moved to next week, and the plan held its shape through the afternoon.";
+
+    /// <summary>
+    /// The hero's sentence box at two lengths (UI-TODAY-05). Two heroes are drawn one above the other with the same day and
+    /// different sentences, and both sentence blocks are measured after layout: if the box fitted its words rather than
+    /// reserving two lines, the two heights would differ and this throws at capture time instead of publishing a picture
+    /// nobody compared.
+    /// </summary>
+    private static FrameworkElement TodaySentenceLengths()
+    {
+        var day = Specimen(DayState.InRhythm, [], 0, withPlan: true);
+        var stack = new StackPanel { Spacing = 0 };
+        var heights = new List<(string Sentence, double Height)>();
+
+        foreach (var sentence in new[] { SentenceShort, SentenceLong })
+        {
+            var view = (TodayView)TodayFor(day with { Story = day.Story with { Sentence = sentence } }, width: 900);
+            view.Measure(new Windows.Foundation.Size(900, double.PositiveInfinity));
+            view.Arrange(new Windows.Foundation.Rect(0, 0, 900, view.DesiredSize.Height));
+            view.UpdateLayout();
+
+            var block = SentenceBlock(view, sentence)
+                ?? throw new InvalidOperationException($"the hero does not draw the sentence \"{sentence}\"");
+            heights.Add((sentence, block.ActualHeight));
+            stack.Children.Add(view);
+        }
+
+        if (heights[0].Height != heights[1].Height)
+        {
+            throw new InvalidOperationException(
+                $"the sentence box fitted its words rather than reserving two lines: \"{heights[0].Sentence}\" drew " +
+                $"{heights[0].Height:0.#} high and \"{heights[1].Sentence}\" drew {heights[1].Height:0.#}");
+        }
+
+        return stack;
+    }
+
+    /// <summary>The text block drawing exactly this sentence, or null. The hero draws one, so the first match is the one.</summary>
+    private static TextBlock? SentenceBlock(DependencyObject root, string sentence)
+    {
+        if (root is TextBlock block && block.Text == sentence) return block;
+        var children = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < children; index++)
+        {
+            var found = SentenceBlock(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, index), sentence);
+            if (found is not null) return found;
+        }
+
+        return null;
+    }
 
     private static FrameworkElement TodayFor(
         DayStateDto day, double width = 1200, StoreFailureKind failure = StoreFailureKind.Other, bool discreet = false,

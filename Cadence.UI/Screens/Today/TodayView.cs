@@ -286,8 +286,9 @@ public sealed class TodayView : UserControl
 
         _sentence = Text(CadenceType.Sentence, story.Sentence, _ink);
         _sentence.MaxLines = 2;
-        // Two lines reserved, so the hero never changes height with the words (TodayHero.swift).
-        _sentence.MinHeight = 2 * CadenceType.Sentence.LineHeight;
+        // Two lines reserved, so the hero never changes height with the words (TodayHero.swift). The number and its reason
+        // live on TodayGeometry, where a test holds them rather than in a comment beside a bare 2.
+        _sentence.MinHeight = TodayGeometry.SentenceReservedHeight;
         words.Children.Add(_sentence);
 
         // The chart lives inside the hero card, under the words, on the world's own ground: it was being added to the page
