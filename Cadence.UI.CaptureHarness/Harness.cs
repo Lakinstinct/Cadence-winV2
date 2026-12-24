@@ -1098,8 +1098,10 @@ internal static class Sheets
             () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 1000),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-TODAY-15", "UI-TODAY-16"],
-            Requires: ["Table"]);
+            Proves: ["UI-TODAY-15", "UI-TODAY-16", "UI-TODAY-14"],
+            // UI-TODAY-14: the four cards by the names the specimen sends and TodayMetrics.Order lists. The specimen builds
+            // all four for any state that draws metrics, so a card that loses its name fails the run.
+            Requires: ["Table", "Delivery", "Reviews", "Day length", "Beyond the plan"]);
         yield return new Sheet(
             "today-earlier-day",
             () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), earlier: true),

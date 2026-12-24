@@ -318,3 +318,4 @@ UI-PANEL-18	panel-morning-no-plan
 UI-PANEL-18	panel-wrap-up-due
 UI-WIN-07	window-issue-banner
 UI-WIN-07	window-issue-banner-no-text
+UI-TODAY-14	today-metrics-pictures
