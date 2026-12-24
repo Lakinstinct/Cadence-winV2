@@ -762,6 +762,11 @@ def check_tray_facts():
             ("Shell_NotifyIconGetRect", "the panel is no longer placed from the icon's own rect, so it cannot follow a taskbar on "
                                        "another edge (UI-TRAY-15)"),
             ("TrackPopupMenu", "the tray no longer shows a native popup menu (UI-TRAY-04)"),
+            ("case WM_LBUTTONUP:", "a left click on the tray icon no longer opens or closes the panel (UI-TRAY-03)"),
+            ("case WM_RBUTTONUP:", "a right click on the tray icon no longer opens its menu (UI-TRAY-04)"),
+            ("Shell_NotifyIcon(NIM_MODIFY", "the tray icon can no longer have its mark swapped, so the day's state stops reaching "
+                                           "the icon (UI-TRAY-02)"),
+            ("tip.Length > 120", "the tray tooltip is no longer cut to 120 characters, which is the shell's own limit (UI-TRAY-05)"),
         ):
             if needle not in text:
                 problems.append((tray, 1, message))
