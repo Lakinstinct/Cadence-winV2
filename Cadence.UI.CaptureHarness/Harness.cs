@@ -1063,8 +1063,10 @@ internal static class Sheets
             () => Frame(),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-INBOX-05"],
-            Requires: ["Inbox"]);
+            Proves: ["UI-INBOX-05", "UI-WIN-02"],
+            // UI-WIN-02: the toolbar's five tabs by their own names, which WindowFrame builds from its Pages array, plus the
+            // Inbox button beside them. The frame registers every one of them, so a tab that stops being drawn fails the run.
+            Requires: ["Today", "Log", "Insights", "Recap", "Proof", "Inbox"]);
         // The Inbox control with its count, which is the Mac's tray symbol and badge. The number is a picture of a number, so
         // the sheet requires the announced name rather than hunting for a glyph.
         yield return new Sheet(

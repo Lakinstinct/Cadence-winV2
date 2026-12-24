@@ -320,3 +320,4 @@ UI-WIN-07	window-issue-banner
 UI-WIN-07	window-issue-banner-no-text
 UI-TODAY-14	today-metrics-pictures
 UI-TODAY-23	today-nothing-yet
+UI-WIN-02	window-frame
