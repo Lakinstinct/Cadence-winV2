@@ -1768,7 +1768,12 @@ internal static class Sheets
             CadenceColor.Canvas.Value(false),
             2,
             Proves: ["UI-SET-12"],
-            Requires: ["Capture hotkey", "Ctrl+Alt+L", "Quick note", "Type a shortcut"]);
+            // What the control draws, read off settings-hotkey-recorder.png after run 51533658714 drew it: the idle chip says its
+            // chord, and the listening one says "Type a shortcut" instead. The titles are not drawn - they are what the control
+            // announces - so they are asserted as names, which is the same fact a screen reader gets. The first attempt required
+            // "Capture hotkey" as a word and failed correctly: nothing draws it.
+            Requires: ["Ctrl+Alt+L", "Type a shortcut"],
+            Expects: ["Capture hotkey shortcut", "Quick note shortcut"]);
         // The refusal a person reads when they record a shortcut another action already holds. The words are the rule's own -
         // Hotkeys.Set asked with a chord Capture already has - and the row is the one the Capture pane inserts, in the same
         // place, so the sheet shows the pane's answer rather than a sentence written here.
@@ -3710,6 +3715,10 @@ internal static class Sheets
         var view = new TodayView
         {
             Width = width,
+            // The page's own arrangement - the plan beside the metrics or under them - is decided when it is built, and a sheet is
+            // built before it is measured. Without this every width sheet drew the page a zero width produces, which is the compact
+            // arrangement, and the three width sheets were pictures of the same layout at three sizes.
+            WindowWidth = width,
             Scrolls = false,
             FailureKind = failure,
             // The day's own action, from the same table the panel uses, so the sheet shows the page a person sees rather than a

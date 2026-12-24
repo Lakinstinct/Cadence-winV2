@@ -77,6 +77,10 @@ public sealed class TodayView : UserControl
     private readonly StackPanel _planRows = new() { Spacing = CadenceSpace.S8 };
 
     private TextBlock? _sentence;
+    /// <summary>The day the page is showing, kept so a window that crosses a designed width can rebuild the page it is on.</summary>
+    private DayStateDto? _day;
+    /// <summary>The width class the page in the tree was built at, which is not the same thing as the window's current width.</summary>
+    private Cadence.DesignSystem.Today.TodayWidth _builtAt;
 
     public TodayView()
     {
@@ -195,6 +199,10 @@ public sealed class TodayView : UserControl
     public void Show(DayStateDto day)
     {
         ArgumentNullException.ThrowIfNull(day);
+        _day = day;
+        // What the page in the tree is about to be built at. ApplyWidth compares the window's class against this, so a window
+        // that crosses one of the designed widths rebuilds the page instead of keeping the arrangement it was first drawn with.
+        _builtAt = Cadence.DesignSystem.Today.TodayGeometry.Of(_windowWidth);
         _hero.Children.Clear();
         _planRows.Children.Clear();
         _column.Children.Clear();
@@ -492,12 +500,15 @@ public sealed class TodayView : UserControl
         comparison.MinHeight = CadenceSize.ComparisonSlot;
         stack.Children.Add(comparison);
 
-        return new CadenceSurface
+        var surface = new CadenceSurface
         {
             Kind = SurfaceKind.Card,
             InnerPadding = new Thickness(CadenceSpace.S16),
             Inner = stack,
         };
+        // The card announces what it is, so a screen reader hears one named card rather than a run of loose words.
+        AutomationProperties.SetName(surface, Strings.ThisWeek);
+        return surface;
     }
 
     /// <summary>
@@ -1235,12 +1246,16 @@ public sealed class TodayView : UserControl
         var stack = new StackPanel { Spacing = CadenceSpace.S12 };
         stack.Children.Add(Text(CadenceType.Label, label, CadenceColor.Ink3));
         stack.Children.Add(content);
-        return new CadenceSurface
+        var surface = new CadenceSurface
         {
             Kind = SurfaceKind.Card,
             InnerPadding = new Thickness(CadenceSpace.S16),
             Inner = stack,
         };
+        // The card announces what it is - "PLAN", "TODAY", "FOUND TODAY" - so a screen reader hears one named card rather than a
+        // run of loose words, and a check can ask where the plan card is rather than guessing from a heading drawn inside it.
+        AutomationProperties.SetName(surface, label);
+        return surface;
     }
 
     /// <summary>
@@ -1270,6 +1285,26 @@ public sealed class TodayView : UserControl
                 ? Visibility.Collapsed
                 : Visibility.Visible;
         }
+
+        // Whether the plan sits beside the metrics or under them is decided inside Show, so a page built at one width keeps that
+        // arrangement until it is built again. Without this a window resized across the 800 point boundary kept the stacked
+        // arrangement it started with, and a page built before its first layout pass - a capture sheet is built before it is
+        // measured - was built at a width of zero, which is the compact class, so every width sheet drew the stacked page.
+        if (_day is { } day && width != _builtAt)
+        {
+            Show(day);
+        }
+    }
+
+    /// <summary>
+    /// The width the page is laid out for. A host that knows the width before the first layout pass - a capture sheet does, and so
+    /// does anything that builds a page off-screen - sets this so the page is built at that width rather than at zero and then
+    /// rebuilt once the window reports its size.
+    /// </summary>
+    public double WindowWidth
+    {
+        get => _windowWidth;
+        set => ApplyWidth(value);
     }
 
     /// <summary>The words this view says itself, kept in one place so they can be translated later.</summary>
