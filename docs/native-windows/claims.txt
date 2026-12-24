@@ -146,6 +146,7 @@ CORE-UI-087	today-width-compact
 CORE-UI-087	today-width-narrow
 CORE-UI-087	today-width-wide
 CORE-UI-088	log-entries
+CORE-UI-093	log-after-wrap-up
 CORE-UI-094	log-entries-discreet
 CORE-UI-094	log-section-discreet
 CORE-UI-097	inbox-editing

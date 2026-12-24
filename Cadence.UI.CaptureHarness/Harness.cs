@@ -1566,7 +1566,16 @@ internal static class Sheets
             Proves: ["UI-LOG-10"],
             Requires: ["Nothing matches"]);
         // An entry logged after its day was wrapped: the mark beside its title.
-        yield return new Sheet("log-after-wrap-up", () => Log(withLate: true), CadenceColor.Canvas.Value(false), 2);
+        // The late entry's own badge (CORE-UI-093). LogView draws the words "After wrap-up" on the row and adds them to what the row
+        // announces; the sheet drew the page for a month without asserting either, so the row had no evidence at all. This requires
+        // the words, which is the mark a person reads.
+        yield return new Sheet(
+            "log-after-wrap-up",
+            () => Log(withLate: true),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-093"],
+            Requires: ["After wrap-up"]);
         // An entry opened: the detail beside the list, with its versions and the actor that made each.
         // The detail with its links: each one with a Remove named for what it removes, and the way to add one. The row is a
         // write that already existed (entry.update carries a links array), so the sheet is the whole proof of the control.
