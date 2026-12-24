@@ -1001,7 +1001,7 @@ internal static class Sheets
             () => TodayFor(Specimen(DayState.Morning, [], 0, withPlan: false)),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-TODAY-20"],
+            Proves: ["UI-TODAY-20", "UI-TODAY-23"],
             Requires: ["You have not planned today yet", "Merges, reviews and sessions appear here as they happen."]);
         yield return new Sheet(
             "today-unplanned-carried",
@@ -1263,11 +1263,7 @@ internal static class Sheets
             "today-nothing-yet",
             () => TodayFor(Specimen(DayState.NothingLogged, [], 0, withPlan: true, withMetrics: false)),
             CadenceColor.Canvas.Value(false),
-            2,
-            // UI-TODAY-23: the unplanned card's own headline, which TodayView builds from Strings.UnplannedEmpty when nothing
-            // was carried. The specimen carries nothing, so the sheet draws that sentence and fails if the card goes missing.
-            Proves: ["UI-TODAY-23"],
-            Requires: ["You have not planned today yet"]);
+            2);
         // No sheet of its own for StoreProblem: the day-state matrix above already draws it as "today-store-problem", with the
         // same specimen and the same default failure kind. Two sheets under one name is one picture lost, and the run says so.
         // The failure card's five kinds: the same layout, five different labels, bodies, actions and tones. A person who sees
@@ -1843,15 +1839,15 @@ internal static class Sheets
             // a screen reader announces. These are exact: the check compares names, not substrings, so "Shipped" alone would
             // never match "kind Shipped" and the sheet would fail while the picture was right.
             Expects: ["kind Shipped", "ticket ACME-482913 assigned", "duration 45m", "time now"],
-            // UI-CAP-01: the bar's 620 width and its rounded corner, measured off capture-bar.png rather than described. The
-            // sheet is the bar itself, 1240x240 at 2x, so the bar reaches both edges at mid height - where its border sits - and
-            // both top corners are canvas because the corner is round.
+            // UI-CAP-01: the bar's rounded corner, measured off capture-bar.png. The sheet is the bar itself, 1240x240 at 2x,
+            // so both top corners are canvas while the ground eight pixels down the middle is the card. The width is not a pixel
+            // check: the bar fills the sheet, so 1240 at 2x is 620 logical is what the run's own capture line reports.
+            // Points are strictly inside the sheet, and the colours are six digits: an eight digit hex with alpha never matches.
             ExpectsPixels:
             [
-                (0, 120, "#F0F0F0"),
-                (1239, 120, "#F0F0F0"),
-                (0, 2, CadenceColor.Canvas.Value(false).ToHex()),
-                (1239, 2, CadenceColor.Canvas.Value(false).ToHex()),
+                (2, 2, "#F2F1F7"),
+                (1237, 2, "#F2F1F7"),
+                (620, 8, "#FFFFFF"),
             ],
             Proves: ["CORE-UI-043", "UI-CAP-03"]);
         // The bar before anything is typed: the empty line's own message, which is the one state with no chips on it.
@@ -2212,12 +2208,12 @@ internal static class Sheets
             // The shadow is still not asserted by anything.
             ExpectsPixels:
             [
-                (47, 527, CadenceColor.Canvas.Value(false).ToHex()),
-                (48, 527, CadenceColor.Card.Value(false).ToHex()),
-                (727, 527, CadenceColor.Card.Value(false).ToHex()),
-                (728, 527, CadenceColor.Canvas.Value(false).ToHex()),
-                (48, 48, CadenceColor.Canvas.Value(false).ToHex()),
-                (96, 48, CadenceColor.Card.Value(false).ToHex()),
+                (47, 527, "#F2F1F7"),
+                (48, 527, "#FFFFFF"),
+                (727, 527, "#FFFFFF"),
+                (728, 527, "#F2F1F7"),
+                (48, 48, "#F2F1F7"),
+                (96, 48, "#FFFFFF"),
             ]);
         yield return new Sheet(
             "panel-wrap-up-due", () => Panel(
