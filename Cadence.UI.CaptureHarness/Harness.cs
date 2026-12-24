@@ -1306,6 +1306,9 @@ internal static class Sheets
         foreach (var state in Enum.GetValues<Cadence.Contracts.DayState>())
         {
             if (state == Cadence.Contracts.DayState.StoreProblem) continue;
+            // The first run is drawn below under a literal name, so it can claim UI-TODAY-24: a generated name cannot be read
+            // out of source, and a claim that cannot be read is a claim the gate cannot check.
+            if (state == Cadence.Contracts.DayState.FirstRun) continue;
             // A state's sheet claims the ledger row that describes it, where one exists. Until now none of these claimed
             // anything, because the name is generated and a generated name cannot be read out of source: a row proven by one
             // of these pictures was DONE on a read picture that nothing tied back to it. Weekend is the first, read on run
@@ -1322,6 +1325,16 @@ internal static class Sheets
                     _ => null,
                 });
         }
+        // The first run, under its own literal name so it can claim its row. There used to be three sheets for this one
+        // picture - today-state-first-run from the loop, today-setup-placeholder beside it, and a sweep copy - all identical to
+        // the pixel, which the duplicate rule caught on run 51506177512. One state, one picture, one name.
+        yield return new Sheet(
+            "today-first-run",
+            () => TodayFor(Specimen(Cadence.Contracts.DayState.FirstRun, [], 0, withPlan: false)),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-TODAY-24"],
+            Requires: ["Cadence could not start setup."]);
         // The section head: the label and the search field on the first line, the page's title on the second
         // (LogParts.swift:57-80).
         yield return new Sheet(
@@ -1495,17 +1508,6 @@ internal static class Sheets
             2,
             Proves: ["UI-LOG-08"],
             Requires: ["Done"]);
-
-        // The first-run placeholder: the card the Mac draws when setup cannot be shown, on the day that has no plan yet. Its own
-        // name, because the loop above already draws a sheet called today-first-run for the state, and two sheets with one name
-        // is one picture lost - the guard that exists because that happened.
-        yield return new Sheet(
-            "today-setup-placeholder",
-            () => TodayFor(Specimen(DayState.FirstRun, [], 0, withPlan: false)),
-            CadenceColor.Canvas.Value(false),
-            2,
-            Proves: ["UI-TODAY-24"],
-            Requires: ["Cadence could not start setup."]);
 
         // The Inbox *section*, built the way the app builds it and fed by a bridge that answers, so the read path above the
         // view is the one under test: the count line, the footnote, and the notice on a refusal. The switch is named on the

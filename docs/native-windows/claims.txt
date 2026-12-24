@@ -285,7 +285,6 @@ UI-TODAY-11	today-sealed-day
 UI-TODAY-12	today-populated
 UI-TODAY-15	today-metrics-pictures
 UI-TODAY-16	today-metrics-pictures
-UI-TODAY-24	today-setup-placeholder
 UI-TODAY-26	today-section-discreet
 UI-WIN-03	window-frame-inbox-badge
 UI-WIN-05	today-width-wide
@@ -321,3 +320,4 @@ UI-WIN-07	window-issue-banner-no-text
 UI-TODAY-14	today-metrics-pictures
 UI-WIN-02	window-frame
 UI-TODAY-23	today-unplanned
+UI-TODAY-24	today-first-run
