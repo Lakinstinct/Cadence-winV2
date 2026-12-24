@@ -1955,13 +1955,22 @@ internal static class Sheets
             () => FirstRun(FirstRunStep.Welcome),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06", "CORE-UI-134"],
+            Proves: ["UI-FR-01", "UI-FR-03", "UI-FR-04", "UI-FR-06", "UI-FR-02", "CORE-UI-134"],
             Requires:
             [
                 "Hello. I keep time for your work.",
                 "Your log stays on this PC.",
                 "runs only a command you approve",
                 "Get started",
+            ],
+            // UI-FR-02: art and text share the width five to seven. Measured off first-run-welcome.png: at 2x the lavender art
+            // ends at pixel 633 and the white text panel starts at 634, which is 5/12 of 1520 to within a pixel. The pair
+            // pins the boundary, so a split that drifted fails the run. The row's other half, a minimum step height of 56,
+            // is a layout rule no sheet can measure.
+            ExpectsPixels:
+            [
+                (316, 280, "#D9CCFF"),
+                (317, 280, "#FFFFFF"),
             ]);
         // Read off first-run-your-data.png on the same run: where the log lives, that it is optional, and the drive's own fact.
         yield return new Sheet(

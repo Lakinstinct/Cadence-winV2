@@ -323,3 +323,4 @@ UI-TODAY-23	today-unplanned
 UI-TODAY-24	today-first-run
 UI-CAP-06	capture-bar-all-chips
 CORE-UI-110	recap-story
+UI-FR-02	first-run-welcome
