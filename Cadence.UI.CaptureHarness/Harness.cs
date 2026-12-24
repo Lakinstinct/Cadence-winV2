@@ -6,6 +6,7 @@ using Cadence.DesignSystem.Colour;
 using Cadence.DesignSystem.FirstRun;
 using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Mark;
+using Cadence.DesignSystem.Recap;
 using Cadence.DesignSystem.Settings;
 using Cadence.DesignSystem.Today;
 using Cadence.DesignSystem.Type;
@@ -2370,11 +2371,17 @@ internal static class Sheets
         // CORE-UI-115's claim is checked rather than inferred from a picture of one range.
         yield return new Sheet(
             "recap-story-ranges",
-            () => RecapStoryRanges(),
+            () => RecapStoryForRanges(),
             CadenceColor.Canvas.Value(false),
             1,
             Proves: ["CORE-UI-115"],
-            Requires: ["OCTOBER", "THIS CYCLE", "SINCE YOUR LAST 1:1", "The week you planned, told back."]);
+            // The words required are the captions the sheet itself draws, taken from the same array the drawing reads, so a
+            // caption cannot change without the requirement changing with it. The first version of this sheet required the
+            // recap's own uppercase name ("OCTOBER"), which the story frame does not draw: the frame draws the sentence-case
+            // caption, so run 51469135324 failed a sheet that was drawing exactly what it should.
+            Requires: [
+                RecapStoryRanges.Month, RecapStoryRanges.Cycle, RecapStoryRanges.OneOnOne,
+                "The week you planned, told back."]);
         yield return new Sheet("recap-story", () => RecapStory(), CadenceColor.Canvas.Value(false), 2);
         // The five frames from the core's own payload, drawn one under another. This is the sheet CORE-UI-110 to 114 are
         // proven by: the other story sheets build their frames here, and a row that says "from the core's own frames" cannot
@@ -3921,12 +3928,24 @@ internal static class Sheets
     }
 
     /// <summary>
+    /// The three ranges the story sheet draws: a month, a cycle and a since-1:1, each with the caption the frame shows and
+    /// the name the recap carries. The captions come from <see cref="RecapStoryRanges"/>, which the sheet's required words
+    /// also come from, so the check and the drawing share one source and cannot drift apart.
+    /// </summary>
+    private static readonly (RecapKind Kind, RangeKind Range, string Caption, string Label, DateOnly From)[] StoryRanges =
+    [
+        (RecapKind.Monthly, RangeKind.Month, RecapStoryRanges.Month, "OCTOBER", new DateOnly(2026, 10, 1)),
+        (RecapKind.Cycle, RangeKind.Cycle, RecapStoryRanges.Cycle, "THIS CYCLE", new DateOnly(2026, 9, 1)),
+        (RecapKind.OneOnOne, RangeKind.SinceDate, RecapStoryRanges.OneOnOne, "SINCE YOUR LAST 1:1", new DateOnly(2026, 10, 12)),
+    ];
+
+    /// <summary>
     /// The same five frames over the three other ranges (CORE-UI-115). The row claims the month, the cycle and the since-1:1
     /// recap are the same frames as the week's, with only the caption and the kind changing. A picture of one range cannot say
     /// that, so this draws the three and compares them against the week first: the frame count, each frame's pose, and each
     /// frame's tile labels. A range that lost or reordered a frame throws here rather than passing as a picture nobody compared.
     /// </summary>
-    private static FrameworkElement RecapStoryRanges()
+    private static FrameworkElement RecapStoryForRanges()
     {
         var baseline = RecapWireFrames();
         var weekShapes = baseline
@@ -3934,14 +3953,7 @@ internal static class Sheets
             .ToList();
 
         var stack = new StackPanel { Spacing = 0 };
-        var ranges = new (RecapKind Kind, RangeKind Range, string Caption, string Label, DateOnly From)[]
-        {
-            (RecapKind.Monthly, RangeKind.Month, "October, 1 to 30 Oct", "OCTOBER", new DateOnly(2026, 10, 1)),
-            (RecapKind.Cycle, RangeKind.Cycle, "This cycle, 1 Sep to 30 Oct", "THIS CYCLE", new DateOnly(2026, 9, 1)),
-            (RecapKind.OneOnOne, RangeKind.SinceDate, "Since your last 1:1, 12 Oct to 30 Oct", "SINCE YOUR LAST 1:1", new DateOnly(2026, 10, 12)),
-        };
-
-        foreach (var (kind, rangeKind, caption, label, from) in ranges)
+        foreach (var (kind, rangeKind, caption, label, from) in StoryRanges)
         {
             var frames = baseline.Select(frame => frame with { Caption = caption }).ToList();
             var shapes = frames
