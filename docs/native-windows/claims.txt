@@ -313,3 +313,8 @@ UI-CAP-09	capture-bar-save-failure
 UI-CAP-12	capture-bar-recall
 UI-PANEL-16	panel-log-long-line
 UI-CAP-03	capture-bar-long-line
+UI-CAP-08	capture-bar-empty-save
+UI-PANEL-18	panel-morning-no-plan
+UI-PANEL-18	panel-wrap-up-due
+UI-WIN-07	window-issue-banner
+UI-WIN-07	window-issue-banner-no-text

@@ -1806,8 +1806,24 @@ internal static class Sheets
             ]);
         // The issue banner: a write that did not land, with the text still copyable and one way to put it away. Two sheets,
         // because the banner has two shapes - with the text to copy and without it.
-        yield return new Sheet("window-issue-banner", () => IssueBanner(), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("window-issue-banner-no-text", () => IssueBanner(canCopy: false), CadenceColor.Canvas.Value(false), 2);
+        // UI-WIN-07: the banner's two buttons, by the words each one carries. The sheet builds IssueBanner itself, so both
+        // labels are drawn unconditionally when there is text to copy, and the no-text shape draws only the one that puts it
+        // away - which the second sheet forbids rather than leaves unmentioned.
+        yield return new Sheet(
+            "window-issue-banner",
+            () => IssueBanner(),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-WIN-07"],
+            Requires: ["Copy my text", "Dismiss"]);
+        yield return new Sheet(
+            "window-issue-banner-no-text",
+            () => IssueBanner(canCopy: false),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-WIN-07"],
+            Requires: ["Dismiss"],
+            Forbids: ["Copy my text"]);
         // The floating capture bar, with a line the core's parser would have chipped: the one surface that is a window rather
         // than a section, so a capture is the only way to judge it without a desktop.
         yield return new Sheet(
@@ -1827,13 +1843,15 @@ internal static class Sheets
             CadenceColor.Canvas.Value(false),
             2,
             Proves: ["CORE-UI-042"]);
-        // The bar just after an empty line's Enter: the message it says instead of saving, which is UI-CAP-08's other half.
+        // The bar just after an empty line's Enter: the message it says instead of saving, which is UI-CAP-08's other half,
+        // and now named on the sheet rather than only in the row's prose.
         // Nothing is substituted - the view runs the same refusal the keypress runs.
         yield return new Sheet(
             "capture-bar-empty-save",
             () => CaptureBar(text: null, refused: true),
             CadenceColor.Canvas.Value(false),
             2,
+            Proves: ["UI-CAP-08"],
             Requires: ["Write a few words first, and I will work out the rest"]);
         // A save that did not land (UI-CAP-09): the reason takes the line under the field, the words stay where they were, and
         // the bar does not close. A sheet cannot press Enter, so the builder asks for the same save the key makes and throws
@@ -2133,7 +2151,9 @@ internal static class Sheets
             // carried tasks with their count, the log field with its shortcut, the day's one action ("Plan your day") and the
             // footer. The row used to add "Enjoy the day" with "Working after all" to this list; that pair belongs to the day-off
             // panel (PanelContent.swift:132), which is panel-day-off's picture, not this one's.
-            Proves: ["CORE-UI-030", "UI-PANEL-14"]);
+            Proves: ["CORE-UI-030", "UI-PANEL-14", "UI-PANEL-18"],
+            // UI-PANEL-18: the day's one action, by the words the panel builds it from (PanelContent.PlanDay).
+            Requires: ["Plan your day"]);
         yield return new Sheet(
             "panel-yesterday-open", () => Panel(
                 DayState.YesterdayOpen,
@@ -2175,7 +2195,9 @@ internal static class Sheets
                 items: 9,
                 startedAt: "09:41"),
             CadenceColor.Canvas.Value(false), 2,
-            Proves: ["CORE-UI-033"]);
+            Proves: ["CORE-UI-033", "UI-PANEL-18"],
+            // UI-PANEL-18: wrap-up due, with the count the panel puts in the button.
+            Requires: ["Wrap up"]);
         // A11Y-05: glass becomes the solid panel colour. The two sheets are the same panel at the same state, one built with the
         // setting off and one with it on, and each states the colour its card is drawn in at a point inside the card's own ground.
         // That is the requirement measured rather than described: if the flag reached nothing, the second sheet asserts the panel
