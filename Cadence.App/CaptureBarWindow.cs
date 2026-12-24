@@ -120,10 +120,14 @@ public sealed class CaptureBarWindow : Window
 
         var margin = (int)CadenceShadow.Margin;
         var wanted = (int)Math.Ceiling(content) + (2 * margin);
-        var current = AppWindow.Size;
-        if (Math.Abs(current.Height - wanted) < 1) return;
+        // The size and the position are two different values on this API: SizeInt32 has a width and a height, PointInt32 has where the
+        // window is. Reading X and Y off the size does not compile, which is how the native shell job failed on run 51666952624 - and the
+        // local check did not catch it because it never built this project.
+        var size = AppWindow.Size;
+        if (Math.Abs(size.Height - wanted) < 1) return;
 
-        AppWindow.MoveAndResize(new RectInt32(current.X, current.Y, current.Width, wanted));
+        var at = AppWindow.Position;
+        AppWindow.MoveAndResize(new RectInt32(at.X, at.Y, size.Width, wanted));
     }
 
     /// <summary>

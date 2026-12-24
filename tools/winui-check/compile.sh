@@ -126,6 +126,10 @@ compile() {
     fi
     local files=()
     while IFS= read -r f; do files+=("$f"); done < <(find "$root/$name" -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*')
+    # Any extra source handed to this call - a stub for what the XAML compiler would have written - is compiled with the project's own.
+    local extra=()
+    shift 3
+    for f in "$@"; do extra+=("$f"); done
     echo "== compiling $name (${#files[@]} files)"
     local log="$work/$name.csc.log"
 
@@ -139,7 +143,7 @@ compile() {
     done
 
     "$dotnet" exec "$csc" -nologo -target:"$target" -nullable:enable -langversion:latest \
-        -out:"$out" "${ownrefs[@]}" "${files[@]}" "$work/GlobalUsings.cs" ${stub:+"$stub"} >"$log" 2>&1
+        -out:"$out" "${ownrefs[@]}" "${files[@]}" "${extra[@]}" "$work/GlobalUsings.cs" ${stub:+"$stub"} >"$log" 2>&1
     # CS1701/CS1702 are the compiler noting that the SDK's own assemblies were built against an older .NET; not ours.
     grep -P 'error|warning CS(?!1701|1702)' "$log" | head -40
     if grep -qE 'error CS[0-9]+' "$log"; then
@@ -158,6 +162,28 @@ compile() {
 }
 
 compile Cadence.UI library "$work/Cadence.UI.dll"
+# The app itself, which the native shell job builds and this check never did: a mistake in Cadence.App (an AppWindow.Size read for a
+# position, on 25 December) cost a run while every local check stayed green. It has a XAML App, so its InitializeComponent is stubbed.
+# Its logging package is referenced from the restored cache rather than from the SDK, because the app's own project is not restored here.
+logging=$(ls "$HOME"/.nuget/packages/microsoft.extensions.logging.abstractions/*/lib/net10.0/Microsoft.Extensions.Logging.Abstractions.dll 2>/dev/null | tail -1)
+[ -n "$logging" ] && refs+=("-r:$logging")
+# The app has XAML windows as well as a XAML App, and their named elements are written by the XAML compiler. The same stub rule applies:
+# the window's InitializeComponent and the fields the markup names are declared here, with the types the markup gives them, so every line
+# of the app's own C# is type-checked even though no XAML pass runs.
+appstub="$work/Cadence.App.Windows.cs"
+{
+    echo "namespace Cadence.App;"
+    echo "public sealed partial class MainWindow {"
+    echo "    private void InitializeComponent() { }"
+    echo "    private Microsoft.UI.Xaml.Controls.TextBlock SubtitleText = new();"
+    echo "    private Microsoft.UI.Xaml.Controls.TextBlock StatusText = new();"
+    echo "    private Microsoft.UI.Xaml.Controls.TextBlock FooterText = new();"
+    echo "    private Microsoft.UI.Xaml.Controls.Button OpenFolderButton = new();"
+    echo "    private Microsoft.UI.Xaml.Controls.Button CopyDiagnosticsButton = new();"
+    echo "    private Microsoft.UI.Xaml.Controls.Button RefreshButton = new();"
+    echo "}"
+} >"$appstub"
+compile Cadence.App library "$work/Cadence.App.dll" "$appstub"
 # The harness is built against the UI assembly this run just produced, not an older copy.
 refs+=("-r:$work/Cadence.UI.dll")
 compile Cadence.UI.CaptureHarness exe "$work/Cadence.UI.CaptureHarness.dll"
