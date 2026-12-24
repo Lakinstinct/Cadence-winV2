@@ -1123,6 +1123,58 @@ def check_chart_voice():
     return problems
 
 
+def check_repo_standard():
+    """23. The repository standard the owner enforces, because he checks it before he calls a build finished.
+
+    This existed as a habit and not as a check, and the habit had lapsed: the root had no licence file, no changelog, no
+    contributing guide, no security policy, no issue or pull request template, and a README with no badge, no mark and no
+    screenshots. A standard that lives in someone's memory is a standard that gets missed on the day it matters, so the
+    files are named here and a missing one stops the bundle rather than being noticed after it was handed over.
+
+    The pictures are checked as well as named: a README that points at a screenshot which is not in the tree is worse than
+    no screenshot, because it looks like evidence. And every package reference has to carry its version, because an
+    unpinned dependency is a build that can change under a person between two runs.
+    """
+    problems = []
+    required = {
+        "LICENSE": "the licence the Mac reference and the core are under",
+        "CHANGELOG.md": "a changelog in Keep a Changelog form",
+        "CONTRIBUTING.md": "how to build, test and hand over",
+        "SECURITY.md": "how to report a vulnerability and what the app does with data",
+        ".github/pull_request_template.md": "a pull request template that asks for the evidence",
+        ".github/ISSUE_TEMPLATE/bug_report.md": "an issue template",
+        ".github/ISSUE_TEMPLATE/feature_request.md": "an issue template",
+    }
+    for path, why in required.items():
+        if not os.path.isfile(path):
+            problems.append((path, 0, f"the repository standard needs {path}: {why}"))
+
+    readme_path = "README.md"
+    if not os.path.isfile(readme_path):
+        problems.append((readme_path, 0, "the README is where the standard starts"))
+    else:
+        readme = open(readme_path, encoding="utf-8").read()
+        for token, why in (("badge.svg", "a CI badge"), ("## Screenshots", "a screenshots section"),
+                           ("## What it does", "a feature list")):
+            if token not in readme:
+                problems.append((readme_path, 0, f"the README has no {why}"))
+        for match in re.finditer(r'src="(docs/screenshots/[^"]+)"', readme):
+            shown = match.group(1)
+            if not os.path.isfile(shown):
+                problems.append((readme_path, 0, f"the README shows {shown}, which is not in the tree: a picture that is not there is not evidence"))
+
+    for root, folders, files in os.walk("."):
+        folders[:] = [f for f in folders if f not in (".git", "bin", "obj", "node_modules", ".build")]
+        for name in files:
+            if not name.endswith(".csproj"):
+                continue
+            path = os.path.join(root, name)
+            for number, line in enumerate(open(path, encoding="utf-8"), start=1):
+                if "<PackageReference" in line and "Version" not in line:
+                    problems.append((path, number, "a package reference with no version: pin it, so two runs cannot build different code"))
+    return problems
+
+
 def main():
     if "--write-claims" in sys.argv:
         return write_claims()
@@ -1154,6 +1206,7 @@ def main():
     problems += check_chart_voice()
     problems += check_claims_baseline()
     problems += check_trace_codes()
+    problems += check_repo_standard()
     for path, line, message in problems:
         print(f"{path}:{line}: {message}")
     if problems:
