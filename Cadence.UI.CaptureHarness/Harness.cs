@@ -2337,8 +2337,12 @@ internal static class Sheets
             2,
             Proves: ["CORE-UI-098"],
             Requires: ["YOUR PATTERNS", "5", "of 15 workdays", "Trends appear after three weeks, because two points are not a pattern.", "Until then, here is what is already true."]);
+        // The page as it opens: the range segments, and the chapters under them. It asserted nothing of its own until CORE-UI-108
+        // came to it - a sheet that draws a whole page and requires no words is a sheet that only has to be non-blank.
         yield return new Sheet("insights-chapters", () => Insights(), CadenceColor.Canvas.Value(false), 2,
-            Proves: ["UI-INSIGHT-01"]);
+            Proves: ["UI-INSIGHT-01", "CORE-UI-108"],
+            // The three segments in the Mac's own order, from the design system's own labels rather than retyped here.
+            Requires: [.. Cadence.DesignSystem.Insights.InsightsRanges.All.Select(range => Cadence.DesignSystem.Insights.InsightsRanges.Title(range))]);
         // One sheet per picture, so each chart can be judged on its own and its parity row can move by itself.
         yield return new Sheet("insights-plan-weeks", () => Insights(ChartKind.PlanWeeks), CadenceColor.Canvas.Value(false), 2,
             Proves: ["CORE-UI-099", "CORE-UI-109"],

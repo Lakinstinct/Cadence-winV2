@@ -160,6 +160,7 @@ CORE-UI-104	insights-strata
 CORE-UI-105	insights-slip-reasons
 CORE-UI-106	insights-day-shape
 CORE-UI-107	insights-count-tiles
+CORE-UI-108	insights-chapters
 CORE-UI-109	insights-consistency-calendar
 CORE-UI-109	insights-count-tiles
 CORE-UI-109	insights-day-shape
