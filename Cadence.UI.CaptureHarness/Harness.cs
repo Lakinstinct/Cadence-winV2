@@ -294,7 +294,7 @@ internal static class Harness
                     }
                 }
 
-                var tree = TreeCheck.Check(root, sheet.Expected, sheet.Words, sheet.Forbidden, sheet.Absences, sheet.Usable, sheet.Ordered);
+                var tree = TreeCheck.Check(root, sheet.Expected, sheet.Words, sheet.Forbidden, sheet.Absences, sheet.Usable, sheet.Ordered, sheet.Placements);
                 foreach (var failure in tree.Failures)
                 {
                     Console.Error.WriteLine($"{name}: {failure}");
@@ -858,6 +858,10 @@ internal sealed record Sheet(
     // Two words the sheet must carry in this order. A picture cannot show order: two headings look the same either way
     // round, and every other check here would pass a list that had been reversed.
     IReadOnlyList<(string First, string Second)>? OrderedWords = null,
+    // Two named areas and where one must sit relative to the other. Reflow is a claim about two areas at once, and nothing
+    // else here can carry it: the wide page draws the metrics beside the plan and the narrow one under it, while both draw
+    // every word, so a page that stopped reflowing passes every other check on this record.
+    IReadOnlyList<(string First, string Second, Relative Where)>? Placed = null,
     Func<Task<FrameworkElement>>? AsyncRoot = null,
     bool Reduced = false,
     IReadOnlyList<string>? Enabled = null)
@@ -923,6 +927,9 @@ internal sealed record Sheet(
 
     /// <summary>The pairs of words this sheet must carry in this order, first before second.</summary>
     public IReadOnlyList<(string First, string Second)> Ordered => OrderedWords ?? [];
+
+    /// <summary>The areas this sheet says are placed relative to each other, first against second.</summary>
+    public IReadOnlyList<(string First, string Second, Relative Where)> Placements => Placed ?? [];
 
     /// <summary>Words the sheet must carry.</summary>
     public IReadOnlyList<string> Words => Requires ?? [];
@@ -1289,16 +1296,23 @@ internal static class Sheets
             // CORE-UI-087: three designed widths, and each sheet declares the one it must be drawn at, so a builder that used
             // the wrong number fails the run instead of drawing a convincing page at the wrong size.
             CadenceColor.Canvas.Value(false), 2, Proves: ["UI-WIN-05", "CORE-UI-087"], WidthIs: 1000,
+            // CORE-UI-087's reflow, measured on the tree rather than eyeballed: the plan card announces "PLAN" and the metrics
+            // card "TODAY", and at 1000 points the Mac puts the metrics to the right of the plan on the same rows.
+            Placed: [("PLAN", "TODAY", Relative.Beside)],
             // The same words the compact sheet requires, so a layout that stopped keeping the day's own words at this width
             // fails here rather than passing because only the narrowest page was checked.
             Requires: [WordsFor(DayState.InRhythm, 0).Headline, WordsFor(DayState.InRhythm, 0).Sentence]);
         yield return new Sheet(
             "today-width-narrow", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 760),
             CadenceColor.Canvas.Value(false), 2, Proves: ["UI-WIN-05", "CORE-UI-087"], WidthIs: 760,
+            // The same two areas at 760, where the Mac stacks them: the metrics card goes under the plan, on the same columns.
+            Placed: [("PLAN", "TODAY", Relative.Below)],
             Requires: [WordsFor(DayState.InRhythm, 0).Headline, WordsFor(DayState.InRhythm, 0).Sentence]);
         yield return new Sheet(
             "today-width-compact", () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 420),
             CadenceColor.Canvas.Value(false), 2, Proves: ["CORE-UI-086", "UI-WIN-05", "CORE-UI-087"], WidthIs: 420,
+            // And at 420, the same stacking, so the narrowest page cannot pass with the metrics beside the plan.
+            Placed: [("PLAN", "TODAY", Relative.Below)],
             // The compact page is the same day at 420 points, so the words that must survive the narrowest layout are the day's
             // own: its headline and its sentence, read from the same words the specimen draws.
             Requires: [WordsFor(DayState.InRhythm, 0).Headline, WordsFor(DayState.InRhythm, 0).Sentence]);
@@ -1745,6 +1759,26 @@ internal static class Sheets
                 "Discreet mode",
                 "Ctrl+Alt+D",
             ]);
+        // The recorder itself, which no sheet had drawn: UI-SET-12's third part is a control that changes what it says while
+        // it listens, and only a sheet can show both states at once. The two are the Capture pane's own control, built the way
+        // the pane builds it, and the second is started the way a press starts it.
+        yield return new Sheet(
+            "settings-hotkey-recorder",
+            () => HotkeyRecorderSheet(),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-SET-12"],
+            Requires: ["Capture hotkey", "Ctrl+Alt+L", "Quick note", "Type a shortcut"]);
+        // The refusal a person reads when they record a shortcut another action already holds. The words are the rule's own -
+        // Hotkeys.Set asked with a chord Capture already has - and the row is the one the Capture pane inserts, in the same
+        // place, so the sheet shows the pane's answer rather than a sentence written here.
+        yield return new Sheet(
+            "settings-hotkey-refused",
+            () => SettingsPane("Capture", CaptureRowsWithRefusal(), height: 620),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-SET-12"],
+            Requires: ["Ctrl+Alt+L is already used by Capture."]);
         // Read off settings-sources.png on run 51236931415: the rule at the top, a source waiting for approval with its exact
         // command, and a source that has synced with its own words.
         yield return new Sheet(
@@ -3085,6 +3119,45 @@ internal static class Sheets
     // not in the picture at all.
     private static IReadOnlyList<SettingsRow> CaptureRows() =>
         CapturePane.Rows(HotkeyRows.From("Ctrl+Alt+L", "Ctrl+Alt+N", "Ctrl+Alt+D"));
+
+    /// <summary>
+    /// The shortcut recorder in both of its states: idle, showing the shortcut, and listening, which says "Type a shortcut"
+    /// instead of the chord. The control is the Capture pane's own, so what the sheet draws is what the pane draws.
+    /// </summary>
+    private static FrameworkElement HotkeyRecorderSheet()
+    {
+        var idle = new HotkeyRecorder(HotkeyAction.Capture, "Capture hotkey", "Ctrl+Alt+L", _ => { });
+        var listening = new HotkeyRecorder(HotkeyAction.QuickNote, "Quick note", "Ctrl+Alt+N", _ => { });
+        listening.Start();
+        var column = new StackPanel { Orientation = Orientation.Vertical, Spacing = CadenceSpace.S16 };
+        column.Children.Add(idle);
+        column.Children.Add(listening);
+        return new Border
+        {
+            Width = 520,
+            Background = CadenceTheme.Current.Brush(CadenceColor.Card),
+            Padding = new Thickness(CadenceSpace.S24),
+            Child = column,
+        };
+    }
+
+    /// <summary>
+    /// The Capture pane's rows with the refusal the pane puts above the shortcut it is about. The chord is the one Capture
+    /// already holds, so Hotkeys.Set is the thing that decides there is a clash and the thing that writes the sentence.
+    /// </summary>
+    private static IReadOnlyList<SettingsRow> CaptureRowsWithRefusal()
+    {
+        var held = HotkeyRows.From("Ctrl+Alt+L", "Ctrl+Alt+N", "Ctrl+Alt+D");
+        List<SettingsRow> rows = [.. CapturePane.Rows(held)];
+        var taken = Hotkeys.Set(
+            held.Select(row => row.Binding).ToList(),
+            HotkeyRows.Chord(HotkeyAction.QuickNote, 0x4C, Cadence.Platform.Hotkeys.Control | Cadence.Platform.Hotkeys.Alt));
+        // Index 3 is where SettingsSection puts it: after the three shortcuts and before the pane's two stated rows. If the rule
+        // ever stops refusing this chord the row is missing and the sheet fails on the words it must carry, which is the loud
+        // version of the same fault.
+        if (!taken.Accepted && taken.Clash is { } clash) rows.Insert(3, new SettingsStatusRow("hotkey", clash, false));
+        return rows;
+    }
 
     private static IReadOnlyList<SettingsRow> SourceRows() =>
         SourcePane.Rows(
