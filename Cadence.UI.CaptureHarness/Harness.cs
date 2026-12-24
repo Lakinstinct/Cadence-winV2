@@ -3758,9 +3758,16 @@ internal static class Sheets
         foreach (var sentence in new[] { SentenceShort, SentenceLong })
         {
             var view = (TodayView)TodayFor(day with { Story = day.Story with { Sentence = sentence } }, width: 900);
-            view.Measure(new Windows.Foundation.Size(900, double.PositiveInfinity));
-            view.Arrange(new Windows.Foundation.Rect(0, 0, 900, view.DesiredSize.Height));
-            view.UpdateLayout();
+            // Twice, and the reason is the first pass: an element laid out off-screen reports its own width as zero on the pass that
+            // measures it, and anything that reads that width - the reserved sentence slot does - is read one pass too early. Run
+            // 51553947358 measured the slot at 0 on the first view and 40 on the second, which is that pass and not a fault in the
+            // page.
+            for (var pass = 0; pass < 2; pass++)
+            {
+                view.Measure(new Windows.Foundation.Size(900, double.PositiveInfinity));
+                view.Arrange(new Windows.Foundation.Rect(0, 0, 900, view.DesiredSize.Height));
+                view.UpdateLayout();
+            }
 
             var slot = SentenceSlot(view)
                 ?? throw new InvalidOperationException(

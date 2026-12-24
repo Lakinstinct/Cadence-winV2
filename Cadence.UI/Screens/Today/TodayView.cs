@@ -1290,7 +1290,9 @@ public sealed class TodayView : UserControl
             _sentence.MaxWidth = Cadence.DesignSystem.Today.TodayGeometry.SentenceCapFor(width, Math.Max(0, windowWidth));
         }
 
-        if (_sentenceSlot is not null)
+        // A width of zero is not a width: an element that has not been laid out reports one, and treating it as compact cleared the
+        // sentence's reservation on the way past. The same guard the rebuild has, for the same reason.
+        if (_sentenceSlot is not null && windowWidth > 0)
         {
             // The Mac reserves the sentence's two lines at every width but the compact one, where the sentence is as tall as it
             // is (TodayHero.swift:62). NaN is auto in this framework, which is the Mac's nil.
