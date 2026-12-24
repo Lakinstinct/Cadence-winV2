@@ -263,6 +263,13 @@ public sealed class CaptureBarView : UserControl
     /// cannot press. It is the same call the save makes, not a copy of it, so a sheet that shows the refusal is showing the
     /// thing the app does. Returns whether it refused.
     /// </summary>
+    /// <summary>
+    /// The save Enter makes, for the two callers that cannot press a key: the window's Enter path goes through the field, and a
+    /// sheet that has to show a save that did not land asks for the save here. It is the same method either way, so a picture
+    /// of a failed save is a picture of the real path rather than of a status line set by hand.
+    /// </summary>
+    public Task SaveOnce() => SaveNow(keepOpen: false);
+
     public bool ShowRefusal()
     {
         if (CaptureBar.CanSave(_field.Text)) return false;

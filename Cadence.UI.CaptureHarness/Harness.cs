@@ -1821,6 +1821,17 @@ internal static class Sheets
             CadenceColor.Canvas.Value(false),
             2,
             Requires: ["Write a few words first, and I will work out the rest"]);
+        // A save that did not land (UI-CAP-09): the reason takes the line under the field, the words stay where they were, and
+        // the bar does not close. A sheet cannot press Enter, so the builder asks for the same save the key makes and throws
+        // if the field lost its words or the bar closed - the two things a still would have to be trusted about otherwise.
+        yield return new Sheet(
+            "capture-bar-save-failure",
+            () => CaptureBar(saveFailure: "The store is busy."),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-CAP-09"],
+            Requires: ["The store is busy."]);
+
         // The quick-note shortcut's bar: the kind starts as a note rather than being read from the words.
         yield return new Sheet(
             "capture-bar-note",
@@ -2869,7 +2880,7 @@ internal static class Sheets
 
     private static FrameworkElement CaptureBar(
         string? text = "shipped the parser ACME-482913 for 45m", bool note = false, bool duplicate = false,
-        bool refused = false, bool allChips = false)
+        bool refused = false, bool allChips = false, string? saveFailure = null)
     {
         // A known answer, not the bridge. These sheets used to supply a parse written here, which made the picture prove the
         // drawing of a chip the app never draws - and then, when that was removed, drew a bar with no chips at all and could
@@ -2923,6 +2934,23 @@ internal static class Sheets
         // The empty line's Enter, which a sheet cannot press: the bar is asked to refuse the line it holds, through the same
         // call the save makes.
         if (refused) bar.ShowRefusal();
+        // The save that did not land, through the same call Enter makes. The stub answers with a reason and nothing else, so
+        // it cannot hang; the two assertions are the parts of UI-CAP-09 a picture cannot carry, because a field's words are
+        // not words on the sheet and a bar that closed is not in the picture at all.
+        if (saveFailure is { } reason)
+        {
+            var closed = false;
+            bar.Closed += () => closed = true;
+            bar.Save = _ => Task.FromResult<string?>(reason);
+            bar.SaveOnce().GetAwaiter().GetResult();
+            if (closed) throw new InvalidOperationException("the bar closed on a save that did not land");
+            if (bar.Text != text)
+            {
+                throw new InvalidOperationException(
+                    $"the field lost its words after a save that did not land: it reads \"{bar.Text}\"");
+            }
+        }
+
         return bar;
     }
 
