@@ -3375,18 +3375,27 @@ internal static class Sheets
     private static FrameworkElement CaptureBarLongLine()
     {
         var bar = CaptureBar(text: LongLine);
+        if (bar is not Cadence.UI.Screens.Capture.CaptureBarView view)
+        {
+            throw new InvalidOperationException("the long-line sheet did not build a capture bar");
+        }
+
+        // The bar is drawn at rest, so it must not take the keyboard when it loads: a focused field shows its text box and
+        // scrolls, which is the state while editing, not the one this row is about. Run 51511231988 failed this sheet's words
+        // because Loaded focused the field and the trimmed block went away with it - the check below had passed, the picture
+        // was of the wrong state.
+        view.AutoFocus = false;
         // The trimmed block is shown when the field's own layout finds the line wider than the field, and no layout has happened
-        // when the builder runs. Measuring and arranging first is what the renderer would do anyway; without it the check throws
-        // on a bar that is in fact trimmed, which is how run 51506177512 failed this sheet.
-        bar.Measure(new Windows.Foundation.Size(Cadence.DesignSystem.Capture.CaptureBar.BarWidth, double.PositiveInfinity));
-        bar.Arrange(new Windows.Foundation.Rect(0, 0, Cadence.DesignSystem.Capture.CaptureBar.BarWidth, bar.DesiredSize.Height));
-        if (bar is not Cadence.UI.Screens.Capture.CaptureBarView view || !view.ShowsTrimmedLine)
+        // when the builder runs. Measuring and arranging first is what the renderer would do anyway.
+        view.Measure(new Windows.Foundation.Size(Cadence.DesignSystem.Capture.CaptureBar.BarWidth, double.PositiveInfinity));
+        view.Arrange(new Windows.Foundation.Rect(0, 0, Cadence.DesignSystem.Capture.CaptureBar.BarWidth, view.DesiredSize.Height));
+        if (!view.ShowsTrimmedLine)
         {
             throw new InvalidOperationException(
                 "the bar's field is not showing its line trimmed with an ellipsis, so the picture would be of a clipped line");
         }
 
-        return bar;
+        return view;
     }
 
     /// <summary>The line the long-line sheet types: more words than the field can show at its width.</summary>

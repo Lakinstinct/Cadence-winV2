@@ -140,8 +140,18 @@ public sealed class CaptureBarView : UserControl
             Inner = _column,
         };
 
-        Loaded += (_, _) => FocusField();
+        Loaded += (_, _) =>
+        {
+            if (AutoFocus) FocusField();
+        };
     }
+
+    /// <summary>
+    /// Whether the bar takes the keyboard when it appears. True in the app, where the bar opens so a line can be typed, and
+    /// false for a capture sheet that has to show the bar at rest: a focused field shows its text box and scrolls, and the
+    /// trimmed line with its ellipsis is what the unfocused bar draws (the Mac's lineBreakMode, CaptureBarView.swift:390-393).
+    /// </summary>
+    public bool AutoFocus { get; set; } = true;
 
     /// <summary>Reads a line through the core's parser. The host owns the bridge call; the view owns the drawing.</summary>
     public Func<string, Task<CaptureParseDto?>>? Parse { get; set; }
