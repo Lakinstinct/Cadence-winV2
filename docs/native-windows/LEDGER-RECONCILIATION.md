@@ -63,7 +63,14 @@ that head. That file carries the same three facts and the rows name the run and 
 the route from now on: the next run's rows wait for whoever can fetch the artifact, and while they wait they are held
 rather than marked.
 
-Two rows are held for a different reason and say so in their own text: CORE-UI-123 and UI-SET-01 claim a sheet named
-`settings-general`, and no run has ever drawn a sheet under that name. It draws `settings-general-light` and
-`settings-general-dark` instead. A held row is not a passed row, and the difference is written where a reader will meet
-it.
+Two rows were held on a reading that turned out to be wrong, and the correction is here because the mistake is one
+anybody will repeat: CORE-UI-123 and UI-SET-01 claim a sheet named `settings-general`, and a search of the verdict for
+that name finds nothing, which is what made them look unproven. The sheet is drawn by the scale sweep, and the sweep puts
+the scale in the published name: run 51559187105's verdict carries `settings-general@1x`, `@1.25x`, `@1.5x`, `@1.75x` and
+`@2x`, every one of them passed. There is no bare `settings-general` line to find, and there is no `settings-general-light`
+or `-dark` - an earlier note said there was, and that note came from a cached copy of an older run's verdict rather than
+from this run's file. Both rows moved on that run's published verdict with the rows around them, and the note on each says
+where to look.
+
+The lesson worth keeping: `raw.githubusercontent.com` served a stale `verdict.txt` hours after the branch was replaced, so
+a verdict is read cache-busted or through the API, never from a plain raw URL whose content decides whether a row moves.
