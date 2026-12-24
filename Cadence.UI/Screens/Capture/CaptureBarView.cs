@@ -293,9 +293,10 @@ public sealed class CaptureBarView : UserControl
                 Closed?.Invoke();
                 break;
             case VirtualKey.Tab:
-                // The ring is the model's, so the caret comes back to the field at either end.
+                // The ring is the model's, so the caret comes back to the field at either end. Shift is read from the keyboard
+                // state: the key itself does not carry it, and without it Shift+Tab moved forward like Tab.
                 args.Handled = true;
-                _focused = CaptureBar.Next(_focused, _current.Count, backward: false);
+                _focused = CaptureBar.Next(_focused, _current.Count, backward: ShiftDown());
                 _field.Focus(FocusState.Programmatic);
                 break;
         }
@@ -400,6 +401,16 @@ public sealed class CaptureBarView : UserControl
     private static bool ControlDown() =>
         Microsoft.UI.Input.InputKeyboardSource
             .GetKeyStateForCurrentThread(VirtualKey.Control)
+            .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+
+    /// <summary>
+    /// Whether Shift is down, for Shift+Tab. The Tab key arrives with no memory of what was held with it, so the state is read
+    /// rather than guessed: the bar moved forward for Shift+Tab as well until this was written, which made the Mac's two
+    /// directions (docs/SPEC.md 4.8: tab and shift-tab move between chips) one direction in this build.
+    /// </summary>
+    private static bool ShiftDown() =>
+        Microsoft.UI.Input.InputKeyboardSource
+            .GetKeyStateForCurrentThread(VirtualKey.Shift)
             .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
 
     private void ShowMessage(string? text)

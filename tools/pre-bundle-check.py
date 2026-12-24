@@ -665,6 +665,34 @@ def check_keyboard_wiring():
                 problems.append((today, 1, message))
     except OSError:
         problems.append((today, 1, "missing: this is where Today answers its keys"))
+    # UI-CAP-13, UI-RECAP-02 and UI-PANEL-04: the keys each surface answers. Each is a switch in a handler, and a case that
+    # goes missing takes a key with it while every sheet stays green.
+    for path, needles in (
+        ("Cadence.UI/Screens/Capture/CaptureBarView.cs", (
+            ("case VirtualKey.Enter:", "the capture bar no longer answers Return (UI-CAP-13)"),
+            ("CaptureBar.KeepsOpen(ControlDown())", "Return no longer keeps the bar open when Ctrl is held (UI-CAP-13)"),
+            ("case VirtualKey.Escape:", "the capture bar no longer closes on Escape (UI-CAP-13)"),
+            ("backward: ShiftDown()", "Tab and Shift+Tab no longer move the chip ring in opposite directions (UI-CAP-13)"),
+            ("case VirtualKey.Up:", "the capture bar no longer recalls the last line on Up (UI-CAP-13)"),
+        )),
+        ("Cadence.UI/Screens/Recap/StoryView.cs", (
+            ("case Windows.System.VirtualKey.Left:", "the recap no longer pages back on the left arrow (UI-RECAP-02)"),
+            ("case Windows.System.VirtualKey.Right:", "the recap no longer pages on the right arrow (UI-RECAP-02)"),
+            ("\"Done\" : \"Next\"", "the last frame's button no longer says Done (UI-RECAP-02)"),
+        )),
+        ("Cadence.UI/Shell/PanelFlyout.cs", (
+            ("VirtualKey.Escape", "the panel no longer closes on Escape (UI-PANEL-04)"),
+            ("ClickAwayHook", "the panel no longer closes on a click away from it (UI-PANEL-04)"),
+        )),
+    ):
+        try:
+            text = open(path, encoding="utf-8-sig").read()
+        except OSError:
+            problems.append((path, 1, "missing: this is where one of the keyboard rows is answered"))
+            continue
+        for needle, message in needles:
+            if needle not in text:
+                problems.append((path, 1, message))
     frame = "Cadence.UI/Screens/WindowFrame.cs"
     try:
         text = open(frame, encoding="utf-8-sig").read()
