@@ -53,6 +53,29 @@ public sealed class CadenceChip : Grid
         Visibility = Visibility.Collapsed,
     };
 
+    /// <summary>
+    /// What a click on this chip does, or null for a chip that is not clickable. A chip is hit-testable only when it has one, so a
+    /// chip that does nothing cannot swallow a click meant for the field behind it - which is what the bar relied on when every chip
+    /// was inert (IsHitTestVisible false).
+    /// </summary>
+    public Action? Clickable
+    {
+        get => _click;
+        set
+        {
+            _click = value;
+            IsHitTestVisible = value is not null;
+            if (value is null) return;
+            Tapped += (_, args) =>
+            {
+                args.Handled = true;
+                _click?.Invoke();
+            };
+        }
+    }
+
+    private Action? _click;
+
     /// <summary>A chip on the track colour is quiet; on the card colour it reads as a key.</summary>
     public bool Quiet { get; set; } = true;
 

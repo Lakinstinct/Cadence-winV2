@@ -1054,6 +1054,51 @@ def check_chip_drawing():
     return problems
 
 
+def check_kind_cycle():
+    """21. UI-CAP-05's built half: the kind chip is the one chip a click changes, and it changes the kind.
+
+    The Mac's rule is that the kind chip cycles and every other chip edits inline (CaptureAdapter.swift:31-32). The cycling half is built;
+    the inline edit needs each chip's character range in the line, which the contract does not carry, so that half is stated as a gap rather
+    than built. What this holds is the half that exists: the chip that cycles is the kind chip, it is the only clickable one, and a click
+    goes through CaptureBar.NextKind rather than through a second copy of the order.
+    """
+    problems = []
+    view = "Cadence.UI/Screens/Capture/CaptureBarView.cs"
+    try:
+        text = open(view, encoding="utf-8-sig").read()
+        for needle, message in (
+            ("if (Cadence.DesignSystem.Capture.CaptureBar.Cycles(chip))",
+             "no chip asks the rule whether it cycles, so the kind chip is inert again (UI-CAP-05)"),
+            ("drawn.Clickable = () => CycleKind();", "the kind chip's click no longer cycles the kind (UI-CAP-05)"),
+            ("Cadence.DesignSystem.Capture.CaptureBar.NextKind(", "the cycle no longer steps through the design system's own order "
+                                                                   "(UI-CAP-05)"),
+        ):
+            if needle not in text:
+                problems.append((view, 1, message))
+    except OSError:
+        problems.append((view, 1, "missing: the capture bar's chips are drawn here"))
+    chip = "Cadence.UI/Components/CadenceChip.cs"
+    try:
+        text = open(chip, encoding="utf-8-sig").read()
+        if "IsHitTestVisible = value is not null;" not in text:
+            problems.append((chip, 1,
+                "a chip is hit-testable whether or not it has a click, so a chip that does nothing swallows the click meant for the "
+                "field (UI-CAP-05)"))
+    except OSError:
+        problems.append((chip, 1, "missing: the chip is drawn here"))
+    for test in ("TheKindCycleIsTheMacsThirteenKindsThenNote", "TheNextKindStepsThroughTheListAndWrapsAtTheEnd",
+                 "AKindTheCycleDoesNotCarryStepsToTheFirstKind"):
+        path = "Cadence.DesignSystem.Tests/CaptureBarTests.cs"
+        try:
+            text = open(path, encoding="utf-8-sig").read()
+        except OSError:
+            problems.append((path, 1, f"missing: {test} is one of the cycle's rules"))
+            break
+        if test not in text:
+            problems.append((path, 1, f"{test} is gone, and it is what pins the kind cycle UI-CAP-05 claims"))
+    return problems
+
+
 def main():
     if "--write-claims" in sys.argv:
         return write_claims()
@@ -1081,6 +1126,7 @@ def main():
     problems += check_scroll_gutter()
     problems += check_capture_bar_grows()
     problems += check_chip_drawing()
+    problems += check_kind_cycle()
     problems += check_claims_baseline()
     problems += check_trace_codes()
     for path, line, message in problems:

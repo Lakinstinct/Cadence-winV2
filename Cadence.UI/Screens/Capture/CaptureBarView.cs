@@ -270,6 +270,14 @@ public sealed class CaptureBarView : UserControl
                 Family = chip.Family is { } family ? FamilyOf(family) : null,
                 IsFigure = chip.IsFigure,
             };
+            // The kind chip is the one chip a click changes, and it changes the kind rather than the words: the Mac's rule, and the
+            // reason the chip is a button and the others are not (CaptureBarModel.swift:156-170, CaptureAdapter.swift:31-32). Every
+            // other chip edits inline, which needs the chip's character range in the line - the contract does not carry one, which is
+            // the same gap that stops Backspace removing a chip (UI-CAP-13).
+            if (Cadence.DesignSystem.Capture.CaptureBar.Cycles(chip))
+            {
+                drawn.Clickable = () => CycleKind();
+            }
             // The name is the chip's whole visible words, not its label alone. A chip whose name is "ticket" tells a screen
             // reader nothing about the ticket, and an expectation written against names could not tell a chip that read the
             // line from one that read nothing: "ticket" is present either way, "ticket ACME-482913 assigned" is not.
@@ -301,6 +309,28 @@ public sealed class CaptureBarView : UserControl
             _column.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
             return _column.DesiredSize.Height;
         }
+    }
+
+    /// <summary>
+    /// The kind chip's click: the next kind in the Mac's own cycle, held as the bar's kind so the next parse reads it. The bar keeps the
+    /// kind rather than the words because the kind is the one thing a person can change without retyping the line.
+    /// </summary>
+    public void CycleKind()
+    {
+        KindHint = Cadence.DesignSystem.Capture.CaptureBar.NextKind(KindHint ?? CurrentKind() ?? EntryKind.WorkDone);
+        _ = Parsed();
+    }
+
+    /// <summary>The kind the chips are currently showing, read back from the parse rather than guessed at.</summary>
+    private EntryKind? CurrentKind()
+    {
+        foreach (var chip in _current)
+        {
+            if (chip.Type != CaptureChipType.Kind) continue;
+            return Enum.TryParse<EntryKind>(chip.Value, ignoreCase: true, out var kind) ? kind : null;
+        }
+
+        return null;
     }
 
     /// <summary>
