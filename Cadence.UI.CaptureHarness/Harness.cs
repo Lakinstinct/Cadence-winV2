@@ -2347,7 +2347,11 @@ internal static class Sheets
             [
                 .. Cadence.DesignSystem.Insights.InsightsRanges.All.Select(range => Cadence.DesignSystem.Insights.InsightsRanges.Title(range)),
                 "Show table",
-            ]);
+            ],
+            // UI-INSIGHT-13's voice half: each chart is one named element whose name is the sentence the core sent with its figures, so a
+            // screen reader reads the chart rather than announcing an image. The name is asserted as a control name, not as words on the
+            // sheet, because that is what it is.
+            Expects: ["Share of plan done by week."]);
         // The same page with every picture put away: each chapter shows its table and the capsule says Show chart, which is the other
         // half of the twin. Without this sheet the label's second word would be a claim about code rather than a picture.
         yield return new Sheet("insights-chapter-tables", () => Insights(tables: true), CadenceColor.Canvas.Value(false), 2,

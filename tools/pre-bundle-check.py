@@ -1099,6 +1099,30 @@ def check_kind_cycle():
     return problems
 
 
+def check_chart_voice():
+    """22. UI-INSIGHT-13's voice half: a chart reads as its one sentence.
+
+    The Mac makes a chart one accessibility element, its children ignored, labelled with the summary the core sent with the figures
+    (ChartSupport.swift:262-274, called by every chart). Windows' equivalent is a name on the picture. Nothing on a sheet would notice if
+    the name went, because the picture looks the same either way - except the sheet that asserts the name as a control name.
+    """
+    problems = []
+    path = "Cadence.UI/Screens/Insights/InsightsView.cs"
+    try:
+        text = open(path, encoding="utf-8-sig").read()
+        for needle, message in (
+            ("AutomationProperties.SetName(picture, drawn.Summary)",
+             "the chart is no longer named with the sentence the core sent, so a screen reader announces an image and nothing else "
+             "(UI-INSIGHT-13)"),
+            ("AccessibilityView.Content", "the chart is no longer an accessibility element in its own right (UI-INSIGHT-13)"),
+        ):
+            if needle not in text:
+                problems.append((path, 1, message))
+    except OSError:
+        problems.append((path, 1, "missing: the chapters are drawn here"))
+    return problems
+
+
 def main():
     if "--write-claims" in sys.argv:
         return write_claims()
@@ -1127,6 +1151,7 @@ def main():
     problems += check_capture_bar_grows()
     problems += check_chip_drawing()
     problems += check_kind_cycle()
+    problems += check_chart_voice()
     problems += check_claims_baseline()
     problems += check_trace_codes()
     for path, line, message in problems:

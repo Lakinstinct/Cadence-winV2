@@ -218,6 +218,15 @@ public sealed class InsightsView : UserControl
         var picture = chapter.Chart is { } kind && chapter.Figures is { } figures ? InsightCharts.Draw(kind, figures) : null;
         var table = chapter.TableRows.Count > 0 ? Table(chapter) : null;
 
+        // The chart reads to a screen reader as its one sentence, which is the Mac's own rule (ChartSupport.swift:262-274: the chart
+        // is one accessibility element, its children ignored, its label the summary the core sent with the figures). A picture with no
+        // name is a picture a screen reader announces as "image" and nothing else.
+        if (picture is not null && chapter.Figures is { } drawn)
+        {
+            AutomationProperties.SetName(picture, drawn.Summary);
+            AutomationProperties.SetAccessibilityView(picture, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Content);
+        }
+
         if (picture is not null && table is not null)
         {
             var asTable = ShowsTable(chapter.Id);
