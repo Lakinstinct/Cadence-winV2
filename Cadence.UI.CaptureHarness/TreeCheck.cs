@@ -151,8 +151,9 @@ internal static class TreeCheck
             var atSecond = spoken.FindIndex(text => text.Contains(second, StringComparison.Ordinal));
             if (atFirst < 0 || atSecond < 0)
             {
-                var missing = atFirst < 0 ? first : second;
-                failures.Add($"the sheet should say \"{missing}\" to be checked for order, and does not");
+                // Named apart from the word checks' own `missing`, which is in scope here: CS0136 cost a run when it was not.
+                var wordNotOnTheSheet = atFirst < 0 ? first : second;
+                failures.Add($"the sheet should say \"{wordNotOnTheSheet}\" to be checked for order, and does not");
                 continue;
             }
             if (atFirst > atSecond)
