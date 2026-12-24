@@ -32,6 +32,8 @@ Each check exists because it cost a CI cycle once:
    in the notification sources, and the third is pinned by three named tests that this check refuses to lose.
 12. The panel's Tempo is the 44-point slot and is dropped when the setting is off or the panel is discreet (UI-PANEL-05),
    which no sheet can see: the figure is decorative and a font size is not a picture fact.
+13. The panel's and Today's keys still reach the rules that are tested (UI-PANEL-20, UI-WIN-10): the walk from the key to
+   PanelKeys.Move or DayBrowser, and the named tests under them, are what nothing else watches.
 Exit code 1 with the file, line and what to do. Run it from the repository root before cutting a bundle.
 """
 import csv
@@ -624,6 +626,63 @@ def check_panel_tempo_slot():
     return problems
 
 
+def check_keyboard_wiring():
+    """13. The panel's and Today's keys still reach the rules that are tested (UI-PANEL-20, UI-WIN-10).
+
+    Both rows claim what a key does, and neither can be closed by a picture: a still frame of a panel looks the same whether
+    the up arrow moved the focus ring or nothing answered it. The rule in each case is a pure function with its own tests -
+    PanelKeys.Move and DayBrowser - so what is left unwatched is the short walk from the key to that rule. That walk is what
+    this checks, and it fails if a handler stops naming the rule or a named test disappears.
+
+    Known limit: this reads the wiring, it does not press a key. A person pressing Up in the panel is the other half, and the
+    rows say so.
+    """
+    problems = []
+    panel = "Cadence.UI/Screens/Panel/PanelView.cs"
+    today = "Cadence.UI/Screens/Today/TodayView.cs"
+    try:
+        text = open(panel, encoding="utf-8-sig").read()
+        for needle, message in (
+            ("PanelKeys.Move(", "the panel no longer asks PanelKeys.Move where the keyboard goes, so the order and the edges the "
+                               "panel claims are no longer the tested ones (UI-PANEL-20)"),
+            ("VirtualKey.Enter when controlDown", "the panel no longer answers Ctrl+Enter, which is the day's one action (UI-PANEL-20)"),
+            ("VirtualKey.O when controlDown", "the panel no longer answers Ctrl+O, which opens Cadence (UI-PANEL-20)"),
+        ):
+            if needle not in text:
+                problems.append((panel, 1, message))
+    except OSError:
+        problems.append((panel, 1, "missing: this is where the panel answers its keys"))
+    try:
+        text = open(today, encoding="utf-8-sig").read()
+        for needle, message in (
+            ("StepRequested?.Invoke(-1)", "Today no longer steps back on the left arrow (UI-WIN-10)"),
+            ("StepRequested?.Invoke(1)", "Today no longer steps forward on the right arrow (UI-WIN-10)"),
+            ("BackToTodayRequested?.Invoke()", "Today no longer returns to today on Escape (UI-WIN-10)"),
+            ("is TextBox", "Today no longer leaves the keys alone while a field has the focus, so typing in the log field would "
+                            "step the day instead (UI-WIN-10)"),
+        ):
+            if needle not in text:
+                problems.append((today, 1, message))
+    except OSError:
+        problems.append((today, 1, "missing: this is where Today answers its keys"))
+    for path, test in (
+        ("Cadence.DesignSystem.Tests/PanelKeysTests.cs", "DownStartsAtTheFirstRowAndUpComesBackToTheField"),
+        ("Cadence.DesignSystem.Tests/PanelKeysTests.cs", "TheListStopsAtItsEndsRatherThanWrapping"),
+        ("Cadence.DesignSystem.Tests/DayBrowserTests.cs", "TheArrowsNeverGoPastToday"),
+        ("Cadence.DesignSystem.Tests/DayBrowserTests.cs", "OneStepBackShowsYesterday"),
+    ):
+        try:
+            text = open(path, encoding="utf-8-sig").read()
+        except OSError:
+            problems.append((path, 1, f"missing: {test} is one of the rules the keyboard rows rest on"))
+            continue
+        if test not in text:
+            problems.append((path, 1,
+                f"{test} is gone, and it is one of the rules UI-PANEL-20 and UI-WIN-10 rest on. Put it back, or say in the "
+                f"commit which row changed with it"))
+    return problems
+
+
 def main():
     if "--write-claims" in sys.argv:
         return write_claims()
@@ -643,6 +702,7 @@ def main():
     problems += check_today_ignores_the_streak_setting()
     problems += check_no_nag_in_notifications()
     problems += check_panel_tempo_slot()
+    problems += check_keyboard_wiring()
     problems += check_claims_baseline()
     problems += check_trace_codes()
     for path, line, message in problems:
