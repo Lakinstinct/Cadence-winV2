@@ -1843,6 +1843,16 @@ internal static class Sheets
             // a screen reader announces. These are exact: the check compares names, not substrings, so "Shipped" alone would
             // never match "kind Shipped" and the sheet would fail while the picture was right.
             Expects: ["kind Shipped", "ticket ACME-482913 assigned", "duration 45m", "time now"],
+            // UI-CAP-01: the bar's 620 width and its rounded corner, measured off capture-bar.png rather than described. The
+            // sheet is the bar itself, 1240x240 at 2x, so the bar reaches both edges at mid height - where its border sits - and
+            // both top corners are canvas because the corner is round.
+            ExpectsPixels:
+            [
+                (0, 120, "#F0F0F0"),
+                (1239, 120, "#F0F0F0"),
+                (0, 2, CadenceColor.Canvas.Value(false).ToHex()),
+                (1239, 2, CadenceColor.Canvas.Value(false).ToHex()),
+            ],
             Proves: ["CORE-UI-043", "UI-CAP-03"]);
         // The bar before anything is typed: the empty line's own message, which is the one state with no chips on it.
         yield return new Sheet(
