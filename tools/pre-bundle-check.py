@@ -846,6 +846,60 @@ def check_quiet_and_contrast_facts():
     return problems
 
 
+def check_delivery_and_proof_facts():
+    """16. The rows whose content is a call to the shell or to a picker (CORE-UI-140, -141, -142, -044, -120, -122).
+
+    A toast is drawn by the shell and a file picker by Windows, so neither is in a picture the harness can take. What is left is
+    the code that asks: the reminder surface shows each planned item once and never twice, the capture bar writes through
+    entry.log and plays the cue only when the write landed, and Proof exports and verifies through the bridge with the file the
+    person picked. Each of those is one call, and a call can go without a sheet noticing.
+
+    Known limit: this reads the calls. Whether a toast actually appears, and whether the picker returns a path, is a fact about a
+    real desktop - the delivery tests say so themselves, in TheHandoverNamesWhatARealMachineHasToProve.
+    """
+    problems = []
+    for path, needles in (
+        ("Cadence.UI/Notifications/ReminderSurface.cs", (
+            ("!_shown.Contains(item.Id)", "the reminder surface no longer checks what it has already shown, so a re-read can put "
+                                          "the same toast up twice (CORE-UI-140, CORE-UI-141, CORE-UI-142)"),
+            ("AppNotificationManager.Default.Show(Build(item))", "the reminder is no longer handed to the shell at all "
+                                                                 "(CORE-UI-140, CORE-UI-141)"),
+        )),
+        ("Cadence.App/CaptureBarWindow.cs", (
+            ("bridge.LogEntryAsync(", "the capture bar no longer saves through entry.log (CORE-UI-044)"),
+            ("CadenceSound.CaptureSaved", "the capture bar no longer plays the cue, and the cue is the only sign a write landed "
+                                          "(CORE-UI-044)"),
+        )),
+        ("Cadence.UI/Screens/Proof/ProofSection.cs", (
+            ("FileDialogs.SaveJson(", "Export and check no longer asks the person where to put the file (CORE-UI-120)"),
+            ("ExportProofAsync(", "Export and check no longer exports through the bridge (CORE-UI-120)"),
+            ("FileDialogs.OpenJson(", "Check a file no longer opens a picker (CORE-UI-122)"),
+            ("VerifyProofAsync(", "Check a file no longer verifies through the core (CORE-UI-122)"),
+        )),
+    ):
+        try:
+            text = open(path, encoding="utf-8-sig").read()
+        except OSError:
+            problems.append((path, 1, "missing: one of the delivery or picker rows lives here"))
+            continue
+        for needle, message in needles:
+            if needle not in text:
+                problems.append((path, 1, message))
+    for test in ("AllThreeConditionsGiveAToastWithButtons", "TheHandoverNamesWhatARealMachineHasToProve",
+                 "WhenTheSystemHasNotificationsOffItFallsBackAndNamesTheSetting"):
+        path = "Cadence.DesignSystem.Tests/NotificationDeliveryTests.cs"
+        try:
+            text = open(path, encoding="utf-8-sig").read()
+        except OSError:
+            problems.append((path, 1, f"missing: {test} is one of the delivery rules the notification rows rest on"))
+            break
+        if test not in text:
+            problems.append((path, 1,
+                f"{test} is gone, and it is one of the rules that decide whether a reminder is a toast, a balloon or nothing "
+                f"(CORE-UI-140, CORE-UI-141)"))
+    return problems
+
+
 def main():
     if "--write-claims" in sys.argv:
         return write_claims()
@@ -868,6 +922,7 @@ def main():
     problems += check_keyboard_wiring()
     problems += check_tray_facts()
     problems += check_quiet_and_contrast_facts()
+    problems += check_delivery_and_proof_facts()
     problems += check_claims_baseline()
     problems += check_trace_codes()
     for path, line, message in problems:
