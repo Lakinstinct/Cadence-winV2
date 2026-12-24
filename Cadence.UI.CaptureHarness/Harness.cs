@@ -1229,6 +1229,31 @@ internal static class Sheets
             // name it is announced by - is unchanged; the name now points at the row that has one.
             Expects: ["Done: Write the migration note"],
             ExpectsPixels: [(8, 8, "#FF9A6B")]);
+        // The found card (UI-TODAY-17): what the collectors found, five rows and the way to the rest of them. No sheet drew it
+        // before this one, because the card only appears when the day carries entries and every Today sheet was given none, so
+        // the row had no evidence of any kind. The sixth entry is the one the card must leave out: it draws five rows and then
+        // "See everything", and a sheet that showed six would be a card that stopped counting.
+        yield return new Sheet(
+            "today-found",
+            () => TodayFor(Specimen(DayState.InRhythm, FoundEntries(), 0, withPlan: true)),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-TODAY-17"],
+            // The five rows the card draws, in the order they were found, with the ticket each one carries, and the way to the
+            // rest. The dot, the forty-point time column and the row's own height are layout a word cannot show: the row says
+            // which of its parts this sheet proves.
+            Requires:
+            [
+                "FOUND TODAY",
+                "Merged the retry budget for the capture path",
+                "Reviewed the ADR for the pipe",
+                "On call: paged twice, both resolved",
+                "Claude Code session on the migration",
+                "Wrote the migration note",
+                "ACME-482913",
+                "See everything",
+            ],
+            Forbids: ["Read the incident review"]);
         // The frame with Today in it: the toolbar and the section host, which is what the app opens on.
         // One picture, one name. There used to be a second sheet here, window-frame-inbox-none, drawn with a count of zero;
         // null and zero both draw no badge, so the two sheets were the same picture to within three pixels and the second
@@ -3040,6 +3065,26 @@ internal static class Sheets
                 new DateTimeOffset(2026, 10, 30, 21, 5, 0, TimeSpan.FromHours(5.5)), afterSeal: true));
         }
         return entries;
+    }
+
+    /// <summary>
+    /// Six entries for the found card (UI-TODAY-17): the five the card draws and a sixth it must leave for the whole list, with a
+    /// ticket on the first so the row's ticket chip has something to carry. The sixth is the assertion: a card that drew every
+    /// entry it was given would be a card that stopped counting at five and never said there was more.
+    /// </summary>
+    private static List<EntryDto> FoundEntries()
+    {
+        var day = new DateOnly(2026, 10, 30);
+        return
+        [
+            Entry("01JA0000000000000000000021", day, EntryKind.PrMerged, Family.Delivery, "Merged the retry budget for the capture path", new DateTimeOffset(2026, 10, 30, 14, 2, 0, TimeSpan.FromHours(5.5)))
+                with { Ticket = new TicketDto("ACME-482913", true) },
+            Entry("01JA0000000000000000000022", day, EntryKind.ReviewGiven, Family.Review, "Reviewed the ADR for the pipe", new DateTimeOffset(2026, 10, 30, 11, 40, 0, TimeSpan.FromHours(5.5))),
+            Entry("01JA0000000000000000000023", day, EntryKind.IncidentHandled, Family.Ownership, "On call: paged twice, both resolved", new DateTimeOffset(2026, 10, 30, 9, 15, 0, TimeSpan.FromHours(5.5))),
+            Entry("01JA0000000000000000000024", day, EntryKind.GenaiSession, Family.Ai, "Claude Code session on the migration", new DateTimeOffset(2026, 10, 30, 16, 15, 0, TimeSpan.FromHours(5.5))),
+            Entry("01JA0000000000000000000025", day, EntryKind.WorkDone, Family.Delivery, "Wrote the migration note", new DateTimeOffset(2026, 10, 30, 17, 5, 0, TimeSpan.FromHours(5.5))),
+            Entry("01JA0000000000000000000026", day, EntryKind.ReviewGiven, Family.Review, "Read the incident review", new DateTimeOffset(2026, 10, 30, 18, 30, 0, TimeSpan.FromHours(5.5))),
+        ];
     }
 
     /// <summary>
