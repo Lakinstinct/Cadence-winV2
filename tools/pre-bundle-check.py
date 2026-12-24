@@ -665,6 +665,21 @@ def check_keyboard_wiring():
                 problems.append((today, 1, message))
     except OSError:
         problems.append((today, 1, "missing: this is where Today answers its keys"))
+    frame = "Cadence.UI/Screens/WindowFrame.cs"
+    try:
+        text = open(frame, encoding="utf-8-sig").read()
+        for needle, message in (
+            ("VirtualKey.F,", "Ctrl+F is gone from the window frame, and the Mac's \u2318F is the log's search (UI-WIN-09)"),
+            ("VirtualKey.E,", "Ctrl+E is gone from the window frame, and the Mac's \u2318E is the proof export (UI-WIN-09)"),
+            ("FocusSearch();", "Ctrl+F no longer puts the keyboard in the Log's search field (UI-WIN-09)"),
+            ("ExportAndCheck();", "Ctrl+E no longer runs Export and check on the Proof page (UI-WIN-09)"),
+            ("VirtualKey.Number0 + number", "Ctrl+1 to Ctrl+5 are gone from the segment buttons (UI-WIN-09)"),
+            ("0xBC", "Ctrl+comma is gone from the Settings gear (UI-WIN-09); the key is VK_OEM_COMMA, which the enum does not name"),
+        ):
+            if needle not in text:
+                problems.append((frame, 1, message))
+    except OSError:
+        problems.append((frame, 1, "missing: this is where the window's own shortcuts are attached"))
     for path, test in (
         ("Cadence.DesignSystem.Tests/PanelKeysTests.cs", "DownStartsAtTheFirstRowAndUpComesBackToTheField"),
         ("Cadence.DesignSystem.Tests/PanelKeysTests.cs", "TheListStopsAtItsEndsRatherThanWrapping"),
