@@ -77,6 +77,10 @@ public sealed class TodayView : UserControl
     private readonly StackPanel _planRows = new() { Spacing = CadenceSpace.S8 };
 
     private TextBlock? _sentence;
+    private Grid? _sentenceSlot;
+
+    /// <summary>The name the sentence's reserved slot is announced by, which is how a capture finds it to measure.</summary>
+    public const string SentenceSlotName = "The day's sentence";
     /// <summary>The day the page is showing, kept so a window that crosses a designed width can rebuild the page it is on.</summary>
     private DayStateDto? _day;
     /// <summary>The width class the page in the tree was built at, which is not the same thing as the window's current width.</summary>
@@ -294,10 +298,19 @@ public sealed class TodayView : UserControl
 
         _sentence = Text(CadenceType.Sentence, story.Sentence, _ink);
         _sentence.MaxLines = 2;
-        // Two lines reserved, so the hero never changes height with the words (TodayHero.swift). The number and its reason
-        // live on TodayGeometry, where a test holds them rather than in a comment beside a bare 2.
-        _sentence.MinHeight = TodayGeometry.SentenceReservedHeight;
-        words.Children.Add(_sentence);
+        // Two lines reserved, so the hero never changes height with the words (TodayHero.swift:62). The reservation is a slot
+        // around the text, not a minimum on it: a MinHeight on the text block measured 20 for a one-line sentence on run
+        // 51541026948, which is the box fitting its words after all. The Mac gives the sentence a frame of exactly two line
+        // heights, and none at the compact width, so this does the same. The number and its reason live on TodayGeometry, where
+        // a test holds them rather than in a comment beside a bare 2.
+        _sentenceSlot = new Grid
+        {
+            Height = TodayGeometry.SentenceReservedHeight,
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+        _sentenceSlot.Children.Add(_sentence);
+        AutomationProperties.SetName(_sentenceSlot, SentenceSlotName);
+        words.Children.Add(_sentenceSlot);
 
         // The chart lives inside the hero card, under the words, on the world's own ground: it was being added to the page
         // beside the card, which put the band on the canvas and pulled its axis labels off the left edge.
@@ -1275,6 +1288,15 @@ public sealed class TodayView : UserControl
         if (_sentence is not null)
         {
             _sentence.MaxWidth = Cadence.DesignSystem.Today.TodayGeometry.SentenceCapFor(width, Math.Max(0, windowWidth));
+        }
+
+        if (_sentenceSlot is not null)
+        {
+            // The Mac reserves the sentence's two lines at every width but the compact one, where the sentence is as tall as it
+            // is (TodayHero.swift:62). NaN is auto in this framework, which is the Mac's nil.
+            _sentenceSlot.Height = width == Cadence.DesignSystem.Today.TodayWidth.Compact
+                ? double.NaN
+                : TodayGeometry.SentenceReservedHeight;
         }
 
         if (_tempo is not null)

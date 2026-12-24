@@ -460,7 +460,33 @@ internal static class Harness
             await File.WriteAllLinesAsync(Path.Combine(output, "warmup-probe.txt"), measured);
         }
 
-        foreach (var sheet in Sheets.All()) failures += await Draw(sheet, sheet.Name, sheet.Scale);
+        // The verdict is written after every sheet as well as at the end. A run that died mid-render used to leave no verdict
+        // file at all: run 51541026948 threw during the render pass and the whole run became unreadable, with the sheets before
+        // it never recorded and the gate's own annotation step reduced to labelling the log. The head says "so far" until the
+        // end, so a partial file cannot be mistaken for a finished one.
+        // Counted from the lines rather than from the sheet bookkeeping, which is declared further down: this file has to be
+        // written from the first sheet onwards.
+        string SoFar() =>
+            $"{sheetCount} sheets drawn so far, {sheetCount - verdict.Count(line => line.Contains("FAILED", StringComparison.Ordinal))} passed, " +
+            $"{verdict.Count(line => line.Contains("FAILED", StringComparison.Ordinal))} failed";
+
+        async Task FlushVerdict(string head)
+        {
+            try
+            {
+                await File.WriteAllLinesAsync(Path.Combine(output, "verdict.txt"), verdict.Prepend(head));
+            }
+            catch (IOException)
+            {
+                // The next sheet writes it again; a verdict that could not be flushed is not worth failing a run over.
+            }
+        }
+
+        foreach (var sheet in Sheets.All())
+        {
+            failures += await Draw(sheet, sheet.Name, sheet.Scale);
+            await FlushVerdict(SoFar());
+        }
 
         // The Mac captures its screens at five display scales, because a layout that holds at 100% can still break at 175%.
         // Each of these is drawn at every factor and must pass the same pixel check: a sheet that goes blank or loses its
@@ -470,6 +496,7 @@ internal static class Harness
             foreach (var sheet in Sheets.Sweep())
             {
                 failures += await Draw(sheet, $"{sheet.Name}@{scale:0.##}x", scale);
+                await FlushVerdict(SoFar());
             }
         }
 
@@ -3676,9 +3703,10 @@ internal static class Sheets
             view.Arrange(new Windows.Foundation.Rect(0, 0, 900, view.DesiredSize.Height));
             view.UpdateLayout();
 
-            var block = SentenceBlock(view, sentence)
-                ?? throw new InvalidOperationException($"the hero does not draw the sentence \"{sentence}\"");
-            heights.Add((sentence, block.ActualHeight));
+            var slot = SentenceSlot(view)
+                ?? throw new InvalidOperationException(
+                    $"the hero does not reserve a slot for the sentence \"{sentence}\", so nothing can measure it");
+            heights.Add((sentence, slot.ActualHeight));
             stack.Children.Add(view);
         }
 
@@ -3692,15 +3720,27 @@ internal static class Sheets
         return stack;
     }
 
-    /// <summary>The text block drawing exactly this sentence, or null. The hero draws one, so the first match is the one.</summary>
-    private static TextBlock? SentenceBlock(DependencyObject root, string sentence)
+    /// <summary>
+    /// The slot the hero reserves for the sentence, found by the name the view announces it by. The slot is measured rather than
+    /// the text block inside it: the claim is that the hero keeps its height whatever the words are, and a text block's own
+    /// height is its words. The first version measured the block while the reservation was a MinHeight on it, which is not the
+    /// same thing, and a one-line sentence measured 20 on run 51541026948.
+    /// </summary>
+    private static FrameworkElement? SentenceSlot(DependencyObject root) => Named(root, TodayView.SentenceSlotName);
+
+    /// <summary>The first element under this root announcing this name, or null.</summary>
+    private static FrameworkElement? Named(DependencyObject root, string name)
     {
-        if (root is TextBlock block && block.Text == sentence) return block;
+        if (root is FrameworkElement element &&
+            string.Equals(Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(element), name, StringComparison.Ordinal))
+        {
+            return element;
+        }
+
         var children = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);
         for (var index = 0; index < children; index++)
         {
-            var found = SentenceBlock(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, index), sentence);
-            if (found is not null) return found;
+            if (Named(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, index), name) is { } found) return found;
         }
 
         return null;

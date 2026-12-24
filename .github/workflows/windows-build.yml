@@ -138,9 +138,15 @@ jobs:
             echo "$out" | tail -60
             # A run that died before it wrote a verdict has no FAILED line to read. Name its last lines rather than leave
             # the run as "Process completed with exit code 1." with nothing red in it.
+            # Each line is named at the level it earns: a line saying a sheet passed is a notice, and only the rest are
+            # errors. Labelling all ten as errors made a red run read as if everything had failed, which is the same defect
+            # this step already fixed once for the verdict lines.
             if [ "$red" -eq 0 ]; then
               echo "$out" | tail -10 | while IFS= read -r line; do
-                note error "The last lines before the capture run failed" "$line"
+                case "$line" in
+                  *", passed"*) note notice "A capture that had passed before the run died" "$line" ;;
+                  *) note error "The last lines before the capture run failed" "$line" ;;
+                esac
               done
             fi
             exit 1

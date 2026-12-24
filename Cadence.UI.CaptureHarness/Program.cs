@@ -23,6 +23,27 @@ public static class Program
         }
 
         var exitCode = 1;
+        // A throw from a layout callback or a dispatcher callback does not come back through the try below, and on run
+        // 51541026948 one did: the process died and left no verdict file at all. This handler appends the reason to the verdict
+        // before the process goes, so a run that dies is still a run a person can read.
+        AppDomain.CurrentDomain.UnhandledException += (_, unhandled) =>
+        {
+            if (unhandled.ExceptionObject is not Exception error) return;
+            Console.Error.WriteLine($"harness: the run died: {error.GetType().Name}: {error.Message}");
+            try
+            {
+                Directory.CreateDirectory(output);
+                File.AppendAllText(Path.Combine(output, "startup-error.txt"), $"the run died\n\n{error}\n");
+                File.AppendAllText(
+                    Path.Combine(output, "verdict.txt"),
+                    $"harness: FAILED - the run died before it finished: {error.GetType().Name}: {error.Message}\n");
+            }
+            catch (Exception)
+            {
+                // Nothing left to write to; the console line above is all that remains.
+            }
+        };
+
         Application.Start(startup =>
         {
             try
