@@ -1009,8 +1009,8 @@ def check_capture_bar_grows():
         )),
         ("Cadence.App/CaptureBarWindow.cs", (
             ("_view.HeightWanted +=", "the window no longer listens for the bar's height (UI-CAP-14)"),
-            ("AppWindow.MoveAndResize(new RectInt32(current.X, current.Y, current.Width, wanted))",
-             "the window no longer resizes from its own top-left, so a taller bar would move its top edge (UI-CAP-14)"),
+            ("AppWindow.MoveAndResize(new RectInt32(at.X, at.Y, size.Width, wanted))",
+             "the window no longer resizes from its own position and size, so a taller bar would move its top edge (UI-CAP-14)"),
         )),
     ):
         try:
