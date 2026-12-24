@@ -1183,7 +1183,10 @@ internal static class Sheets
             CadenceColor.Canvas.Value(false),
             2,
             Contrast: true,
-            Proves: ["UI-A11Y-04"]);
+            Proves: ["UI-A11Y-04"],
+            // The band's own label and the day's headline, so a contrast sheet cannot pass with the chart missing: the row is
+            // about the chart under the stronger values, and the words are how the sheet says it is there.
+            Requires: ["Items logged per workday", WordsFor(DayState.InRhythm, 0).Headline]);
         // The three designed widths, measured rather than assumed: the captures are 2000x2280, 1520x2280 and 840x2280 at 2x, which is
         // 1000, 760 and 420 points wide, the widths asked for. The classification itself is TodayGeometry's and its boundaries are
         // pinned by SystemTests at 479, 480, 800, 801 and 1200.
@@ -1658,7 +1661,15 @@ internal static class Sheets
                 "Details",
             ]);
         yield return new Sheet("settings-tickets", () => SettingsPane("Tickets", TicketRows()), CadenceColor.Canvas.Value(false), 2,
-            Proves: ["UI-SET-08"]);
+            Proves: ["UI-SET-08"],
+            // The pane's own words, taken from the constants the pane builds its rows with, so the sheet cannot pass with the
+            // three rules missing.
+            Requires:
+            [
+                Cadence.DesignSystem.Settings.TicketPane.PatternTitle,
+                Cadence.DesignSystem.Settings.TicketPane.SelfInitiatedTitle,
+                Cadence.DesignSystem.Settings.TicketPane.WindowTitle,
+            ]);
         // Read off settings-privacy.png on run 51236931415: what is private, what presence keeps, and the one line that says
         // why a notification cannot leak anything.
         yield return new Sheet(
