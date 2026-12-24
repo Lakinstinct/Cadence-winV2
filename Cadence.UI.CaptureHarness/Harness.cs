@@ -2527,16 +2527,28 @@ internal static class Sheets
                 RecapStoryRanges.Month, RecapStoryRanges.Cycle, RecapStoryRanges.OneOnOne,
                 "The week you planned, told back."]);
         // Frame 1, the first page of the story. It used to assert nothing at all: CORE-UI-110 was DONE on a picture somebody
-        // read, and a frame that lost its tiles tomorrow would still pass. It now carries what its four siblings carry - the
-        // pager's own words, the legend lines the frame prints, and a band the tiles have to be drawn in.
+        // read, and a frame that lost its headline tomorrow would still pass.
+        //
+        // It does not carry the tiles band its siblings carry, and this is not an omission. Read on the capture from run
+        // 51514111968: frame 1 is the opening page - the pager's five dashes with the first one filled, "Week 44", Close, the
+        // Tempo figure, the headline, the sentence, "Copy as text" and "Next". There is no tiles grid on it and no "Back",
+        // because it is the first frame. The guard that was put here first asked for both and failed the sheet on run
+        // 51521006292 with "nothing is drawn in the figure's area" and "the sheet should say Back and does not" - the check
+        // was wrong, not the frame. What it asserts now is what it draws.
         yield return new Sheet(
             "recap-story",
             () => RecapStory(),
             CadenceColor.Canvas.Value(false),
             2,
             Proves: ["CORE-UI-110"],
-            Requires: new[] { "Back", "Next" }.Concat(Legend(0)).ToArray(),
-            FigureIn: TilesBand(0));
+            Requires:
+            [
+                "Week 44",
+                "The week you planned, told back.",
+                "Four of five workdays, and the plan held its shape.",
+                "Copy as text",
+                "Next",
+            ]);
         // The five frames from the core's own payload, drawn one under another. This is the sheet CORE-UI-110 to 114 are
         // proven by: the other story sheets build their frames here, and a row that says "from the core's own frames" cannot
         // be proven by a frame this file invented. The band under each frame that carries tiles is asked for 10,000 drawn
