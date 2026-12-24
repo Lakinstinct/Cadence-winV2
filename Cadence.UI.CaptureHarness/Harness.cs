@@ -1832,6 +1832,17 @@ internal static class Sheets
             Proves: ["UI-CAP-09"],
             Requires: ["The store is busy."]);
 
+        // The bar's own field with a line longer than it can show, unfocused (UI-CAP-03). Same rule as the panel's field and
+        // the same Mac reference: the line ends in an ellipsis while the field is idle. The builder throws unless the trimmed
+        // line is the one showing.
+        yield return new Sheet(
+            "capture-bar-long-line",
+            CaptureBarLongLine,
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["UI-CAP-03"],
+            Requires: [LongLine]);
+
         // A log field with more words than it can show, unfocused (UI-PANEL-16). The Mac's field truncates at the tail with an
         // ellipsis when it is not being edited (CaptureBarView.swift:390-393); a WinUI text box clips instead, which cut the
         // panel's own line to "Review the retry budge". The picture is for a person to read, and the builder throws unless the
@@ -3259,6 +3270,22 @@ internal static class Sheets
 
     /// <summary>Today with a day in it. The specimen is the Mac's own ACME example, not a production path.</summary>
     private static FrameworkElement Today() => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true));
+
+    /// <summary>
+    /// The capture bar with a line longer than its field can show, unfocused (UI-CAP-03): the bar's own field truncates at the
+    /// tail with an ellipsis, as the Mac's does, and this throws when it is letting the text box clip the line instead.
+    /// </summary>
+    private static FrameworkElement CaptureBarLongLine()
+    {
+        var bar = CaptureBar(text: LongLine);
+        if (bar is not Cadence.UI.Screens.Capture.CaptureBarView view || !view.ShowsTrimmedLine)
+        {
+            throw new InvalidOperationException(
+                "the bar's field is not showing its line trimmed with an ellipsis, so the picture would be of a clipped line");
+        }
+
+        return bar;
+    }
 
     /// <summary>The line the long-line sheet types: more words than the field can show at its width.</summary>
     private const string LongLine =

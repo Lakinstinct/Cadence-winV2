@@ -30,6 +30,23 @@ namespace Cadence.UI.Screens.Capture;
 public sealed class CaptureBarView : UserControl
 {
     private readonly TextBox _field;
+
+    /// <summary>
+    /// The line as a person sees it while the bar's field is not being edited. The Mac's field truncates at the tail with an
+    /// ellipsis when it is unfocused and scrolls while it is edited (CaptureBarView.swift:390-393); a WinUI text box only
+    /// clips, so the same block that carries the panel's line carries this one. It is out of the accessibility tree: the field
+    /// itself holds the words.
+    /// </summary>
+    private readonly TextBlock _trimmed = new()
+    {
+        TextTrimming = TextTrimming.CharacterEllipsis,
+        TextWrapping = TextWrapping.NoWrap,
+        VerticalAlignment = VerticalAlignment.Center,
+        Visibility = Visibility.Collapsed,
+        IsHitTestVisible = false,
+    };
+
+    private readonly Grid _fieldSlot = new();
     private readonly CadenceWrapPanel _chips = new() { HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBlock _message;
     private readonly TextBlock _hint;
@@ -63,6 +80,14 @@ public sealed class CaptureBarView : UserControl
         };
         _field.KeyDown += OnFieldKeyDown;
         AutomationProperties.SetName(_field, "Log something");
+        // The trimmed line follows the words and the caret, so the field shows an ellipsis while it is idle and scrolls while
+        // it is edited, which is the Mac's own behaviour for this field.
+        _field.TextChanged += (_, _) => SyncTrimmed();
+        _field.GotFocus += (_, _) => SyncTrimmed();
+        _field.LostFocus += (_, _) => SyncTrimmed();
+        _fieldSlot.Children.Add(_field);
+        _fieldSlot.Children.Add(_trimmed);
+        AutomationProperties.SetAccessibilityView(_trimmed, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
 
         // The hint under the bar: what the keys do, and what saving means. It is the Mac's own line and it stands while the bar
         // is open, so it is drawn once here and only its words change.
@@ -103,7 +128,7 @@ public sealed class CaptureBarView : UserControl
             Padding = new Thickness(0, CadenceSpace.S4, 0, 0),
         };
         _column.Children.Add(_offerRow);
-        _column.Children.Add(_field);
+        _column.Children.Add(_fieldSlot);
         _column.Children.Add(_chips);
         _column.Children.Add(_message);
         _column.Children.Add(_hint);
@@ -263,6 +288,17 @@ public sealed class CaptureBarView : UserControl
     /// cannot press. It is the same call the save makes, not a copy of it, so a sheet that shows the refusal is showing the
     /// thing the app does. Returns whether it refused.
     /// </summary>
+    /// <summary>Whether the field is showing its line trimmed with an ellipsis rather than letting the text box clip it.</summary>
+    public bool ShowsTrimmedLine => _trimmed.Visibility == Visibility.Visible;
+
+    private void SyncTrimmed()
+    {
+        var trimmed = _field.Text.Length > 0 && _field.FocusState == FocusState.Unfocused;
+        _trimmed.Text = _field.Text;
+        _trimmed.Visibility = trimmed ? Visibility.Visible : Visibility.Collapsed;
+        _field.Opacity = trimmed ? 0 : 1;
+    }
+
     /// <summary>
     /// The up arrow's recall, for the same reason: a sheet cannot press a key, and the two things worth seeing about the
     /// recalled state are the hint the field carries and what a save does with it. Returns whether it acted, as the key does.
