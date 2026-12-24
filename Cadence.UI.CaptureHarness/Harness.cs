@@ -1261,7 +1261,11 @@ internal static class Sheets
             "today-nothing-yet",
             () => TodayFor(Specimen(DayState.NothingLogged, [], 0, withPlan: true, withMetrics: false)),
             CadenceColor.Canvas.Value(false),
-            2);
+            2,
+            // UI-TODAY-23: the unplanned card's own headline, which TodayView builds from Strings.UnplannedEmpty when nothing
+            // was carried. The specimen carries nothing, so the sheet draws that sentence and fails if the card goes missing.
+            Proves: ["UI-TODAY-23"],
+            Requires: ["You have not planned today yet"]);
         // No sheet of its own for StoreProblem: the day-state matrix above already draws it as "today-store-problem", with the
         // same specimen and the same default failure kind. Two sheets under one name is one picture lost, and the run says so.
         // The failure card's five kinds: the same layout, five different labels, bodies, actions and tones. A person who sees
