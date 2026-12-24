@@ -740,6 +740,55 @@ def check_keyboard_wiring():
     return problems
 
 
+def check_tray_facts():
+    """14. The tray's source facts that the tray rows claim (UI-TRAY-01, -07, -12, -14, -15).
+
+    A tray icon cannot be photographed by this harness at all: it lives in the shell's notification area, not in a window the
+    capture runs can draw. So every tray row rests on the code that talks to the shell, and each of those facts is one line that
+    can be deleted without any sheet noticing. This holds them, and names the ones it cannot hold.
+
+    Known limit: this reads the calls, it does not run them. Whether the shell accepts the icon, shows the tooltip, or places the
+    panel beside a taskbar on a second monitor is a fact about a real desktop.
+    """
+    problems = []
+    tray = "Cadence.UI/Shell/TrayIcon.cs"
+    try:
+        text = open(tray, encoding="utf-8-sig").read()
+        for needle, message in (
+            ("NIF_MESSAGE | NIF_ICON | NIF_TIP", "the tray icon no longer asks for a message, an icon and a tooltip (UI-TRAY-01)"),
+            ("Shell_NotifyIcon(NIM_ADD", "the tray icon is no longer added with NIM_ADD (UI-TRAY-01)"),
+            ("RegisterWindowMessage(\"TaskbarCreated\")", "the tray no longer answers the shell's TaskbarCreated, so an Explorer "
+                                                          "restart leaves Cadence with no icon (UI-TRAY-14)"),
+            ("Shell_NotifyIconGetRect", "the panel is no longer placed from the icon's own rect, so it cannot follow a taskbar on "
+                                       "another edge (UI-TRAY-15)"),
+            ("TrackPopupMenu", "the tray no longer shows a native popup menu (UI-TRAY-04)"),
+        ):
+            if needle not in text:
+                problems.append((tray, 1, message))
+    except OSError:
+        problems.append((tray, 1, "missing: this is the whole of the tray's conversation with the shell"))
+    try:
+        text = open("Cadence.App/App.xaml.cs", encoding="utf-8-sig").read()
+        if "StatusMenu.Items(" not in text:
+            problems.append(("Cadence.App/App.xaml.cs", 1,
+                "the tray's menu no longer comes from StatusMenu.Items, so the menu and the panel can now disagree about the "
+                "day's next step (UI-TRAY-07, UI-TRAY-12)"))
+    except OSError:
+        problems.append(("Cadence.App/App.xaml.cs", 1, "missing: this is where the tray's menu is supplied"))
+    for test in ("AnOrdinaryDayOffersLogSomethingTheStepOpenPauseDaysOffSettingsAndQuit",
+                 "AStoreProblemLeavesOutWhatWouldNeedTheStore"):
+        path = "Cadence.DesignSystem.Tests/StatusMenuTests.cs"
+        try:
+            text = open(path, encoding="utf-8-sig").read()
+        except OSError:
+            problems.append((path, 1, f"missing: {test} is one of the rules the tray's menu rests on"))
+            break
+        if test not in text:
+            problems.append((path, 1,
+                f"{test} is gone, and it is one of the six that pin what the tray's menu offers (UI-TRAY-07, UI-TRAY-12)"))
+    return problems
+
+
 def main():
     if "--write-claims" in sys.argv:
         return write_claims()
@@ -760,6 +809,7 @@ def main():
     problems += check_no_nag_in_notifications()
     problems += check_panel_tempo_slot()
     problems += check_keyboard_wiring()
+    problems += check_tray_facts()
     problems += check_claims_baseline()
     problems += check_trace_codes()
     for path, line, message in problems:
