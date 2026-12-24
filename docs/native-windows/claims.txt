@@ -321,3 +321,5 @@ UI-TODAY-14	today-metrics-pictures
 UI-WIN-02	window-frame
 UI-TODAY-23	today-unplanned
 UI-TODAY-24	today-first-run
+UI-CAP-06	capture-bar-all-chips
+CORE-UI-110	recap-story

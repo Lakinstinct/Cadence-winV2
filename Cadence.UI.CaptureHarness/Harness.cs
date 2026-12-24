@@ -1021,8 +1021,13 @@ internal static class Sheets
             () => CaptureBar("shipped the parser ACME-482913 PR #88 for 45m yesterday 3 times #release", allChips: true),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-CAP-04"],
-            Requires: ["Shipped", "ACME-482913", "PR #88", "now", "yesterday", "45m", "3 times", "#release"]);
+            Proves: ["UI-CAP-04", "UI-CAP-06"],
+            Requires: ["Shipped", "ACME-482913", "PR #88", "now", "yesterday", "45m", "3 times", "#release"],
+            // UI-CAP-06: the chips wrap. Eight chips do not fit one row at the bar's inner width, so the second row is a band
+            // that must be drawn in - a box, not a named colour, so a font change cannot fail it. Measured off the capture at
+            // 2x: the band holds 19,166 pixels that are not its ground and 190 per mille pure white. A bar that stopped
+            // wrapping would leave the band empty, which is the failure this exists for.
+            FigureIn: [(0, 60, 620, 16, 8000, 600)]);
         yield return new Sheet("type-specimen", () => TypeSpecimen(), Rgba.FromHex("#F7F6FA"), 2);
         yield return new Sheet("components-light", () => Components(), CadenceColor.Canvas.Value(false), 2);
         yield return new Sheet("components-dark", () => Components(), CadenceColor.Canvas.Value(true), 2);
@@ -2521,7 +2526,17 @@ internal static class Sheets
             Requires: [
                 RecapStoryRanges.Month, RecapStoryRanges.Cycle, RecapStoryRanges.OneOnOne,
                 "The week you planned, told back."]);
-        yield return new Sheet("recap-story", () => RecapStory(), CadenceColor.Canvas.Value(false), 2);
+        // Frame 1, the first page of the story. It used to assert nothing at all: CORE-UI-110 was DONE on a picture somebody
+        // read, and a frame that lost its tiles tomorrow would still pass. It now carries what its four siblings carry - the
+        // pager's own words, the legend lines the frame prints, and a band the tiles have to be drawn in.
+        yield return new Sheet(
+            "recap-story",
+            () => RecapStory(),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-110"],
+            Requires: new[] { "Back", "Next" }.Concat(Legend(0)).ToArray(),
+            FigureIn: TilesBand(0));
         // The five frames from the core's own payload, drawn one under another. This is the sheet CORE-UI-110 to 114 are
         // proven by: the other story sheets build their frames here, and a row that says "from the core's own frames" cannot
         // be proven by a frame this file invented. The band under each frame that carries tiles is asked for 10,000 drawn
