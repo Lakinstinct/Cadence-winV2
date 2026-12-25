@@ -1194,6 +1194,11 @@ internal static class Sheets
             2,
             Proves: ["UI-CAP-04", "UI-CAP-06"],
             Requires: ["Shipped", "ACME-482913", "PR #88", "now", "yesterday", "45m", "3 times", "#release"],
+            // UI-CAP-07: the family dot. The tree check only counts an element that is Visible, so this name is present only when
+            // the dot is actually shown - which is the failure this exists for: the dot was in the tree and Collapsed because the
+            // chip was given its family after its one paint, and the sheet passed because it asserted words. Every chip on this
+            // sheet that carries a family carries the Delivery one, so one name covers the row of eight.
+            Expects: ["family Delivery"],
             // UI-CAP-06: the chips wrap. Eight chips do not fit one row at the bar's inner width, so the second row is a band
             // that must be drawn in - a box, not a named colour, so a font change cannot fail it. Measured off the capture at
             // 2x: the band holds 19,166 pixels that are not its ground and 190 per mille pure white. A bar that stopped
@@ -2111,7 +2116,7 @@ internal static class Sheets
             // The three chips, by the whole name each one carries - the chip's visible words, not its label alone, which is what
             // a screen reader announces. These are exact: the check compares names, not substrings, so "Shipped" alone would
             // never match "kind Shipped" and the sheet would fail while the picture was right.
-            Expects: ["kind Shipped", "ticket ACME-482913 assigned", "duration 45m", "time now"],
+            Expects: ["kind Shipped", "ticket ACME-482913 assigned", "duration 45m", "time now", "family Delivery"],
             // UI-CAP-01: the bar's rounded corner, measured off capture-bar.png. The sheet is the bar itself, 1240x240 at 2x,
             // so both top corners are canvas while the ground eight pixels down the middle is the card. The width is not a pixel
             // check: the bar fills the sheet, so 1240 at 2x is 620 logical is what the run's own capture line reports.

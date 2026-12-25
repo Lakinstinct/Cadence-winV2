@@ -3,6 +3,7 @@ using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Type;
 using Cadence.UI.DesignSystem;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
@@ -125,10 +126,15 @@ public sealed class CadenceChip : Grid
         {
             _dot.Fill = theme.Brush(CadenceColor.Family(family));
             _dot.Visibility = Visibility.Visible;
+            // The dot is the only thing on this chip that says which family the words belong to, so it is named for the family
+            // rather than left as decoration: a screen reader gets the same fact a sighted person gets from the colour, and a
+            // sheet can require the name, which is the check that would have caught the dot drawing nothing at all.
+            AutomationProperties.SetName(_dot, $"family {family}");
         }
         else
         {
             _dot.Visibility = Visibility.Collapsed;
+            AutomationProperties.SetName(_dot, string.Empty);
         }
         _text.Foreground = theme.Brush(Quiet ? CadenceColor.Ink3 : CadenceColor.Ink2);
         _text.FontFamily = new FontFamily(CadenceTypeface.Current.FamilyFor(token.Face));
