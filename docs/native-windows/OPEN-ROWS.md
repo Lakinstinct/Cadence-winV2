@@ -3,37 +3,42 @@
 Every row that is not done, in its own words, with what would close it. This file is what the completion report reads from: a row that cannot be
 shown here is named rather than ticked, because a tick nobody can check is worse than an open row.
 
+At this writing: UI 295 done / 49 open of 344, features 65 done / 33 open of 98.
+
 ## The split the completion report uses
 
-**Moved on the run's own artifact** - the sheet drew, the requirement is asserted, and proven-rows.txt carries the row. 293 of 344 UI rows.
+**Moved on the run's own artifact** - the sheet drew, the requirement is asserted, and proven-rows.txt carries the row.
 
-**Waiting on a run** - the assertion exists and the row is wired to the sheet that will prove it, so the next artifact decides it:
-UI-CAP-07 (the family dot, required by name on capture-bar-all-chips).
+**Waiting on a run** - the assertion exists and the row is wired to the sheet that will prove it.
 
-**Cannot be shown here, and named as such** - the claim is about what Windows or a person does, not what a sheet draws. Each line says what would
-close it:
+**Cannot be shown here, and named as such** - the claim is about what Windows or a person does, not what a sheet draws:
 
-- The tray's own acts: UI-TRAY-01 (the icon added with NIM_ADD), UI-TRAY-03 (a left click opens the panel), UI-TRAY-04 (a right click opens the menu), UI-TRAY-07 and UI-TRAY-12 (the menu's items), UI-TRAY-14 (the icon returning after an Explorer restart), UI-TRAY-15 (the panel placed from the icon's rect), UI-A11Y-01 (the tooltip read aloud). What closes them: a desktop session with a real notification area, which this harness does not have.
-- UI-TRAY-06, the rounded selection highlight behind the icon: Windows draws it and an app cannot suppress or style it. Nothing closes it; it is a platform difference, and it is the one row here that is impossible rather than unproven.
-- UI-TRAY-17, the mark at 175 per cent scaling: a person looking at the tray and saying whether the softness is acceptable. No check makes that judgement.
-- A hotkey firing from another app (UI-CAP-02), a logon task firing at a real sign-in (the start-at-login row), a toast actually appearing (UI-NOTIF-04, UI-NOTIF-05, CORE-UI-140, CORE-UI-141, CORE-UI-142): a desktop session per item.
-- A screen reader reading a chart (UI-A11Y-07), Windows' own focus ring (UI-PANEL-23, UI-A11Y-08), a person tabbing the window, and the five button states being seen rather than painted (UI-SET-14): a person, or UI automation this harness does not have.
-- The floating shadows on the panel and the capture bar (UI-PANEL-01, UI-CAP-01): the sheets prove the width and the corner, and no check can name a soft shadow on a light canvas without becoming a picture of one machine's compositing.
-- The Mac's 38 by 22 switch (UI-SET-13): this build draws the platform's switch at its own metrics. Closing it is a sized switch control for the whole settings pane, not an assertion.
+- The tray's own acts: the icon added with NIM_ADD, a left click opening the panel, a right click opening the menu, the menu's items, the icon
+  returning after an Explorer restart, the panel placed from the icon's rect, the tooltip read aloud. What closes them: a desktop session with a
+  real notification area, which this harness does not have.
+- UI-TRAY-06, the rounded selection highlight behind the icon: Windows draws it and an app cannot suppress or style it. Nothing closes it; it is a
+  platform difference, and the one row here that is impossible rather than unproven.
+- UI-TRAY-17, the mark at 175 per cent scaling: a person looking at the tray and saying whether the softness is acceptable.
+- A hotkey firing from another app, a logon task firing at a real sign-in, a toast actually appearing: a desktop session per item.
+- A screen reader reading a chart, Windows' own focus ring, a person tabbing the window: a person, or UI automation this harness does not have.
+- The floating shadows on the panel and the capture bar: the sheets prove the width and the corner, and no check can name a soft shadow on a light
+  canvas without becoming a picture of one machine's compositing.
 
-**Held by a source check rather than a picture** - a gate check fails the bundle if the code stops doing the thing: the notification priorities
-(UI-NOTIF-03's neighbours), the panel's keys, the keyboard wiring, the capture bar's growth. These are not pictures because the claim is code.
+**Held by a source check rather than a picture** - a gate check fails the bundle if the code stops doing the thing, and the row says which check.
+
+**A check the project cannot make from this machine** - the feature rows that want a Swift run, a macOS comparison, or a real Claude Code session
+against the Windows binary. Each says which.
 
 ## Every open row, in its own words
 
 | Row | What it claims | What is left |
 |---|---|---|
+
 | F-001 | Append-only event ledger with per-event hash chain and prev pointer | LedgerTests.swift runs in the Windows core job; the byte-for-byte rebuild comparison between a macOS and a Windows run has not been made |
 | F-004 | Projection rebuild reproduces tables exactly | ProjectionTests.swift runs in the Windows core job; a cross-platform rebuild diff has not been made |
-| F-005 | SQLite WAL store with busy_timeout 3000 and foreign keys on | SQLiteTests.swift runs in the Windows core job; the five-process concurrent writer test has not been run |
+| F-005 | SQLite WAL store with busy_timeout 3000 and foreign keys on | Not asserted, and the reason the row stays open: the row asks for five processes writing at once, and no test starts five. |
 | F-006 | Schema migration with newer-schema refusal | SchemaTests.swift runs in the Windows core job; opening a newer store with an older binary is not asserted |
-| F-007 | Backups: daily VACUUM INTO snapshots 14 daily and 8 weekly | BackupTests.swift runs in the Windows core job; retention at 14 and 8 has not been asserted on Windows |
-| F-009 | Origin set once and never changed | AgentWritesTests.swift runs in the Windows core job; a bridge-level edit that cannot change origin is not asserted |
+| F-009 | Origin set once and never changed | What would close it: an assertion in the core that reads an entry's origin before and after an edit and compares them, which wants a Swift run to prove and has not been made. |
 | F-010 | Actor attribution (app cli mcp hook collector import) | Core tests assert actors per event type; the Windows bridge writes actor app and that path is covered by Cadence.Tests, not by a per-type table |
 | F-011 | Config load validate and atomic write with owner-only permissions | ConfigTests.swift runs in the Windows core job; the NTFS ACL readback showing only the current SID has not been made |
 | F-012 | Data folder layout (db spool jobs inbox exports backups logs) | The seven folders are created by the shell and covered by Cadence.Tests; no listing has been compared to the Mac's |
@@ -50,7 +55,7 @@ close it:
 | F-064 | Local export and deletion of all data | Export a proof and a JSON dump; delete and assert the folder is empty and the app recovers to first run |
 | F-065 | No telemetry and no crash upload | The half that is not proven is the network capture during a full session, which needs a Windows session with a packet capture around it; the build has no client to capture, but 'nothing to capture' is not the same as a capture that came back empty. |
 | F-066 | Sensitive redaction: project aliases counts not titles in notifications | Notification payload inspection shows no titles by default |
-| F-067 | Single-instance enforcement and second-launch activation | InstanceAndTaskTests: the first launch holds the session and a second does not, the lock is released when the first goes, and now also that a second launch asks the first to show itself - the test follows the shell's own order, the first instance holds the lock and waits on the named event, the second acquires, finds t |
+| F-067 | Single-instance enforcement and second-launch activation | InstanceAndTaskTests: the first launch holds the session and a second does not, the lock is released when the first goes, and now also that a second launch asks the first to show itself - the test follows the shell's own order, the first instance holds the lock and waits on the named event, the second acquires, finds the lock taken, calls |
 | F-070 | Dependency injection and navigation | Startup test that resolves every service and navigates to each section |
 | F-071 | Tray mark with 24 states from real state | Drive all 24 states from a real store and capture the icon |
 | F-073 | Panel 340 wide with plan first log field and one action | Panel opens under 150 ms with the documented day table |
@@ -78,7 +83,6 @@ close it:
 | UI-CAP-01 | 620 wide floating glass bar, corner 24, shadow, 48 pt margin around it for the shadow | The row waits on that, not on a run. |
 | UI-CAP-02 | Opens on the working screen, takes the keyboard without bringing Cadence forward | What a still cannot show is the other application staying where it was while the bar takes the typing: that is a desktop act. |
 | UI-CAP-05 | The kind chip cycles; every other chip edits inline | Half built on 25 December, half blocked on the contract, and the row now says which is which. |
-| UI-CAP-07 | Ticket and time chips use the figure face; kind chips carry the work colour and its name | The figure face is a font change to the Figure token rather than a separate element, so no still can show it; it is named here as the half a picture cannot carry. |
 | UI-CAP-13 | Return saves and closes; Ctrl+Enter saves and keeps open; Tab and Shift+Tab move chips; Backspace on empty rem | What would close it: the core sending each chip's range in the parse answer, then the same two rules ported beside CaptureBar.Next. |
 | UI-CAP-14 | The bar grows downward only while open, so its top edge never moves | What is left is a real window: the bar with a line long enough to wrap its chips, watched growing rather than read about. |
 | UI-INSIGHT-15 | Nothing under 100 ms; skeleton lines after that | What a still cannot show is the timing: a frame is either before the placeholder or after it. |
@@ -96,7 +100,6 @@ close it:
 | UI-PANEL-23 | Focus ring on every control, 2 pt in focus colour | A person tabbing through the window sees Windows' ring; that is the difference, stated. |
 | UI-PANEL-24 | VoiceOver announces Done, 3 of 5 and the count as a polite status | What no sheet can show is a screen reader announcing it: the row closes on a machine with Narrator, saying the count politely rather than interrupting. |
 | UI-RECAP-02 | Five frames paged with the arrow keys or Back and Next | What is left is a person paging: a still frame cannot show that an arrow moved it. |
-| UI-SET-13 | Status strip with an icon and a tint, code block, switch 38 by 22, choice chips, capsule buttons | The fifth is not built to the Mac's size. |
 | UI-SET-14 | Rest, hover, pressed, focus, disabled at 0.45 | What is left is a person moving the pointer over a button, pressing it, tabbing to it and seeing one disabled. |
 | UI-TRAY-01 | Status item, fixed 18 pt length | What no sheet can show: a tray icon lives in the shell's notification area, not in a window the capture runs draw, so this row closes on a real desktop - the icon appearing, its tooltip on hover, and Windows 11's overflow area putting it where it puts it. |
 | UI-TRAY-02 | The mark, 24 states | What no sheet can show is the icon in the notification area changing as the day does. |
@@ -114,4 +117,4 @@ close it:
 | UI-WIN-09 | Ctrl+1 to Ctrl+5 sections, Ctrl+comma settings, Ctrl+F search, Ctrl+E export | What is left is a person pressing them: no sheet can press a key. |
 | UI-WIN-10 | Left and right arrows step days on Today; Esc returns to today | What is left is a person pressing the arrows on the real window. |
 
-_85 open rows: 51 in the UI ledger, 34 in the feature ledger._
+_82 open rows: 49 in the UI ledger, 33 in the feature ledger._
