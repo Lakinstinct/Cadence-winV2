@@ -1192,7 +1192,9 @@ internal static class Sheets
             () => CaptureBar("shipped the parser ACME-482913 PR #88 for 45m yesterday 3 times #release", allChips: true),
             CadenceColor.Canvas.Value(false),
             2,
-            Proves: ["UI-CAP-04", "UI-CAP-06"],
+            // UI-CAP-07 joins them: the sheet now requires the family dot by its automation name, which the tree check counts only
+            // when the dot is Visible, so this sheet is where the dot is proved or not proved.
+            Proves: ["UI-CAP-04", "UI-CAP-06", "UI-CAP-07"],
             Requires: ["Shipped", "ACME-482913", "PR #88", "now", "yesterday", "45m", "3 times", "#release"],
             // UI-CAP-07: the family dot. The tree check only counts an element that is Visible, so this name is present only when
             // the dot is actually shown - which is the failure this exists for: the dot was in the tree and Collapsed because the

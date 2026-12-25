@@ -216,6 +216,7 @@ UI-CAP-03	capture-bar
 UI-CAP-03	capture-bar-long-line
 UI-CAP-04	capture-bar-all-chips
 UI-CAP-06	capture-bar-all-chips
+UI-CAP-07	capture-bar-all-chips
 UI-CAP-08	capture-bar-empty-save
 UI-CAP-09	capture-bar-save-failure
 UI-CAP-11	capture-bar
