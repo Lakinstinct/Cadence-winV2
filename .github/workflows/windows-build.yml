@@ -1348,6 +1348,22 @@ jobs:
             exit 1
           }
           Write-Host "::notice title=The shell starts, stays up and writes its log::$(($lines | Select-Object -First 1))"
+      # UI-TRAY-04 and UI-TRAY-07: the one claim a sheet cannot carry, because a picture of a popup menu is not a menu. This starts explorer
+      # if the session has no taskbar, waits for Shell_TrayWnd, finds the app's icon by name through UI Automation, right clicks it, and reads
+      # the menu's items back. Exit 2 means this runner has no notification area at all, which is a fact about the session and is reported as a
+      # warning; exit 1 means the menu did not open or did not hold the day's items, which is the product.
+      - name: The tray menu opens with the day's items
+        # Windows PowerShell rather than pwsh: UI Automation's client assemblies are part of the Windows desktop runtime that ships with 5.1,
+        # and this step is the one place in the workflow that needs them.
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools/tray-uia.ps1 -Exe "$env:SHELL_EXE"
+          if ($LASTEXITCODE -eq 2) {
+            Write-Host "::warning title=The tray menu was not asserted::this runner has no notification area, so UI-TRAY-04 stays open rather than passing for the wrong reason"
+            exit 0
+          }
+          exit $LASTEXITCODE
+
       - name: Keep the shell's log and any crash report
         if: always()
         shell: pwsh
