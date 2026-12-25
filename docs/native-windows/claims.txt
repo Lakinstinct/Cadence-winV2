@@ -340,3 +340,6 @@ UI-WIN-05	today-width-narrow
 UI-WIN-05	today-width-wide
 UI-WIN-07	window-issue-banner
 UI-WIN-07	window-issue-banner-no-text
+
+UI-SET-13	components-light
+UI-SET-13	components-dark

@@ -314,6 +314,15 @@ internal static class Harness
                     }
                 }
 
+                // UI-SET-13: the switch's size, measured on the sheet that draws it rather than read out of the control's own source.
+                // A template or a row that stretches it draws something the Mac does not, and every other check on the sheet would pass.
+                foreach (var failure in SwitchSizes(root))
+                {
+                    Console.Error.WriteLine($"{name}: {failure}");
+                    verdict.Add($"{name}: FAILED - {failure}");
+                    failures++;
+                }
+
                 var tree = TreeCheck.Check(root, sheet.Expected, sheet.Words, sheet.Forbidden, sheet.Absences, sheet.Usable, sheet.Ordered, sheet.Placements);
                 foreach (var failure in tree.Failures)
                 {
@@ -899,6 +908,35 @@ internal static class Harness
     /// quietly renders differently from the product is a harness that can pass while the product looks wrong. It is not
     /// forced today: the size is waited for instead, which is the honest version of the same goal.
     /// </summary>
+    /// <summary>
+    /// Every switch on the sheet, measured: the Mac's is 38 by 22 (SettingsStyle.swift:57-62) and this build draws its own control to those
+    /// numbers, so a switch that draws any other size is a visible difference. The numbers come from SettingsMetrics rather than from the
+    /// control, so a control that changed its own mind would fail here rather than redefine the claim.
+    /// </summary>
+    private static IReadOnlyList<string> SwitchSizes(DependencyObject root)
+    {
+        var failures = new List<string>();
+        var wanted = Cadence.DesignSystem.Settings.SettingsMetrics.SwitchWidth;
+        var wantedHeight = Cadence.DesignSystem.Settings.SettingsMetrics.SwitchHeight;
+
+        void Visit(DependencyObject node)
+        {
+            if (node is Cadence.UI.Components.CadenceSwitch drawn)
+            {
+                if (Math.Abs(drawn.ActualWidth - wanted) > 0.5 || Math.Abs(drawn.ActualHeight - wantedHeight) > 0.5)
+                {
+                    failures.Add($"a switch drew {drawn.ActualWidth:0.#} by {drawn.ActualHeight:0.#} logical, and the Mac's is " +
+                                 $"{wanted:0.#} by {wantedHeight:0.#} (SettingsStyle.swift:57-62)");
+                }
+            }
+            var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(node);
+            for (var index = 0; index < count; index++) Visit(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(node, index));
+        }
+
+        Visit(root);
+        return failures;
+    }
+
     private static async Task<(int Width, int Height, byte[] Pixels)> Capture(FrameworkElement element, string path, double scale)
     {
         var width = Math.Max(1, (int)Math.Ceiling(element.ActualWidth));
@@ -1207,8 +1245,10 @@ internal static class Sheets
             // wrapping would leave the band empty, which is the failure this exists for.
             FigureIn: [(0, 60, 620, 16, 8000, 600)]);
         yield return new Sheet("type-specimen", () => TypeSpecimen(), Rgba.FromHex("#F7F6FA"), 2);
-        yield return new Sheet("components-light", () => Components(), CadenceColor.Canvas.Value(false), 2);
-        yield return new Sheet("components-dark", () => Components(), CadenceColor.Canvas.Value(true), 2);
+        // UI-SET-13 rides on these two: the gallery's toggle row draws the design's switch, and every switch on a sheet is measured
+        // against the Mac's 38 by 22 by the harness itself, so the size is checked wherever a switch is drawn and not only here.
+        yield return new Sheet("components-light", () => Components(), CadenceColor.Canvas.Value(false), 2, Proves: ["UI-SET-13"]);
+        yield return new Sheet("components-dark", () => Components(), CadenceColor.Canvas.Value(true), 2, Proves: ["UI-SET-13"]);
         // The filter chip alone, in its three states: a sheet that fails here names the chip and nothing else.
         yield return new Sheet("components-filter-chip", () => FilterChips(), CadenceColor.Canvas.Value(false), 2);
         // The Log's filter bar split into its three parts. All five failing sheets carry the whole bar and the chip sheet
@@ -4365,7 +4405,10 @@ internal static class Sheets
         tiles.AddRow(tileRow);
 
         var toggleRow = new CadenceRow { Kind = RowKind.Settings, Label = "Show Tempo", Detail = "A figure that follows the day" };
-        toggleRow.Trailing = CadenceToggle.Create();
+        var switchControl = CadenceToggle.Create();
+        switchControl.Label = "Show Tempo";
+        switchControl.IsOn = true;
+        toggleRow.Trailing = switchControl;
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 12, 0, 0) };
         buttons.Children.Add(new CadenceButton { Kind = ButtonKind.Primary, Label = "Wrap up" });
