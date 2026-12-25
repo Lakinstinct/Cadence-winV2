@@ -740,6 +740,9 @@ def check_keyboard_wiring():
     return problems
 
 
+TRAY_ICON = "Cadence.UI/Shell/TrayIcon.cs"
+
+
 def check_tray_facts():
     """14. The tray's source facts that the tray rows claim (UI-TRAY-01, -07, -12, -14, -15).
 
@@ -766,12 +769,25 @@ def check_tray_facts():
             ("case WM_RBUTTONUP:", "a right click on the tray icon no longer opens its menu (UI-TRAY-04)"),
             ("Shell_NotifyIcon(NIM_MODIFY", "the tray icon can no longer have its mark swapped, so the day's state stops reaching "
                                            "the icon (UI-TRAY-02)"),
-            ("tip.Length > 120", "the tray tooltip is no longer cut to 120 characters, which is the shell's own limit (UI-TRAY-05)"),
+            # The cut is one rule now, TrayTip.Cut, so the needle is the call and the rule's own file carries the number. Both the
+            # constructor and the setter have to go through it: a tray that sets its tooltip anywhere else is a tooltip the shell may
+            # refuse, which is the failure this check exists for.
+            ("TrayTip.Cut", "the tray tooltip is no longer cut to the shell's own limit (UI-TRAY-05); it goes through "
+                            "Cadence.DesignSystem.Tray.TrayTip.Cut"),
         ):
             if needle not in text:
                 problems.append((tray, 1, message))
     except OSError:
         problems.append((tray, 1, "missing: this is the whole of the tray's conversation with the shell"))
+    # The cut is one rule, and both places that set a tooltip have to go through it: the constructor and the setter every later change
+    # uses. One call is a tray whose first tooltip is cut and whose second is not, which is the shape this check exists for.
+    try:
+        tray_source = open(TRAY_ICON, encoding="utf-8").read()
+        if tray_source.count("TrayTip.Cut") < 2:
+            problems.append((TRAY_ICON, 1, "the tray sets its tooltip without TrayTip.Cut in one of the two places it can, so a tooltip "
+                                          "longer than the shell's field can reach it (UI-TRAY-05)"))
+    except OSError:
+        pass
     try:
         text = open("Cadence.App/App.xaml.cs", encoding="utf-8-sig").read()
         if "StatusMenu.Items(" not in text:
