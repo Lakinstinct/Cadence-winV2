@@ -106,20 +106,26 @@ public sealed class CadenceSwitch : ToggleButton
     private void NeutraliseTemplateChrome()
     {
         var clear = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        // ToggleButton, not Button: the two templates read different resource keys, and setting the Button ones on a ToggleButton left the
-        // system's accent on the capsule's edge - a blue ring around a green switch, which the first run to draw it showed and no measurement
-        // could see. Both sets are cleared, and the control's own border brush with them, so whichever template the platform picks is neutral.
-        foreach (var key in new[]
-                 {
-                     "ToggleButtonBackground", "ToggleButtonBackgroundPointerOver", "ToggleButtonBackgroundPressed", "ToggleButtonBackgroundDisabled",
-                     "ToggleButtonBorderBrush", "ToggleButtonBorderBrushPointerOver", "ToggleButtonBorderBrushPressed", "ToggleButtonBorderBrushDisabled",
-                     "ButtonBackground", "ButtonBackgroundPointerOver", "ButtonBackgroundPressed", "ButtonBackgroundDisabled",
-                     "ButtonBorderBrush", "ButtonBorderBrushPointerOver", "ButtonBorderBrushPressed", "ButtonBorderBrushDisabled",
-                 })
+
+        // Every state the template can paint, not just the resting one. The first attempt cleared the resting keys and left the ring: a
+        // ToggleButton that is on is in its Checked state, and the Checked state's border brush is the accent, which is what drew a blue
+        // ring around a green switch. Both families and every state are cleared here, because the one that was missed is the one that showed.
+        var states = new[]
         {
-            Resources[key] = clear;
+            "", "PointerOver", "Pressed", "Disabled",
+            "Checked", "CheckedPointerOver", "CheckedPressed", "CheckedDisabled",
+            "Indeterminate", "IndeterminatePointerOver", "IndeterminatePressed", "IndeterminateDisabled",
+        };
+        foreach (var state in states)
+        {
+            Resources[$"ToggleButtonBackground{state}"] = clear;
+            Resources[$"ToggleButtonBorderBrush{state}"] = clear;
+            Resources[$"ButtonBackground{state}"] = clear;
+            Resources[$"ButtonBorderBrush{state}"] = clear;
         }
+
         BorderBrush = clear;
+        BorderThickness = new Thickness(0);
     }
 
     private void Paint()
