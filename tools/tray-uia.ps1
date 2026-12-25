@@ -94,6 +94,26 @@ public static class TrayWin32
         return found;
     }
 
+    /// <summary>Every window the thread owns, as class and title, for a failure that has to be diagnosable in one run.</summary>
+    public static int DescribeThreadWindows(uint threadId, ref System.Collections.Generic.List<string> into)
+    {
+        var found = into ?? new System.Collections.Generic.List<string>();
+        EnumThreadWindows(threadId, (handle, state) =>
+        {
+            var name = new StringBuilder(256);
+            GetClassName(handle, name, name.Capacity);
+            var title = new StringBuilder(256);
+            GetWindowText(handle, title, title.Capacity);
+            found.Add(name + " '" + title + "'");
+            return true;
+        }, IntPtr.Zero);
+        into = found;
+        return found.Count;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int max);
+
     public static string[] MenuItems(IntPtr menuWindow)
     {
         var menu = GetMenu(menuWindow);
@@ -141,6 +161,14 @@ if ($tray -eq [IntPtr]::Zero) {
 Write-Host "the notification area is up: Shell_TrayWnd 0x$('{0:X}' -f $tray.ToInt64())"
 
 # 2. The app, and its icon in that notification area.
+# The app is single-instance by design, so an instance left by an earlier step would make ours exit and the icon found would be the other
+# one's. Only this check's instance should be running.
+Get-Process -Name 'Cadence' -ErrorAction SilentlyContinue | ForEach-Object {
+    Write-Host "stopping an earlier Cadence, pid $($_.Id)"
+    Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
+}
+Start-Sleep -Milliseconds 500
+
 $app = Start-Process -FilePath $Exe -PassThru
 Write-Host "started $Exe as pid $($app.Id)"
 
@@ -154,15 +182,36 @@ function Find-ByName {
 
 # The icon is found by the process that owns it, not by its name: a notification-area icon's name is its tooltip, and this app's tooltip is
 # the day's own voice line, which the script cannot know and should not have to.
+# The notification area, not the whole screen: the taskbar carries a button for the app's own window, owned by the same process, and taking
+# that one would click the window and report "no menu" about a click that was never on the icon. Windows' notification area toolbars carry the
+# automation id 30364; their names differ between builds, so the id is tried first and the names after it.
+function Find-NotificationArea {
+    $root = [System.Windows.Automation.AutomationElement]::RootElement
+    foreach ($id in @('30364')) {
+        $byId = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            (New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $id)))
+        if ($byId.Count -gt 0) { return $byId }
+    }
+    foreach ($name in @('System Promoted Notification Area', 'User Promoted Notification Area', 'Notification Area')) {
+        $byName = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+            (New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::NameProperty, $name)))
+        if ($byName) { return @($byName) }
+    }
+    return @()
+}
+
 function Find-AppTrayButton {
     param([int]$processId)
-    $root = [System.Windows.Automation.AutomationElement]::RootElement
-    $buttons = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-        (New-Object System.Windows.Automation.PropertyCondition(
-            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-            [System.Windows.Automation.ControlType]::Button)))
-    foreach ($candidate in $buttons) {
-        if ($candidate.Current.ProcessId -eq $processId) { return $candidate }
+    foreach ($area in (Find-NotificationArea)) {
+        $buttons = $area.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            (New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                [System.Windows.Automation.ControlType]::Button)))
+        foreach ($candidate in $buttons) {
+            if ($candidate.Current.ProcessId -eq $processId) { return $candidate }
+        }
     }
     return $null
 }
@@ -199,6 +248,22 @@ if (-not $button) {
     $names = @()
     foreach ($b in $buttons) { if ($b.Current.Name) { $names += $b.Current.Name } }
     Write-Host "buttons visible to UI Automation: $($names -join ' | ')"
+    foreach ($area in (Find-NotificationArea)) {
+        $inArea = $area.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            (New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                [System.Windows.Automation.ControlType]::Button)))
+        $described = @()
+        foreach ($one in $inArea) { $described += "'$($one.Current.Name)' pid $($one.Current.ProcessId)" }
+        Write-Host "the notification area holds: $($described -join ' | ')"
+    }
+    $windows = @()
+    foreach ($thread in $app.Threads) {
+        try {
+            [void][TrayWin32]::DescribeThreadWindows($thread.Id, [ref]$windows)
+        } catch { }
+    }
+    Write-Host "the app's windows: $($windows -join ' | ')"
     Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
     Fail "the app's icon never appeared in the notification area within $AppTimeoutSeconds s, so the menu could not be opened"
 }
