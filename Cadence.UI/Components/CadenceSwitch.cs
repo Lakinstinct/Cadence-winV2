@@ -28,6 +28,7 @@ public sealed class CadenceSwitch : ToggleButton
 {
     private readonly Border _track = new();
     private readonly Ellipse _knob = new();
+    private bool _focused;
 
     public CadenceSwitch()
     {
@@ -41,7 +42,10 @@ public sealed class CadenceSwitch : ToggleButton
         VerticalAlignment = VerticalAlignment.Center;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Stretch;
-        UseSystemFocusVisuals = true;
+        // The platform's focus visual is a rounded rectangle in the system accent colour, which on a capsule reads as a blue ring around a green
+        // switch - the first run that drew it showed exactly that. The Mac draws its own: a two-point capsule in the focus colour, and only while
+        // the switch has focus. So the platform's is off and this control draws the Mac's.
+        UseSystemFocusVisuals = false;
 
         _track.Width = SettingsMetrics.SwitchWidth;
         _track.Height = SettingsMetrics.SwitchHeight;
@@ -59,6 +63,8 @@ public sealed class CadenceSwitch : ToggleButton
         Content = layer;
 
         NeutraliseTemplateChrome();
+        GotFocus += (_, _) => { _focused = true; Paint(); };
+        LostFocus += (_, _) => { _focused = false; Paint(); };
         RegisterPropertyChangedCallback(IsCheckedProperty, (_, _) =>
         {
             Paint();
@@ -100,14 +106,20 @@ public sealed class CadenceSwitch : ToggleButton
     private void NeutraliseTemplateChrome()
     {
         var clear = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        // ToggleButton, not Button: the two templates read different resource keys, and setting the Button ones on a ToggleButton left the
+        // system's accent on the capsule's edge - a blue ring around a green switch, which the first run to draw it showed and no measurement
+        // could see. Both sets are cleared, and the control's own border brush with them, so whichever template the platform picks is neutral.
         foreach (var key in new[]
                  {
+                     "ToggleButtonBackground", "ToggleButtonBackgroundPointerOver", "ToggleButtonBackgroundPressed", "ToggleButtonBackgroundDisabled",
+                     "ToggleButtonBorderBrush", "ToggleButtonBorderBrushPointerOver", "ToggleButtonBorderBrushPressed", "ToggleButtonBorderBrushDisabled",
                      "ButtonBackground", "ButtonBackgroundPointerOver", "ButtonBackgroundPressed", "ButtonBackgroundDisabled",
                      "ButtonBorderBrush", "ButtonBorderBrushPointerOver", "ButtonBorderBrushPressed", "ButtonBorderBrushDisabled",
                  })
         {
             Resources[key] = clear;
         }
+        BorderBrush = clear;
     }
 
     private void Paint()
@@ -115,7 +127,9 @@ public sealed class CadenceSwitch : ToggleButton
         var theme = CadenceTheme.Current;
         var on = IsOn;
         _track.Background = theme.Brush(on ? CadenceColor.Good : CadenceColor.Track);
-        _track.BorderBrush = theme.Brush(CadenceColor.Line);
+        // The Mac's focus ring is the same capsule, stroked two points in the focus colour while focused, and a hairline rule otherwise.
+        _track.BorderBrush = theme.Brush(_focused ? CadenceColor.Focus : CadenceColor.Line);
+        _track.BorderThickness = new Thickness(_focused ? CadenceSpace.S2 : CadenceStroke.Hair);
         _knob.HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left;
         Opacity = IsEnabled ? 1 : SettingsMetrics.DisabledOpacity;
     }
