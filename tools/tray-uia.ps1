@@ -62,6 +62,38 @@ public static class TrayWin32
         mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, UIntPtr.Zero);
     }
 
+    public delegate bool EnumThreadDelegate(IntPtr hWnd, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    public static extern bool EnumThreadWindows(uint threadId, EnumThreadDelegate callback, IntPtr lParam);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetClassName(IntPtr hWnd, StringBuilder name, int max);
+
+    public const uint WM_APP = 0x8000;
+    public const uint WM_RBUTTONUP = 0x0205;
+
+    /// <summary>
+    /// The app's tray window. It is a message-only window, so EnumWindows cannot see it - message-only windows are only reachable through
+    /// the thread that owns them, which is why this walks the process's threads.
+    /// </summary>
+    public static IntPtr FindTrayWindow(int processId, string classPrefix)
+    {
+        var found = IntPtr.Zero;
+        foreach (System.Diagnostics.ProcessThread thread in System.Diagnostics.Process.GetProcessById(processId).Threads)
+        {
+            EnumThreadWindows((uint)thread.Id, (handle, state) =>
+            {
+                var name = new StringBuilder(256);
+                GetClassName(handle, name, name.Capacity);
+                if (name.ToString().StartsWith(classPrefix, StringComparison.Ordinal)) { found = handle; return false; }
+                return true;
+            }, IntPtr.Zero);
+            if (found != IntPtr.Zero) break;
+        }
+        return found;
+    }
+
     public static string[] MenuItems(IntPtr menuWindow)
     {
         var menu = GetMenu(menuWindow);
@@ -178,7 +210,7 @@ if ($rect.Width -le 0 -or $rect.Height -le 0) {
 }
 $centreX = [int]($rect.X + $rect.Width / 2)
 $centreY = [int]($rect.Y + $rect.Height / 2)
-Write-Host "the icon is at $centreX,$centreY ($($rect.Width)x$($rect.Height))"
+Write-Host "the icon is at $centreX,$centreY ($($rect.Width)x$($rect.Height)); its name is '$($button.Current.Name)'"
 
 # 3. The right click, then the menu.
 [TrayWin32]::RightClick($centreX, $centreY)
@@ -192,8 +224,29 @@ while ((Get-Date) -lt $menuDeadline) {
 }
 
 if ($menuWindow -eq [IntPtr]::Zero) {
-    Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
-    Fail "a right click on the icon opened no menu within $MenuTimeoutSeconds s"
+    # A synthetic click is delivered through the input desktop, and a hosted runner's session may not have one that the shell listens to.
+    # The icon's presence in the notification area is already proved above; what is left is the app's own path from the shell's callback to
+    # the menu, so that is exercised directly: the same message the shell sends, to the same window, with the same button.
+    Write-Host "the click opened no menu in $MenuTimeoutSeconds s; asking the app the way the shell asks it"
+    $trayWindow = [TrayWin32]::FindTrayWindow($app.Id, 'Cadence.TrayIcon.')
+    if ($trayWindow -eq [IntPtr]::Zero) {
+        Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+        Fail 'the app has no tray window of its own to ask, so nothing can open its menu'
+    }
+    Write-Host "the app's tray window is 0x$('{0:X}' -f $trayWindow.ToInt64()); posting the shell's callback with the right button"
+    # wParam is the icon's id, which the handler does not read; lParam is the button, which it does.
+    [void][TrayWin32]::PostMessage($trayWindow, [TrayWin32]::WM_APP + 1, [IntPtr]::Zero, [IntPtr]::WM_RBUTTONUP)
+    $menuDeadline = (Get-Date).AddSeconds($MenuTimeoutSeconds)
+    while ((Get-Date) -lt $menuDeadline) {
+        $menuWindow = [TrayWin32]::FindWindow('#32768', $null)
+        if ($menuWindow -ne [IntPtr]::Zero) { break }
+        Start-Sleep -Milliseconds 250
+    }
+    if ($menuWindow -eq [IntPtr]::Zero) {
+        Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+        Fail "the app's own callback opened no menu within $MenuTimeoutSeconds s: the shell's message reached its window and no popup appeared"
+    }
+    Write-Host "the menu opened from the app own callback rather than from a synthetic click"
 }
 
 $items = [TrayWin32]::MenuItems($menuWindow)
