@@ -48,6 +48,28 @@ check(
         && logged?["result"]?["export_policy"]?.stringValue == "include",
     String(describing: logged))
 
+// F-010 and F-009: the actor is the app's and the origin is set once. Both are read from the store rather than from the answer, because the answer
+// could say anything and the ledger is what a later reader will see.
+let createdEvent = try journal.store.db.query(
+    "SELECT actor, type FROM events WHERE type = 'entry.created' ORDER BY seq DESC LIMIT 1").first
+check(
+    "the bridge writes the app's actor, not the command line's",
+    createdEvent?.text("actor") == "app", String(describing: createdEvent))
+
+let entryRowBefore = try journal.store.db.first("SELECT origin FROM entries WHERE id = ?", [.text(entryID ?? "")])
+check(
+    "an entry logged through the app carries the self-reported origin",
+    entryRowBefore?.text("origin") == "self", String(describing: entryRowBefore))
+
+let retitled = await call(
+    "54", "entry.update", #"{"entry_id":"\#(entryID ?? "")","title":"wrote the bridge harness, twice"}"#)
+let entryRowAfter = try journal.store.db.first("SELECT origin, title FROM entries WHERE id = ?", [.text(entryID ?? "")])
+check(
+    "an update changes the title and leaves the origin where it was",
+    retitled?["error"] == nil && entryRowAfter?.text("origin") == "self"
+        && entryRowAfter?.text("title") == "wrote the bridge harness, twice",
+    String(describing: retitled) + " row: \(String(describing: entryRowAfter))")
+
 let day = await call("2", "day.get", #"{"date":"\#(today)"}"#)
 check(
     "day.get answers a DayStateDto with the story and the day's entries",
