@@ -319,6 +319,11 @@ jobs:
 
   core:
     name: The Swift core and its tests
+    # Write, for this job only, and for one step: the names of the tests that passed are published to a `core-tests` branch so a
+    # ledger row that rests on a named test can point at something a person can open. An artifact needs a credential, which is the
+    # same reason the sheets are published rather than uploaded.
+    permissions:
+      contents: write
     # Linux, because the core is cross-platform Swift and a clean machine is a better witness than this build box. The
     # toolchain is the one that is known to work: Swift 6.2 for Ubuntu 22.04, so the runner is pinned to 22.04 rather
     # than taking whatever ubuntu-latest becomes.
@@ -421,6 +426,64 @@ jobs:
           path: ${{ runner.temp }}/core-tests.log
           if-no-files-found: warn
           retention-days: 14
+      - name: Publish the names of the tests that passed
+        # A row that rests on a named Swift test cannot move today: proven-rows.txt carries the sheets and nothing carries the tests,
+        # so "the three snooze tests pass" is a sentence in a ledger with no artifact behind it. The log is kept as an artifact, and
+        # an artifact needs a credential to open. So the names go to their own branch, which is public like the repository, and the
+        # ledger can name a line a person can read.
+        #
+        # Report-only, and it publishes nothing rather than something empty: a parser that stops matching the toolchain's output must
+        # not leave a file that looks like a result. It says so in an annotation, removes the file and exits zero, so a changed log
+        # format cannot redden a green tree and cannot be mistaken for a tree with no passing tests.
+        if: always()
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          log="$RUNNER_TEMP/core-tests.log"
+          out="$RUNNER_TEMP/core-tests.txt"
+          rm -f "$out"
+          if [ ! -f "$log" ]; then
+            echo "::warning title=No core test log::the test step wrote no log, so there are no names to publish"
+            exit 0
+          fi
+          if ! python3 - "$log" "$out" <<'PARSE'
+          import re, sys
+          log = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+          names = set()
+          # Swift Testing: "✔ Test someName() passed after 0.001 seconds."
+          for m in re.finditer(r"\u2714 Test ([^\s(]+)\(", log):
+              names.add(m.group(1))
+          # XCTest: "Test Case '-[Module.Suite someTest]' passed (0.001 seconds)."
+          for m in re.finditer(r"Test Case '-\[([^\]]+)\]' passed", log):
+              names.add(m.group(1))
+          if not names:
+              sys.exit(2)
+          with open(sys.argv[2], "w", encoding="utf-8") as handle:
+              handle.write("# Every test this core ran and passed, written by the core job on the runner.\n")
+              handle.write("# A row that names one of these can point here instead of at a log nobody can open.\n")
+              for name in sorted(names):
+                  handle.write(name + "\tPASSED\n")
+          PARSE
+          then
+            echo "::warning title=The core's test names were not readable::the parser found no passed test in the log. The log format has changed, and nothing was published rather than an empty list that would look like a result."
+            exit 0
+          fi
+          echo "parsed $(grep -c 'PASSED$' "$out") passed test names"
+          work="$RUNNER_TEMP/core-tests-branch"
+          rm -rf "$work" && mkdir -p "$work" && cd "$work"
+          git init -q -b core-tests
+          git config user.name "Cadence captures"
+          git config user.email "captures@users.noreply.github.com"
+          cp "$out" core-tests.txt
+          printf '%s\n' "$GITHUB_SHA" > HEAD-SHA.txt
+          git add -A
+          git commit -q -m "Core test names for $GITHUB_SHA"
+          if ! git push --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" core-tests; then
+            echo "::warning title=The core test names were not published::the push to the core-tests branch was refused. This step needs 'permissions: contents: write' on its job."
+            exit 0
+          fi
+          echo "published $(grep -c 'PASSED$' core-tests.txt) passed test names to the core-tests branch at $GITHUB_SHA"
       - name: Make a proof with this core and verify it with the Mac's own verifier
         run: |
           mkdir -p "$CADENCE_HOME"
