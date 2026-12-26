@@ -166,6 +166,20 @@ check(
         && !inboxAfterDismiss.contains(dismissedProposal.id),
     String(describing: dismissed) + " inbox: \(inboxAfterDismiss)")
 
+// Accept all, which the section's head button calls with no ids at all. One more proposal is logged so there is something for "all" to
+// take, and the inbox must be empty of every proposal afterwards.
+var thirdProposal = LogRequest(text: "Wrote the accept-all line")
+thirdProposal.date = journal.today().adding(days: -1)
+let third = try journal.log(thirdProposal, actor: .mcp, origin: .agent)
+let acceptedAll = await call("53", "inbox.accept", #"{"all":true}"#)
+let inboxAfterAll = try journal.inbox().map(\.id)
+check(
+    "inbox.accept with all takes every proposal waiting",
+    acceptedAll?["error"] == nil
+        && acceptedAll?["result"]?["accepted"]?.arrayValue?.contains { $0.stringValue == third.id } == true
+        && inboxAfterAll.isEmpty,
+    String(describing: acceptedAll) + " inbox: \(inboxAfterAll)")
+
 // An id that is not there is refused with a reason rather than failing the whole call: the shell shows what was taken and what
 // was not.
 let refusedAccept = await call("48", "inbox.accept", #"{"ids":["NOPE"]}"#)
