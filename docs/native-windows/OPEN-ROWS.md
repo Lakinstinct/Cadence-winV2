@@ -13,8 +13,9 @@ core beside it, which is what the next bundle changes.
 
 **37 need a real desktop session** - a person, or a machine with an interactive session, because the claim is about what Windows or a person does:
 a tray icon in a notification area, a pointer resting on it, a click, an Explorer restart, a second monitor, a tooltip, a file picker, a toast at the
-planned time, a sound, a keystroke, a screen reader, Reduce Motion, Windows' contrast theme, a UI-automation tree. No run of this repository can
-produce that evidence, and a step that pretends to has already been tried three times and is written up under UI-TRAY-04.
+planned time, a sound, a keystroke, a screen reader, Reduce Motion, Windows' contrast theme, a UI-automation tree. Most of it no run of this
+repository can produce. The two exceptions are the keystrokes UI-WIN-09 asks for, which the press harness now sends for real, and the tray menu,
+which has a harness of its own that is red rather than green when the icon does not appear.
 
 
 **6 are stated differences that no run can ever prove**: UI-PANEL-01 and UI-CAP-01 (the floating shadow is a composition drop shadow on a sprite, and
@@ -79,7 +80,7 @@ against the Windows binary. Each says which.
 | UI-TRAY-01 | Status item, fixed 18 pt length | What no sheet can show: a tray icon lives in the shell's notification area, not in a window the capture runs draw, so this row closes on a real desktop - the icon appearing, its tooltip on hover, and Windows 11's overflow area putting it where it puts it. |
 | UI-TRAY-02 | The mark, 24 states | What no sheet can show is the icon in the notification area changing as the day does. |
 | UI-TRAY-03 | Left click opens or closes the panel | What a still cannot show is a click: the pointer is the one thing this harness does not have, so the row closes on a desktop - a click opening the panel, a second click closing it. |
-| UI-TRAY-04 | Right click or Control-click opens the native menu | What a still cannot show is the popup itself. |
+| UI-TRAY-04 | Right click or Control-click opens the native menu | A run on a machine whose notification area is up, where the app's icon actually appears in it, so the menu can be opened and read; the step is red now when the icon does not appear, not green. |
 | UI-TRAY-05 | Hover lifts the neutral ring from 55% to 90% ink and shows a tooltip | What no test here can show is Windows drawing the tooltip: a person hovering the icon is the only witness, and that is named rather than implied. |
 | UI-TRAY-06 | The native rounded highlight sits behind the mark while the panel is open | Recorded as a deviation for the question list rather than built |
 | UI-TRAY-07 | Log something, with the hotkey | What a still cannot show: the popup itself, which is the shell's, and the hotkey text as it renders in it. |
@@ -102,7 +103,7 @@ against the Windows binary. Each says which.
 | UI-CAP-14 | The bar grows downward only while open, so its top edge never moves | What is left is a real window: the bar with a line long enough to wrap its chips, watched growing rather than read about. |
 | UI-WIN-04 | Settings gear, 15 pt | What a still cannot show is the key working from anywhere in the window, and the gear is drawn as the word Settings rather than a glyph because the icon set has no member for it - a stated difference, not an oversight. |
 | UI-WIN-06 | The scrollbar gutter is reserved in every section, so switching never shifts content | What a still cannot show is a section switch not shifting: that is a person watching the window, or two pictures taken before and after. |
-| UI-WIN-09 | Ctrl+1 to Ctrl+5 sections, Ctrl+comma settings, Ctrl+F search, Ctrl+E export | What is left is a person pressing them: no sheet can press a key. |
+| UI-WIN-09 | Ctrl+1 to Ctrl+5 sections, Ctrl+comma settings, Ctrl+F search, Ctrl+E export | Five of the eight keys are pressed and read back on run 52021914805; what is left is Ctrl+comma, Ctrl+F and Ctrl+E, which the harness now takes, and the export half of Ctrl+E, which opens a dialog it cannot dismiss. |
 | UI-WIN-10 | Left and right arrows step days on Today; Esc returns to today | What is left is a person pressing the arrows on the real window. |
 | UI-LOG-11 | Left and right arrows step the day on Today and page a recap; the Log answers no arrow, as the Mac's does not | What the row's claim really covers is two surfaces that do have the keys: Today's stepping, held by gate check 13 with DayBrowser's eight tests under it, and the recap's paging, which is UI-RECAP-02's row. |
 | UI-INSIGHT-15 | Nothing under 100 ms; skeleton lines after that | What a still cannot show is the timing: a frame is either before the placeholder or after it. |

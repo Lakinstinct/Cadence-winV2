@@ -59,8 +59,9 @@ core beside it, which is what the next bundle changes.
 
 **%d need a real desktop session** - a person, or a machine with an interactive session, because the claim is about what Windows or a person does:
 a tray icon in a notification area, a pointer resting on it, a click, an Explorer restart, a second monitor, a tooltip, a file picker, a toast at the
-planned time, a sound, a keystroke, a screen reader, Reduce Motion, Windows' contrast theme, a UI-automation tree. No run of this repository can
-produce that evidence, and a step that pretends to has already been tried three times and is written up under UI-TRAY-04.
+planned time, a sound, a keystroke, a screen reader, Reduce Motion, Windows' contrast theme, a UI-automation tree. Most of it no run of this
+repository can produce. The two exceptions are the keystrokes UI-WIN-09 asks for, which the press harness now sends for real, and the tray menu,
+which has a harness of its own that is red rather than green when the icon does not appear.
 
 
 **%d are stated differences that no run can ever prove**: UI-PANEL-01 and UI-CAP-01 (the floating shadow is a composition drop shadow on a sprite, and

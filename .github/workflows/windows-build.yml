@@ -279,7 +279,9 @@ jobs:
         #
         # Not when a verdict failure was planted: that line is fabricated to prove the gate refuses it, and a public branch
         # holding a red verdict for a green tree is the thing the restore run exists to undo.
-        if: always() && inputs.plant_verdict_failure != true
+        # Not on a pull_request run: its GITHUB_SHA is the merge commit, so it would replace the branch's own captures with pictures and a
+        # HEAD-SHA that belong to a tree nobody is looking at. The dispatch and push runs publish; a PR run reads.
+        if: always() && inputs.plant_verdict_failure != true && github.event_name != 'pull_request'
         shell: bash
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1679,7 +1681,12 @@ jobs:
             @{ Key = '^2'; Expect = 'Log';      Name = 'ctrl-2'; SetupKey = '';   SetupExpect = '' },
             @{ Key = '^3'; Expect = 'Insights'; Name = 'ctrl-3'; SetupKey = '';   SetupExpect = '' },
             @{ Key = '^4'; Expect = 'Recap';    Name = 'ctrl-4'; SetupKey = '';   SetupExpect = '' },
-            @{ Key = '^5'; Expect = 'Proof';    Name = 'ctrl-5'; SetupKey = '';   SetupExpect = '' }
+            @{ Key = '^5'; Expect = 'Proof';    Name = 'ctrl-5'; SetupKey = '';   SetupExpect = '' },
+            # The row's state names three more keys. Ctrl+comma opens Settings, Ctrl+F opens the Log and puts the keyboard in its search field,
+            # and Ctrl+E opens Proof - pressed from Today, so the export-and-check half, which opens a file dialog, is not run here.
+            @{ Key = '^,'; Expect = 'Settings'; Name = 'ctrl-comma'; SetupKey = ''; SetupExpect = '' },
+            @{ Key = '^f'; Expect = 'Log';      Name = 'ctrl-f';     SetupKey = ''; SetupExpect = '' },
+            @{ Key = '^e'; Expect = 'Proof';    Name = 'ctrl-e';     SetupKey = ''; SetupExpect = '' }
           )
 
           # A store where setup has been finished, written before the app starts. A fresh store opens the first-run card, which has no sections
@@ -1746,7 +1753,9 @@ jobs:
         # lines has none. So they go to the same public captures branch as the sheets, in a folder of their own, added to what the solution
         # job published rather than replacing it. That job has finished before this one starts - this job needs it - so a push here is a
         # fast-forward, which is why it is not a force push.
-        if: always()
+        # Not on a pull_request run, for the reason the solution job's publish gives: this job's GITHUB_SHA there is the merge commit, and a
+        # press report stamped with it says nothing about the branch.
+        if: always() && github.event_name != 'pull_request'
         shell: bash
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1853,13 +1862,14 @@ jobs:
       # if the session has no taskbar, waits for Shell_TrayWnd, finds the app's icon by name through UI Automation, right clicks it, and reads
       # the menu's items back. Exit 2 means this runner has no notification area at all, which is a fact about the session and is reported as a
       # warning; exit 1 means the menu did not open or did not hold the day's items, which is the product.
-      # Three runs of this step, and the honest result is a limit rather than a proof: the app starts, the notification area exists and UI
-      # Automation sees the taskbar including the app's own window button, and the icon never registers within ninety seconds. That cannot tell
-      # a runner whose notification area refuses the icon from an app that fails to add it, so the step reports what it saw and does not fail the
-      # build: UI-TRAY-04 and UI-TRAY-07 stay unproven on CI, and a real desktop is what settles them. Making every future run red over a
-      # question CI cannot answer would be the same mistake as ticking the row.
+      #
+      # This step used to carry continue-on-error, on the argument that a runner whose notification area refuses the icon cannot be told from an
+      # app that fails to add it. That argument turned out to be doing more than it claimed: on every run the step reported success while its own
+      # log said "the app's icon never appeared in the notification area within 90 s" - a green step over a failure, which is the one thing this
+      # repository is not allowed to have. The harness starts explorer itself and says "the notification area is up: Shell_TrayWnd 0x..." before
+      # it looks for the icon, so a run that reaches exit 1 is not a session without a tray. It is now red, and UI-TRAY-04 and UI-TRAY-07 stay
+      # unproven until a run opens the menu; a red run here is a question to answer, not a limit to wave through.
       - name: The tray menu opens with the day's items
-        continue-on-error: true
         # Windows PowerShell rather than pwsh: UI Automation's client assemblies are part of the Windows desktop runtime that ships with 5.1,
         # and this step is the one place in the workflow that needs them.
         shell: powershell
