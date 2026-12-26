@@ -60,6 +60,6 @@ import Testing
             #expect(known.contains(name), "\(name) is a folder the core's layout does not name: \(known.sorted())")
         }
         // The ledger itself sits at the root, which is where the layout puts it.
-        #expect(FileManager.default.fileExists(atPath: cli.database.path))
+        #expect(FileManager.default.fileExists(atPath: cli.database))
     }
 }

@@ -440,11 +440,18 @@ jobs:
           grep -E 'measured|budget|ms' "$log" | head -60 || true
           if [ "$status" -ne 0 ]; then
             # A failure here is information, not a gate: it is reported in the run's own annotations so a real regression
-            # is still visible without stopping the build.
-            grep -E '✘ Test .*recorded an issue|✘ Test .*failed' "$log" | head -5 | while IFS= read -r line; do
-              safe=$(printf '%s' "$line" | sed 's/%/%25/g')
-              echo "::warning title=A budget suite is over its gate::$safe"
-            done
+            # is still visible without stopping the build. This shell runs with `-e -o pipefail`, so the match is captured
+            # into a variable first: a grep that finds nothing would otherwise end the script with a red, report-only job
+            # (that is what run 51915115868 did at 7f41491, where the suites never started because a test file did not
+            # compile - the core job is the gate for that, and this job says so instead of failing).
+            matched=$(grep -E '✘ Test .*recorded an issue|✘ Test .*failed' "$log" | head -5 || true)
+            if [ -z "$matched" ]; then
+              echo "::warning title=A budget suite is over its gate::the suites exited $status without naming a failed test; the log above says why, and a test that does not compile fails here too - the core job is the gate for that"
+            else
+              # One sed, not a read loop: a `while read` ends its pipeline on a failed read, and with pipefail and -e
+              # that alone ends this step red.
+              printf '%s\n' "$matched" | sed 's/%/%25/g; s/^/::warning title=A budget suite is over its gate::/'
+            fi
           fi
           exit 0
 
