@@ -80,7 +80,18 @@ public sealed partial class MainWindow : Window
             _shell.Bridge, () => _shell.Settings.EffectivePreferences.Discreet));
         frame.Register("Inbox", () => new InboxSection(
             _shell.Bridge, () => _shell.Settings.EffectivePreferences.Discreet));
-        frame.Register("Settings", () => new SettingsSection(_shell.Bridge, SettingsFor()));
+        frame.Register("Settings", () =>
+        {
+            var section = new SettingsSection(_shell.Bridge, SettingsFor());
+            // Deleting all data removes the file that records setup, so the app goes back to first run: the settings are
+            // re-read rather than remembered, and the window draws the card a new install shows.
+            section.DataDeleted += () =>
+            {
+                _shell.ReloadSettings();
+                ShowFirstRun();
+            };
+            return section;
+        });
         frame.Open("Today");
         _frame = frame;
         ShowNotificationsNotice(frame);

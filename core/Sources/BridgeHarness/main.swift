@@ -324,6 +324,66 @@ let rebuild = await call("41", "rebuild")
 check("rebuild answers the counts it replayed", (rebuild?["result"]?["events"]?.intValue ?? 0) >= 1,
       String(describing: rebuild))
 
+// MARK: All of a person's data (F-064)
+
+// A home of its own, because these checks empty a folder and the harness's own store is in use above. The methods are the real
+// table; only the store behind it is absent, which is the state the delete is for.
+let dataHome = URL(fileURLWithPath: NSTemporaryDirectory())
+    .appendingPathComponent("cadence-data-\(UUID().uuidString)")
+let dataRoots = FileRoots(home: dataHome)
+for folder in dataRoots.folders { try PlatformInfo.preparePrivateFolder(folder, repair: true) }
+try Data(#"{"format":"config/1","workdays":["mon"]}"#.utf8).write(to: dataRoots.config)
+try Data(#"{"setup_completed":true}"#.utf8).write(to: dataRoots.home.appendingPathComponent("windows.json"))
+try Data("a backup".utf8).write(to: dataRoots.backups.appendingPathComponent("2026-12-25.db"))
+
+let dataServer = BridgeServer(
+    methods: CoreMethods(open: { throw CadenceError.validation("this harness holds no store for the export") },
+                         roots: dataRoots, clock: clock),
+    feed: nil)
+func dataCall(_ id: String, _ method: String, _ params: String = "{}") async -> JSONValue? {
+    let line = #"{"jsonrpc":"2.0","id":"\#(id)","method":"\#(method)","params":\#(params)}"#
+    guard let reply = await dataServer.handle(line: line) else { return nil }
+    return try? JSONParser.parse(reply)
+}
+
+let exported = await dataCall("50", "data.export")
+let exportPath = exported?["result"]?["path"]?.stringValue
+let dumpText = exportPath.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
+let dumpObject = dumpText.flatMap { try? JSONParser.parse($0) }
+check(
+    "data.export writes a JSON dump that lists the store and carries the config as JSON",
+    exported?["error"] == nil && exportPath != nil
+        && dumpObject?["format"]?.stringValue == "cadence.export/1"
+        && (dumpObject?["file_count"]?.intValue ?? 0) >= 3
+        && dumpObject?["config"]?["format"]?.stringValue == "config/1"
+        && (dumpObject?["files"]?.arrayValue?.contains { $0["path"]?.stringValue == "windows.json" } ?? false),
+    String(describing: exported) + " " + (dumpText ?? "no dump"))
+
+let deleted = await dataCall("51", "data.delete")
+let leftovers = (try? FileManager.default.subpathsOfDirectory(atPath: dataHome.path)) ?? []
+check(
+    "data.delete empties the store folder and removes the file that records setup, so the app is back at first run",
+    deleted?["error"] == nil && (deleted?["result"]?["removed"]?.arrayValue?.count ?? 0) >= 3 && leftovers.isEmpty
+        && !FileManager.default.fileExists(atPath: dataRoots.home.appendingPathComponent("windows.json").path),
+    String(describing: deleted) + " leftovers: \(leftovers)")
+
+// A folder holding somebody else's files and none of ours is refused, and nothing in it is touched.
+let foreignHome = URL(fileURLWithPath: NSTemporaryDirectory())
+    .appendingPathComponent("cadence-foreign-\(UUID().uuidString)")
+try FileManager.default.createDirectory(at: foreignHome, withIntermediateDirectories: true)
+try Data("keep me".utf8).write(to: foreignHome.appendingPathComponent("someone-elses-file.txt"))
+let foreignServer = BridgeServer(
+    methods: CoreMethods(open: { throw CadenceError.validation("no store") }, roots: FileRoots(home: foreignHome), clock: clock),
+    feed: nil)
+let foreignLine = #"{"jsonrpc":"2.0","id":"52","method":"data.delete","params":{}}"#
+let foreignReply = await foreignServer.handle(line: foreignLine)
+let foreignAnswer = foreignReply.flatMap { try? JSONParser.parse($0) }
+check(
+    "data.delete refuses a folder that is not this app's, and leaves the file in it",
+    foreignAnswer?["error"]?["data"]?["kind"]?.stringValue == "invalid"
+        && FileManager.default.fileExists(atPath: foreignHome.appendingPathComponent("someone-elses-file.txt").path),
+    String(describing: foreignAnswer))
+
 // MARK: The protocol's own answers
 
 let unknown = await call("42", "no.such.method")

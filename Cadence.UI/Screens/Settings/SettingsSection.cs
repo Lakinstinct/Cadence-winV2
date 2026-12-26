@@ -452,7 +452,66 @@ public sealed class SettingsSection : UserControl, ISection
             case DataAction.Restore:
                 OpenRestore();
                 break;
+            case DataAction.ExportData:
+                _ = ExportDataAsync();
+                break;
+            case DataAction.DeleteAll:
+                OpenDeleteAll();
+                break;
         }
+    }
+
+    /// <summary>
+    /// Raised when everything has been deleted, so the window can put the app back at first run: the file that records setup
+    /// went with the rest, and a section that went on drawing the old day would be showing a log that is no longer there.
+    /// </summary>
+    public event Action? DataDeleted;
+
+    /// <summary>
+    /// Writes the export and says where it went. The core picks the name inside the exports folder, so two exports never
+    /// overwrite each other and the pane reports the file the core actually wrote rather than one this side guessed.
+    /// </summary>
+    private async Task ExportDataAsync()
+    {
+        var result = await _bridge.ExportDataAsync(new ExportDataRequest(Guid.NewGuid().ToString("N")));
+
+        _paneNotice = result is { IsOk: false }
+            ? (DataPaneName, result.Error?.Message ?? "The export did not run.", false)
+            : (DataPaneName, $"Exported {result.Value!.Files} files to {result.Value.Path}", true);
+
+        await LoadAsync();
+    }
+
+    /// <summary>Opens the question before everything goes. It deletes nothing by itself.</summary>
+    private void OpenDeleteAll()
+    {
+        var sheet = new DeleteAllSheetView(_store?.FolderDisplay ?? string.Empty, _store);
+        sheet.Closed += CloseSheet;
+        sheet.Confirmed += () => _ = DeleteAllAsync();
+
+        _sheet = sheet;
+        _sheetPrimary = CloseSheet;
+        _overlay.Children.Clear();
+        _overlay.Children.Add(sheet);
+        _overlay.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>
+    /// Empties the store and hands the window back to first run. A refusal - a folder that is not this app's, or a file
+    /// another process still holds open - stays on the pane in the core's words, because the log is still there.
+    /// </summary>
+    private async Task DeleteAllAsync()
+    {
+        CloseSheet();
+        var result = await _bridge.DeleteAllDataAsync(new DeleteAllDataRequest(Guid.NewGuid().ToString("N")));
+        if (result is { IsOk: false })
+        {
+            _paneNotice = (DataPaneName, result.Error?.Message ?? "Nothing was deleted.", false);
+            await LoadAsync();
+            return;
+        }
+
+        DataDeleted?.Invoke();
     }
 
     /// <summary>

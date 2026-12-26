@@ -343,3 +343,5 @@ UI-WIN-07	window-issue-banner-no-text
 
 UI-SET-13	components-light
 UI-SET-13	components-dark
+CORE-UI-130	settings-data-delete
+UI-SET-10	settings-data-delete

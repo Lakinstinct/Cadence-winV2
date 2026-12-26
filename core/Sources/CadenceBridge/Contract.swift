@@ -867,6 +867,27 @@ public enum Contract {
         ]
     }
 
+    /// `ExportDataDto`: where the dump went, how big it is, how many files it lists, and the proof written beside it when a
+    /// range was given.
+    public static func dataExport(path: String, bytes: Int, files: Int, proof: String?, summary: String) -> JSONValue {
+        [
+            "path": .string(path),
+            "bytes": .int(Int64(bytes)),
+            "files": .int(Int64(files)),
+            "proof": proof.map { .string($0) } ?? .null,
+            "summary": .string(summary),
+        ]
+    }
+
+    /// `DeleteAllDataDto`: what was removed, relative to the store folder, and where the folder was.
+    public static func dataDelete(folder: String, removed: [String], summary: String) -> JSONValue {
+        [
+            "folder": .string(folder),
+            "removed": .array(removed.map { .string($0) }),
+            "summary": .string(summary),
+        ]
+    }
+
     // MARK: - The day's context
 
     static func dayContext(

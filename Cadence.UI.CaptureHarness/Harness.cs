@@ -2028,6 +2028,8 @@ internal static class Sheets
                 "Back up now",
                 "Show folder",
                 "Restore",
+                "Export data",
+                "Delete all data",
                 "Quitting never deletes anything, and uninstalling leaves your data in place.",
             ]);
         // Read off settings-about.png on run 51236931415: the version, the three facts about what leaves the app, and the font's
@@ -2092,6 +2094,25 @@ internal static class Sheets
                 "Restoring never overwrites your log. Cadence cannot restore from inside the app yet, so your backups stay as they are.",
                 "Show in folder",
                 "Done",
+            ]);
+        // F-064's question, claimed on its own picture: the folder, what is in it, what happens after, and the safe answer
+        // emphasised. The behaviour behind the buttons is asserted elsewhere - the core's own bridge harness empties a store and
+        // finds the file that records setup gone, and DataPaneTests maps each label back to its action - because a sheet can
+        // show that the question is asked and cannot show that the answer was carried out.
+        yield return new Sheet(
+            "settings-data-delete",
+            () => DeleteAllSheet(),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-130", "UI-SET-10"],
+            Requires:
+            [
+                "Delete all data?",
+                "Your log, its 3 backups and its settings will be deleted. This cannot be undone.",
+                "C:/Users/you/AppData/Local/Cadence",
+                "Cadence goes back to first run, as it was the first time you opened it.",
+                "Cancel",
+                "Delete everything",
             ]);
         // The two settings sheets with the effects setting forced on. Both are an 820-wide view with the 540-wide sheet
         // centred in it, so 410 is the sheet's own centre and, at half the padding, a point in its top band.
@@ -3583,6 +3604,12 @@ internal static class Sheets
     };
 
     /// <summary>The restore sheet, which lists the backups and restores nothing.</summary>
+    private static FrameworkElement DeleteAllSheet()
+    {
+        var store = StoreSpecimen();
+        return new DeleteAllSheetView(store.FolderDisplay, store) { Width = 820, Height = 460 };
+    }
+
     private static FrameworkElement RestoreSheet()
     {
         var store = StoreSpecimen();

@@ -68,8 +68,9 @@ public class ContractShapeTests
         var methods = typeof(ICadenceBridge).GetMethods();
         // One Cancel, one change stream, and the calls. A new call must be a deliberate edit of this number: this went
         // from 53 to 54 when Recap's hub was added, because the hub is one call to the core rather than five, and a
-        // deliberate edit is exactly what this pin is for.
-        Assert.Equal(54, methods.Length);
+        // deliberate edit is exactly what this pin is for. 54 to 56 when F-064's export and deletion were added, both of
+        // which are one call each.
+        Assert.Equal(56, methods.Length);
         Assert.Contains(methods, m => m.Name == nameof(ICadenceBridge.Cancel) && m.GetParameters().Length == 1);
         Assert.Contains(methods, m => m.Name == nameof(ICadenceBridge.WatchChangesAsync));
         // No call returns a bare task, and none returns a DTO without the result wrapper. The change stream is the one
