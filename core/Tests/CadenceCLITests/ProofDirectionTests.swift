@@ -78,6 +78,26 @@ import Testing
         return names.sorted()
     }
 
+    /// The names under a help text's SUBCOMMANDS section, one level.
+    ///
+    /// A blank line does not end the section: the first version of this treated one as the end and read the root help as having no commands at
+    /// all, which made all 55 declared names look unanswered. What ends it is a non-blank line that is not indented - the next section's header.
+    private func subcommands(in help: String) -> [String] {
+        var names: [String] = []
+        var inside = false
+        for line in help.split(whereSeparator: \.isNewline) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("SUBCOMMANDS") { inside = true; continue }
+            guard inside else { continue }
+            if trimmed.isEmpty { continue }
+            guard line.hasPrefix(" ") else { inside = false; continue }
+            if let name = trimmed.split(separator: " ").first.map(String.init), !name.isEmpty, !names.contains(name) {
+                names.append(name)
+            }
+        }
+        return names
+    }
+
     @Test func everyDeclaredCommandIsAnswered() throws {
         let cli = CLIHome()
         defer { cli.remove() }
@@ -91,26 +111,20 @@ import Testing
         let root = try cli.run(["--help"])
         #expect(root.status == 0, "the root help does not answer: \(root.stderr)")
 
-        var texts = [root.stdout]
-        var topLevel: [String] = []
-        var inSubcommands = false
-        for line in root.stdout.split(whereSeparator: \.isNewline) {
-            if line.hasPrefix("SUBCOMMANDS") { inSubcommands = true; continue }
-            guard inSubcommands else { continue }
-            if !line.hasPrefix("  ") || line.trimmingCharacters(in: .whitespaces).isEmpty {
-                inSubcommands = false
-                continue
-            }
-            if let name = line.trimmingCharacters(in: .whitespaces).split(separator: " ").first.map(String.init), !name.isEmpty {
-                topLevel.append(name)
-            }
-        }
-        #expect(topLevel.count >= 10, "the root help listed \(topLevel.count) commands, which cannot be the whole command line")
+        // Both streams: a help request is written by the command line's own entry point, and which stream it lands on is not this test's
+        // business. The first version read stdout alone and found no section at all, so every declared name looked unanswered.
+        let rootText = root.stdout + root.stderr
+        var texts = [rootText]
+        let topLevel = subcommands(in: rootText)
+        #expect(topLevel.count >= 10, """
+            the root help listed \(topLevel.count) commands, which cannot be the whole command line. \
+            The help it printed was: \(rootText.prefix(600))
+            """)
 
         for name in topLevel {
             let help = try cli.run([name, "--help"])
             #expect(help.status == 0, "\(name) is listed but does not answer --help: \(help.stderr)")
-            texts.append(help.stdout)
+            texts.append(help.stdout + help.stderr)
         }
 
         let everyHelp = texts.joined(separator: "\n")

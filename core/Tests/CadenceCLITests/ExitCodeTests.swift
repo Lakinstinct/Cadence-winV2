@@ -51,8 +51,12 @@ import Testing
     @Test func twoIsAValidationFailure() throws {
         let cli = CLIHome()
         defer { cli.remove() }
+        // The home has to exist before a file can be put in it: the first version of this wrote config.json into a folder nothing had made,
+        // so the test threw "the file doesn't exist" and never reached the command it was about. One real run creates the store, then the
+        // config is broken in the state a person would meet.
+        try cli.run(["rebuild"])
         try Data("{ not json".utf8).write(to: cli.configFile)
-        #expect(try cli.run(["today"]).status == 2)
+        #expect(try cli.run(["today"]).status == 2, "a broken config should be a validation failure (2)")
     }
 
     @Test func threeIsAStoreHeldByAnotherWriter() throws {
