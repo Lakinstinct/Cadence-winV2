@@ -185,7 +185,7 @@ jobs:
               exit 1
             fi
           fi
-      - name: Draw the app's screens for a person to look at
+      - name: Draw the app's screens for a person to look at - warning-level, so a green run does not mean every screen drew
         # Pictures of the window the app opens, at the window's real size, in both themes and at 1x and 2x. These are not parity
         # sheets: they carry no assertions and prove nothing, which is why a failure here is a warning rather than a red build.
         # They exist because the sheets are one section at content width, and what a person asks to see is the window.
@@ -198,6 +198,11 @@ jobs:
             echo "::warning title=Not every screen drew::the harness exited $status. The screens folder holds the ones that drew, and its verdict.txt names the rest."
           fi
           echo "drew $(find screens -name '*.png' 2>/dev/null | wc -l) screen pictures"
+          # A green run must never be read as "every picture is right". This step is warning-level by design, so the
+          # verdict goes where the run page shows it, in plain words, instead of only into a log.
+          verdict=$(head -1 screens/verdict.txt 2>/dev/null || echo "no verdict was written")
+          echo "Screens verdict: $verdict. This step is warning-level, so a green run does not mean every screen drew - read this line." >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Screens verdict::$verdict"
       - name: Keep the captures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
