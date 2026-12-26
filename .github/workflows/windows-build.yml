@@ -1729,50 +1729,58 @@ jobs:
       - name: Publish the press reports where they can be read
         # The press reports are the evidence a row moves on, and an artifact needs a credential to download: the person who reads these
         # lines has none. So they go to the same public captures branch as the sheets, in a folder of their own, added to what the solution
-        # job published rather than replacing it. That job has finished before this one starts - this job needs it - so the push below is a
+        # job published rather than replacing it. That job has finished before this one starts - this job needs it - so a push here is a
         # fast-forward, which is why it is not a force push.
         if: always()
         shell: bash
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # A glob that matches nothing is a normal case here - the press step is skipped when the core step fails - and `ls | wc -l`
-          # under `bash -e -o pipefail` exits the whole script with ls's failure before a line of it is printed. That is what reddened
-          # this step on run 52011432854. nullglob makes the empty case an empty array instead.
+          # A glob that matches nothing is the normal case here - the press step is skipped whenever the core step fails - and
+          # `ls | wc -l` under bash's `-e -o pipefail` exits the whole script with ls's status before a line of it is printed. That is
+          # what reddened this step on run 52011432854: exit code 2, no message. nullglob makes the empty case an empty array.
           shopt -s nullglob
           reports=("$RUNNER_TEMP"/press-*.txt)
           if [ ${#reports[@]} -eq 0 ]; then
             echo "::warning title=No press reports to publish::the press step wrote no report, so there is nothing to publish"
             exit 0
           fi
-          work="$RUNNER_TEMP/captures-press"
-          rm -rf "$work" && mkdir -p "$work"
           remote="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          if git clone -q --depth 1 --branch captures "$remote" "$work"; then
-            echo "cloned the captures branch"
-          else
-            echo "the captures branch is not there yet, so this push makes it"
-            rm -rf "$work" && mkdir -p "$work"
-          fi
-          cd "$work"
-          git config user.name "Cadence captures"
-          git config user.email "captures@users.noreply.github.com"
-          if [ ! -d .git ]; then git init -q -b captures; fi
-          mkdir -p press
-          cp "$RUNNER_TEMP"/press-*.txt press/
-          cp "$RUNNER_TEMP"/press-*.png press/ 2>/dev/null || true
-          printf '%s\n' "$GITHUB_SHA" > press/HEAD-SHA.txt
-          git add -A
-          if git diff --cached --quiet; then
-            echo "the press reports are already on the branch, so there is nothing to push"
-            exit 0
-          fi
-          git commit -q -m "Press reports for $GITHUB_SHA"
-          if ! git push "$remote" captures; then
-            echo "::error title=The press reports were not published::the push was refused. This job needs 'permissions: contents: write', and the token needs to be allowed to push to this repository."
-            exit 1
-          fi
-          echo "published $(ls press | wc -l) press files to the captures branch at $GITHUB_SHA"
+          log="$RUNNER_TEMP/press-push.log"
+          # Two attempts, each on a fresh clone, because two runs on one commit happen here - there were two on e78e85d - and the second
+          # run's solution job replaces the captures branch wholesale. A push that loses that race is a fast-forward that is no longer
+          # one, which reads exactly like a permission problem and is not. git's own words are printed either way, so the next red says
+          # which it was instead of asserting a cause.
+          for attempt in 1 2; do
+            work="$RUNNER_TEMP/captures-press-$attempt"
+            rm -rf "$work"
+            if ! git clone -q --depth 1 --branch captures "$remote" "$work" 2>/dev/null; then
+              echo "attempt $attempt: the captures branch could not be cloned, so this push makes it"
+              mkdir -p "$work"
+              ( cd "$work" && git init -q -b captures )
+            fi
+            cd "$work"
+            git config user.name "Cadence captures"
+            git config user.email "captures@users.noreply.github.com"
+            mkdir -p press
+            cp "${reports[@]}" press/
+            cp "$RUNNER_TEMP"/press-*.png press/ 2>/dev/null || true
+            printf '%s\n' "$GITHUB_SHA" > press/HEAD-SHA.txt
+            git add -A
+            if git diff --cached --quiet; then
+              echo "the press reports are already on the branch, so there is nothing to push"
+              exit 0
+            fi
+            git commit -q -m "Press reports for $GITHUB_SHA"
+            if git push "$remote" captures > "$log" 2>&1; then
+              echo "published $(ls press | wc -l) press files to the captures branch at $GITHUB_SHA"
+              exit 0
+            fi
+            echo "attempt $attempt was refused; git said:"
+            cat "$log"
+          done
+          echo "::error title=The press reports were not published::two pushes were refused, each from a fresh clone of the branch, so the branch did not simply move underneath. git's own words are in this step's log above; if they name a permission, the token is the cause and the job's 'permissions: contents: write' is not reaching it."
+          exit 1
 
       - name: The shell starts normally, stays up and leaves a log
         shell: pwsh
