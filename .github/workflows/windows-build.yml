@@ -185,6 +185,19 @@ jobs:
               exit 1
             fi
           fi
+      - name: Draw the app's screens for a person to look at
+        # Pictures of the window the app opens, at the window's real size, in both themes and at 1x and 2x. These are not parity
+        # sheets: they carry no assertions and prove nothing, which is why a failure here is a warning rather than a red build.
+        # They exist because the sheets are one section at content width, and what a person asks to see is the window.
+        shell: bash
+        run: |
+          status=0
+          out=$(dotnet run --project Cadence.UI.CaptureHarness/Cadence.UI.CaptureHarness.csproj -c Release -p:Platform=x64 -- --screens screens 2>&1) || status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "$out" | tail -40
+            echo "::warning title=Not every screen drew::the harness exited $status. The screens folder holds the ones that drew, and its verdict.txt names the rest."
+          fi
+          echo "drew $(find screens -name '*.png' 2>/dev/null | wc -l) screen pictures"
       - name: Keep the captures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -249,6 +262,11 @@ jobs:
           git config user.name "Cadence captures"
           git config user.email "captures@users.noreply.github.com"
           cp -R "$GITHUB_WORKSPACE/captures/." .
+          # The screens ride along, in their own folder, so they are readable by anyone with the repository rather than only by
+          # whoever holds an artifact credential. They are not the parity record and nothing reads them as evidence.
+          if [ -d "$GITHUB_WORKSPACE/screens" ]; then
+            cp -R "$GITHUB_WORKSPACE/screens" ./screens
+          fi
           printf '%s\n' "$GITHUB_SHA" > HEAD-SHA.txt
           git add -A
           git commit -q -m "Captures for $GITHUB_SHA"
@@ -258,7 +276,7 @@ jobs:
             echo "::error title=The captures were not published::the push was refused. The job that runs this step needs 'permissions: contents: write', and the token needs to be allowed to push to this repository."
             exit 1
           fi
-          echo "published $(find . -name '*.png' | wc -l) sheets to the captures branch at $GITHUB_SHA"
+          echo "published $(find . -name '*.png' | wc -l) pictures to the captures branch at $GITHUB_SHA ($(find ./screens -name '*.png' 2>/dev/null | wc -l) of them screens)"
       - name: Name every failing test in the job summary
         # The run's log needs repository admin to download, so the failures are written where anyone can read them: the
         # summary, a result file kept as an artifact below, and an annotation per test.

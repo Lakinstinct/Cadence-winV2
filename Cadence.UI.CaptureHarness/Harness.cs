@@ -53,7 +53,7 @@ internal static class Harness
         Console.Error.WriteLine(line);
     }
 
-    public static async Task<int> RunAsync(string output)
+    public static async Task<int> RunAsync(string output, IEnumerable<Sheet>? sheets = null)
     {
         Directory.CreateDirectory(output);
         var window = new Window { Title = "Cadence captures" };
@@ -536,7 +536,7 @@ internal static class Harness
             }
         }
 
-        foreach (var sheet in Sheets.All())
+        foreach (var sheet in sheets ?? Sheets.All())
         {
             failures += await Draw(sheet, sheet.Name, sheet.Scale);
             foreach (var escaped in TakeEscaped())
@@ -3845,6 +3845,117 @@ internal static class Sheets
     /// Today alone, which stopped being true when the frame started carrying every section: a comment that describes a shape
     /// the code no longer has is how the two-segment toolbar survived this long.
     /// </summary>
+    /// <summary>
+    /// Every screen the app has, drawn inside the real <see cref="WindowFrame"/> at the window's real first size, in both
+    /// themes and at both pixel scales.
+    ///
+    /// This is not the parity sheet set: a sheet proves a row and carries assertions, and most of them are one section at
+    /// content width. These are pictures of the window a person would open, for a person to look at - which is why they carry
+    /// no assertions and prove nothing. What they are is the app's own classes: the same <see cref="WindowFrame"/>, the same
+    /// sections, the same pane views, drawn offscreen by the same code the app hosts. The one thing a picture cannot show is
+    /// the OS window chrome, which Windows draws, not this app.
+    ///
+    /// The list is the app's own, taken from where the app declares it: the seven <c>frame.Register</c> calls in
+    /// Cadence.App/MainWindow.xaml.cs, the eight panes in SettingsSection's own list, and the surfaces that are not the window
+    /// (the tray's panel, the capture bar, the first-run card, the recap's story pager) plus the six sheets the window hosts.
+    /// </summary>
+    public static IEnumerable<Sheet> Screens()
+    {
+        // The window's real first size is Cadence.Platform.WindowFrameSize.Initial (the Mac's own 1100 by 760), and Framed
+        // sets it: these screens are that window, not a section on a page of its own.
+
+        // Each screen twice: once at 1x for a person to look at, once at 2x for a copy that stays sharp when it is scaled.
+        foreach (var scale in new[] { 1.0, 2.0 })
+        {
+            var suffix = scale == 1 ? "1x" : "2x";
+            foreach (var page in new[] { "Today", "Log", "Insights", "Recap", "Proof", "Inbox" })
+            {
+                var name = page.ToLowerInvariant();
+                yield return new Sheet($"screen-{name}-light-{suffix}", () => Framed(page), CadenceColor.Canvas.Value(false), scale);
+                yield return new Sheet($"screen-{name}-dark-{suffix}", () => Framed(page), CadenceColor.Canvas.Value(true), scale, Dark: true);
+            }
+
+            // The Settings page is the General pane, so the seven panes beside it are the screens the nav reaches.
+            foreach (var (pane, rows) in PanesForScreens())
+            {
+                var name = "settings-" + pane.ToLowerInvariant();
+                yield return new Sheet($"screen-{name}-light-{suffix}", () => Framed("Settings", pane), CadenceColor.Canvas.Value(false), scale);
+                yield return new Sheet($"screen-{name}-dark-{suffix}", () => Framed("Settings", pane), CadenceColor.Canvas.Value(true), scale, Dark: true);
+            }
+
+            // The surfaces that are not the window, drawn on their own ground: each is a window of its own in the app.
+            // The panel with the day the sheet "panel-in-rhythm" draws, so the screen and the row's picture are the same day.
+            IReadOnlyList<PlanTaskDto> PanelPlan() => PanelTasks(
+                SpecimenDay,
+                [TaskStatus.Done, TaskStatus.Done, TaskStatus.Open, TaskStatus.Open, TaskStatus.Open, TaskStatus.Open, TaskStatus.Open]);
+            yield return new Sheet($"screen-panel-light-{suffix}", () => Panel(DayState.InRhythm, plan: PanelPlan(), held: PanelId(2), items: 8), CadenceColor.Canvas.Value(false), scale);
+            yield return new Sheet($"screen-panel-dark-{suffix}", () => Panel(DayState.InRhythm, plan: PanelPlan(), held: PanelId(2), items: 8), CadenceColor.Canvas.Value(true), scale, Dark: true);
+            yield return new Sheet($"screen-capture-bar-light-{suffix}", () => CaptureBar(), CadenceColor.Canvas.Value(false), scale);
+            yield return new Sheet($"screen-capture-bar-dark-{suffix}", () => CaptureBar(), CadenceColor.Canvas.Value(true), scale, Dark: true);
+            yield return new Sheet($"screen-first-run-light-{suffix}", () => FirstRun(FirstRunStep.Welcome), CadenceColor.Canvas.Value(false), scale);
+            yield return new Sheet($"screen-first-run-dark-{suffix}", () => FirstRun(FirstRunStep.Welcome), CadenceColor.Canvas.Value(true), scale, Dark: true);
+            yield return new Sheet($"screen-recap-story-light-{suffix}", () => RecapStory(), CadenceColor.Canvas.Value(false), scale);
+            yield return new Sheet($"screen-recap-story-dark-{suffix}", () => RecapStory(), CadenceColor.Canvas.Value(true), scale, Dark: true);
+            yield return new Sheet($"screen-plan-sheet-light-{suffix}", () => PlanSheet(planned: 2), CadenceColor.Canvas.Value(false), scale);
+            yield return new Sheet($"screen-plan-sheet-dark-{suffix}", () => PlanSheet(planned: 2), CadenceColor.Canvas.Value(true), scale, Dark: true);
+            yield return new Sheet($"screen-wrapup-sheet-light-{suffix}", () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Ready), CadenceColor.Canvas.Value(false), scale);
+            yield return new Sheet($"screen-wrapup-sheet-dark-{suffix}", () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Ready), CadenceColor.Canvas.Value(true), scale, Dark: true);
+            yield return new Sheet($"screen-sealing-light-{suffix}", () => Sealing(), ColorWorld.Forest.Bg.Value(false), scale);
+            yield return new Sheet($"screen-sealing-dark-{suffix}", () => Sealing(), ColorWorld.Forest.Bg.Value(true), scale, Dark: true);
+            yield return new Sheet($"screen-restore-sheet-light-{suffix}", () => RestoreSheet(), CadenceColor.Canvas.Value(false), scale);
+            yield return new Sheet($"screen-restore-sheet-dark-{suffix}", () => RestoreSheet(), CadenceColor.Canvas.Value(true), scale, Dark: true);
+            yield return new Sheet($"screen-source-sheet-light-{suffix}", () => SourceSheet(), CadenceColor.Canvas.Value(false), scale);
+            yield return new Sheet($"screen-source-sheet-dark-{suffix}", () => SourceSheet(), CadenceColor.Canvas.Value(true), scale, Dark: true);
+            yield return new Sheet($"screen-delete-all-sheet-light-{suffix}", () => DeleteAllSheet(), CadenceColor.Canvas.Value(false), scale);
+            yield return new Sheet($"screen-delete-all-sheet-dark-{suffix}", () => DeleteAllSheet(), CadenceColor.Canvas.Value(true), scale, Dark: true);
+        }
+    }
+
+    /// <summary>
+    /// The panes the Settings nav reaches, each with the rows its own pane builds. General is here too: the Settings page
+    /// opens on it, and a picture of the page and a picture of the pane are the same screen drawn twice, so the list is the
+    /// seven others and the page itself carries General.
+    /// </summary>
+    private static IEnumerable<(string Pane, IReadOnlyList<SettingsRow> Rows)> PanesForScreens()
+    {
+        yield return ("General", GeneralRows());
+        yield return ("Reminders", ReminderRows());
+        yield return ("Capture", CaptureRows());
+        yield return ("Sources", SourceRows());
+        yield return ("Tickets", TicketRows());
+        yield return ("Privacy", PrivacyRows());
+        yield return ("Data", DataRows());
+        yield return ("About", AboutRows());
+    }
+
+    /// <summary>
+    /// One page of the app, inside the real frame at the window's real size, with the app's own sections registered in the
+    /// app's own order (Cadence.App/MainWindow.xaml.cs). A section is built by <see cref="Section"/>, so it is the loaded
+    /// view and not an empty one.
+    /// </summary>
+    private static FrameworkElement Framed(string page, string? pane = null)
+    {
+        var frame = new WindowFrame { Width = 1100, Height = 760 };
+        frame.Register("Today", () => Section(new Cadence.UI.Screens.Today.TodaySection(new FakeBridge())));
+        frame.Register("Log", () => Section(new Cadence.UI.Screens.Log.LogSection(new FakeBridge())));
+        frame.Register("Insights", () => Section(new Cadence.UI.Screens.Insights.InsightsSection(new FakeBridge())));
+        frame.Register("Recap", () => Section(new Cadence.UI.Screens.Recap.RecapSection(new FakeBridge())));
+        frame.Register("Proof", () => Section(new Cadence.UI.Screens.Proof.ProofSection(new FakeBridge())));
+        frame.Register("Inbox", () => Section(new Cadence.UI.Screens.Inbox.InboxSection(new FakeBridge(), () => false)));
+        if (pane is null)
+        {
+            frame.Register("Settings", () => Section(new SettingsSection(new FakeBridge())));
+        }
+        else
+        {
+            var rows = PanesForScreens().First(p => p.Pane == pane).Rows;
+            frame.Register("Settings", () => SettingsPane(pane, rows));
+        }
+        frame.SetInboxCount(0);
+        frame.Open(page);
+        return frame;
+    }
+
     private static FrameworkElement Frame(int? inbox = null)
     {
         var frame = new WindowFrame { Width = 960, Height = 600 };

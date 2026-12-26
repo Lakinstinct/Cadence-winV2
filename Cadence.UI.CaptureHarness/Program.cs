@@ -17,9 +17,13 @@ public static class Program
     public static int Main(string[] args)
     {
         var output = "captures";
+        var screensOnly = false;
         for (var i = 0; i < args.Length - 1; i++)
         {
             if (args[i] == "--capture") output = args[i + 1];
+            // The screens mode: pictures of the app's own windows for a person to look at, rather than the parity sheets.
+            // It writes to its own folder and its own verdict, so a screens run can never overwrite what a parity run proves.
+            if (args[i] == "--screens") { output = args[i + 1]; screensOnly = true; }
         }
 
         var exitCode = 1;
@@ -75,7 +79,7 @@ public static class Program
             {
                 try
                 {
-                    exitCode = await Harness.RunAsync(output);
+                    exitCode = await Harness.RunAsync(output, screensOnly ? Sheets.Screens() : null);
                 }
                 catch (Exception error)
                 {
