@@ -977,7 +977,7 @@ jobs:
               Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1 -ExpandProperty FullName
             if ($dumpbin) { $dependents = (& $dumpbin /nologo /dependents 'core/.build/release/cadence.exe' | Out-String) }
           }
-          Set-Content -Path (Join-Path $env:GITHUB_WORKSPACE 'core-dependents.txt') -Value $dependents -Encoding utf8
+          Set-Content -Path (Join-Path $out 'dependents.txt') -Value $dependents -Encoding utf8
           Set-Content -Path (Join-Path $out 'manifest.txt') -Value ($lines -join [Environment]::NewLine) -Encoding utf8
 
           $bytes = (Get-ChildItem $out -File | Measure-Object -Property Length -Sum).Sum
@@ -989,11 +989,22 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: cadence-core-windows
+          # Exactly two files at the root of the artifact, and no third path here. upload-artifact stores every match relative to the
+          # least common ancestor of all of them, so adding a path outside core/.build/release moved cadence.exe down to
+          # core/.build/release/cadence.exe inside the artifact - and both jobs that take it by name broke on run 52011432854: the
+          # installer's build.ps1 threw "the core is not built at core-bin/cadence.exe" (line 44), and the shell job said
+          # "core-bin/cadence.exe was not in the artifact". The runtime travels in its own artifact below instead.
           path: |
             core/.build/release/cadence.exe
             core/.build/release/swift-version.txt
-            core-runtime/**
-            core-dependents.txt
+          if-no-files-found: error
+      - name: Keep the runtime the core loads
+        # Its own artifact, because the shape of the one above is load-bearing for the installer. One folder, so the artifact's root is
+        # that folder and whoever takes it gets swiftCore.dll and its neighbours rather than a path they have to know.
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cadence-core-runtime
+          path: core-runtime/**
           if-no-files-found: error
       - name: The bridge harness on Windows
         # The same checks the Linux job runs, on the platform the shell actually calls. It is a package target, so SwiftPM
@@ -1454,11 +1465,17 @@ jobs:
 
       - name: Build the shell for x64
         run: dotnet build Cadence.App/Cadence.App.csproj -c Release -p:Platform=x64 -p:RuntimeIdentifier=win-x64 --nologo
-      - name: Take the core and the runtime it loads
-        # The core is built by the job that has a Swift toolchain, and this one has none: the pair comes over as an artifact.
+      - name: Take the core
+        # The core is built by the job that has a Swift toolchain, and this one has none: it comes over as an artifact, flat, the way the
+        # installer takes it too.
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: cadence-core-windows
+          path: core-bin
+      - name: Take the runtime the core loads
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: cadence-core-runtime
           path: core-bin
       - name: Put the core and its runtime beside the shell
         # F-099's other half. The shell looks for the core beside itself (AppIdentity.CoreExecutable) and starts it when nothing is
@@ -1470,13 +1487,22 @@ jobs:
           $folder = Split-Path -Parent $env:SHELL_EXE
           $core = "core-bin/cadence.exe"
           if (-not (Test-Path $core)) {
+            # What the artifact actually held, so the next person reads a listing rather than guessing at an artifact layout.
+            Write-Host "the artifact held:"
+            Get-ChildItem core-bin -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 40 |
+              ForEach-Object { Write-Host ("  " + $_.FullName) }
             Write-Host "::error title=No core to put beside the shell::$core was not in the artifact"
             exit 1
           }
           Copy-Item $core (Join-Path $folder 'cadence-core.exe') -Force
-          $runtime = @(Get-ChildItem "core-bin/core-runtime" -Filter *.dll -File -ErrorAction SilentlyContinue)
+          # Searched for rather than assumed: the runtime comes from its own artifact, and where an artifact puts its root is the artifact
+          # action's business. Anything under core-bin is a place the runtime may have landed.
+          $runtime = @(Get-ChildItem "core-bin" -Recurse -Filter *.dll -File -ErrorAction SilentlyContinue)
           if ($runtime.Count -eq 0) {
-            Write-Host "::error title=The core arrived without its runtime::core-bin/core-runtime held no .dll, so the core would exit with STATUS_DLL_NOT_FOUND and the window would still say the core is not running"
+            Write-Host "the artifact held:"
+            Get-ChildItem core-bin -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 40 |
+              ForEach-Object { Write-Host ("  " + $_.FullName) }
+            Write-Host "::error title=The core arrived without its runtime::no .dll under core-bin, so the core would exit with STATUS_DLL_NOT_FOUND and the window would still say the core is not running"
             exit 1
           }
           # A name the build already put in this folder is left alone: the shell is a .NET and Windows App SDK application, those files are
@@ -1710,8 +1736,12 @@ jobs:
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          reports=$(ls "$RUNNER_TEMP"/press-*.txt 2>/dev/null | wc -l)
-          if [ "$reports" -eq 0 ]; then
+          # A glob that matches nothing is a normal case here - the press step is skipped when the core step fails - and `ls | wc -l`
+          # under `bash -e -o pipefail` exits the whole script with ls's failure before a line of it is printed. That is what reddened
+          # this step on run 52011432854. nullglob makes the empty case an empty array instead.
+          shopt -s nullglob
+          reports=("$RUNNER_TEMP"/press-*.txt)
+          if [ ${#reports[@]} -eq 0 ]; then
             echo "::warning title=No press reports to publish::the press step wrote no report, so there is nothing to publish"
             exit 0
           fi
