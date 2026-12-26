@@ -1139,6 +1139,38 @@ def check_chart_voice():
     return problems
 
 
+def check_the_shell_never_touches_sqlite():
+    """F-001's acceptance, checked rather than claimed: the store is the core's, and the Windows shell never opens it.
+
+    The row's words are "Reuse the Swift core unchanged; Windows app never writes SQLite directly". The reuse is visible - the core is vendored and
+    the bridge is the only thing that talks to it - but "never writes SQLite directly" is a property no picture carries and no unit test would
+    notice: one PackageReference in one csproj would make it false while every other check still passed. So it is checked here, where a dependency
+    cannot slip in unnoticed.
+    """
+    problems = []
+    skip = {".git", "obj", "bin", "node_modules", ".build"}
+    for base, folders, files in os.walk("."):
+        folders[:] = [folder for folder in folders if folder not in skip]
+        for name in files:
+            path = os.path.join(base, name)
+            if name.endswith(".csproj"):
+                for number, line in enumerate(open(path, encoding="utf-8", errors="replace"), 1):
+                    lowered = line.lower()
+                    if ("packagereference" in lowered or "<reference " in lowered) and "sqlite" in lowered:
+                        problems.append((path, number,
+                                         "a C# project references a SQLite package, so the shell can write the store directly (F-001)"))
+            elif name.endswith(".cs"):
+                text = open(path, encoding="utf-8", errors="replace").read()
+                for needle, why in (
+                    ("Microsoft.Data.Sqlite", "the shell uses Microsoft.Data.Sqlite"),
+                    ("SQLitePCL", "the shell uses SQLitePCL"),
+                    ("sqlite3_open", "the shell opens the store with sqlite3 directly"),
+                ):
+                    if needle in text:
+                        problems.append((path, 1, f"{why}, and the store is the core's (F-001)"))
+    return problems
+
+
 def check_repo_standard():
     """23. The repository standard the owner enforces, because he checks it before he calls a build finished.
 
@@ -1222,6 +1254,7 @@ def main():
     problems += check_chart_voice()
     problems += check_claims_baseline()
     problems += check_trace_codes()
+    problems += check_the_shell_never_touches_sqlite()
     problems += check_repo_standard()
     for path, line, message in problems:
         print(f"{path}:{line}: {message}")
