@@ -318,6 +318,24 @@ check("notifications.plan answers a schedule", plan?["result"]?["scheduled"]?.ar
 let planned = plan?["result"]?["scheduled"]?.arrayValue ?? []
 check("every planned notification carries an id", planned.allSatisfy { $0["id"]?.stringValue?.isEmpty == false },
       String(describing: planned.first))
+
+// F-066: what the app is handed carries counts, not titles, while the setting is off - which is the default. A distinctive
+// entry is logged first, so a payload that leaked a title would be caught by this line rather than by a person reading it.
+var secretEntry = LogRequest(text: "ACME-4821 settlement note")
+secretEntry.date = journal.today()
+_ = try journal.log(secretEntry, actor: .app, origin: .selfReported)
+let quietPlan = await call("49", "notifications.plan", #"{"now":"\#(Timestamp.utc(clock.now()))"}"#)
+let quietTexts = (quietPlan?["result"]?["scheduled"]?.arrayValue ?? []).flatMap { item in
+    [item["title"]?.stringValue ?? "", item["body"]?.stringValue ?? ""]
+}
+// The plan can be empty at some hours of the day - a wrap reminder that has already passed is not scheduled - so this asserts
+// the property over whatever the plan holds and pins the setting the property comes from. The non-vacuous half, where the facts
+// are built directly and both answers are read, is the core's own NotificationPlanTests.titlesNeverAppearUnlessTheSettingIsOn.
+check(
+    "notifications.plan carries no entry titles while the setting is off, which is the default",
+    journal.config.privacy.notificationTitles == false
+        && quietTexts.allSatisfy { !$0.contains("ACME-4821") && !$0.contains("settlement") },
+    "\(quietTexts)")
 check("a planned notification about a day carries that day",
       planned.allSatisfy { item in
           item["category"]?.stringValue == "source" || item["day"]?.stringValue?.isEmpty == false
