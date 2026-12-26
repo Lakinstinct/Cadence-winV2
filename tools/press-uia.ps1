@@ -131,6 +131,24 @@ try {
     if ($beforeNames.Count -gt 0) { $before = $beforeNames -join ', ' } else { $before = '(none)' }
     Say "before: sections in the tree: $before"
 
+    # A shell with no core draws no section at all - its window says "The core is not running, so there is no day to show" - so pressing a
+    # key there would produce a true "nothing changed" about a window that could never change, and calling that a press is how a harness
+    # starts lying. The check is the tree itself: no "Section ..." element means there is nothing for a key to change.
+    if ($beforeNames.Count -eq 0) {
+        Say "COULD NOT PRESS: the shell has no section in its tree, so it has no core to show a day from and a key has nothing to change"
+        Say "window title: '$($window.Current.Name)'"
+        $all = @(All-Names $window)
+        $shown = 0
+        foreach ($n in $all) {
+            if ($shown -ge 40) { break }
+            Say ("  - " + $n)
+            $shown = $shown + 1
+        }
+        try { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue } catch { }
+        Save-Report
+        exit 2
+    }
+
     try { $window.SetFocus() } catch { Say "focus: could not set focus on the window: $($_.Exception.Message)" }
     Start-Sleep -Milliseconds 700
 

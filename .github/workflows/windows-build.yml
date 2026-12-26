@@ -1508,17 +1508,20 @@ jobs:
           if ($pressed -eq $cases.Count) {
             Write-Host "::notice title=Every key produced its section::all five keys were pressed, read back, and pictured"
           } elseif ($couldNotPress -eq $cases.Count) {
-            Write-Host "::warning title=This runner could not press::no window appeared, so no key was pressed. UI-WIN-09 stays unproven and the summary says so in the runner's own words"
+            Write-Host "::warning title=This runner could not press::the shell had no section to change, so no key was pressed. UI-WIN-09 stays unproven and the summary says so in the runner's own words"
           } else {
             Write-Host "::warning title=Not every key produced its section::the summary names each key's before and after, and UI-WIN-09 stays unproven for the rest"
           }
+          # Explicit, because pwsh leaves $LASTEXITCODE set by the last native call and GitHub reads the step's exit code from that. Without
+          # this line a report-only step reddened the job on a script that exited 1 for "no change" - and took two real steps with it.
+          exit 0
       - name: Keep the press evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: press-keys
           path: |
-            ${{ runner.temp }}/press-keys.txt
+            ${{ runner.temp }}/press-*.txt
             ${{ runner.temp }}/press-*.png
           if-no-files-found: warn
           retention-days: 14
