@@ -2195,7 +2195,16 @@ internal static class Sheets
             // The three chips, by the whole name each one carries - the chip's visible words, not its label alone, which is what
             // a screen reader announces. These are exact: the check compares names, not substrings, so "Shipped" alone would
             // never match "kind Shipped" and the sheet would fail while the picture was right.
-            Expects: ["kind Shipped", "ticket ACME-482913 assigned", "duration 45m", "time now", "family Delivery"],
+            // UI-CAP-03's two halves that a word and a band can carry: the Return key cap is on the line row with the label a reader
+            // hears (the Mac's CaptureKeyHint, accessibilityLabel "Return saves", CaptureBarView.swift:313-325), and the app's face is
+            // drawn in the 26-point slot beside it. "Return saves" is an exact name, so a bar without the cap fails this sheet.
+            Expects: ["kind Shipped", "ticket ACME-482913 assigned", "duration 45m", "time now", "family Delivery", "Return saves"],
+            // UI-CAP-03's icon: the slot is the line row's first column, 26 points wide and as tall as the row, so this band is that
+            // column and nothing else - the field's words start eight points to its right and cannot pass it. The numbers are the
+            // geometry, not a measurement: 26 by 26 points at the sheet's 2x is 2,704 pixels, and the tile's rounded corners and its
+            // own light pixels leave well over 1,500 of them that are neither the card's ground nor white. An empty slot draws none of
+            // them and fails. The first capture after this was written is where the drawn count gets read and the number tightened.
+            FigureIn: [(16, 16, 26, 44, 1500, 800)],
             // UI-CAP-01: the bar's rounded corner, measured off capture-bar.png. The sheet is the bar itself, 1240x240 at 2x,
             // so both top corners are canvas while the ground eight pixels down the middle is the card. The width is not a pixel
             // check: the bar fills the sheet, so 1240 at 2x is 620 logical is what the run's own capture line reports.

@@ -1171,6 +1171,48 @@ def check_the_shell_never_touches_sqlite():
     return problems
 
 
+def check_capture_line_row():
+    """25. UI-CAP-03's line row: the app's face in a 26-point slot, the field, and the Return key cap.
+
+    The Mac's line row is three parts (CaptureBarView.swift:55-62): an icon slot at Layout.icon = 26 drawn with
+    TempoAppIcon(size: 26) (main.swift:302), the field, and CaptureKeyHint("\u21A9"). This build had the field only: TempoAppIcon
+    existed and nothing constructed it, and no "\u21A9" appeared anywhere in the shell, so the row's own words - "with the app icon
+    in a 26 pt slot and the Return key hint" - were not what the bar drew. What this holds is that all three parts are still there
+    and that the row the bar adds is the one carrying them, because a three-column grid built and never added draws nothing and
+    looks exactly like one that was.
+    """
+    problems = []
+    view = "Cadence.UI/Screens/Capture/CaptureBarView.cs"
+    try:
+        text = open(view, encoding="utf-8-sig").read()
+        for needle, message in (
+            ("private const double IconSlot = 26;",
+             "the app icon's slot is no longer the Mac's 26 points, and UI-CAP-03's own words are 26 (CaptureBarView.Layout.icon)"),
+            ("new TempoAppIcon(IconSlot)",
+             "the bar no longer draws the app's face in its slot, so UI-CAP-03's icon half is gone again"),
+            ('KeyCap("\\u21A9", "Return saves")',
+             "the Return key cap is gone, or it lost the label a reader hears (CaptureKeyHint, CaptureBarView.swift:323)"),
+            ("_column.Children.Add(lineRow);",
+             "the line row is built and not added, which draws a bar with no icon and no key cap at all (UI-CAP-03)"),
+        ):
+            if needle not in text:
+                problems.append((view, 1, message))
+    except OSError:
+        problems.append((view, 1, "missing: the capture bar's line row is drawn here"))
+    sheet = "Cadence.UI.CaptureHarness/Harness.cs"
+    try:
+        text = open(sheet, encoding="utf-8-sig").read()
+        if '"Return saves"' not in text:
+            problems.append((sheet, 1,
+                "no sheet asks for the Return key cap's name, so a bar without it would draw and pass (UI-CAP-03)"))
+        if "FigureIn: [(16, 16, 26, 44, 1500, 800)]" not in text:
+            problems.append((sheet, 1,
+                "the band over the icon slot is gone, so a blank slot would pass the capture-bar sheet (UI-CAP-03)"))
+    except OSError:
+        problems.append((sheet, 1, "missing: the sheets are drawn here"))
+    return problems
+
+
 def check_repo_standard():
     """23. The repository standard the owner enforces, because he checks it before he calls a build finished.
 
@@ -1251,6 +1293,7 @@ def main():
     problems += check_capture_bar_grows()
     problems += check_chip_drawing()
     problems += check_kind_cycle()
+    problems += check_capture_line_row()
     problems += check_chart_voice()
     problems += check_claims_baseline()
     problems += check_trace_codes()

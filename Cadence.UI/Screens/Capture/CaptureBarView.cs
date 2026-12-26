@@ -6,6 +6,7 @@ using Cadence.DesignSystem.Geometry;
 using Cadence.DesignSystem.Type;
 using Cadence.UI.Components;
 using Cadence.UI.DesignSystem;
+using Cadence.UI.Tempo;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -29,6 +30,13 @@ namespace Cadence.UI.Screens.Capture;
 /// </summary>
 public sealed class CaptureBarView : UserControl
 {
+    /// <summary>
+    /// The app icon's slot on the line row, in points. The Mac's own number (CaptureBarView.Layout.icon = 26, drawn with
+    /// TempoAppIcon(size: 26) from main.swift:302), kept here as a constant rather than read from a token because the Mac
+    /// keeps it in the view's own Layout too.
+    /// </summary>
+    private const double IconSlot = 26;
+
     private readonly TextBox _field;
 
     /// <summary>
@@ -89,6 +97,29 @@ public sealed class CaptureBarView : UserControl
         _fieldSlot.Children.Add(_trimmed);
         AutomationProperties.SetAccessibilityView(_trimmed, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
 
+        // The line row is the Mac's own three parts: the app's face in a 26-point slot, the field, and the Return key hint
+        // (CaptureBarView.swift:55-62, Layout.icon = 26, and main.swift:302 draws TempoAppIcon(size: 26) in that slot). The
+        // icon is out of the accessibility tree here as it is on the Mac, which hides the slot (accessibilityHidden(true)),
+        // so a reader hears the field and the key's own label rather than a drawing with no words on it.
+        var icon = new TempoAppIcon(IconSlot) { VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetAccessibilityView(icon, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        Grid.SetColumn(icon, 0);
+
+        Grid.SetColumn(_fieldSlot, 1);
+
+        var keyCap = KeyCap("\u21A9", "Return saves");
+        keyCap.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(keyCap, 2);
+
+        var lineRow = new Grid { ColumnSpacing = CadenceSpace.S8, VerticalAlignment = VerticalAlignment.Center };
+        lineRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        lineRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        lineRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        lineRow.Children.Add(icon);
+        lineRow.Children.Add(_fieldSlot);
+        lineRow.Children.Add(keyCap);
+        AutomationProperties.SetAccessibilityView(lineRow, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Content);
+
         // The hint under the bar: what the keys do, and what saving means. It is the Mac's own line and it stands while the bar
         // is open, so it is drawn once here and only its words change.
         _hint = CadenceTypeface.Current.Block(CadenceType.Comparison, CaptureBar.Hint);
@@ -128,7 +159,7 @@ public sealed class CaptureBarView : UserControl
             Padding = new Thickness(0, CadenceSpace.S4, 0, 0),
         };
         _column.Children.Add(_offerRow);
-        _column.Children.Add(_fieldSlot);
+        _column.Children.Add(lineRow);
         _column.Children.Add(_chips);
         _column.Children.Add(_message);
         _column.Children.Add(_hint);
@@ -495,5 +526,28 @@ public sealed class CaptureBarView : UserControl
         _message.Text = text ?? string.Empty;
         _message.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
         _message.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink3);
+    }
+
+    /// <summary>
+    /// A key cap: the Mac's CaptureKeyHint (CaptureBarView.swift:313-325), which is the key token at 11/16 in ink2 on the
+    /// track's own fill, in a rounded rectangle at the small radius, one ticket high, with the label a reader hears. The
+    /// panel's key hint is the same construction with its own metrics; the two are separate because the Mac's are.
+    /// </summary>
+    private FrameworkElement KeyCap(string keys, string label)
+    {
+        var text = CadenceTypeface.Current.Block(CadenceType.PanelKey, keys);
+        text.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink2);
+        text.VerticalAlignment = VerticalAlignment.Center;
+
+        var cap = new Border
+        {
+            Height = CadenceSize.Ticket,
+            CornerRadius = new CornerRadius(CadenceRadius.Small),
+            Padding = new Thickness(CadenceSpace.S6, 0, CadenceSpace.S6, 0),
+            Background = CadenceTheme.Current.Brush(CadenceColor.Track),
+            Child = text,
+        };
+        AutomationProperties.SetName(cap, label);
+        return cap;
     }
 }
