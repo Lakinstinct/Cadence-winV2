@@ -29,6 +29,7 @@ public sealed class PipeTransport : IAsyncDisposable
     private StreamWriter? _writer;
     private CancellationTokenSource? _readerCancellation;
     private Task? _readerTask;
+    private ICoreProcess? _core;
     private bool _disposed;
 
     public PipeTransport(BridgeOptions options) => _options = options ?? throw new ArgumentNullException(nameof(options));
@@ -69,18 +70,51 @@ public sealed class PipeTransport : IAsyncDisposable
 
     private async Task<bool> ConnectCoreAsync(CancellationToken cancellationToken)
     {
+        var pipe = await TryOpenAsync(_options.ConnectTimeout, cancellationToken).ConfigureAwait(false);
+        if (pipe is not null)
+        {
+            Attach(pipe);
+            return true;
+        }
+
+        // Nothing was listening. If the options name a core and a way to start one, start it and keep trying for as long as the caller was
+        // willing to wait: that is what makes a machine without the logon task work (F-099), and it is the difference between a window that
+        // says "the core is not running" and one that shows a day.
+        if (!await StartCoreAsync(cancellationToken).ConfigureAwait(false)) return false;
+
+        var deadline = DateTime.UtcNow + _options.ConnectTimeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            pipe = await TryOpenAsync(TimeSpan.FromMilliseconds(250), cancellationToken).ConfigureAwait(false);
+            if (pipe is not null)
+            {
+                Attach(pipe);
+                return true;
+            }
+            await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+        }
+        return false;
+    }
+
+    /// <summary>Opens the pipe once, or returns null when nothing answered within the wait.</summary>
+    private async Task<NamedPipeClientStream?> TryOpenAsync(TimeSpan wait, CancellationToken cancellationToken)
+    {
         var pipe = new NamedPipeClientStream(".", _options.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
         try
         {
-            await pipe.ConnectAsync((int)_options.ConnectTimeout.TotalMilliseconds, cancellationToken).ConfigureAwait(false);
+            await pipe.ConnectAsync((int)wait.TotalMilliseconds, cancellationToken).ConfigureAwait(false);
+            return pipe;
         }
         catch (Exception failure) when (failure is TimeoutException or IOException or UnauthorizedAccessException or OperationCanceledException)
         {
             await pipe.DisposeAsync().ConfigureAwait(false);
             if (failure is OperationCanceledException && cancellationToken.IsCancellationRequested) throw;
-            return false;
+            return null;
         }
+    }
 
+    private void Attach(NamedPipeClientStream pipe)
+    {
         lock (_connectionGate)
         {
             _pipe = pipe;
@@ -89,7 +123,34 @@ public sealed class PipeTransport : IAsyncDisposable
             _readerCancellation = new CancellationTokenSource();
             _readerTask = Task.Run(() => ReadLoopAsync(_reader, _readerCancellation.Token));
         }
-        return true;
+    }
+
+    /// <summary>
+    /// Starts a core, once. Not once per call: two calls that both find nothing listening would otherwise leave two cores on one store, and
+    /// the second would hold the pipe the first is about to open. A core that was started and has since exited is started again, because that
+    /// is a core that died rather than one that is slow.
+    /// </summary>
+    private Task<bool> StartCoreAsync(CancellationToken cancellationToken)
+    {
+        if (_options.CoreExecutable is not { Length: > 0 } executable || _options.Launcher is not { } launcher) return Task.FromResult(false);
+        lock (_connectionGate)
+        {
+            if (_disposed) return Task.FromResult(false);
+            if (_core is { HasExited: false }) return Task.FromResult(false);
+            try
+            {
+                var arguments = _options.CoreArguments.Append(_options.PipeName).ToArray();
+                _core = launcher.Start(executable, arguments);
+            }
+            catch (Exception)
+            {
+                // A core that cannot be started is a core that is not running: the caller gets the same answer as before, and the window says
+                // why in its own words rather than showing an exception from a bridge.
+                _core = null;
+                return Task.FromResult(false);
+            }
+        }
+        return Task.FromResult(true);
     }
 
     /// <summary>
@@ -262,6 +323,14 @@ public sealed class PipeTransport : IAsyncDisposable
         }
         if (pipe is not null) await pipe.DisposeAsync().ConfigureAwait(false);
         cancellation?.Dispose();
+        ICoreProcess? core;
+        lock (_connectionGate)
+        {
+            core = _core;
+            _core = null;
+        }
+        // The core this bridge started ends with it, so a shell that exits leaves nothing holding its own executable open.
+        core?.Dispose();
         _writeGate.Dispose();
         _connectGate.Dispose();
     }

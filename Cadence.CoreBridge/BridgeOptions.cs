@@ -22,14 +22,20 @@ public sealed record BridgeOptions
     /// which is what the tests use and what a developer running the core by hand wants.
     /// </summary>
     /// <remarks>
-    /// Nothing sets this yet, so today the shell never starts the core and owns no process. Whoever sets it takes on the
-    /// lifetime: the started process belongs to the bridge, and <see cref="CoreBridge.DisposeAsync"/> is where it ends, so
-    /// a shell that exits - including the diagnostics run - leaves no core behind. A core that outlives its shell holds its
-    /// own executable open, and an uninstaller then cannot remove it: that is not hypothetical, it is what the installer
-    /// job hit at 13:07 today, with a cadence-core process still running during the uninstall.
+    /// The shell sets this from the core shipped beside it (F-099), so a machine where the logon task is missing, disabled or installed for
+    /// another user still works. The lifetime is the bridge's: the started process belongs to it and <see cref="CoreBridge.DisposeAsync"/> is
+    /// where it ends, so a shell that exits - including the diagnostics run - leaves no core behind. A core that outlives its shell holds its
+    /// own executable open, and an uninstaller then cannot remove it: that is not hypothetical, it is what the installer job hit at 13:07 on
+    /// 26 December, with a cadence-core process still running during the uninstall.
     /// </remarks>
     public string? CoreExecutable { get; init; }
 
     /// <summary>The arguments the shell passes when it starts the core. The pipe name is appended by the shell.</summary>
     public IReadOnlyList<string> CoreArguments { get; init; } = new[] { "bridge" };
+
+    /// <summary>
+    /// How a core is started when nothing is listening and <see cref="CoreExecutable"/> names one. Null means the bridge only ever connects,
+    /// which is what a test wants and what a developer running the core by hand wants (F-099).
+    /// </summary>
+    public ICoreLauncher? Launcher { get; init; }
 }

@@ -177,9 +177,16 @@ public sealed class Shell : IDisposable
             log.LogInformation("another instance is running; this one is leaving");
         }
 
+        // The shell starts its own core when nothing is listening (F-099). On the Mac the app carries its core inside it and simply works; here
+        // the core is a separate process, and the logon task is the usual way it gets started. A machine where that task is missing, disabled
+        // or installed for another user would otherwise open on "the core is not running" and stay useless until somebody fixed it by hand.
+        // The process belongs to the bridge and ends with it, so nothing is left holding the core's own executable open.
+        var core = System.IO.Path.Combine(AppContext.BaseDirectory, AppIdentity.CoreExecutable);
         var bridge = new CoreBridge(new BridgeOptions
         {
             PipeName = PipeAcl.PipeName(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            CoreExecutable = System.IO.File.Exists(core) ? core : null,
+            Launcher = new CoreLauncher(),
         });
 
         var shell = new Shell(store, file, crashes, settings, instance, bridge, provider, log);
