@@ -1440,6 +1440,65 @@ jobs:
           }
           $window = (($text -split "`n" | Where-Object { $_ -like 'window: hwnd=*' }) -join ' ')
           Write-Host "::notice title=The shell built itself and showed its window::$window"
+      - name: Press Ctrl+1 to Ctrl+5 on the running window and read each section back
+        # UI-WIN-09's keys, pressed for real: a sheet cannot show a key press, and a source scan only proves the case exists in the code.
+        # For each key this starts the real app, sends the key to the focused window through UI Automation, and reads back which section
+        # came up - the section host carries its own automation name for exactly this - and keeps a picture of the window beside the log.
+        # Report-only: a hosted runner that cannot press must not redden a green tree, and the row stays unproven with the runner's own
+        # words in the warning rather than moving on a scan. Ctrl+F, Ctrl+E and Ctrl+comma are not pressed yet; they follow once these five
+        # are known to work, because each one that fails costs a run and the report says which.
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $cases = @(
+            @{ Key = '^1'; Expect = 'Today';    Name = 'ctrl-1' },
+            @{ Key = '^2'; Expect = 'Log';      Name = 'ctrl-2' },
+            @{ Key = '^3'; Expect = 'Insights'; Name = 'ctrl-3' },
+            @{ Key = '^4'; Expect = 'Recap';    Name = 'ctrl-4' },
+            @{ Key = '^5'; Expect = 'Proof';    Name = 'ctrl-5' }
+          )
+          $combined = Join-Path $env:RUNNER_TEMP "press-keys.txt"
+          Remove-Item $combined -ErrorAction SilentlyContinue
+          $verdicts = @()
+          $statuses = @()
+          foreach ($case in $cases) {
+            $one = Join-Path $env:RUNNER_TEMP ("press-" + $case.Name + ".txt")
+            $shot = Join-Path $env:RUNNER_TEMP ("press-" + $case.Name + ".png")
+            & pwsh -NoProfile -File tools/press-uia.ps1 -Exe $env:SHELL_EXE -Report $one -Screenshot $shot -Key $case.Key -Expect $case.Expect
+            $status = $LASTEXITCODE
+            $text = if (Test-Path $one) { Get-Content $one -Raw } else { "no report was written for $($case.Key)" }
+            Add-Content -Path $combined -Value ("=== " + $case.Key + " -> " + $case.Expect + " (exit " + $status + ")")
+            Add-Content -Path $combined -Value $text
+            $verdict = ($text -split "`n" | Where-Object { $_ -like 'VERDICT:*' } | Select-Object -First 1)
+            if (-not $verdict) { $verdict = "VERDICT: nothing was written for " + $case.Key }
+            $verdicts += ($case.Key + ": " + $verdict)
+            $statuses += $status
+          }
+          "### A real key press: Ctrl+1 to Ctrl+5 on the running window" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "```" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          (Get-Content $combined -Raw) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          "```" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          # Only a press whose verdict carries both names and whose picture was usable exits 0; a changed section with a black or flat
+          # picture exits 4 and is not counted, because a capture nobody can look at is not evidence.
+          $worked = @($statuses | Where-Object { $_ -eq 0 }).Count
+          Write-Host ("pressed " + $cases.Count + " keys; " + $worked + " produced the section they name")
+          foreach ($verdict in $verdicts) { Write-Host $verdict }
+          if ($worked -eq $cases.Count) {
+            Write-Host "::notice title=Every key produced its section::all five keys were pressed and read back"
+          } else {
+            Write-Host "::warning title=Not every key produced its section::the report above names which, and UI-WIN-09 stays unproven for those keys rather than being guessed at"
+          }
+      - name: Keep the press evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: press-keys
+          path: |
+            ${{ runner.temp }}/press-keys.txt
+            ${{ runner.temp }}/press-*.png
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: The shell starts normally, stays up and leaves a log
         shell: pwsh
         run: |

@@ -411,6 +411,10 @@ public sealed class WindowFrame : UserControl
         // cached screen is how a stale figure gets shown as a current one.
         var content = factory();
         _host.Content = content;
+        // The visible section says which page it is. Two reasons, and the second is why it exists: a screen reader should announce the
+        // page that came up rather than leaving the person to infer it from a colour, and a UI-automation press has to be able to read
+        // back which section is showing - a press whose result cannot be read is a claim, not evidence (UI-WIN-09).
+        AutomationProperties.SetName(content, $"Section {title}");
         if (content is ISection section) _ = section.LoadAsync();
         _open = title;
         foreach (var (name, button) in _buttons)
