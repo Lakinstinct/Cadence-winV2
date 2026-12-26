@@ -3941,6 +3941,17 @@ internal static class Sheets
         yield return ("delete-all-sheet", DeleteAllSheet);
     }
 
+    /// <summary>
+    /// A section laid out at the page's own height rather than at the height its content happened to want. The window gives
+    /// its content the whole page; a section measured on its own does not, and the difference is a page that stops halfway.
+    /// </summary>
+    private static FrameworkElement Stretched(FrameworkElement section)
+    {
+        section.VerticalAlignment = VerticalAlignment.Stretch;
+        section.Height = 704;   // the window's 760 less the toolbar's own 56
+        return section;
+    }
+
     /// <summary>A surface that is the window's content before there is a store, at the window's own size.</summary>
     private static FrameworkElement WindowSized(Func<FrameworkElement> content)
     {
@@ -3977,12 +3988,15 @@ internal static class Sheets
     private static FrameworkElement Framed(string page, string? pane = null, Func<FrameworkElement>? overlay = null)
     {
         var frame = new WindowFrame { Width = 1100, Height = 760 };
-        frame.Register("Today", () => Section(new Cadence.UI.Screens.Today.TodaySection(new FakeBridge())));
-        frame.Register("Log", () => Section(new Cadence.UI.Screens.Log.LogSection(new FakeBridge())));
-        frame.Register("Insights", () => Section(new Cadence.UI.Screens.Insights.InsightsSection(new FakeBridge())));
-        frame.Register("Recap", () => Section(new Cadence.UI.Screens.Recap.RecapSection(new FakeBridge())));
-        frame.Register("Proof", () => Section(new Cadence.UI.Screens.Proof.ProofSection(new FakeBridge())));
-        frame.Register("Inbox", () => Section(new Cadence.UI.Screens.Inbox.InboxSection(new FakeBridge(), () => false)));
+        // Each section is stretched to the page's own height, which is what the window does with it: a section left at its
+        // desired height drew Today's hero and chart and stopped at 490 of 760, with the plan cards below the fold of a
+        // content host that had sized itself to the content. The window he would open fills.
+        frame.Register("Today", () => Stretched(Section(new Cadence.UI.Screens.Today.TodaySection(new FakeBridge()))));
+        frame.Register("Log", () => Stretched(Section(new Cadence.UI.Screens.Log.LogSection(new FakeBridge()))));
+        frame.Register("Insights", () => Stretched(Section(new Cadence.UI.Screens.Insights.InsightsSection(new FakeBridge()))));
+        frame.Register("Recap", () => Stretched(Section(new Cadence.UI.Screens.Recap.RecapSection(new FakeBridge()))));
+        frame.Register("Proof", () => Stretched(Section(new Cadence.UI.Screens.Proof.ProofSection(new FakeBridge()))));
+        frame.Register("Inbox", () => Stretched(Section(new Cadence.UI.Screens.Inbox.InboxSection(new FakeBridge(), () => false))));
         if (pane is null)
         {
             frame.Register("Settings", () => Section(new SettingsSection(new FakeBridge())));
