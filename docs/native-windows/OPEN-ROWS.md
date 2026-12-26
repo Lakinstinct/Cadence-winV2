@@ -3,25 +3,20 @@
 Every row that is not done, in its own words, with what would close it. This file is what the completion report reads from: a row that cannot be
 shown here is named rather than ticked, because a tick nobody can check is worse than an open row.
 
-At this writing: UI 296 done / 48 open of 344, features 84 done / 14 open of 98. The last green run is 51950603230 at 9cdca8f - nine jobs, all
+At this writing: UI 299 done / 45 open of 344, features 84 done / 14 open of 98. The last green run is 51950603230 at 9cdca8f - nine jobs, all
 success, the installer exercised, 228 parity sheets drawn and 228 passed, 97 screens drawn and 97 passed.
 
-## Where the 48 open UI rows stand, by what would close them
+## Where the 45 open UI rows stand, by what would close them
 
 **35 need a real desktop session** - a person, or a machine with an interactive session, because the claim is about what Windows or a person does:
 a tray icon in a notification area, a pointer resting on it, a click, an Explorer restart, a second monitor, a tooltip, a file picker, a toast at the
 planned time, a sound, a keystroke, a screen reader, Reduce Motion, Windows' contrast theme, a UI-automation tree. No run of this repository can
 produce that evidence, and a step that pretends to has already been tried three times and is written up under UI-TRAY-04.
 
-**3 were built on 26 December and now wait on a run** - each has its artifact written and none has been through a run yet:
-- UI-NOTIF-03: NotificationCopyTests in the core asks for the words and holds that they carry counts and never an entry title, with a Mirror over
-  NotificationFacts so a field that could carry one fails the suite.
-- UI-NOTIF-04: the sheet app-icon-sizes draws TempoAppIcon at 16, 32 and 256, with a ladder of minimum ink so an icon drawn once and stretched fails.
-- UI-NOTIF-05: the core job now publishes the names of the tests it passes to a core-tests branch, which is the artifact this row was missing.
-
-**2 are blocked on the core contract**: UI-CAP-13 and the inline half of UI-CAP-05 both need the parse answer to carry each chip's character range.
-Without it an inline edit or a Backspace would have to search the line for the chip's words and hope it found the right occurrence, and a guess that
-removes the wrong words is worse than a key that does nothing.
+**2 wait on the app's half of the chip range**: the core half is done. The parse answer now carries start and length for every chip as UTF-16
+offsets, and run 51964650306's bridge harness check proves it over the wire - the span slices the line to the ticket's own text, and a chip that is not
+words in the line carries null rather than a zero. So UI-CAP-13 (Backspace removing the focused chip) and the inline half of UI-CAP-05 (editing a chip)
+are no longer blocked on the core; what is left is the app using the span instead of searching the line and hoping.
 
 **6 are stated differences that no run can ever prove**: UI-PANEL-01 and UI-CAP-01 (the floating shadow is a composition drop shadow on a sprite, and
 the sheet's own pixels were sampled to prove the limit - the margin is one flat colour up to a hard step onto the card, with nothing between, because
@@ -114,12 +109,9 @@ against the Windows binary. Each says which.
 | UI-INSIGHT-15 | Nothing under 100 ms; skeleton lines after that | What a still cannot show is the timing: a frame is either before the placeholder or after it. |
 | UI-RECAP-02 | Five frames paged with the arrow keys or Back and Next | What is left is a person paging: a still frame cannot show that an arrow moved it. |
 | UI-SET-14 | Rest, hover, pressed, focus, disabled at 0.45 | What is left is a person moving the pointer over a button, pressing it, tabbing to it and seeing one disabled. |
-| UI-NOTIF-03 | Counts only by default, never titles | A sheet cannot carry it either: the body is a string the core sends, so a picture of a toast would prove the core's answer on the day it was taken, not the rule. |
-| UI-NOTIF-04 | The app icon, drawn by TempoAppIcon for the notifications and the capture bar | A sheet drawing TempoAppIcon at 16, 32 and 256 - which nobody has drawn and which the row names as the cheaper of its two routes - or the built icon opened at those three sizes on a desktop. The .ico is not evidence for the drawing. |
-| UI-NOTIF-05 | No streak, no nag, no time-sensitive level | The row waits on the artifact that shows those three passing. |
 | UI-A11Y-01 | Every menu-bar state has a voice line, announced politely only when the words change | What a still cannot show is a screen reader reading it, or the absence of a flicker as the day is re-read. |
 | UI-A11Y-06 | Every animation drops to its end state; Tempo holds still | What a still cannot show is the setting being on: a person turns Reduce Motion on in Windows and watches the window, which is the other half. |
 | UI-A11Y-07 | Charts read as a sentence and every figure is in the table twin | Stated as a desktop item, with the half that a sheet does cover named. |
 | UI-A11Y-08 | Full keyboard operation with visible focus | What is left is a person tabbing through the window. |
 
-_62 open rows: 48 in the UI ledger, 14 in the feature ledger._
+_59 open rows: 45 in the UI ledger, 14 in the feature ledger._
