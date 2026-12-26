@@ -131,6 +131,46 @@ if let entryID {
 let inbox = await call("13", "inbox.list")
 check("inbox.list answers a list", inbox?["result"]?.arrayValue != nil, String(describing: inbox))
 
+// Accept and dismiss, which the shell's Inbox buttons call. Two proposals logged as an agent's own (origin agent, actor mcp) are
+// what the core puts in the Inbox, exactly as the Mac's `inbox list` finds them.
+var firstProposal = LogRequest(text: "Reviewed the retry budget doc")
+firstProposal.date = journal.today().adding(days: -1)
+let acceptedProposal = try journal.log(firstProposal, actor: .mcp, origin: .agent)
+var secondProposal = LogRequest(text: "Fixed the flaky test")
+secondProposal.date = journal.today().adding(days: -1)
+let dismissedProposal = try journal.log(secondProposal, actor: .mcp, origin: .agent)
+check(
+    "the harness's own proposals arrive in the inbox",
+    try journal.inbox().map(\.id).contains(acceptedProposal.id)
+        && (try journal.inbox().map(\.id).contains(dismissedProposal.id)),
+    "\(try journal.inbox().map(\.id))")
+
+let accepted = await call("46", "inbox.accept", #"{"ids":["\#(acceptedProposal.id)"]}"#)
+check(
+    "inbox.accept takes the proposal and answers it as accepted",
+    accepted?["error"] == nil
+        && accepted?["result"]?["accepted"]?.arrayValue?.contains { $0.stringValue == acceptedProposal.id } == true
+        && (accepted?["result"]?["refused"]?.arrayValue?.isEmpty ?? false)
+        && !((try journal.inbox()).map(\.id).contains(acceptedProposal.id)),
+    String(describing: accepted))
+
+let dismissed = await call("47", "inbox.dismiss", #"{"ids":["\#(dismissedProposal.id)"]}"#)
+check(
+    "inbox.dismiss takes the proposal and leaves the inbox empty of it",
+    dismissed?["error"] == nil
+        && dismissed?["result"]?["accepted"]?.arrayValue?.contains { $0.stringValue == dismissedProposal.id } == true
+        && !((try journal.inbox()).map(\.id).contains(dismissedProposal.id)),
+    String(describing: dismissed))
+
+// An id that is not there is refused with a reason rather than failing the whole call: the shell shows what was taken and what
+// was not.
+let refusedAccept = await call("48", "inbox.accept", #"{"ids":["NOPE"]}"#)
+check(
+    "inbox.accept refuses an id that is not there and says why",
+    refusedAccept?["error"] == nil
+        && (refusedAccept?["result"]?["refused"]?.arrayValue?.isEmpty == false),
+    String(describing: refusedAccept))
+
 let parsed = await call("14", "entry.parse", #"{"text":"reviewed the PR for CORE-123, 30m"}"#)
 check(
     "entry.parse answers chips from the core's own parse",
