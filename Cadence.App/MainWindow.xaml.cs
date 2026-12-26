@@ -262,6 +262,15 @@ public sealed partial class MainWindow : Window
                 return result.Ok ? null : result.Detail;
             },
             NotificationDelivery = () => _shell.Notifications.Capability,
+            // F-098: the check's own preference file, beside the store, and the check itself. Off is the default, so this is only reached
+            // after somebody turns the switch on; the About pane's network line changes with it, and the two were built together for that
+            // reason.
+            UpdatePreferencesPath = () => System.IO.Path.Combine(_shell.Folders.Root, "update-check.json"),
+            CheckForUpdates = () => UpdateFeed.Check(
+                System.IO.Path.Combine(_shell.Folders.Root, "update-check.json"),
+                typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.0.0",
+                DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                new UpdateFeed.CurlFetcher()),
             Preferences = () => _shell.Settings.EffectivePreferences,
             SavePreferences = preferences =>
             {

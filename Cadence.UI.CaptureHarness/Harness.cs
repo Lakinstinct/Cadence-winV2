@@ -1114,6 +1114,8 @@ internal static class Sheets
                 "Appears only in Insights. Reminders never mention it.",
                 "Show Tempo",
                 "The little metronome beside the day. Everything still works without it.",
+                "Check for updates",
+                "One request a day to this app's own release page. Off unless you turn it on, and it only tells you - nothing is downloaded or installed.",
                 "Sound when an agent logs work",
                 "Discreet mode",
                 "Press Ctrl+Alt+D to turn it on or off.",
@@ -2034,6 +2036,20 @@ internal static class Sheets
             ]);
         // Read off settings-about.png on run 51236931415: the version, the three facts about what leaves the app, and the font's
         // licence.
+        // F-098's switch, in the pane where settings live.
+        yield return new Sheet(
+            "settings-about-update",
+            () => SettingsPane("About", AboutUpdateRows()),
+            CadenceColor.Canvas.Value(false),
+            2,
+            Proves: ["CORE-UI-132"],
+            Requires:
+            [
+                "About",
+                "Update",
+                "v0.2.0 is available: https://github.com/Lakinstinct/Cadence-winV2/releases/tag/v0.2.0",
+                "One request a day, to this app's own release page, and only because you turned the update check on. Nothing is downloaded or installed.",
+            ]);
         yield return new Sheet(
             "settings-about",
             () => SettingsPane("About", AboutRows()),
@@ -3426,14 +3442,24 @@ internal static class Sheets
     private static IReadOnlyList<SettingsRow> DataRows() => DataPane.Rows(StoreSpecimen(), new DateOnly(2026, 12, 22));
 
     private static IReadOnlyList<SettingsRow> AboutRows() =>
+        AboutPane.Rows(PrivacySpecimen(), "Cadence 0.1.0");
+
+    private static PrivacyFactsDto PrivacySpecimen() =>
+        new(
+            "None. Cadence makes no network calls.",
+            "None approved.",
+            true,
+            "Running in an AppContainer without the internet capability.",
+            "Geist Mono, SIL OFL 1.1");
+
+    /// <summary>
+    /// The About pane with the update check on and a release waiting. F-098's two halves are one claim, so the sheet that shows the network
+    /// line saying "none" and the sheet that shows it saying "one request a day" have to exist together.
+    /// </summary>
+    private static IReadOnlyList<SettingsRow> AboutUpdateRows() =>
         AboutPane.Rows(
-            new PrivacyFactsDto(
-                "None. Cadence makes no network calls.",
-                "None approved.",
-                true,
-                "Running in an AppContainer without the internet capability.",
-                "Geist Mono, SIL OFL 1.1"),
-            "Cadence 0.1.0");
+            PrivacySpecimen(), "Cadence 0.1.0", updateCheckOn: true, availableTag: "v0.2.0",
+            availablePage: "https://github.com/Lakinstinct/Cadence-winV2/releases/tag/v0.2.0");
 
     /// <summary>A store with three backups, so the newest one, the size and the restore list all have something to draw.</summary>
     private static StoreFactsDto StoreSpecimen() =>
