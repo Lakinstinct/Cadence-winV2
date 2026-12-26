@@ -1135,13 +1135,24 @@ internal static class Sheets
     private static readonly Rgba LightBarGround = Rgba.FromHex("#E4E4EA");
     private static readonly Rgba DarkBarGround = Rgba.FromHex("#27272D");
 
-    public static IEnumerable<Sheet> All()
+    /// <summary>
+    /// The specimens the bridged views read, handed to the bridge once: the bridge cannot build them, because the gate compiles
+    /// that file on its own, so the harness gives it the same DTOs the bare-view sheets draw.
+    ///
+    /// Both runs call this, and the screens run did not at first: it drew the real sections with a bridge that had never been
+    /// given a day, so Today came out short and half the window was empty. A screens run is a picture of the app, and the app
+    /// always has a day to show.
+    /// </summary>
+    private static void PrepareBridges()
     {
-        // The specimen the bridged sheets read, handed to the bridge once: the bridge cannot build it, because the gate
-        // compiles that file on its own, so the harness gives it the same DTOs the bare-view sheets draw.
         FakeBridge.Insights = InsightsSpecimen();
         FakeBridge.Day = Specimen(DayState.InRhythm, [], 0, withPlan: true);
         FakeBridge.Entries = LogEntries();
+    }
+
+    public static IEnumerable<Sheet> All()
+    {
+        PrepareBridges();
 
         // A sheet that must fail, so a run can be shown going red on purpose instead of on trust. The colour it declares is not
         // the colour it draws, so the check that catches it is the sheet disagreeing with itself rather than an assertion about
@@ -3861,6 +3872,8 @@ internal static class Sheets
     /// </summary>
     public static IEnumerable<Sheet> Screens()
     {
+        // The same specimens the sheets draw: without them the real sections read an empty bridge and draw an empty window.
+        PrepareBridges();
         // The window's real first size is Cadence.Platform.WindowFrameSize.Initial (the Mac's own 1100 by 760), and Framed
         // sets it: these screens are that window, not a section on a page of its own.
 
