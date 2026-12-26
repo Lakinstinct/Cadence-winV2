@@ -139,28 +139,32 @@ let acceptedProposal = try journal.log(firstProposal, actor: .mcp, origin: .agen
 var secondProposal = LogRequest(text: "Fixed the flaky test")
 secondProposal.date = journal.today().adding(days: -1)
 let dismissedProposal = try journal.log(secondProposal, actor: .mcp, origin: .agent)
+// Every throwing read is hoisted into a local before the check: `check` takes its detail as an autoclosure, and a `try` inside one is a
+// compile error - which is exactly how the first version of these three lines failed the core job, before anything ran.
+let inboxBefore = try journal.inbox().map(\.id)
 check(
     "the harness's own proposals arrive in the inbox",
-    try journal.inbox().map(\.id).contains(acceptedProposal.id)
-        && (try journal.inbox().map(\.id).contains(dismissedProposal.id)),
-    "\(try journal.inbox().map(\.id))")
+    inboxBefore.contains(acceptedProposal.id) && inboxBefore.contains(dismissedProposal.id),
+    "\(inboxBefore)")
 
 let accepted = await call("46", "inbox.accept", #"{"ids":["\#(acceptedProposal.id)"]}"#)
+let inboxAfterAccept = try journal.inbox().map(\.id)
 check(
     "inbox.accept takes the proposal and answers it as accepted",
     accepted?["error"] == nil
         && accepted?["result"]?["accepted"]?.arrayValue?.contains { $0.stringValue == acceptedProposal.id } == true
         && (accepted?["result"]?["refused"]?.arrayValue?.isEmpty ?? false)
-        && !((try journal.inbox()).map(\.id).contains(acceptedProposal.id)),
-    String(describing: accepted))
+        && !inboxAfterAccept.contains(acceptedProposal.id),
+    String(describing: accepted) + " inbox: \(inboxAfterAccept)")
 
 let dismissed = await call("47", "inbox.dismiss", #"{"ids":["\#(dismissedProposal.id)"]}"#)
+let inboxAfterDismiss = try journal.inbox().map(\.id)
 check(
     "inbox.dismiss takes the proposal and leaves the inbox empty of it",
     dismissed?["error"] == nil
         && dismissed?["result"]?["accepted"]?.arrayValue?.contains { $0.stringValue == dismissedProposal.id } == true
-        && !((try journal.inbox()).map(\.id).contains(dismissedProposal.id)),
-    String(describing: dismissed))
+        && !inboxAfterDismiss.contains(dismissedProposal.id),
+    String(describing: dismissed) + " inbox: \(inboxAfterDismiss)")
 
 // An id that is not there is refused with a reason rather than failing the whole call: the shell shows what was taken and what
 // was not.
