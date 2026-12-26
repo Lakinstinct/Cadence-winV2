@@ -69,8 +69,13 @@ import Testing
         for file in files {
             let text = try String(contentsOf: folder.appendingPathComponent(file), encoding: .utf8)
             for line in text.split(whereSeparator: \.isNewline) where line.contains("commandName:") {
-                guard let open = line.firstIndex(of: "\""), let close = line.lastIndex(of: "\""), open < close else { continue }
-                let name = String(line[line.index(after: open)..<close])
+                // The first quoted word, which is the name. Taking the last quote on the line instead gave names like
+                // `accept", abstract: "Accept a proposed entry.` - the declaration's own words, quoted back at the test - and
+                // run 51924940472 at b323338 failed on exactly that rather than on any command going unanswered.
+                guard let open = line.firstIndex(of: "\"") else { continue }
+                let rest = line[line.index(after: open)...]
+                guard let close = rest.firstIndex(of: "\"") else { continue }
+                let name = String(rest[..<close])
                 // Subcommands carry a bare name ("list", "edit"); the root's own name is the binary and is not listed in help.
                 if !name.isEmpty && name != "cadence" { names.insert(name) }
             }
@@ -127,8 +132,20 @@ import Testing
             texts.append(help.stdout + help.stderr)
         }
 
-        let everyHelp = texts.joined(separator: "\n")
-        let missing = names.filter { !everyHelp.contains($0) }
+        // A name the root help hides is asked directly before it is called unanswered: the Mac hides two commands (demo and dev),
+        // and their own help is where their subcommands are named. Asking the name costs one run and keeps the test honest for a
+        // command that is hidden rather than missing.
+        var everyHelp = texts.joined(separator: "\n")
+        var missing: [String] = []
+        for name in names where !everyHelp.contains(name) {
+            let direct = try cli.run([name, "--help"])
+            let said = direct.stdout + direct.stderr
+            if direct.status == 0 && !said.isEmpty {
+                everyHelp += "\n" + said
+            } else {
+                missing.append(name)
+            }
+        }
         #expect(missing.isEmpty, "declared and never answered: \(missing)")
     }
 }
