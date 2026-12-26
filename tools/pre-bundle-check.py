@@ -1171,6 +1171,67 @@ def check_the_shell_never_touches_sqlite():
     return problems
 
 
+def check_floating_shadow():
+    """22. UI-PANEL-01 and UI-CAP-01: the panel and the capture bar carry the Mac's floating shadow.
+
+    This one cannot be a picture, and that is measured rather than assumed. The harness renders with RenderTargetBitmap, which carries
+    no composition shadow, so panel-in-rhythm at 2x shows the margin as one flat colour - f2f1f7 everywhere, then a hard step to the
+    white card at 24 logical points - with no intermediate value anywhere on any edge. The shadow is a composition drop shadow on a
+    sprite, which the desktop compositor draws and an offscreen render does not.
+
+    So the two rows cannot be closed by a run. What can be held is that the shadow is still there to be seen: the Mac's numbers in the
+    token, the margin the shadow needs, the sprite and its offset, and the two floating windows still wrapping their surface in the
+    host that gives them both. Drop any of those and the panel goes back to sitting flat on the desktop, which is what the rows were
+    opened for.
+    """
+    problems = []
+    token = "Cadence.DesignSystem/Geometry/CadenceSpace.cs"
+    try:
+        text = open(token, encoding="utf-8-sig").read()
+        if "Floating = new(0.3, 28, 18)" not in text:
+            problems.append((token, 1,
+                "the floating shadow token no longer holds the Mac's numbers (opacity 0.3, radius 28, offset 18), so the panel and "
+                "the bar cast a different shadow from the Mac's (UI-PANEL-01, UI-CAP-01)"))
+    except OSError:
+        problems.append((token, 1, "missing: the shadow's numbers live here"))
+
+    shadow = "Cadence.UI/Components/CadenceShadow.cs"
+    try:
+        text = open(shadow, encoding="utf-8-sig").read()
+        for needle, message in (
+            ("public const double Margin = 48",
+             "the margin the shadow falls into is no longer 48 points, so a window built from it clips the shadow to nothing "
+             "(UI-PANEL-01, UI-CAP-01)"),
+            ("compositor.CreateDropShadow()",
+             "there is no drop shadow any more, so the panel and the bar sit flat on the desktop (UI-PANEL-01, UI-CAP-01)"),
+            ("sprite.Shadow = shadow",
+             "the shadow is created but never attached to the sprite, so nothing draws it (UI-PANEL-01, UI-CAP-01)"),
+            ("shadow.Offset = new Vector3(0, (float)layer.OffsetY, 0)",
+             "the shadow no longer falls downward only, so the light no longer comes from above as it does on the Mac "
+             "(UI-PANEL-01, UI-CAP-01)"),
+            ("Padding = new Thickness(CadenceShadow.Margin)",
+             "the host no longer gives the surface the margin its shadow needs (UI-PANEL-01, UI-CAP-01)"),
+        ):
+            if needle not in text:
+                problems.append((shadow, 1, message))
+    except OSError:
+        problems.append((shadow, 1, "missing: this is where the shadow is attached"))
+
+    for path, message in (
+        ("Cadence.UI/Shell/PanelFlyout.cs", "the panel no longer wraps its surface in the shadow host, so its shadow has nowhere to "
+                                           "fall (UI-PANEL-01)"),
+        ("Cadence.App/CaptureBarWindow.cs", "the capture bar no longer wraps its surface in the shadow host, so its shadow has "
+                                           "nowhere to fall (UI-CAP-01)"),
+    ):
+        try:
+            text = open(path, encoding="utf-8-sig").read()
+            if "new ShadowHost(" not in text:
+                problems.append((path, 1, message))
+        except OSError:
+            problems.append((path, 1, "missing: the floating window is built here"))
+    return problems
+
+
 def check_capture_line_row():
     """25. UI-CAP-03's line row: the app's face in a 26-point slot, the field, and the Return key cap.
 
@@ -1296,6 +1357,7 @@ def main():
     problems += check_capture_bar_grows()
     problems += check_chip_drawing()
     problems += check_kind_cycle()
+    problems += check_floating_shadow()
     problems += check_capture_line_row()
     problems += check_chart_voice()
     problems += check_claims_baseline()

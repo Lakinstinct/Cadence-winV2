@@ -13,10 +13,7 @@ a tray icon in a notification area, a pointer resting on it, a click, an Explore
 planned time, a sound, a keystroke, a screen reader, Reduce Motion, Windows' contrast theme, a UI-automation tree. No run of this repository can
 produce that evidence, and a step that pretends to has already been tried three times and is written up under UI-TRAY-04.
 
-**5 can be closed from this repository**, and are the next code work:
-- UI-PANEL-01 and UI-CAP-01: the floating shadow and the margin it needs, asserted on the sheet rather than left to the eye - the pixels beyond the
-  card's edge must leave the ground and come back to it as the distance grows, which is a fact about the drawing and not about one machine's
-  compositing.
+**3 can be closed from this repository**, and are the next code work:
 - UI-NOTIF-03: a test in the core that asks notifications.plan for a body and asserts it carries counts and never an entry title.
 - UI-NOTIF-04: a sheet drawing TempoAppIcon at 16, 32 and 256, which the row names as the cheaper of its two routes.
 - UI-NOTIF-05: the three snooze tests exist and pass, but no artifact names them, so the row cannot move; the fix is to publish the Swift test names
@@ -26,7 +23,10 @@ produce that evidence, and a step that pretends to has already been tried three 
 Without it an inline edit or a Backspace would have to search the line for the chip's words and hope it found the right occurrence, and a guess that
 removes the wrong words is worse than a key that does nothing.
 
-**4 are stated differences that no run can ever prove**: UI-PANEL-23 (Windows' own focus ring instead of the design's two-point capsule), UI-TRAY-17
+**6 are stated differences that no run can ever prove**: UI-PANEL-01 and UI-CAP-01 (the floating shadow is a composition drop shadow on a sprite, and
+the sheet's own pixels were sampled to prove the limit - the margin is one flat colour up to a hard step onto the card, with nothing between, because
+RenderTargetBitmap carries no composition shadow; the shadow is implemented and held by gate check 22, and a person on a real machine is its only
+witness), UI-PANEL-23 (Windows' own focus ring instead of the design's two-point capsule), UI-TRAY-17
 (the mark drawn once at 32 pixels and scaled by Windows), UI-LOG-11 (the Mac's Log answers no arrow, so there is nothing to port) and UI-A11Y-08 (the
 key rule is held by four tests; visible focus is the platform's). Left as they are, parity can never read 100 per cent, and a completion report would
 have to say so in words. The question for the owner is whether these get a status of their own - parity by declaration, with the difference named -
@@ -73,14 +73,14 @@ against the Windows binary. Each says which.
 
 | id | row | what would close it |
 |---|---|---|
-| CORE-UI-025 | mark, hover | What a still cannot show is a pointer resting on the icon to raise the tooltip at all. |
-| CORE-UI-028 | mark, increase contrast | What no sheet can show is the tray icon under Windows' contrast theme: that is a setting on a real machine, and the row closes on one. |
-| CORE-UI-044 | capture, save | What a still cannot show is the sound, and a real machine is where that is heard. |
-| CORE-UI-120 | proof, export and check | What a still cannot show is the picker: a file dialog is Windows', not a window the harness draws, so the row closes on a desktop where someone picks a folder. |
-| CORE-UI-122 | proof, check a file | What a still cannot show is the picker, for the same reason as CORE-UI-120. |
-| CORE-UI-140 | notify, plan reminder | What is left is a real desktop: a toast appearing at the planned time, which the delivery tests themselves describe in TheHandoverNamesWhatARealMachineHasToProve. |
-| CORE-UI-141 | notify, wrap-up reminder | What is left is a real desktop with notifications on and the clock at the wrap-up time. |
-| CORE-UI-142 | notify, source behind | What a still cannot show is the failure itself: the row closes on a machine where a collector is made to fail, which is the same desktop handover the other notification rows name. |
+| CORE-UI-025 | Hover | What a still cannot show is a pointer resting on the icon to raise the tooltip at all. |
+| CORE-UI-028 | Increase contrast | What no sheet can show is the tray icon under Windows' contrast theme: that is a setting on a real machine, and the row closes on one. |
+| CORE-UI-044 | Save | What a still cannot show is the sound, and a real machine is where that is heard. |
+| CORE-UI-120 | Export and check | What a still cannot show is the picker: a file dialog is Windows', not a window the harness draws, so the row closes on a desktop where someone picks a folder. |
+| CORE-UI-122 | Check a file | What a still cannot show is the picker, for the same reason as CORE-UI-120. |
+| CORE-UI-140 | Plan reminder | What is left is a real desktop: a toast appearing at the planned time, which the delivery tests themselves describe in TheHandoverNamesWhatARealMachineHasToProve. |
+| CORE-UI-141 | Wrap-up reminder | What is left is a real desktop with notifications on and the clock at the wrap-up time. |
+| CORE-UI-142 | Source behind | What a still cannot show is the failure itself: the row closes on a machine where a collector is made to fail, which is the same desktop handover the other notification rows name. |
 | CORE-UI-152 | Reads over 100 ms | Fault injection with a slow store |
 | UI-TRAY-01 | Status item, fixed 18 pt length | What no sheet can show: a tray icon lives in the shell's notification area, not in a window the capture runs draw, so this row closes on a real desktop - the icon appearing, its tooltip on hover, and Windows 11's overflow area putting it where it puts it. |
 | UI-TRAY-02 | The mark, 24 states | What no sheet can show is the icon in the notification area changing as the day does. |

@@ -35,9 +35,9 @@ desktop = ["CORE-UI-025","CORE-UI-028","CORE-UI-044","CORE-UI-120","CORE-UI-122"
  "UI-PANEL-02","UI-PANEL-03","UI-PANEL-04","UI-PANEL-05","UI-PANEL-20","UI-PANEL-24",
  "UI-CAP-02","UI-CAP-14","UI-WIN-04","UI-WIN-06","UI-WIN-09","UI-WIN-10","UI-INSIGHT-15","UI-RECAP-02","UI-SET-14",
  "UI-A11Y-01","UI-A11Y-06","UI-A11Y-07"]
-buildable = ["UI-PANEL-01","UI-CAP-01","UI-NOTIF-03","UI-NOTIF-04","UI-NOTIF-05"]
+buildable = ["UI-NOTIF-03","UI-NOTIF-04","UI-NOTIF-05"]
 coreblocked = ["UI-CAP-05","UI-CAP-13"]
-stated = ["UI-PANEL-23","UI-TRAY-17","UI-LOG-11","UI-A11Y-08"]
+stated = ["UI-PANEL-01","UI-CAP-01","UI-PANEL-23","UI-TRAY-17","UI-LOG-11","UI-A11Y-08"]
 notstarted = ["CORE-UI-152","UI-TRAY-06"]
 allids={r["id"] for r in ui_open}
 assigned=desktop+buildable+coreblocked+stated+notstarted
@@ -60,9 +60,6 @@ planned time, a sound, a keystroke, a screen reader, Reduce Motion, Windows' con
 produce that evidence, and a step that pretends to has already been tried three times and is written up under UI-TRAY-04.
 
 **%d can be closed from this repository**, and are the next code work:
-- UI-PANEL-01 and UI-CAP-01: the floating shadow and the margin it needs, asserted on the sheet rather than left to the eye - the pixels beyond the
-  card's edge must leave the ground and come back to it as the distance grows, which is a fact about the drawing and not about one machine's
-  compositing.
 - UI-NOTIF-03: a test in the core that asks notifications.plan for a body and asserts it carries counts and never an entry title.
 - UI-NOTIF-04: a sheet drawing TempoAppIcon at 16, 32 and 256, which the row names as the cheaper of its two routes.
 - UI-NOTIF-05: the three snooze tests exist and pass, but no artifact names them, so the row cannot move; the fix is to publish the Swift test names
@@ -72,7 +69,10 @@ produce that evidence, and a step that pretends to has already been tried three 
 Without it an inline edit or a Backspace would have to search the line for the chip's words and hope it found the right occurrence, and a guess that
 removes the wrong words is worse than a key that does nothing.
 
-**%d are stated differences that no run can ever prove**: UI-PANEL-23 (Windows' own focus ring instead of the design's two-point capsule), UI-TRAY-17
+**%d are stated differences that no run can ever prove**: UI-PANEL-01 and UI-CAP-01 (the floating shadow is a composition drop shadow on a sprite, and
+the sheet's own pixels were sampled to prove the limit - the margin is one flat colour up to a hard step onto the card, with nothing between, because
+RenderTargetBitmap carries no composition shadow; the shadow is implemented and held by gate check 22, and a person on a real machine is its only
+witness), UI-PANEL-23 (Windows' own focus ring instead of the design's two-point capsule), UI-TRAY-17
 (the mark drawn once at 32 pixels and scaled by Windows), UI-LOG-11 (the Mac's Log answers no arrow, so there is nothing to port) and UI-A11Y-08 (the
 key rule is held by four tests; visible focus is the platform's). Left as they are, parity can never read 100 per cent, and a completion report would
 have to say so in words. The question for the owner is whether these get a status of their own - parity by declaration, with the difference named -
