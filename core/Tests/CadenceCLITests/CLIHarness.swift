@@ -98,6 +98,45 @@ struct CLIHome {
             stderr: String(decoding: errData, as: UTF8.self))
     }
 
+    /// Runs several commands at once, each its own process, and waits for all of them.
+    ///
+    /// A loop of `run` calls would prove nothing about concurrency: they would run one after another. This launches every
+    /// process before waiting for any of them, which is what F-005 asks for - five writers at the same moment on one store.
+    func runConcurrently(_ commands: [[String]]) throws -> [CLIRun] {
+        let binary = try Self.binary()
+        var launched: [(process: Process, out: Pipe, err: Pipe)] = []
+        for arguments in commands {
+            let process = Process()
+            process.executableURL = binary
+            process.arguments = arguments
+            var environment = ProcessInfo.processInfo.environment
+            environment["CADENCE_HOME"] = home.path
+            environment["HOME"] = userHome.path
+            environment["USERPROFILE"] = userHome.path
+            environment["CADENCE_AGENT_LABEL"] = nil
+            environment["CLAUDE_CONFIG_DIR"] = nil
+            process.environment = environment
+            let out = Pipe()
+            let err = Pipe()
+            let input = Pipe()
+            process.standardOutput = out
+            process.standardError = err
+            process.standardInput = input
+            try process.run()
+            try? input.fileHandleForWriting.close()
+            launched.append((process, out, err))
+        }
+        return launched.map { started in
+            let outData = started.out.fileHandleForReading.readDataToEndOfFile()
+            let errData = started.err.fileHandleForReading.readDataToEndOfFile()
+            started.process.waitUntilExit()
+            return CLIRun(
+                status: started.process.terminationStatus,
+                stdout: String(decoding: outData, as: UTF8.self),
+                stderr: String(decoding: errData, as: UTF8.self))
+        }
+    }
+
     /// Runs with `--json` and returns the parsed object. Fails the test if the command fails.
     func json(_ arguments: [String]) throws -> JSONValue {
         let result = try run(arguments + ["--json"])
