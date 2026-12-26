@@ -38,6 +38,16 @@ If the reference snapshots are ever needed again, they have to come from a copy 
 `F-066` notification payload inspected for titles. All four are `BUILT_UNVERIFIED`; the first run that compiles the core is what moves them, and
 nothing should move them before that verdict exists.
 
+## The 47 unverified UI rows are held, not neglected
+
+47 rows in `UI-PARITY.csv` sit at `BUILT_UNVERIFIED`, and none of them is waiting on a run, a sheet or a missing assertion. Each is held on a fact
+CI cannot produce: a toast actually appearing at the planned time, a pointer resting on the tray icon so its tooltip rises, a Windows file picker
+returning a path, a tooltip raised by a real shell. Gate check 16 pins the calls behind every one of them so they cannot quietly disappear, and the
+delivery tests name what a real machine would have to prove.
+
+That is the honest state, and it is deliberate. A sheet that drew a picture of a toast would prove the picture, not the toast, and a row moved on
+one would be worse than a row left open. They close when there is a real desktop to try them on, not before.
+
 ## What is left
 
 `F-098` update check is the only row in the ordered list not started. `F-029`, `F-031`, `F-038` and `F-060` are held deliberately until something can
