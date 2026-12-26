@@ -3,7 +3,7 @@
 Every row that is not done, in its own words, with what would close it. This file is what the completion report reads from: a row that cannot be
 shown here is named rather than ticked, because a tick nobody can check is worse than an open row.
 
-At this writing: UI 299 done / 45 open of 344, features 86 done / 12 open of 98. The last green run is 51950603230 at 9cdca8f - nine jobs, all
+At this writing: UI 299 done / 45 open of 344, features 86 done / 13 open of 99. The last green run is 51950603230 at 9cdca8f - nine jobs, all
 success, the installer exercised, 228 parity sheets drawn and 228 passed, 97 screens drawn and 97 passed.
 
 ## Where the 45 open UI rows stand, by what would close them
@@ -57,6 +57,7 @@ against the Windows binary. Each says which.
 | F-075 | Window with five sections Inbox and Settings | Each section loads real data; keyboard navigation |
 | F-078 | Start at login | Register query and remove; task fires at a real sign-in |
 | F-095 | Tempo composed from the day with 40 plus poses | Pose per state asserted; uniqueness check |
+| F-099 | The shell starts its own core when none is running, so a machine without the logon task still works | Opened on 27 December, from the press harness's first real execution rather than from a plan |
 
 ## Every open UI row, in its own words
 
@@ -108,4 +109,4 @@ against the Windows binary. Each says which.
 | UI-A11Y-07 | Charts read as a sentence and every figure is in the table twin | Stated as a desktop item, with the half that a sheet does cover named. |
 | UI-A11Y-08 | Full keyboard operation with visible focus | What is left is a person tabbing through the window. |
 
-_57 open rows: 45 in the UI ledger, 12 in the feature ledger._
+_58 open rows: 45 in the UI ledger, 13 in the feature ledger._
