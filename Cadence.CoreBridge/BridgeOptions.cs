@@ -44,4 +44,15 @@ public sealed record BridgeOptions
     /// which is what a test wants and what a developer running the core by hand wants (F-099).
     /// </summary>
     public ICoreLauncher? Launcher { get; init; }
+
+    /// <summary>
+    /// Where the bridge says what it did about the core: that it started one and with what arguments, that it could not and why, that a
+    /// started core never answered, or that there was no core beside the shell to start.
+    /// </summary>
+    /// <remarks>
+    /// The window says "the core is not running" when nothing answered, and the sentence a person needs next is why. Without a sink like this
+    /// a launcher that threw - a missing runtime library, a folder this account may not read - read exactly like a machine with no core at all,
+    /// and the log said nothing either way. The shell passes its logger here.
+    /// </remarks>
+    public Action<string>? Note { get; init; }
 }

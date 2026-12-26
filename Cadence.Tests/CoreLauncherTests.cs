@@ -60,6 +60,13 @@ public class CoreLauncherTests
         public void Dispose() => Disposed = true;
     }
 
+    /// <summary>A launcher whose core will not start, the way a missing runtime library or a refused folder looks to Process.Start.</summary>
+    private sealed class LauncherThatCannotStart : ICoreLauncher
+    {
+        public ICoreProcess Start(string executable, IReadOnlyList<string> arguments) =>
+            throw new InvalidOperationException("the image could not be loaded");
+    }
+
     private static Task<CadenceResult<DayStateDto>> Ask(CoreBridge bridge) =>
         bridge.GetDayAsync(new DayRequest("req-1", new DateOnly(2026, 12, 19)));
 
@@ -132,6 +139,33 @@ public class CoreLauncherTests
 
         await bridge.DisposeAsync();
         Assert.True(Assert.Single(launcher.Cores).Disposed, "the bridge did not end the core it started");
+    }
+
+    /// <summary>
+    /// F-099's other half, and the reason this test exists at all: the window says "the core is not running" when nothing answered, and for two
+    /// runs the log said nothing about why. A launcher that throws is the case that matters - a missing runtime library on a machine with no
+    /// Swift toolchain is exactly that - and the bridge now records it rather than dropping it.
+    /// </summary>
+    [Fact]
+    public async Task ACoreThatCannotBeStartedSaysWhyInItsOwnWords()
+    {
+        var notes = new List<string>();
+        await using var bridge = new CoreBridge(new BridgeOptions
+        {
+            PipeName = NewPipe(),
+            ConnectTimeout = TimeSpan.FromMilliseconds(300),
+            CoreExecutable = @"C:\Cadence\cadence-core.exe",
+            Launcher = new LauncherThatCannotStart(),
+            Note = note => notes.Add(note),
+        });
+
+        var result = await Ask(bridge);
+
+        Assert.False(result.IsOk);
+        var said = Assert.Single(notes);
+        Assert.Contains("could not be started", said);
+        Assert.Contains(@"C:\Cadence\cadence-core.exe", said);
+        Assert.Contains("the image could not be loaded", said);
     }
 
     [Fact]

@@ -143,7 +143,9 @@ try {
     # key there would produce a true "nothing changed" about a window that could never change, and calling that a press is how a harness
     # starts lying. The check is the tree itself: no "Section ..." element means there is nothing for a key to change.
     if ($beforeNames.Count -eq 0) {
-        Say "COULD NOT PRESS: the shell has no section in its tree, so it has no core to show a day from and a key has nothing to change"
+        # Not "because it has no core": on a store where setup has not been finished the shell opens first run, which has no sections either,
+        # and a harness that names the wrong cause sends the next person to the wrong file. The names below say what the window does have.
+        Say "COULD NOT PRESS: the shell has no section in its tree, so a key has nothing to change; what the tree does have is listed below"
         Say "window title: '$($window.Current.Name)'"
         $all = @(All-Names $window)
         $shown = 0

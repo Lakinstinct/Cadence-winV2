@@ -1679,6 +1679,14 @@ jobs:
             @{ Key = '^5'; Expect = 'Proof';    Name = 'ctrl-5' }
           )
 
+          # A store where setup has been finished, written before the app starts. A fresh store opens the first-run card, which has no sections
+          # for a key to change, so a press there would be a press on nothing - and the first run is a flow of its own, not this row's subject.
+          # This is the state of an app in use, and it is written here rather than assumed so the report can say which store was pressed.
+          $store = Join-Path $env:LOCALAPPDATA "Cadence"
+          New-Item -ItemType Directory -Force -Path $store | Out-Null
+          Set-Content -Path (Join-Path $store "windows.json") -Value '{"setupCompleted": true}' -Encoding utf8
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("store: " + $store + ", setup marked finished so the window opens on the frame")
+
           $pressed = 0
           $noChange = 0
           $couldNotPress = 0

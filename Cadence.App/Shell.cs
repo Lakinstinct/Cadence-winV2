@@ -187,12 +187,56 @@ public sealed class Shell : IDisposable
             PipeName = PipeAcl.PipeName(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             CoreExecutable = System.IO.File.Exists(core) ? core : null,
             Launcher = new CoreLauncher(),
+            // The window says "the core is not running" when nothing answered, and the next thing a person asks is why. Everything the
+            // bridge does about the core - starting one, failing to, a started core that never answered - goes into the log from here.
+            Note = message => log.LogInformation("{Core}", message),
         });
+
+        // The window decides what to draw from IsCoreRunning as it is built, and nothing had asked the bridge for anything by then: the bridge
+        // starts the core when a call needs one, and a property read is not a call. On run 52014243548 the core was beside the shell and answered
+        // a real day.get in that same job's probe, and the window still drew "the core is not running" - so the first call is made here, before a
+        // window exists, rather than after one has drawn the wrong card.
+        var connected = ConnectBeforeTheWindow(bridge, log);
+        if (!connected)
+            log.LogWarning("no core answered before the window was built; the window says so, and the lines above say why");
 
         var shell = new Shell(store, file, crashes, settings, instance, bridge, provider, log);
         instance.ActivationRequested += () => shell.BringToFrontRequested?.Invoke();
         shell.StartHotkeys(log);
         return shell;
+    }
+
+    /// <summary>
+    /// Connects to the core - starting one if nothing is listening - before a window exists, and says whether it did.
+    /// <para>
+    /// Blocking, and on a worker rather than the UI thread. WinUI's launch path is synchronous and the window reads the answer while it is
+    /// being built, so the answer has to be in hand first; every await in the transport continues off the UI thread, so waiting here cannot
+    /// deadlock on it. The budget is generous because the first call on a cold machine is a 40-megabyte Swift binary that Windows may scan
+    /// before it runs, and a window that gives up in three seconds reports a working core as a missing one.
+    /// </para>
+    /// </summary>
+    private static bool ConnectBeforeTheWindow(CoreBridge bridge, ILogger log)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        var attempt = 0;
+        while (DateTime.UtcNow < deadline)
+        {
+            attempt++;
+            try
+            {
+                if (Task.Run(() => bridge.ConnectAsync(CancellationToken.None)).GetAwaiter().GetResult())
+                {
+                    log.LogInformation("the core answered on attempt {Attempt}", attempt);
+                    return true;
+                }
+            }
+            catch (Exception failure)
+            {
+                log.LogWarning("connecting to the core failed on attempt {Attempt}: {Reason}", attempt, failure.Message);
+            }
+            Thread.Sleep(500);
+        }
+        return false;
     }
 
     /// <summary>

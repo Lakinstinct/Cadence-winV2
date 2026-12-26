@@ -30,6 +30,7 @@ public sealed class PipeTransport : IAsyncDisposable
     private CancellationTokenSource? _readerCancellation;
     private Task? _readerTask;
     private ICoreProcess? _core;
+    private bool _saidThereIsNoCoreToStart;
     private bool _disposed;
 
     public PipeTransport(BridgeOptions options) => _options = options ?? throw new ArgumentNullException(nameof(options));
@@ -93,6 +94,8 @@ public sealed class PipeTransport : IAsyncDisposable
             }
             await Task.Delay(100, cancellationToken).ConfigureAwait(false);
         }
+        _options.Note?.Invoke(
+            $"the core was started but nothing answered on the pipe within {_options.ConnectTimeout.TotalSeconds:0.#} seconds");
         return false;
     }
 
@@ -132,21 +135,34 @@ public sealed class PipeTransport : IAsyncDisposable
     /// </summary>
     private Task<bool> StartCoreAsync(CancellationToken cancellationToken)
     {
-        if (_options.CoreExecutable is not { Length: > 0 } executable || _options.Launcher is not { } launcher) return Task.FromResult(false);
+        if (_options.CoreExecutable is not { Length: > 0 } executable || _options.Launcher is not { } launcher)
+        {
+            // Said once, not once per call: a window that asks for a day, a story and a streak would otherwise repeat the same line three times
+            // in the log a person is reading.
+            if (!_saidThereIsNoCoreToStart)
+            {
+                _saidThereIsNoCoreToStart = true;
+                _options.Note?.Invoke("no core beside the shell, so the bridge only connects");
+            }
+            return Task.FromResult(false);
+        }
         lock (_connectionGate)
         {
             if (_disposed) return Task.FromResult(false);
             if (_core is { HasExited: false }) return Task.FromResult(false);
+            var arguments = _options.CoreArguments.Append(_options.PipeName).ToArray();
             try
             {
-                var arguments = _options.CoreArguments.Append(_options.PipeName).ToArray();
                 _core = launcher.Start(executable, arguments);
+                _options.Note?.Invoke($"started the core at {executable} as \"{string.Join(' ', arguments)}\"");
             }
-            catch (Exception)
+            catch (Exception failure)
             {
                 // A core that cannot be started is a core that is not running: the caller gets the same answer as before, and the window says
-                // why in its own words rather than showing an exception from a bridge.
+                // why in its own words rather than showing an exception from a bridge. What changed here is that the reason is now recorded
+                // rather than dropped: "the core is not running" with no reason is what a person had, and it names no cause at all.
                 _core = null;
+                _options.Note?.Invoke($"the core at {executable} could not be started: {failure.GetType().Name}: {failure.Message}");
                 return Task.FromResult(false);
             }
         }
