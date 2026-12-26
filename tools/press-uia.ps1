@@ -9,12 +9,18 @@
 # means the script never ran. That distinction matters more than any single verdict: a harness that dies quietly looks exactly like a runner
 # that could not press.
 #
+# A press only counts when the section moves to the one the key asks for. If the window is already showing it, the key could be dead and the
+# tree would look identical, so that case has its own verdict and is never counted as pressed. Where a key asks for the section the app opens
+# on, the caller gives a setup key whose section is checked first, so the press starts somewhere else.
+#
 # Exit codes, so the caller can tell the cases apart without reading prose:
-#   0  PRESSED: the section changed to the one asked for, and the picture is usable
+#   0  PRESSED: the section moved to the one asked for, and the picture is usable
 #   1  PRESSED BUT NO CHANGE: the app ran, the key was sent, the section did not move
-#   2  COULD NOT PRESS: the app never showed a window, so nothing was pressed
+#   2  COULD NOT PRESS: the app never showed a window, or the window never came to the front, so nothing was pressed
+#   3  COULD NOT SET UP: the setup key did not reach its section, so the key under test was not pressed at all
 #   4  PRESSED, PICTURE UNUSABLE: the tree moved but the frame is flat or black, so it proves nothing
 #   5  HARNESS FAILED: an error in this script, reported with its line and message
+#   6  ALREADY SHOWING: the window was on the section the key asks for before the key was sent, so nothing was proved
 param(
     [Parameter(Mandatory = $true)][string]$Exe,
     [string]$Report = "",
@@ -22,6 +28,10 @@ param(
     [string]$Screenshot = "",
     [string]$Key = "^3",
     [string]$Expect = "Insights",
+    # A key pressed before the one under test, and the section it must reach. It exists so a key can be proved from a section that is not the
+    # one the app opens on: Ctrl+1 asks for Today, and Today is where every launch starts.
+    [string]$SetupKey = "",
+    [string]$SetupExpect = "",
     [int]$AppTimeoutSeconds = 90,
     [int]$ChangeTimeoutSeconds = 20
 )
@@ -46,6 +56,12 @@ public static class PressWin32
 
     [DllImport("user32.dll")]
     public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    public static extern void SwitchToThisWindow(IntPtr hWnd, bool altTab);
 
     [DllImport("user32.dll")]
     public static extern bool ShowWindow(IntPtr hWnd, int command);
@@ -92,6 +108,19 @@ function Section-Names($root) {
 function Find-Named($root, [string]$name) {
     $condition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
     return $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+}
+
+function Set-Foreground([IntPtr]$handle) {
+    # SendKeys goes to whatever window is in front, so "in front" is checked rather than assumed: a window can be restored and still not be the
+    # one in front, and a key sent to another window moves nothing while the report blames the product. SwitchToThisWindow is the older call that
+    # still works when SetForegroundWindow is refused for a process that is not already in front.
+    for ($attempt = 1; $attempt -le 20; $attempt++) {
+        [void][PressWin32]::SetForegroundWindow($handle)
+        Start-Sleep -Milliseconds 250
+        if ([PressWin32]::GetForegroundWindow() -eq $handle) { return $true }
+        if ($attempt -eq 5) { try { [PressWin32]::SwitchToThisWindow($handle, $true) } catch { } }
+    }
+    return $false
 }
 
 function Stop-AppTree($process) {
@@ -159,8 +188,69 @@ try {
         exit 2
     }
 
-    try { $window.SetFocus() } catch { Say "focus: could not set focus on the window: $($_.Exception.Message)" }
+    if (-not (Set-Foreground $handle)) {
+        Say ("COULD NOT PRESS: the window never became the foreground window after 20 tries, so a key sent now would go to another one")
+        Stop-AppTree $process
+        Save-Report
+        exit 2
+    }
+    Say ("focus: the window is in front (foreground handle 0x" + ([PressWin32]::GetForegroundWindow()).ToString('X') + ")")
+
+    # A key reaches an application through the element that holds keyboard focus, and the window element itself cannot take focus through UI
+    # Automation - "Target element cannot receive focus" on run 52018131303 - so the focus goes to the first element in the window that can hold
+    # it, and which one that was is written down. A key that then moves nothing is read against where the focus actually was.
+    $focusable = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::IsKeyboardFocusableProperty, $true)
+    $focusTarget = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $focusable)
+    if ($focusTarget) {
+        try {
+            $focusTarget.SetFocus()
+            Start-Sleep -Milliseconds 300
+            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+            $focusedName = ""
+            try { $focusedName = $focused.Current.Name } catch { $focusedName = "" }
+            Say ("focus: set on '" + $focusTarget.Current.Name + "'; the focused element is now '" + $focusedName + "'")
+        } catch {
+            Say ("focus: the first focusable element would not take focus: " + $_.Exception.Message)
+        }
+    } else {
+        Say "focus: the window has no keyboard-focusable element"
+    }
     Start-Sleep -Milliseconds 700
+
+    if ($SetupKey -ne "") {
+        Say ("setup: sending " + $SetupKey + " to reach Section " + $SetupExpect)
+        [System.Windows.Forms.SendKeys]::SendWait($SetupKey)
+        $setupWanted = "Section $SetupExpect"
+        $setupReached = $null
+        $deadline = (Get-Date).AddSeconds($ChangeTimeoutSeconds)
+        while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 500
+            $setupReached = Find-Named $window $setupWanted
+            if ($setupReached) { break }
+        }
+        if (-not $setupReached) {
+            $setupNames = @(Section-Names $window)
+            if ($setupNames.Count -gt 0) { $setupShown = $setupNames -join ', ' } else { $setupShown = '(none)' }
+            Say ("COULD NOT SET UP: " + $SetupKey + " did not reach Section " + $SetupExpect + " (the tree shows " + $setupShown + "), so " + $Key + " was not pressed at all")
+            Stop-AppTree $process
+            Save-Report
+            exit 3
+        }
+        Say ("setup: reached " + $setupWanted)
+        $beforeNames = @(Section-Names $window)
+        if ($beforeNames.Count -gt 0) { $before = $beforeNames -join ', ' } else { $before = '(none)' }
+        Say "before the press: sections in the tree: $before"
+    }
+
+    $wanted = "Section $Expect"
+    if (@(Section-Names $window) -contains $wanted) {
+        # The one thing this harness must never do is count a key that had nothing to do. The section the key asks for is already showing, so the
+        # key could be dead and the tree would look the same; that is named, and it is not a press.
+        Say ("ALREADY SHOWING: the window was already on " + $wanted + " before " + $Key + " was sent, so this press proves nothing about the key")
+        Stop-AppTree $process
+        Save-Report
+        exit 6
+    }
 
     Say "sending $Key"
     [System.Windows.Forms.SendKeys]::SendWait($Key)
@@ -236,7 +326,7 @@ try {
         # The verdict carries both names, so "changed" cannot be true by accident: if before and after were the same string there would be
         # nothing to claim, and a verdict word on its own can be right for the wrong reason.
         if ($pictureUsable) {
-            Say "PRESSED: before: $before, after: $after, press changed the section"
+            Say "PRESSED: before: $before, after: $after, the section moved to $wanted"
             Save-Report
             exit 0
         }
@@ -252,6 +342,7 @@ try {
     }
     Say "every name in the tree, so one run is enough to fix this:"
     $all = @(All-Names $window)
+    if ($all.Count -eq 0) { Say "  (the tree held no names at all)" }
     $shown = 0
     foreach ($n in $all) {
         if ($shown -ge 120) { break }

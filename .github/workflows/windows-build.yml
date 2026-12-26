@@ -1671,12 +1671,15 @@ jobs:
           Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "### A real key press: Ctrl+1 to Ctrl+5 on the running window"
           Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "the script parsed earlier in this job; each key writes its own lines below"
 
+          # Ctrl+1 asks for the section every launch opens on, so it is pressed from somewhere else: ^2 first, whose section is checked before
+          # ^1 is sent. Without that, "before" and "after" are the same section and a dead key would read as a press - which is exactly what
+          # press-ctrl-1 said on run 52018131303.
           $cases = @(
-            @{ Key = '^1'; Expect = 'Today';    Name = 'ctrl-1' },
-            @{ Key = '^2'; Expect = 'Log';      Name = 'ctrl-2' },
-            @{ Key = '^3'; Expect = 'Insights'; Name = 'ctrl-3' },
-            @{ Key = '^4'; Expect = 'Recap';    Name = 'ctrl-4' },
-            @{ Key = '^5'; Expect = 'Proof';    Name = 'ctrl-5' }
+            @{ Key = '^1'; Expect = 'Today';    Name = 'ctrl-1'; SetupKey = '^2'; SetupExpect = 'Log' },
+            @{ Key = '^2'; Expect = 'Log';      Name = 'ctrl-2'; SetupKey = '';   SetupExpect = '' },
+            @{ Key = '^3'; Expect = 'Insights'; Name = 'ctrl-3'; SetupKey = '';   SetupExpect = '' },
+            @{ Key = '^4'; Expect = 'Recap';    Name = 'ctrl-4'; SetupKey = '';   SetupExpect = '' },
+            @{ Key = '^5'; Expect = 'Proof';    Name = 'ctrl-5'; SetupKey = '';   SetupExpect = '' }
           )
 
           # A store where setup has been finished, written before the app starts. A fresh store opens the first-run card, which has no sections
@@ -1690,24 +1693,28 @@ jobs:
           $pressed = 0
           $noChange = 0
           $couldNotPress = 0
+          $alreadyShowing = 0
+          $couldNotSetUp = 0
           $harnessFailed = @()
 
           foreach ($case in $cases) {
             $one = Join-Path $env:RUNNER_TEMP ("press-" + $case.Name + ".txt")
             $shot = Join-Path $env:RUNNER_TEMP ("press-" + $case.Name + ".png")
             Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("**" + $case.Key + " expects Section " + $case.Expect + "**")
-            & pwsh -NoProfile -File $script -Exe $env:SHELL_EXE -Report $one -Summary $env:GITHUB_STEP_SUMMARY -Screenshot $shot -Key $case.Key -Expect $case.Expect
+            & pwsh -NoProfile -File $script -Exe $env:SHELL_EXE -Report $one -Summary $env:GITHUB_STEP_SUMMARY -Screenshot $shot -Key $case.Key -Expect $case.Expect -SetupKey $case.SetupKey -SetupExpect $case.SetupExpect
             $status = $LASTEXITCODE
             if ($status -eq 0) { $pressed = $pressed + 1 }
             elseif ($status -eq 2) { $couldNotPress = $couldNotPress + 1 }
             elseif ($status -eq 1 -or $status -eq 4) { $noChange = $noChange + 1 }
+            elseif ($status -eq 6) { $alreadyShowing = $alreadyShowing + 1 }
+            elseif ($status -eq 3) { $couldNotSetUp = $couldNotSetUp + 1 }
             else {
               $harnessFailed += ($case.Key + " exited " + $status)
               if (Test-Path $one) { Get-Content $one | ForEach-Object { Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $_ } }
             }
           }
 
-          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("pressed and proved: " + $pressed + " of " + $cases.Count + "; sent but no change: " + $noChange + "; could not press: " + $couldNotPress)
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("pressed and proved: " + $pressed + " of " + $cases.Count + "; sent but no change: " + $noChange + "; could not press: " + $couldNotPress + "; already showing, so nothing proved: " + $alreadyShowing + "; could not set up: " + $couldNotSetUp)
           if ($harnessFailed.Count -gt 0) {
             Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("HARNESS FAILED: " + ($harnessFailed -join '; '))
             Write-Host ("::error title=The press harness failed::" + ($harnessFailed -join '; '))
