@@ -244,7 +244,11 @@ public sealed class WindowFrame : UserControl
 
         // Remember what had the keyboard, so closing the sheet puts it back where the person left it rather than at the top of
         // the window. A sheet that loses the focus it borrowed is a sheet that moves the person's place on the page.
-        _sheetOpener = FocusManager.GetFocusedElement(XamlRoot) as Control;
+        //
+        // A frame that is not in a tree yet has no XamlRoot and no focused control to give the keyboard back to: the capture
+        // harness builds a window and shows a sheet on it before it is rendered, and asking for the focused element of no root
+        // throws. There is nothing to restore in that case, so the opener is simply null.
+        _sheetOpener = XamlRoot is null ? null : FocusManager.GetFocusedElement(XamlRoot) as Control;
 
         _sheet.Content = sheet;
         _sheet.Visibility = Visibility.Visible;

@@ -3868,6 +3868,8 @@ internal static class Sheets
         foreach (var scale in new[] { 1.0, 2.0 })
         {
             var suffix = scale == 1 ? "1x" : "2x";
+
+            // The six pages that are tabs or the toolbar's own controls.
             foreach (var page in new[] { "Today", "Log", "Insights", "Recap", "Proof", "Inbox" })
             {
                 var name = page.ToLowerInvariant();
@@ -3875,40 +3877,66 @@ internal static class Sheets
                 yield return new Sheet($"screen-{name}-dark-{suffix}", () => Framed(page), CadenceColor.Canvas.Value(true), scale, Dark: true);
             }
 
-            // The Settings page is the General pane, so the seven panes beside it are the screens the nav reaches.
-            foreach (var (pane, rows) in PanesForScreens())
+            // The Settings page opens on General, and the other seven panes are the screens the nav reaches.
+            foreach (var (pane, _) in PanesForScreens())
             {
                 var name = "settings-" + pane.ToLowerInvariant();
                 yield return new Sheet($"screen-{name}-light-{suffix}", () => Framed("Settings", pane), CadenceColor.Canvas.Value(false), scale);
                 yield return new Sheet($"screen-{name}-dark-{suffix}", () => Framed("Settings", pane), CadenceColor.Canvas.Value(true), scale, Dark: true);
             }
 
-            // The surfaces that are not the window, drawn on their own ground: each is a window of its own in the app.
-            // The panel with the day the sheet "panel-in-rhythm" draws, so the screen and the row's picture are the same day.
-            IReadOnlyList<PlanTaskDto> PanelPlan() => PanelTasks(
-                SpecimenDay,
-                [TaskStatus.Done, TaskStatus.Done, TaskStatus.Open, TaskStatus.Open, TaskStatus.Open, TaskStatus.Open, TaskStatus.Open]);
+            // The sheets the window hosts, drawn over the window: in the app they are a card on a scrim, not a page.
+            foreach (var (name, build) in SheetsOverTheWindow())
+            {
+                yield return new Sheet($"screen-{name}-light-{suffix}", () => Framed("Today", overlay: build), CadenceColor.Canvas.Value(false), scale);
+                yield return new Sheet($"screen-{name}-dark-{suffix}", () => Framed("Today", overlay: build), CadenceColor.Canvas.Value(true), scale, Dark: true);
+            }
+
+            // The first run: the window's own content before there is a store, so it is the window's size with the card in it.
+            yield return new Sheet($"screen-first-run-light-{suffix}", () => WindowSized(() => FirstRun(FirstRunStep.Welcome)), CadenceColor.Canvas.Value(false), scale);
+            yield return new Sheet($"screen-first-run-dark-{suffix}", () => WindowSized(() => FirstRun(FirstRunStep.Welcome)), CadenceColor.Canvas.Value(true), scale, Dark: true);
+
+            // Two surfaces that are their own windows in the app, so each is drawn at its own real size rather than the window's:
+            // the tray's panel is 340 wide by design and the capture bar 620, and a panel stretched to 1100 would be a picture of
+            // something the app never draws.
             yield return new Sheet($"screen-panel-light-{suffix}", () => Panel(DayState.InRhythm, plan: PanelPlan(), held: PanelId(2), items: 8), CadenceColor.Canvas.Value(false), scale);
             yield return new Sheet($"screen-panel-dark-{suffix}", () => Panel(DayState.InRhythm, plan: PanelPlan(), held: PanelId(2), items: 8), CadenceColor.Canvas.Value(true), scale, Dark: true);
             yield return new Sheet($"screen-capture-bar-light-{suffix}", () => CaptureBar(), CadenceColor.Canvas.Value(false), scale);
             yield return new Sheet($"screen-capture-bar-dark-{suffix}", () => CaptureBar(), CadenceColor.Canvas.Value(true), scale, Dark: true);
-            yield return new Sheet($"screen-first-run-light-{suffix}", () => FirstRun(FirstRunStep.Welcome), CadenceColor.Canvas.Value(false), scale);
-            yield return new Sheet($"screen-first-run-dark-{suffix}", () => FirstRun(FirstRunStep.Welcome), CadenceColor.Canvas.Value(true), scale, Dark: true);
-            yield return new Sheet($"screen-recap-story-light-{suffix}", () => RecapStory(), CadenceColor.Canvas.Value(false), scale);
-            yield return new Sheet($"screen-recap-story-dark-{suffix}", () => RecapStory(), CadenceColor.Canvas.Value(true), scale, Dark: true);
-            yield return new Sheet($"screen-plan-sheet-light-{suffix}", () => PlanSheet(planned: 2), CadenceColor.Canvas.Value(false), scale);
-            yield return new Sheet($"screen-plan-sheet-dark-{suffix}", () => PlanSheet(planned: 2), CadenceColor.Canvas.Value(true), scale, Dark: true);
-            yield return new Sheet($"screen-wrapup-sheet-light-{suffix}", () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Ready), CadenceColor.Canvas.Value(false), scale);
-            yield return new Sheet($"screen-wrapup-sheet-dark-{suffix}", () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Ready), CadenceColor.Canvas.Value(true), scale, Dark: true);
-            yield return new Sheet($"screen-sealing-light-{suffix}", () => Sealing(), ColorWorld.Forest.Bg.Value(false), scale);
-            yield return new Sheet($"screen-sealing-dark-{suffix}", () => Sealing(), ColorWorld.Forest.Bg.Value(true), scale, Dark: true);
-            yield return new Sheet($"screen-restore-sheet-light-{suffix}", () => RestoreSheet(), CadenceColor.Canvas.Value(false), scale);
-            yield return new Sheet($"screen-restore-sheet-dark-{suffix}", () => RestoreSheet(), CadenceColor.Canvas.Value(true), scale, Dark: true);
-            yield return new Sheet($"screen-source-sheet-light-{suffix}", () => SourceSheet(), CadenceColor.Canvas.Value(false), scale);
-            yield return new Sheet($"screen-source-sheet-dark-{suffix}", () => SourceSheet(), CadenceColor.Canvas.Value(true), scale, Dark: true);
-            yield return new Sheet($"screen-delete-all-sheet-light-{suffix}", () => DeleteAllSheet(), CadenceColor.Canvas.Value(false), scale);
-            yield return new Sheet($"screen-delete-all-sheet-dark-{suffix}", () => DeleteAllSheet(), CadenceColor.Canvas.Value(true), scale, Dark: true);
+
+            // One picture each, not a theme pair, and the run's own rule is why: the recap's story is drawn on the frame's deep
+            // colour world rather than on the app's theme, and the sealing moment is drawn over the window in its own colour.
+            // A "dark" version of either would be the same picture under a second name, which is the fault the harness has a
+            // near-duplicate pass to catch - it caught exactly that on the first screens run.
+            yield return new Sheet($"screen-recap-story-{suffix}", () => RecapStory(), ColorWorld.Forest.Bg.Value(false), scale);
+            yield return new Sheet($"screen-sealing-{suffix}", () => Framed("Today", overlay: () => Sealing()), ColorWorld.Forest.Bg.Value(false), scale);
         }
+    }
+
+    /// <summary>The panel's day, the same one the sheet "panel-in-rhythm" draws.</summary>
+    private static IReadOnlyList<PlanTaskDto> PanelPlan() => PanelTasks(
+        SpecimenDay,
+        [TaskStatus.Done, TaskStatus.Done, TaskStatus.Open, TaskStatus.Open, TaskStatus.Open, TaskStatus.Open, TaskStatus.Open]);
+
+    /// <summary>The five sheets the window hosts, each built by the same builder the parity sheets use.</summary>
+    private static IEnumerable<(string Name, Func<FrameworkElement> Build)> SheetsOverTheWindow()
+    {
+        yield return ("plan-sheet", () => PlanSheet(planned: 2));
+        yield return ("wrapup-sheet", () => WrapUp(Cadence.DesignSystem.Sheets.WrapUpStepKind.Ready));
+        yield return ("restore-sheet", RestoreSheet);
+        yield return ("source-sheet", SourceSheet);
+        yield return ("delete-all-sheet", DeleteAllSheet);
+    }
+
+    /// <summary>A surface that is the window's content before there is a store, at the window's own size.</summary>
+    private static FrameworkElement WindowSized(Func<FrameworkElement> content)
+    {
+        var host = new Grid { Width = 1100, Height = 760 };
+        var inner = content();
+        inner.HorizontalAlignment = HorizontalAlignment.Center;
+        inner.VerticalAlignment = VerticalAlignment.Center;
+        host.Children.Add(inner);
+        return host;
     }
 
     /// <summary>
@@ -3933,7 +3961,7 @@ internal static class Sheets
     /// app's own order (Cadence.App/MainWindow.xaml.cs). A section is built by <see cref="Section"/>, so it is the loaded
     /// view and not an empty one.
     /// </summary>
-    private static FrameworkElement Framed(string page, string? pane = null)
+    private static FrameworkElement Framed(string page, string? pane = null, Func<FrameworkElement>? overlay = null)
     {
         var frame = new WindowFrame { Width = 1100, Height = 760 };
         frame.Register("Today", () => Section(new Cadence.UI.Screens.Today.TodaySection(new FakeBridge())));
@@ -3953,6 +3981,8 @@ internal static class Sheets
         }
         frame.SetInboxCount(0);
         frame.Open(page);
+        // A sheet is drawn the way the app draws one: over the page, on the frame's own scrim.
+        if (overlay is not null) frame.ShowSheet(overlay());
         return frame;
     }
 
