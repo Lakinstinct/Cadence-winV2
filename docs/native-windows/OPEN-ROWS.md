@@ -8,15 +8,11 @@ success, the installer exercised, 228 parity sheets drawn and 228 passed, 97 scr
 
 ## Where the 45 open UI rows stand, by what would close them
 
-**35 need a real desktop session** - a person, or a machine with an interactive session, because the claim is about what Windows or a person does:
+**37 need a real desktop session** - a person, or a machine with an interactive session, because the claim is about what Windows or a person does:
 a tray icon in a notification area, a pointer resting on it, a click, an Explorer restart, a second monitor, a tooltip, a file picker, a toast at the
 planned time, a sound, a keystroke, a screen reader, Reduce Motion, Windows' contrast theme, a UI-automation tree. No run of this repository can
 produce that evidence, and a step that pretends to has already been tried three times and is written up under UI-TRAY-04.
 
-**2 wait on the app's half of the chip range**: the core half is done. The parse answer now carries start and length for every chip as UTF-16
-offsets, and run 51964650306's bridge harness check proves it over the wire - the span slices the line to the ticket's own text, and a chip that is not
-words in the line carries null rather than a zero. So UI-CAP-13 (Backspace removing the focused chip) and the inline half of UI-CAP-05 (editing a chip)
-are no longer blocked on the core; what is left is the app using the span instead of searching the line and hoping.
 
 **6 are stated differences that no run can ever prove**: UI-PANEL-01 and UI-CAP-01 (the floating shadow is a composition drop shadow on a sprite, and
 the sheet's own pixels were sampled to prove the limit - the margin is one flat colour up to a hard step onto the card, with nothing between, because

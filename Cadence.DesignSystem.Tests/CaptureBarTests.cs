@@ -64,6 +64,31 @@ public sealed class CaptureBarTests
         Assert.False(CaptureBar.Cycles(new CaptureChipDto(CaptureChipType.Ticket, "ticket", "ACME-12", Editable: true)));
     }
 
+    /// <summary>
+    /// UI-CAP-13: Backspace on a focused chip takes that chip's words out of the line. The chip says where they are, so this cuts
+    /// the span; the ticket below sits at UTF-16 7 with length 9 in a line whose first word is eight units long.
+    /// </summary>
+    [Fact]
+    public void BackspaceOnAChipTakesItsOwnWordsOutAndClosesTheGap()
+    {
+        var ticket = new CaptureChipDto(CaptureChipType.Ticket, "ticket", "ACME-4821", Editable: true, Start: 7, Length: 9);
+        Assert.Equal("merged retry fix", CaptureBar.WithoutChip("merged ACME-4821 retry fix", ticket));
+
+        // The same line with an emoji before the ticket: a UTF-16 offset counts the surrogate pair as two, which is what a C#
+        // string indexes in and what the core sends.
+        var later = new CaptureChipDto(CaptureChipType.Ticket, "ticket", "ACME-4821", Editable: true, Start: 11, Length: 9);
+        Assert.Equal("shipped \U0001F389 fix", CaptureBar.WithoutChip("shipped \U0001F389 ACME-4821 fix", later));
+
+        // A chip that is not words in the line has nothing to cut, and nothing is the honest answer: a search for its text could
+        // remove words the person meant to keep.
+        var kind = new CaptureChipDto(CaptureChipType.Kind, "kind", "Shipped", Editable: true);
+        Assert.Null(CaptureBar.WithoutChip("merged ACME-4821 retry fix", kind));
+
+        // A span that does not fit the line is refused rather than thrown, because a stale parse can outlive an edit.
+        var stale = new CaptureChipDto(CaptureChipType.Ticket, "ticket", "ACME-4821", Editable: true, Start: 40, Length: 9);
+        Assert.Null(CaptureBar.WithoutChip("merged ACME-4821 retry fix", stale));
+    }
+
     [Fact]
     public void EnterSavesAndCtrlEnterKeepsTheBarOpen()
     {

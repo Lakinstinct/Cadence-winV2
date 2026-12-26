@@ -33,10 +33,10 @@ def row(r, req_key):
 desktop = ["CORE-UI-025","CORE-UI-028","CORE-UI-044","CORE-UI-120","CORE-UI-122","CORE-UI-140","CORE-UI-141","CORE-UI-142",
  "UI-TRAY-01","UI-TRAY-02","UI-TRAY-03","UI-TRAY-04","UI-TRAY-05","UI-TRAY-07","UI-TRAY-12","UI-TRAY-14","UI-TRAY-15",
  "UI-PANEL-02","UI-PANEL-03","UI-PANEL-04","UI-PANEL-05","UI-PANEL-20","UI-PANEL-24",
- "UI-CAP-02","UI-CAP-14","UI-WIN-04","UI-WIN-06","UI-WIN-09","UI-WIN-10","UI-INSIGHT-15","UI-RECAP-02","UI-SET-14",
+ "UI-CAP-02","UI-CAP-05","UI-CAP-13","UI-CAP-14","UI-WIN-04","UI-WIN-06","UI-WIN-09","UI-WIN-10","UI-INSIGHT-15","UI-RECAP-02","UI-SET-14",
  "UI-A11Y-01","UI-A11Y-06","UI-A11Y-07"]
 buildable = []
-coreblocked = ["UI-CAP-05","UI-CAP-13"]
+coreblocked = []
 stated = ["UI-PANEL-01","UI-CAP-01","UI-PANEL-23","UI-TRAY-17","UI-LOG-11","UI-A11Y-08"]
 notstarted = ["CORE-UI-152","UI-TRAY-06"]
 allids={r["id"] for r in ui_open}
@@ -59,10 +59,6 @@ a tray icon in a notification area, a pointer resting on it, a click, an Explore
 planned time, a sound, a keystroke, a screen reader, Reduce Motion, Windows' contrast theme, a UI-automation tree. No run of this repository can
 produce that evidence, and a step that pretends to has already been tried three times and is written up under UI-TRAY-04.
 
-**%d wait on the app's half of the chip range**: the core half is done. The parse answer now carries start and length for every chip as UTF-16
-offsets, and run 51964650306's bridge harness check proves it over the wire - the span slices the line to the ticket's own text, and a chip that is not
-words in the line carries null rather than a zero. So UI-CAP-13 (Backspace removing the focused chip) and the inline half of UI-CAP-05 (editing a chip)
-are no longer blocked on the core; what is left is the app using the span instead of searching the line and hoping.
 
 **%d are stated differences that no run can ever prove**: UI-PANEL-01 and UI-CAP-01 (the floating shadow is a composition drop shadow on a sprite, and
 the sheet's own pixels were sampled to prove the limit - the margin is one flat colour up to a hard step onto the card, with nothing between, because
@@ -96,7 +92,7 @@ against the Windows binary. Each says which.
 | id | row | what would close it |
 |---|---|---|
 """ % (uidone, len(ui_open), len(ui), ftdone, len(ft_open), len(ft), len(ui_open),
-       len(desktop), len(coreblocked), len(stated), len(notstarted))
+       len(desktop), len(stated), len(notstarted))
 
 lines=[head.rstrip("\n")]
 lines += [row(r,"feature") for r in ft_open]

@@ -325,6 +325,14 @@ public sealed class CaptureBarView : UserControl
             {
                 drawn.Clickable = () => CycleKind();
             }
+            // Every other chip edits inline, and on Windows that is the field's own selection rather than a text box grown inside the
+            // chip: a click puts the caret on the chip's own words and selects them, so typing replaces exactly those and the parser
+            // reads the new line. The Mac swaps the chip for an editable field; this is the same edit with the platform's own control,
+            // and it needs the same thing - where the chip's words are in the line (UI-CAP-05).
+            else if (chip.Start is not null && chip.Length is > 0)
+            {
+                drawn.Clickable = () => SelectChipWords(chip);
+            }
             // The name is the chip's whole visible words, not its label alone. A chip whose name is "ticket" tells a screen
             // reader nothing about the ticket, and an expectation written against names could not tell a chip that read the
             // line from one that read nothing: "ticket" is present either way, "ticket ACME-482913 assigned" is not.
@@ -336,6 +344,21 @@ public sealed class CaptureBarView : UserControl
         // it taller is the chip row growing a line, and this is the only place that happens. The host asks for the new height
         // rather than the view resizing itself, because a view inside a window cannot move that window.
         HeightWanted?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// A click on a chip that is not the kind: the field takes the keyboard and selects the chip's own words, so the next thing typed
+    /// replaces them and the line re-parses. Nothing is searched for and nothing is guessed: the span the core sent is the span that
+    /// gets selected, which is what makes this safe on a line holding the same word twice.
+    /// </summary>
+    private void SelectChipWords(CaptureChipDto chip)
+    {
+        if (chip.Start is not { } start || chip.Length is not { } length) return;
+        if (start < 0 || length <= 0 || start + length > _field.Text.Length) return;
+        _focused = null;
+        _field.Focus(FocusState.Programmatic);
+        _field.SelectionStart = start;
+        _field.SelectionLength = length;
     }
 
     /// <summary>
@@ -415,6 +438,23 @@ public sealed class CaptureBarView : UserControl
             case VirtualKey.Escape:
                 args.Handled = true;
                 Closed?.Invoke();
+                break;
+            case VirtualKey.Back:
+                // Backspace with a chip focused takes that chip's own words out of the line, which is the Mac's rule
+                // (CaptureAdapter.removing). The chip carries where its words are, so this cuts the span rather than searching the
+                // line for the chip's text: a search that found the wrong occurrence would remove words the person meant to keep,
+                // and that is why this waited for the core to send a span instead of being guessed at. A chip with no span - the
+                // kind, and a time that reads "now" - leaves the key alone, and so does a bar with nothing focused.
+                if (_focused is { } at && at >= 0 && at < _current.Count)
+                {
+                    var cut = CaptureBar.WithoutChip(_field.Text, _current[at]);
+                    if (cut is not null)
+                    {
+                        args.Handled = true;
+                        _focused = null;
+                        SetText(cut);
+                    }
+                }
                 break;
             case VirtualKey.Tab:
                 // The ring is the model's, so the caret comes back to the field at either end. Shift is read from the keyboard

@@ -674,6 +674,13 @@ def check_keyboard_wiring():
             ("case VirtualKey.Escape:", "the capture bar no longer closes on Escape (UI-CAP-13)"),
             ("backward: ShiftDown()", "Tab and Shift+Tab no longer move the chip ring in opposite directions (UI-CAP-13)"),
             ("case VirtualKey.Up:", "the capture bar no longer recalls the last line on Up (UI-CAP-13)"),
+            ("case VirtualKey.Back:", "the capture bar no longer answers Backspace on a focused chip (UI-CAP-13)"),
+            ("CaptureBar.WithoutChip(", "Backspace no longer cuts the chip's own span, so it would either do nothing or search the "
+                                        "line for the chip's words and hope (UI-CAP-13)"),
+            ("SelectChipWords(chip)", "a click on a chip no longer edits it, so the bar is back to a chip that only the kind can "
+                                      "change (UI-CAP-05)"),
+            ("_field.SelectionLength = length", "a chip click no longer selects the chip's own words, so an edit would have to "
+                                                "search the line for them (UI-CAP-05)"),
         )),
         ("Cadence.UI/Screens/Recap/StoryView.cs", (
             ("case Windows.System.VirtualKey.Left:", "the recap no longer pages back on the left arrow (UI-RECAP-02)"),
