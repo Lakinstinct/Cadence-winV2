@@ -1,0 +1,824 @@
+# Every .NET test this run passed, written from the trx files rather than from a log.
+# A row that names one of these can point here instead of at a sentence in a ledger.
+Cadence.Contracts.Tests.ContractShapeTests.AChangeEventCarriesItsSequence	PASSED
+Cadence.Contracts.Tests.ContractShapeTests.ADayRoundTripsThroughJson_WithItsStoryAndContext	PASSED
+Cadence.Contracts.Tests.ContractShapeTests.AFailureIsNeverAnExceptionAndNeverANullPayload	PASSED
+Cadence.Contracts.Tests.ContractShapeTests.CollectionsCompareByReference_SoAViewModelTreatsEveryDtoAsNew	PASSED
+Cadence.Contracts.Tests.ContractShapeTests.DayStates_AreTheTwentyThreeOfTheSpec_InRankOrder	PASSED
+Cadence.Contracts.Tests.ContractShapeTests.ErrorKinds_AreTheEightFailureCards	PASSED
+Cadence.Contracts.Tests.ContractShapeTests.EveryCallCarriesAnId	PASSED
+Cadence.Contracts.Tests.ContractShapeTests.Insights_AreNineChapters_InTheOrderTheyAreShown	PASSED
+Cadence.Contracts.Tests.ContractShapeTests.TheBridgeSurfaceIsFixed	PASSED
+Cadence.Contracts.Tests.ContractShapeTests.Timeouts_AreTheTwoTheContractNames	PASSED
+Cadence.DesignSystem.Tests.AboutPaneTests.ABuildWithNoVersionSaysSoRatherThanShowingANumber	PASSED
+Cadence.DesignSystem.Tests.AboutPaneTests.AFactThatCouldNotBeReadIsADashRatherThanAnEmptyLine	PASSED
+Cadence.DesignSystem.Tests.AboutPaneTests.APrivacyReadThatFailedShowsADashOnEveryRowItWouldHaveAnswered	PASSED
+Cadence.DesignSystem.Tests.AboutPaneTests.TheIsolationRowCarriesWhatIsolationMeansHere	PASSED
+Cadence.DesignSystem.Tests.AboutPaneTests.ThePaneIsTheVersionThenTheFourFacts	PASSED
+Cadence.DesignSystem.Tests.AboutPaneUpdateTests.AnAvailableReleaseIsOneRowAboveTheNetworkLineAndUpToDateIsNoRowAtAll	PASSED
+Cadence.DesignSystem.Tests.AboutPaneUpdateTests.WithTheCheckOffThePaneSaysNone	PASSED
+Cadence.DesignSystem.Tests.AboutPaneUpdateTests.WithTheCheckOnThePaneSaysWhatItCosts	PASSED
+Cadence.DesignSystem.Tests.AccessKeysTests.ASurfaceWithNoKeysSaysSoRatherThanBorrowingAnothers	PASSED
+Cadence.DesignSystem.Tests.AccessKeysTests.EveryKeyIsOneLetter	PASSED
+Cadence.DesignSystem.Tests.AccessKeysTests.NoSurfaceGivesTwoControlsTheSameLetter	PASSED
+Cadence.DesignSystem.Tests.AccessKeysTests.TheTwoTypingSurfacesBothReachTheirFieldAndTheirAction	PASSED
+Cadence.DesignSystem.Tests.BandRibbonTests.ARangeWithoutItsMedianStopsTheRunRatherThanSplittingAtAGuess	PASSED
+Cadence.DesignSystem.Tests.BandRibbonTests.NoRangeAtAllDrawsNoRibbon	PASSED
+Cadence.DesignSystem.Tests.BandRibbonTests.TheHighBandRunsFromTheHighToTheMedianAndTheLowFromTheMedianToTheLow	PASSED
+Cadence.DesignSystem.Tests.BandRibbonTests.TheRunStartsAtTheFirstDateThatHasARange	PASSED
+Cadence.DesignSystem.Tests.BandScaleTests.AHigherCountSitsHigherUpTheBand	PASSED
+Cadence.DesignSystem.Tests.BandScaleTests.TheBottomIsTheFloorUnlessADayIsQuieter	PASSED
+Cadence.DesignSystem.Tests.BandScaleTests.TheTicksOutsideTheRangeAreNotDrawn	PASSED
+Cadence.DesignSystem.Tests.BandScaleTests.TheTopIsTheCeilingUnlessADayIsBusier	PASSED
+Cadence.DesignSystem.Tests.BandScaleTests.TodayHasItsOwnSlotSoItsMarkStaysInsideTheBand	PASSED
+Cadence.DesignSystem.Tests.CaptureBarTests.ADuplicateOfferStandsUntilItIsAnswered	PASSED
+Cadence.DesignSystem.Tests.CaptureBarTests.AKindTheCycleDoesNotCarryStepsToTheFirstKind	PASSED
+Cadence.DesignSystem.Tests.CaptureBarTests.AnEntryBecomesALineTheParserReadsBackTheSameWay	PASSED
+Cadence.DesignSystem.Tests.CaptureBarTests.AQuickNoteStartsAsANoteAndACaptureStartsWithNoKind	PASSED
+Cadence.DesignSystem.Tests.CaptureBarTests.BackspaceOnAChipTakesItsOwnWordsOutAndClosesTheGap	PASSED
+Cadence.DesignSystem.Tests.CaptureBarTests.EnterSavesAndCtrlEnterKeepsTheBarOpen	PASSED
+Cadence.DesignSystem.Tests.CaptureBarTests.ExactlyOnePathParsesASetLine	PASSED
+Cadence.DesignSystem.Tests.CaptureBarTests.NoChipsMeansTheFieldIsTheOnlyPlace	PASSED
+Cadence.DesignSystem.Tests.CaptureBarTests.OnlyTheKindChipCycles	PASSED
+Cadence.DesignSystem.Tests.CaptureBarTests.TabWalksTheChipsAndComesBackToTheField	PASSED
+Cadence.DesignSystem.Tests.CaptureBarTests.TheKindCycleIsTheMacsThirteenKindsThenNote	PASSED
+Cadence.DesignSystem.Tests.CaptureBarTests.TheLineSaysWhatIsMissingOrWhatWentWrong	PASSED
+Cadence.DesignSystem.Tests.CaptureBarTests.TheNextKindStepsThroughTheListAndWrapsAtTheEnd	PASSED
+Cadence.DesignSystem.Tests.CaptureBarTests.UpBringsBackTheLastLineOnlyOnAnEmptyFieldAndNeverInDiscreetMode	PASSED
+Cadence.DesignSystem.Tests.CaptureBarTests.WhitespaceIsNotACapture	PASSED
+Cadence.DesignSystem.Tests.CapturePaneTests.TheAfterWrapUpSwitchIsOnAndCannotBeTurnedOff	PASSED
+Cadence.DesignSystem.Tests.CapturePaneTests.TheDefaultKindIsTheCoresOwnDefaultNotAChoice	PASSED
+Cadence.DesignSystem.Tests.CapturePaneTests.TheRowsAreTheShortcutsThenTheTwoStatedRows	PASSED
+Cadence.DesignSystem.Tests.CapturePauseTests.APauseEndsAtTheTopOfTheHourAfterNext(hour: 13, minute: 32, expectedHour: 15, expectedMinute: 0)	PASSED
+Cadence.DesignSystem.Tests.CapturePauseTests.APauseEndsAtTheTopOfTheHourAfterNext(hour: 14, minute: 59, expectedHour: 16, expectedMinute: 0)	PASSED
+Cadence.DesignSystem.Tests.CapturePauseTests.APauseEndsAtTheTopOfTheHourAfterNext(hour: 23, minute: 15, expectedHour: 1, expectedMinute: 0)	PASSED
+Cadence.DesignSystem.Tests.CapturePauseTests.APauseEndsAtTheTopOfTheHourAfterNext(hour: 9, minute: 0, expectedHour: 11, expectedMinute: 0)	PASSED
+Cadence.DesignSystem.Tests.CapturePauseTests.TheMenuSaysTheEndAsAClockTime	PASSED
+Cadence.DesignSystem.Tests.ColourTests.AlphaSurvivesTheRoundTrip	PASSED
+Cadence.DesignSystem.Tests.ColourTests.EveryHueStaysInTheContrastBandTheDesignClaims	PASSED
+Cadence.DesignSystem.Tests.ColourTests.EveryWorldIsDefined_AndTheFourNightWorldsDoNotDarken	PASSED
+Cadence.DesignSystem.Tests.ColourTests.OnlyAmberNeedsTheGamutFit	PASSED
+Cadence.DesignSystem.Tests.ColourTests.TheNeutralPaletteIsComplete_AndOnlyTheLineHasAnIncreaseContrastValue	PASSED
+Cadence.DesignSystem.Tests.ColourTests.ThePaletteMatchesTheMacsOwnConversion(name: "amber", hue: 75, chroma: 0.13, light: "#9B690B", dark: "#EEB154", lightMore: "#815709", darkMore: "#FFCA80")	PASSED
+Cadence.DesignSystem.Tests.ColourTests.ThePaletteMatchesTheMacsOwnConversion(name: "blue", hue: 255, chroma: 0.11, light: "#4576B4", dark: "#92C1FD", lightMore: "#31619D", darkMore: "#BAD7FC")	PASSED
+Cadence.DesignSystem.Tests.ColourTests.ThePaletteMatchesTheMacsOwnConversion(name: "coral", hue: 40, chroma: 0.13, light: "#B25634", dark: "#FDA485", lightMore: "#9B411E", darkMore: "#FEC5B2")	PASSED
+Cadence.DesignSystem.Tests.ColourTests.ThePaletteMatchesTheMacsOwnConversion(name: "green", hue: 170, chroma: 0.10000000000000001, light: "#22876B", dark: "#76D3B4", lightMore: "#087158", darkMore: "#8DEACA")	PASSED
+Cadence.DesignSystem.Tests.ColourTests.ThePaletteMatchesTheMacsOwnConversion(name: "lilac", hue: 300, chroma: 0.11, light: "#7F64AB", dark: "#C8AEFA", lightMore: "#6A5095", darkMore: "#DBCAFC")	PASSED
+Cadence.DesignSystem.Tests.ColourTests.ThePaletteMatchesTheMacsOwnConversion(name: "red", hue: 27, chroma: 0.17000000000000001, light: "#C44039", dark: "#FDA297", lightMore: "#AC2724", darkMore: "#FCC5BD")	PASSED
+Cadence.DesignSystem.Tests.ColourTests.ThePaletteMatchesTheMacsOwnConversion(name: "rose", hue: 5, chroma: 0.10000000000000001, light: "#A55A6C", dark: "#F5A3B5", lightMore: "#8E4659", darkMore: "#FDC2CE")	PASSED
+Cadence.DesignSystem.Tests.ColourTests.ThePaletteMatchesTheMacsOwnConversion(name: "sage", hue: 150, chroma: 0.044999999999999998, light: "#627C67", dark: "#AAC6AF", lightMore: "#4E6853", darkMore: "#C0DDC5")	PASSED
+Cadence.DesignSystem.Tests.ColourTests.ThePaletteMatchesTheMacsOwnConversion(name: "teal", hue: 210, chroma: 0.089999999999999997, light: "#1C8292", dark: "#72CEDE", lightMore: "#126C79", darkMore: "#8AE5F5")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.AMarkReachesThreeToOneInBothThemes(mark: "brand", ground: "canvas")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.AMarkReachesThreeToOneInBothThemes(mark: "brand", ground: "card")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.AMarkReachesThreeToOneInBothThemes(mark: "brand", ground: "track")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.AMarkReachesThreeToOneInBothThemes(mark: "focus", ground: "canvas")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.AMarkReachesThreeToOneInBothThemes(mark: "focus", ground: "card")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.AMarkReachesThreeToOneInBothThemes(mark: "focus", ground: "track")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.TextReachesFourPointFiveToOneInBothThemes(ink: "good", ground: "canvas")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.TextReachesFourPointFiveToOneInBothThemes(ink: "good", ground: "card")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.TextReachesFourPointFiveToOneInBothThemes(ink: "good", ground: "track")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.TextReachesFourPointFiveToOneInBothThemes(ink: "ink-2", ground: "canvas")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.TextReachesFourPointFiveToOneInBothThemes(ink: "ink-2", ground: "card")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.TextReachesFourPointFiveToOneInBothThemes(ink: "ink-2", ground: "track")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.TextReachesFourPointFiveToOneInBothThemes(ink: "ink-3", ground: "canvas")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.TextReachesFourPointFiveToOneInBothThemes(ink: "ink-3", ground: "card")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.TextReachesFourPointFiveToOneInBothThemes(ink: "ink-3", ground: "track")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.TextReachesFourPointFiveToOneInBothThemes(ink: "ink", ground: "canvas")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.TextReachesFourPointFiveToOneInBothThemes(ink: "ink", ground: "card")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.TextReachesFourPointFiveToOneInBothThemes(ink: "ink", ground: "track")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.TextReachesFourPointFiveToOneInBothThemes(ink: "warn", ground: "canvas")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.TextReachesFourPointFiveToOneInBothThemes(ink: "warn", ground: "card")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.TextReachesFourPointFiveToOneInBothThemes(ink: "warn", ground: "track")	PASSED
+Cadence.DesignSystem.Tests.ContrastTests.TheLabelOnABrandFillReachesFourPointFiveToOne	PASSED
+Cadence.DesignSystem.Tests.DataPaneTests.ABackupDayIsTodayYesterdayOrItsDate	PASSED
+Cadence.DesignSystem.Tests.DataPaneTests.AButtonLabelNamesItsActionBothWays	PASSED
+Cadence.DesignSystem.Tests.DataPaneTests.AStoreThatCouldNotBeReadShowsDashesRatherThanAFolder	PASSED
+Cadence.DesignSystem.Tests.DataPaneTests.AStoreWithNoBackupsSaysSoRatherThanShowingADash	PASSED
+Cadence.DesignSystem.Tests.DataPaneTests.TheNewestBackupIsTheOneNamed	PASSED
+Cadence.DesignSystem.Tests.DataPaneTests.ThePaneIsTheFolderTheSizeTheBackupThenTheButtons	PASSED
+Cadence.DesignSystem.Tests.DataPaneTests.TheSizeIsInTheLargestUnitThatKeepsADecimal(bytes: 1572864, expected: "1.5 MB")	PASSED
+Cadence.DesignSystem.Tests.DataPaneTests.TheSizeIsInTheLargestUnitThatKeepsADecimal(bytes: 2048, expected: "2.0 KB")	PASSED
+Cadence.DesignSystem.Tests.DataPaneTests.TheSizeIsInTheLargestUnitThatKeepsADecimal(bytes: 512, expected: "512 B")	PASSED
+Cadence.DesignSystem.Tests.DataPaneTests.TheSizeIsInTheLargestUnitThatKeepsADecimal(bytes: null, expected: "-")	PASSED
+Cadence.DesignSystem.Tests.DataPaneTests.TheTwoActionsOfAllDataAreOfferedAfterTheMacsThree	PASSED
+Cadence.DesignSystem.Tests.DayBrowserTests.AnEarlierDayDoesNotFollowYouIntoTheNextDay	PASSED
+Cadence.DesignSystem.Tests.DayBrowserTests.EscapePutsTheLiveDayBack	PASSED
+Cadence.DesignSystem.Tests.DayBrowserTests.OneStepBackShowsYesterday	PASSED
+Cadence.DesignSystem.Tests.DayBrowserTests.SteppingForwardFromYesterdayReturnsToTheLiveDay	PASSED
+Cadence.DesignSystem.Tests.DayBrowserTests.TheArrowsNeverGoPastToday	PASSED
+Cadence.DesignSystem.Tests.DayBrowserTests.TheLiveDayShowsNothingUntilADayIsPicked	PASSED
+Cadence.DesignSystem.Tests.DayBrowserTests.TwoStepsBackShowsTheDayBeforeThat	PASSED
+Cadence.DesignSystem.Tests.DayBrowserTests.WithoutAReadNoDayIsShownAndNoStepIsTaken	PASSED
+Cadence.DesignSystem.Tests.DayOffTests.AStateThatIsNotADayOffReasonDeclaresNothing	PASSED
+Cadence.DesignSystem.Tests.DayOffTests.TheThreeReasonsDeclareTheThreeKinds	PASSED
+Cadence.DesignSystem.Tests.DiscreetTests.A_link_is_its_place_and_its_address_is_nowhere	PASSED
+Cadence.DesignSystem.Tests.DiscreetTests.A_task_on_the_plan_is_its_place_not_its_words	PASSED
+Cadence.DesignSystem.Tests.DiscreetTests.A_ticket_key_is_hidden	PASSED
+Cadence.DesignSystem.Tests.DiscreetTests.An_entry_in_the_log_is_its_place_not_its_words	PASSED
+Cadence.DesignSystem.Tests.DiscreetTests.Off_changes_nothing_it_is_given	PASSED
+Cadence.DesignSystem.Tests.DiscreetTests.Tempo_is_not_drawn_even_when_it_is_switched_on	PASSED
+Cadence.DesignSystem.Tests.FailureCopyTests.AnErrorIsReadByItsCodeFirstAndItsWordsOnlyWhenTheCodeCannotSay	PASSED
+Cadence.DesignSystem.Tests.FailureCopyTests.EveryKindHasWordsAndTwoDifferentActions(kind: Busy)	PASSED
+Cadence.DesignSystem.Tests.FailureCopyTests.EveryKindHasWordsAndTwoDifferentActions(kind: Corrupt)	PASSED
+Cadence.DesignSystem.Tests.FailureCopyTests.EveryKindHasWordsAndTwoDifferentActions(kind: Denied)	PASSED
+Cadence.DesignSystem.Tests.FailureCopyTests.EveryKindHasWordsAndTwoDifferentActions(kind: DiskFull)	PASSED
+Cadence.DesignSystem.Tests.FailureCopyTests.EveryKindHasWordsAndTwoDifferentActions(kind: Invalid)	PASSED
+Cadence.DesignSystem.Tests.FailureCopyTests.EveryKindHasWordsAndTwoDifferentActions(kind: Missing)	PASSED
+Cadence.DesignSystem.Tests.FailureCopyTests.EveryKindHasWordsAndTwoDifferentActions(kind: NewerSchema)	PASSED
+Cadence.DesignSystem.Tests.FailureCopyTests.EveryKindHasWordsAndTwoDifferentActions(kind: Other)	PASSED
+Cadence.DesignSystem.Tests.FailureCopyTests.OnlyTheTwoFailuresThatKeepTheTextAreWaits	PASSED
+Cadence.DesignSystem.Tests.FailureCopyTests.TheTableSaysWhatTheMacSays	PASSED
+Cadence.DesignSystem.Tests.FirstRunCopyTests.EveryStepSaysSomething(step: ClaudeCode)	PASSED
+Cadence.DesignSystem.Tests.FirstRunCopyTests.EveryStepSaysSomething(step: GitHub)	PASSED
+Cadence.DesignSystem.Tests.FirstRunCopyTests.EveryStepSaysSomething(step: History)	PASSED
+Cadence.DesignSystem.Tests.FirstRunCopyTests.EveryStepSaysSomething(step: Permissions)	PASSED
+Cadence.DesignSystem.Tests.FirstRunCopyTests.EveryStepSaysSomething(step: Welcome)	PASSED
+Cadence.DesignSystem.Tests.FirstRunCopyTests.EveryStepSaysSomething(step: YourData)	PASSED
+Cadence.DesignSystem.Tests.FirstRunCopyTests.OnlyTheTwoStepsWithCommandsHaveAHint	PASSED
+Cadence.DesignSystem.Tests.FirstRunCopyTests.TheCopySaysThisPcRatherThanThisMac	PASSED
+Cadence.DesignSystem.Tests.FirstRunCopyTests.TheEncryptionSentenceFollowsTheMachineAndNeverOverclaims	PASSED
+Cadence.DesignSystem.Tests.FirstRunCopyTests.TheLastStepFinishesAndTheFirstStarts	PASSED
+Cadence.DesignSystem.Tests.FirstRunFlowTests.AStepThatIsNotSkippableStaysWhereItIs	PASSED
+Cadence.DesignSystem.Tests.FirstRunFlowTests.EachStepHasItsOwnPoseFromTheCoresVocabulary	PASSED
+Cadence.DesignSystem.Tests.FirstRunFlowTests.GoingBackFromTheFirstStepDoesNothing	PASSED
+Cadence.DesignSystem.Tests.FirstRunFlowTests.NextFromTheLastStepFinishesAndFinishingTwiceIsFinishingOnce	PASSED
+Cadence.DesignSystem.Tests.FirstRunFlowTests.OnlyGitHubClaudeCodeAndHistoryCanBeSkipped	PASSED
+Cadence.DesignSystem.Tests.FirstRunFlowTests.SkippingRecordsTheStepAndMovesOn	PASSED
+Cadence.DesignSystem.Tests.FirstRunFlowTests.TheProgressCountsFromOne	PASSED
+Cadence.DesignSystem.Tests.FirstRunFlowTests.ThereAreSixStepsInTheMacsOrder	PASSED
+Cadence.DesignSystem.Tests.FirstRunFlowTests.TheTwoCommandsAreTheMacsAndTheImportNeedsAMap	PASSED
+Cadence.DesignSystem.Tests.FirstRunPermissionsTests.TheHeadingCountsThePermissionsThisSideOffers	PASSED
+Cadence.DesignSystem.Tests.FirstRunPermissionsTests.TheMacsWordsComeBackWhenThereAreTwo	PASSED
+Cadence.DesignSystem.Tests.FirstRunPermissionsTests.TheParagraphIsSingularWhenThereIsOne	PASSED
+Cadence.DesignSystem.Tests.GeneralPaneTests.ALoginItemThatCouldNotBeSetIsSaidOutLoud	PASSED
+Cadence.DesignSystem.Tests.GeneralPaneTests.ALoginItemWindowsCouldNotAnswerIsOffAndSaysWhy	PASSED
+Cadence.DesignSystem.Tests.GeneralPaneTests.DiscreetModeIsASwitchNowThatTheSurfacesHonourIt	PASSED
+Cadence.DesignSystem.Tests.GeneralPaneTests.OpenAtLoginIsASwitchThatReadsTheLoginItem	PASSED
+Cadence.DesignSystem.Tests.GeneralPaneTests.ShowTempoIsASwitchNowThatThePanelDrawsTheCharacter	PASSED
+Cadence.DesignSystem.Tests.GeneralPaneTests.TempoDrawsOnlyWhenItWasAskedForAndTheCoreNamedAPose	PASSED
+Cadence.DesignSystem.Tests.GeneralPaneTests.TheSettingsWithNoSurfaceHereAreSentencesRatherThanDeadSwitches	PASSED
+Cadence.DesignSystem.Tests.GeneralPaneTests.TheStreakIsASwitchThatFollowsThePreference	PASSED
+Cadence.DesignSystem.Tests.GeneralPaneTests.TheTrayIconIsASentenceRatherThanARowThatCannotChange	PASSED
+Cadence.DesignSystem.Tests.GeneralPaneUpdateTests.TheSwitchIsInThePaneAndOffByDefault	PASSED
+Cadence.DesignSystem.Tests.HotkeyTests.ABindingWithNoKeyAndNoModifiersDoesNotClashWithAnEmptyList	PASSED
+Cadence.DesignSystem.Tests.HotkeyTests.AChordAnotherActionUsesIsRefusedAndTheRefusalNamesThatAction	PASSED
+Cadence.DesignSystem.Tests.HotkeyTests.AKeptChordReplacesThatActionsOwnChordRatherThanAddingASecond	PASSED
+Cadence.DesignSystem.Tests.HotkeyTests.TheSameChordOnTheSameActionIsNotAClashWithItself	PASSED
+Cadence.DesignSystem.Tests.HotkeyTests.TheThreeActionsAreNamedAsTheMacNamesThem	PASSED
+Cadence.DesignSystem.Tests.IconSetTests.EveryGlyphTheInterfaceNeedsIsThere	PASSED
+Cadence.DesignSystem.Tests.IconSetTests.TheGlyphsThatCarryASecondToneHaveOne	PASSED
+Cadence.DesignSystem.Tests.IconSetTests.TheNamesAreTheOnesTheMacUses	PASSED
+Cadence.DesignSystem.Tests.InlineTitleTests.AnEmptyTitleIsNotSavedAndTheFieldStaysOpen	PASSED
+Cadence.DesignSystem.Tests.InlineTitleTests.AnyOtherKeyDoesNothing	PASSED
+Cadence.DesignSystem.Tests.InlineTitleTests.EscapeLeavesTheTitleAsItWas	PASSED
+Cadence.DesignSystem.Tests.InlineTitleTests.ReturnSavesTheTitleAsTyped	PASSED
+Cadence.DesignSystem.Tests.InlineTitleTests.ReturnWithNothingBeingEditedDoesNothing	PASSED
+Cadence.DesignSystem.Tests.InsightsChaptersTests.AHiddenStreakIsNotReported	PASSED
+Cadence.DesignSystem.Tests.InsightsChaptersTests.WithTheStreakOffOnlyThatChapterGoes	PASSED
+Cadence.DesignSystem.Tests.InsightsChaptersTests.WithTheStreakOnEveryChapterIsDrawn	PASSED
+Cadence.DesignSystem.Tests.InsightsPlaceholderTests.AFastReadNeverShowsIt	PASSED
+Cadence.DesignSystem.Tests.InsightsPlaceholderTests.APlaceholderStandsOnlyWhileItsOwnReadIsStillOut	PASSED
+Cadence.DesignSystem.Tests.InsightsPlaceholderTests.ASupersededReadNeverShowsIt	PASSED
+Cadence.DesignSystem.Tests.InsightsPlaceholderTests.TheThresholdIsAHundredMilliseconds	PASSED
+Cadence.DesignSystem.Tests.InsightsRangeTests.ACycleUsesTheConfiguredStartWhenItIsUsable	PASSED
+Cadence.DesignSystem.Tests.InsightsRangeTests.ACycleWithoutAStartBeginsOnTheFirstOfOctober	PASSED
+Cadence.DesignSystem.Tests.InsightsRangeTests.AMonthRunsFromTheFirstToToday	PASSED
+Cadence.DesignSystem.Tests.InsightsRangeTests.AWeekRunsFromMondayToToday	PASSED
+Cadence.DesignSystem.Tests.InsightsRangeTests.TheSegmentSaysWeekMonthCycleAndTheRangeCarriesItsOwnLabel	PASSED
+Cadence.DesignSystem.Tests.InsightsRangeTests.TheThreeRangesHaveTheirOwnSegmentAndTheOtherKindsHaveNone	PASSED
+Cadence.DesignSystem.Tests.LayoutTests.TheSpacingScaleAndRadiiAreTheOnesInTheSpec	PASSED
+Cadence.DesignSystem.Tests.LayoutTests.TheThreeWidthsBreakWhereTheDesignSays	PASSED
+Cadence.DesignSystem.Tests.LayoutTests.TwelveColumnsFillTheContentWidthExactly	PASSED
+Cadence.DesignSystem.Tests.LinkEditTests.AnythingElseIsNot(address: "   ")	PASSED
+Cadence.DesignSystem.Tests.LinkEditTests.AnythingElseIsNot(address: "")	PASSED
+Cadence.DesignSystem.Tests.LinkEditTests.AnythingElseIsNot(address: "data:text/html,<b>x</b>")	PASSED
+Cadence.DesignSystem.Tests.LinkEditTests.AnythingElseIsNot(address: "example.invalid")	PASSED
+Cadence.DesignSystem.Tests.LinkEditTests.AnythingElseIsNot(address: "ftp://example.invalid/file")	PASSED
+Cadence.DesignSystem.Tests.LinkEditTests.AnythingElseIsNot(address: "https://")	PASSED
+Cadence.DesignSystem.Tests.LinkEditTests.AnythingElseIsNot(address: "javascript:alert(1)")	PASSED
+Cadence.DesignSystem.Tests.LinkEditTests.AnythingElseIsNot(address: "mailto:someone@example.invalid")	PASSED
+Cadence.DesignSystem.Tests.LinkEditTests.AWebAddressIsALink(address: "  https://example.invalid/x  ")	PASSED
+Cadence.DesignSystem.Tests.LinkEditTests.AWebAddressIsALink(address: "http://example.invalid")	PASSED
+Cadence.DesignSystem.Tests.LinkEditTests.AWebAddressIsALink(address: "https://example.invalid/pull/88")	PASSED
+Cadence.DesignSystem.Tests.LinkEditTests.NothingTypedAndSomethingWrongAreTwoDifferentSentences	PASSED
+Cadence.DesignSystem.Tests.LogDaysTests.AnEmptyLogHasNoDays	PASSED
+Cadence.DesignSystem.Tests.LogDaysTests.AnEntryWithNoTimeSortsAfterTheTimedOnesInItsDay	PASSED
+Cadence.DesignSystem.Tests.LogDaysTests.DaysComeNewestFirst	PASSED
+Cadence.DesignSystem.Tests.LogDaysTests.EveryEntryLandsInItsOwnDayAndNoEntryIsLost	PASSED
+Cadence.DesignSystem.Tests.LogDaysTests.InsideADayTheEntriesComeNewestFirst	PASSED
+Cadence.DesignSystem.Tests.LogFieldStateTests.ABlankLineAsksNothingAndTakesThePickBack	PASSED
+Cadence.DesignSystem.Tests.LogFieldStateTests.ALateAnswerForAnEarlierLineIsDropped	PASSED
+Cadence.DesignSystem.Tests.LogFieldStateTests.AParserThatThrowsLeavesTheLineWithoutAnAnswerRatherThanAGuess	PASSED
+Cadence.DesignSystem.Tests.LogFieldStateTests.SettingALineAsksTheParserAndKeepsItsAnswer	PASSED
+Cadence.DesignSystem.Tests.LogFieldTests.ABrowseLinkIsNamedByItsKey	PASSED
+Cadence.DesignSystem.Tests.LogFieldTests.AKindIsNamedInTheMacsWords	PASSED
+Cadence.DesignSystem.Tests.LogFieldTests.ALineThatNamesNoKindSavesAsNote	PASSED
+Cadence.DesignSystem.Tests.LogFieldTests.ANameTheCoreAlreadyChoseIsNotRenamedButAnAddressIs	PASSED
+Cadence.DesignSystem.Tests.LogFieldTests.AnyOtherLinkIsNamedByItsHost	PASSED
+Cadence.DesignSystem.Tests.LogFieldTests.APickedKindWinsOverTheParsedOne	PASSED
+Cadence.DesignSystem.Tests.LogFieldTests.APullRequestLinkIsNamedByItsNumber	PASSED
+Cadence.DesignSystem.Tests.LogFieldTests.AutomaticIsOfferedOnlyWhenAKindWasPicked	PASSED
+Cadence.DesignSystem.Tests.LogFieldTests.DiscreetModeNeverPutsAnAddressOrATitleOnTheChip	PASSED
+Cadence.DesignSystem.Tests.LogFieldTests.TheChipIsTheFirstLinkPlusTheRestAndLinkAloneWhenDiscreet	PASSED
+Cadence.DesignSystem.Tests.LogFieldTests.TheChipSaysWhatWillBeSavedNotWhatWasParsedOnceAKindIsPicked	PASSED
+Cadence.DesignSystem.Tests.LogFieldTests.TheChipsVoiceSaysWhatItIsAndWhatPressingItDoes	PASSED
+Cadence.DesignSystem.Tests.LogFieldTests.TheFamilyOfAKindIsTheMacsOwnMapping	PASSED
+Cadence.DesignSystem.Tests.LogFieldTests.TheMenuOffersEveryKindAPersonLogsAndNoneTheAppMeasures	PASSED
+Cadence.DesignSystem.Tests.LogFieldTests.TheParsedKindIsUsedWhenNothingWasPicked	PASSED
+Cadence.DesignSystem.Tests.MarkBreathTests.AfterTheDurationTheMarkIsStillAndTheAnswerIsNull	PASSED
+Cadence.DesignSystem.Tests.MarkBreathTests.ReduceMotionDropsTheAnimationAndDrawsTheEndStateAtOnce	PASSED
+Cadence.DesignSystem.Tests.MarkBreathTests.TheBreathIsTheMacTokenPlayedThreeTimes	PASSED
+Cadence.DesignSystem.Tests.MarkBreathTests.ThePhaseStartsAtNothingRisesAndComesBack	PASSED
+Cadence.DesignSystem.Tests.MarkDrawingTests.ABreathFallsToTheFloorAndComesBack	PASSED
+Cadence.DesignSystem.Tests.MarkDrawingTests.EveryStateDrawsSomething_OnBothBars	PASSED
+Cadence.DesignSystem.Tests.MarkDrawingTests.HoverLiftsTheNeutralRing	PASSED
+Cadence.DesignSystem.Tests.MarkDrawingTests.IncreaseContrastThickensTheRing_AndFillsTheNeutralInk	PASSED
+Cadence.DesignSystem.Tests.MarkDrawingTests.TheAccentsLandOnTheRingInTheRightPlaces	PASSED
+Cadence.DesignSystem.Tests.MarkDrawingTests.TheRiseLiftsTheWaterAndFadesItIn	PASSED
+Cadence.DesignSystem.Tests.MarkDrawingTests.TheSealGrowsTheDiscFromItsStartingScaleAndOpacity	PASSED
+Cadence.DesignSystem.Tests.MarkDrawingTests.TheWaterSitsBetweenTheBottomAndTheTopOfItsCircle	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.DiscreetIsTheRingAloneWithNoWaterAndNoColour	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: ClosedUnsealed, expectation: "amber half-dashed")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: EditedAfterWrapUp, expectation: "hollow green disc")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: FewerThanUsual, expectation: "quiet sage water")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: FirstRun, expectation: "faint plain ring, lilac dot")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: FirstSync, expectation: "lilac water, dotted lilac ring")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: Holiday, expectation: "dashed ring, rose dot")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: InRhythm, expectation: "coral water, plain ring")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: Learning, expectation: "lilac water, faint plain ring")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: Leave, expectation: "dashed ring")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: MoreThanUsual, expectation: "coral water, thick coral ring")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: Morning, expectation: "amber dot, attention")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: NothingLogged, expectation: "hollow amber centre, attention")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: OnCall, expectation: "teal water, teal ring, teal ears")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: Paused, expectation: "paused coral water, open-top ring")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: Planned, expectation: "thick blue ring")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: PlanSettled, expectation: "green water")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: Sealed, expectation: "solid green disc")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: Sick, expectation: "dashed ring, hollow ink centre")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: SourceBehind, expectation: "coral water, broken amber ring")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: StoreProblem, expectation: "red disc with a bang")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: Weekend, expectation: "faint dashed ring")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: WrapUpDue, expectation: "coral water, amber notch, attention")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EachStateHasTheMacsForm(state: YesterdayOpen, expectation: "amber half, attention")	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.EveryStateTheCoreCanSendHasAFormAndNoneOfThemAreTheSame	PASSED
+Cadence.DesignSystem.Tests.MarkFormTests.NoTwoStatesAreSeparatedByColourAlone	PASSED
+Cadence.DesignSystem.Tests.MarkGeometryTests.AHighContrastThemeDrawsTheHeavierBarAndNothingElseDoes	PASSED
+Cadence.DesignSystem.Tests.MarkGeometryTests.AnOpenRingLongerThanHalfTheCircleIsTheLongWayRound	PASSED
+Cadence.DesignSystem.Tests.MarkGeometryTests.ARingThatMeetsItselfIsACircleNotAnArc	PASSED
+Cadence.DesignSystem.Tests.MarkGeometryTests.ARoundedRectangleKeepsItsCornersInsideItsBox	PASSED
+Cadence.DesignSystem.Tests.MarkGeometryTests.ClockwiseFromTwelveGoesRightAndThenDown	PASSED
+Cadence.DesignSystem.Tests.MarkGeometryTests.ThePreviewedHalfRingMatchesThisMaths	PASSED
+Cadence.DesignSystem.Tests.MarkGeometryTests.TwelveOClockIsAboveTheCentre	PASSED
+Cadence.DesignSystem.Tests.MarkRasteriserTests.AnEmptyDrawingIsFullyTransparent	PASSED
+Cadence.DesignSystem.Tests.MarkRasteriserTests.ASealedDiscIsSolidAtItsCentre	PASSED
+Cadence.DesignSystem.Tests.MarkRasteriserTests.TheOutputIsPremultiplied	PASSED
+Cadence.DesignSystem.Tests.MarkRasteriserTests.TheRingCoversItsOwnRadiusAndNotTheCentre	PASSED
+Cadence.DesignSystem.Tests.MarkRasteriserTests.WaterIsClippedAtItsLevel	PASSED
+Cadence.DesignSystem.Tests.MarkTests.AResolvedPlanTurnsTheWaterBlueGreen_ExceptWhenPausedOrSealed	PASSED
+Cadence.DesignSystem.Tests.MarkTests.DiscreetModeIsTheRingAlone	PASSED
+Cadence.DesignSystem.Tests.MarkTests.TheFirstSyncShowsTheHistoryItHasImported	PASSED
+Cadence.DesignSystem.Tests.MarkTests.TheGeometryIsTheSpecsOwnNumbers	PASSED
+Cadence.DesignSystem.Tests.MarkTests.ThereAreTwentyFourMarks_AndEveryOneIsDistinctByForm	PASSED
+Cadence.DesignSystem.Tests.MarkTests.TheStatesThatMatterMostHaveTheFormTheSpecGivesThem	PASSED
+Cadence.DesignSystem.Tests.MotionTests.ReduceMotionReturnsTheEndStateAtOnce	PASSED
+Cadence.DesignSystem.Tests.MotionTests.TheEaseCurveStartsAtZeroEndsAtOneAndNeverGoesBack	PASSED
+Cadence.DesignSystem.Tests.MotionTests.TheElevenTokensAreTheOnesInTheSpec	PASSED
+Cadence.DesignSystem.Tests.MotionTests.TheSpringPassesOneAndSettlesOnIt	PASSED
+Cadence.DesignSystem.Tests.NotificationArgumentTests.AButtonPressIsReadAsItsAction	PASSED
+Cadence.DesignSystem.Tests.NotificationArgumentTests.AnEmptyDayIsNoDayRatherThanAnUnparseableOne	PASSED
+Cadence.DesignSystem.Tests.NotificationArgumentTests.ATapOnEveryCategoryOpensWhatTheCategoryMeans	PASSED
+Cadence.DesignSystem.Tests.NotificationArgumentTests.ATapWithNoActionGoesToTheDaysSheet	PASSED
+Cadence.DesignSystem.Tests.NotificationArgumentTests.EveryButtonCarriesItsOwnActionSoEachPressRoutesToItself	PASSED
+Cadence.DesignSystem.Tests.NotificationArgumentTests.TheDaySurvivesAMachineWhoseCalendarIsNotGregorian	PASSED
+Cadence.DesignSystem.Tests.NotificationArgumentTests.TwoButtonsOnOneToastDoNotShareAnArgument	PASSED
+Cadence.DesignSystem.Tests.NotificationArgumentTests.UnknownArgumentsDoNothing	PASSED
+Cadence.DesignSystem.Tests.NotificationDeliveryTests.AllThreeConditionsGiveAToastWithButtons	PASSED
+Cadence.DesignSystem.Tests.NotificationDeliveryTests.NoBalloonEitherMeansNothingAndTheAppSaysSoRatherThanPretending	PASSED
+Cadence.DesignSystem.Tests.NotificationDeliveryTests.TheHandoverNamesWhatARealMachineHasToProve	PASSED
+Cadence.DesignSystem.Tests.NotificationDeliveryTests.TheToastSentencePromisesTheThreeButtons	PASSED
+Cadence.DesignSystem.Tests.NotificationDeliveryTests.WhenTheSystemHasNotificationsOffItFallsBackAndNamesTheSetting	PASSED
+Cadence.DesignSystem.Tests.NotificationDeliveryTests.WithoutTheRegistrationItFallsBackAndSaysThat	PASSED
+Cadence.DesignSystem.Tests.NotificationDeliveryTests.WithoutTheShortcutItFallsBackToABalloonAndSaysWhy	PASSED
+Cadence.DesignSystem.Tests.NotificationReplyPlanTests.AButtonFromAnotherCategoryIsIgnored	PASSED
+Cadence.DesignSystem.Tests.NotificationReplyPlanTests.ADayIsNeededWhereADayIsUsed	PASSED
+Cadence.DesignSystem.Tests.NotificationReplyPlanTests.ADismissalAndAnUnknownCategoryDoNothing	PASSED
+Cadence.DesignSystem.Tests.NotificationReplyPlanTests.ATapGoesWhereItsCategoryGoes	PASSED
+Cadence.DesignSystem.Tests.NotificationReplyPlanTests.EachCategoryOffersItsOwnButtonsAndTheInboxOffersNone	PASSED
+Cadence.DesignSystem.Tests.NotificationReplyPlanTests.TheButtonWordsAreTheMacs	PASSED
+Cadence.DesignSystem.Tests.NotificationReplyPlanTests.TheIdentifiersAreTheMacs	PASSED
+Cadence.DesignSystem.Tests.NotificationReplyPlanTests.TheThreePlanButtonsOpenSnoozeAndSkip	PASSED
+Cadence.DesignSystem.Tests.NotificationSnoozesTests.ADuePutOffIsShownOnceAndThenForgotten	PASSED
+Cadence.DesignSystem.Tests.NotificationSnoozesTests.AReplyWithNothingToChangeChangesNothing	PASSED
+Cadence.DesignSystem.Tests.NotificationSnoozesTests.AWrapUpIsNotSilencedBySkippingThePlan	PASSED
+Cadence.DesignSystem.Tests.NotificationSnoozesTests.PuttingItOffTwiceReplacesRatherThanStacks	PASSED
+Cadence.DesignSystem.Tests.NotificationSnoozesTests.PuttingThePlanOffAddsItBackHalfAnHourLater	PASSED
+Cadence.DesignSystem.Tests.NotificationSnoozesTests.SkipTodayRemovesThePlanPromptAndAnyPutOffPlanReminder	PASSED
+Cadence.DesignSystem.Tests.NotificationSnoozesTests.ThePlanPromptKeepsItsOwnIdentifierSoTheCoreCanTakeItBack	PASSED
+Cadence.DesignSystem.Tests.NotificationsOffBannerTests.AShortcutThatIsMissingIsNotTheSameThingAsNotificationsBeingOff	PASSED
+Cadence.DesignSystem.Tests.NotificationsOffBannerTests.TheNoticeAppearsOnlyWhenTheSystemSaidItWillNotDeliver	PASSED
+Cadence.DesignSystem.Tests.NotificationsOffBannerTests.TheWordsAreTheMacsWithTheTrayIconInPlaceOfItsMenuBarMark	PASSED
+Cadence.DesignSystem.Tests.NotificationsOffBannerTests.WhileBalloonsStillWorkTheNoticeSaysWhatWillArriveInstead	PASSED
+Cadence.DesignSystem.Tests.NotificationsOffBannerTests.WithNoBalloonEitherTheNoticeIsTheMacsOwnLine	PASSED
+Cadence.DesignSystem.Tests.PanelContentTests.AHeldTickReadsAsDoneAndTheCountSaysSo	PASSED
+Cadence.DesignSystem.Tests.PanelContentTests.APassedReminderOffersWrapUpOnTheStatesItCanClose	PASSED
+Cadence.DesignSystem.Tests.PanelContentTests.ASealedDayWithNoTimeSaysSoWithoutAHoleInTheSentence	PASSED
+Cadence.DesignSystem.Tests.PanelContentTests.ASealedPlanIsReadOnly	PASSED
+Cadence.DesignSystem.Tests.PanelContentTests.BeforeTheFirstReadThereIsNoStateAndNoAction	PASSED
+Cadence.DesignSystem.Tests.PanelContentTests.TheActionTableWithAnEmptyPlan	PASSED
+Cadence.DesignSystem.Tests.PanelContentTests.TheActionTableWithAPlan	PASSED
+Cadence.DesignSystem.Tests.PanelContentTests.TheHeaderLine	PASSED
+Cadence.DesignSystem.Tests.PanelContentTests.TheNoteAndItsButton	PASSED
+Cadence.DesignSystem.Tests.PanelContentTests.TheOtherAreas	PASSED
+Cadence.DesignSystem.Tests.PanelContentTests.ThePanelSaysItsOwnWords	PASSED
+Cadence.DesignSystem.Tests.PanelContentTests.ThePlanAreaHoldsSixRowsAndCountsTheRest	PASSED
+Cadence.DesignSystem.Tests.PanelContentTests.TheWrapUpButtonSaysHowManyAreOpen	PASSED
+Cadence.DesignSystem.Tests.PanelKeysTests.ASealedPlanHasNothingToReachAndTheKeysDoNothing	PASSED
+Cadence.DesignSystem.Tests.PanelKeysTests.DownStartsAtTheFirstRowAndUpComesBackToTheField	PASSED
+Cadence.DesignSystem.Tests.PanelKeysTests.EveryRowThatCanBePressedIsATargetAndTheMoreLineFollows	PASSED
+Cadence.DesignSystem.Tests.PanelKeysTests.TheListStopsAtItsEndsRatherThanWrapping	PASSED
+Cadence.DesignSystem.Tests.PanelKeysTests.WithTheFieldOffUpFromTheFirstRowStaysWhereItIs	PASSED
+Cadence.DesignSystem.Tests.PanelPlacementTests.ABottomTaskbarHangsThePanelAboveTheIconAndAlignsItsTrailingEdge	PASSED
+Cadence.DesignSystem.Tests.PanelPlacementTests.ALeftTaskbarPutsItBesideTheIconAndATopTaskbarOnTheRightPutsItTheOtherSide	PASSED
+Cadence.DesignSystem.Tests.PanelPlacementTests.APanelBiggerThanTheWorkAreaIsPutAtItsEdgeRatherThanOffIt	PASSED
+Cadence.DesignSystem.Tests.PanelPlacementTests.ATopTaskbarHangsItBelow	PASSED
+Cadence.DesignSystem.Tests.PanelPlacementTests.EveryEdgeStaysInsideTheWorkAreaWhereverTheIconIs	PASSED
+Cadence.DesignSystem.Tests.PanelPlacementTests.ItIsNeverPushedOffTheScreen	PASSED
+Cadence.DesignSystem.Tests.PanelPlacementTests.WithAShownTaskbarThePanelSitsOnItsEdgeNotOverIt	PASSED
+Cadence.DesignSystem.Tests.PanelTests.ThePanelIsTheSpecsOwnSizeAndPadding	PASSED
+Cadence.DesignSystem.Tests.PanelTests.ThePanelsTypeIsAlreadyInTheScale	PASSED
+Cadence.DesignSystem.Tests.PanelTests.TheRhythmIsTheGridsOwn	PASSED
+Cadence.DesignSystem.Tests.PanelTests.TheSizesAreTheNamedOnes	PASSED
+Cadence.DesignSystem.Tests.PanelTests.TheStrengthsThePrototypeAsksFor	PASSED
+Cadence.DesignSystem.Tests.PanelTests.TheThreeMotionConstants	PASSED
+Cadence.DesignSystem.Tests.PanelTests.TheTickIsTheGridCellPlusItsRing	PASSED
+Cadence.DesignSystem.Tests.PanelTickTests.ATickWaitsFourSecondsAndIsThenWritten	PASSED
+Cadence.DesignSystem.Tests.PanelTickTests.TakeHandsTheTickOverForACallerThatWritesItItself	PASSED
+Cadence.DesignSystem.Tests.PanelTickTests.TickingAnotherTaskHandsBackTheOneAlreadyWaiting	PASSED
+Cadence.DesignSystem.Tests.PanelTickTests.TickingTheSameTaskAgainChangesNothing	PASSED
+Cadence.DesignSystem.Tests.PanelTickTests.UndoTakesItBackAndNothingIsWritten	PASSED
+Cadence.DesignSystem.Tests.PathCanvasTests.ACircleCoversAboutItsOwnArea	PASSED
+Cadence.DesignSystem.Tests.PathCanvasTests.AHoleWoundTheOtherWayStaysEmpty	PASSED
+Cadence.DesignSystem.Tests.PathCanvasTests.ARectangleCoversItsOwnPixelsAndNothingElse	PASSED
+Cadence.DesignSystem.Tests.PathCanvasTests.TheSheetIsOneHundredAndFortyFourByOneHundredAndSixtyEight	PASSED
+Cadence.DesignSystem.Tests.PixelCheckTests.ADrawnCapturePassesAndSaysHowMuchWasDrawn	PASSED
+Cadence.DesignSystem.Tests.PixelCheckTests.AFlatCaptureFails	PASSED
+Cadence.DesignSystem.Tests.PixelCheckTests.ATrifleOfInkFails	PASSED
+Cadence.DesignSystem.Tests.PlanSheetTests.AToggleMovesACarriedOrSuggestedRowButNeverAnAddedOne	PASSED
+Cadence.DesignSystem.Tests.PlanSheetTests.ATypedTaskJoinsTickedAndClearsTheField	PASSED
+Cadence.DesignSystem.Tests.PlanSheetTests.CarriedAndAddedStartTickedAndSuggestionsDoNot	PASSED
+Cadence.DesignSystem.Tests.PlanSheetTests.StartingIsAllowedWithAPickedTaskOrAWordInTheField	PASSED
+Cadence.DesignSystem.Tests.PlanSheetTests.TheCommitIsThePickedTasksThenTheTitlesInSheetOrder	PASSED
+Cadence.DesignSystem.Tests.PlanSheetTests.TheCountNoteSaysWhatTheRangeIsOrThatThereIsNone	PASSED
+Cadence.DesignSystem.Tests.PlanSheetTests.TheQuietNoteArrivesAtEightNotSeven	PASSED
+Cadence.DesignSystem.Tests.PngWriterTests.ASizeThatDoesNotMatchThePixelsIsRefused	PASSED
+Cadence.DesignSystem.Tests.PngWriterTests.EveryChunkCarriesACorrectChecksum	PASSED
+Cadence.DesignSystem.Tests.PngWriterTests.TheImageDataInflatesBackToThePixelsThatWentIn	PASSED
+Cadence.DesignSystem.Tests.PngWriterTests.TheSignatureAndChunksAreWhereADecoderExpectsThem	PASSED
+Cadence.DesignSystem.Tests.PrivacyPaneTests.AnUnencryptedLogSaysWhatItIsRatherThanJustNo	PASSED
+Cadence.DesignSystem.Tests.PrivacyPaneTests.APaneThatWasNotToldWhetherRemindersNameTasksSaysSo	PASSED
+Cadence.DesignSystem.Tests.PrivacyPaneTests.AStoreTheCoreCouldNotReadSaysSoRatherThanClaimingAnything	PASSED
+Cadence.DesignSystem.Tests.PrivacyPaneTests.TheLockScreenSwitchIsStatedRatherThanOfferedAndSaysWhy	PASSED
+Cadence.DesignSystem.Tests.PrivacyPaneTests.TheNetworkFactsAreNotRepeatedHere	PASSED
+Cadence.DesignSystem.Tests.PrivacyPaneTests.ThePaneIsNotesThenPresenceThenEncryption	PASSED
+Cadence.DesignSystem.Tests.ProofCodesTests.NoCodesWritesNothingRatherThanAnEmptyClipboard	PASSED
+Cadence.DesignSystem.Tests.ProofCodesTests.OneCodeIsOneLine	PASSED
+Cadence.DesignSystem.Tests.ProofCodesTests.TheCodesGoOnTheClipboardAsTheDayAndTheCodeOnePerLine	PASSED
+Cadence.DesignSystem.Tests.RecapStoryRangesTests.ACaptionIsNotTheRecapsUppercaseName	PASSED
+Cadence.DesignSystem.Tests.RecapStoryRangesTests.EachCaptionNamesItsOwnRange	PASSED
+Cadence.DesignSystem.Tests.RecapStoryRangesTests.EveryCaptionCarriesTheDatesItCovers	PASSED
+Cadence.DesignSystem.Tests.RecapStoryTests.EveryFrameWidthAndColumnCountKeepsTilesSquareAtMostFiftySixInAGridAtMostFourHundred	PASSED
+Cadence.DesignSystem.Tests.RecapStoryTests.MoreTilesThanTheCapDrawsNone	PASSED
+Cadence.DesignSystem.Tests.RecapStoryTests.TheFiveDeepWorldsAndWhichOfThemAreNight	PASSED
+Cadence.DesignSystem.Tests.RecapStoryTests.TheFrameStacksBelowSevenHundredAndTwenty(width: 0, stacked: False)	PASSED
+Cadence.DesignSystem.Tests.RecapStoryTests.TheFrameStacksBelowSevenHundredAndTwenty(width: 1440, stacked: False)	PASSED
+Cadence.DesignSystem.Tests.RecapStoryTests.TheFrameStacksBelowSevenHundredAndTwenty(width: 719, stacked: True)	PASSED
+Cadence.DesignSystem.Tests.RecapStoryTests.TheFrameStacksBelowSevenHundredAndTwenty(width: 720, stacked: False)	PASSED
+Cadence.DesignSystem.Tests.RecapStoryTests.TheGridsColumnsAndTileSide	PASSED
+Cadence.DesignSystem.Tests.RecapStoryTests.TheTokensAreThePrototypesOwn	PASSED
+Cadence.DesignSystem.Tests.RecapStoryTests.TheWordsTakeOneAndAQuarterSharesOfTheInnerWidthToTheTilesOne	PASSED
+Cadence.DesignSystem.Tests.RecapStoryTests.TilesLandTwentyFourMillisecondsApart	PASSED
+Cadence.DesignSystem.Tests.ReminderPaneTests.ASwitchTheCoreDidNotAnswerIsOffAndDisabledRatherThanGuessed	PASSED
+Cadence.DesignSystem.Tests.ReminderPaneTests.TheDayBoundaryIsAClockTimeOrADash	PASSED
+Cadence.DesignSystem.Tests.ReminderPaneTests.TheOpeningSentenceIsTheMacsOwnLine	PASSED
+Cadence.DesignSystem.Tests.ReminderPaneTests.ThePlanPromptIsSaidInTheMacsWords(reminder: "after:dayStart+", expected: "When your day starts")	PASSED
+Cadence.DesignSystem.Tests.ReminderPaneTests.ThePlanPromptIsSaidInTheMacsWords(reminder: "after:dayStart+1h", expected: "1 hour after your day starts")	PASSED
+Cadence.DesignSystem.Tests.ReminderPaneTests.ThePlanPromptIsSaidInTheMacsWords(reminder: "after:dayStart+2h", expected: "2 hours after your day starts")	PASSED
+Cadence.DesignSystem.Tests.ReminderPaneTests.ThePlanPromptIsSaidInTheMacsWords(reminder: "after:dayStart+30m", expected: "30 min after your day starts")	PASSED
+Cadence.DesignSystem.Tests.ReminderPaneTests.ThePlanPromptIsSaidInTheMacsWords(reminder: "at:09:15", expected: "09:15")	PASSED
+Cadence.DesignSystem.Tests.ReminderPaneTests.ThePlanPromptIsSaidInTheMacsWords(reminder: "neither:", expected: "When your day starts")	PASSED
+Cadence.DesignSystem.Tests.ReminderPaneTests.ThePlanPromptIsSaidInTheMacsWords(reminder: null, expected: "Off")	PASSED
+Cadence.DesignSystem.Tests.ReminderPaneTests.ThePlanRowCarriesThePlanReminderAndIgnoresTheWrapOnes	PASSED
+Cadence.DesignSystem.Tests.ReminderPaneTests.TheRowsAreTheMacsOrder	PASSED
+Cadence.DesignSystem.Tests.ReminderPaneTests.TheSwitchIsTheCoresAnswerAndSaysWhatOffMeans	PASSED
+Cadence.DesignSystem.Tests.RgbaTests.LiftingBrightensWithoutClippingTheAlpha	PASSED
+Cadence.DesignSystem.Tests.RgbaTests.LiftingNeverOverflows	PASSED
+Cadence.DesignSystem.Tests.ScrollGutterTests.AnOverlayScrollBarTakesNoRoom	PASSED
+Cadence.DesignSystem.Tests.ScrollGutterTests.AScaleThatIsNotYetKnownIsTreatedAsOneToOne	PASSED
+Cadence.DesignSystem.Tests.ScrollGutterTests.AScrollBarThatAlwaysShowsReservesItsOwnWidth	PASSED
+Cadence.DesignSystem.Tests.ScrollGutterTests.TheGutterFollowsTheDisplayScale	PASSED
+Cadence.DesignSystem.Tests.SettingsEditingTests.AddingATimeThatIsAlreadyThereDoesNotAddItTwice	PASSED
+Cadence.DesignSystem.Tests.SettingsEditingTests.AFreeShortcutIsKeptAndReplacesTheOneItBelongsTo	PASSED
+Cadence.DesignSystem.Tests.SettingsEditingTests.AShortcutAnotherActionAlreadyUsesIsRefusedAndNamesIt	PASSED
+Cadence.DesignSystem.Tests.SettingsEditingTests.ATimesShapeIsTheOnlyShapeKept	PASSED
+Cadence.DesignSystem.Tests.SettingsEditingTests.AToggledTimeIsAddedOrTakenAwayInTheOrderItWasAdded	PASSED
+Cadence.DesignSystem.Tests.SettingsEditingTests.TheSameActionMayKeepItsOwnKey	PASSED
+Cadence.DesignSystem.Tests.SettingsEditingTests.TheThreeActionsSayTheirOwnNames	PASSED
+Cadence.DesignSystem.Tests.SettingsMetricsTests.ADisabledControlIsDimmedToTheMacsFortyFive	PASSED
+Cadence.DesignSystem.Tests.SettingsMetricsTests.ASettingsRowIsFortyFourPointsHighAsTheMacsIs	PASSED
+Cadence.DesignSystem.Tests.SettingsMetricsTests.TheBodyCapIsWiderThanTheListSoTheTwoColumnsCannotCollide	PASSED
+Cadence.DesignSystem.Tests.SettingsMetricsTests.TheBodyStopsAtFifteenFortyEightPointSteps	PASSED
+Cadence.DesignSystem.Tests.SettingsMetricsTests.TheKnobIsTheHeightLessItsInsetAtBothEnds	PASSED
+Cadence.DesignSystem.Tests.SettingsMetricsTests.TheSideListIsThePrototypesFourFortyPointSteps	PASSED
+Cadence.DesignSystem.Tests.SettingsMetricsTests.TheSwitchIsThePrototypesThirtyEightByTwentyTwo	PASSED
+Cadence.DesignSystem.Tests.SettingsRowsTests.EveryKindHasItsOwnStableId	PASSED
+Cadence.DesignSystem.Tests.SettingsRowsTests.TheReminderChipsAreThePresetsThenWhateverElseTheConfigHolds	PASSED
+Cadence.DesignSystem.Tests.SheetDateTests.ItIsTheDateItIsGivenAndNotTheDayItRuns	PASSED
+Cadence.DesignSystem.Tests.SheetDateTests.TheKickerIsTheWeekdayTheDayAndTheMonth	PASSED
+Cadence.DesignSystem.Tests.SheetDateTests.TheWeekdayIsTheWeekdayAlone	PASSED
+Cadence.DesignSystem.Tests.SheetLayoutTests.OneWidthOnePaddingOneRadius	PASSED
+Cadence.DesignSystem.Tests.SheetLayoutTests.ThePickRowAndItsTick	PASSED
+Cadence.DesignSystem.Tests.SheetLayoutTests.TheSheetTypeIsTheScalesOwn	PASSED
+Cadence.DesignSystem.Tests.SheetLayoutTests.TheStepBarAndItsUnreachedShare	PASSED
+Cadence.DesignSystem.Tests.SheetLayoutTests.TheTileHeightAndTheAddFieldFill	PASSED
+Cadence.DesignSystem.Tests.SheetLayoutTests.TheTopInsetIsTheGridsOwn	PASSED
+Cadence.DesignSystem.Tests.SoundCueTrackerTests.ADayStartingAndAnAgentLoggingAreBothHeardInThatOrder	PASSED
+Cadence.DesignSystem.Tests.SoundCueTrackerTests.ADayThatWasAlreadyStartedWhenTheAppOpenedIsNotAMoment	PASSED
+Cadence.DesignSystem.Tests.SoundCueTrackerTests.AnAgentLoggingWorkIsHeardOnceAndOnlyForANewEntry	PASSED
+Cadence.DesignSystem.Tests.SoundCueTrackerTests.ANewEntryFromAPersonIsNotTheAgentsSound	PASSED
+Cadence.DesignSystem.Tests.SoundCueTrackerTests.NoDayIsNoCue	PASSED
+Cadence.DesignSystem.Tests.SoundCueTrackerTests.TheDayStartingIsHeardOnce	PASSED
+Cadence.DesignSystem.Tests.SoundCueTrackerTests.TheFirstLookIsAStartingPointAndNotAMoment	PASSED
+Cadence.DesignSystem.Tests.SoundPolicyTests.EverySoundHasItsOwnFileStem	PASSED
+Cadence.DesignSystem.Tests.SoundPolicyTests.OffPlaysNothingAtAll	PASSED
+Cadence.DesignSystem.Tests.SoundPolicyTests.SubtleIsNineDecibelsUnderFull	PASSED
+Cadence.DesignSystem.Tests.SoundPolicyTests.TheAgentSoundIsTheOneThatNeedsItsOwnSwitch	PASSED
+Cadence.DesignSystem.Tests.SoundPolicyTests.ThereAreSixInTheSpecsOrderWithTheSpecsNames	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.EverySoundIsUnderSevenHundredMilliseconds(sound: AgentLogged)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.EverySoundIsUnderSevenHundredMilliseconds(sound: CaptureSaved)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.EverySoundIsUnderSevenHundredMilliseconds(sound: DayStart)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.EverySoundIsUnderSevenHundredMilliseconds(sound: PlanCommitted)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.EverySoundIsUnderSevenHundredMilliseconds(sound: RingClosed)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.EverySoundIsUnderSevenHundredMilliseconds(sound: StreakMilestone)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.TheLevelIsMinusEighteenOrThePeakIsAtTheCeiling(sound: AgentLogged)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.TheLevelIsMinusEighteenOrThePeakIsAtTheCeiling(sound: CaptureSaved)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.TheLevelIsMinusEighteenOrThePeakIsAtTheCeiling(sound: DayStart)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.TheLevelIsMinusEighteenOrThePeakIsAtTheCeiling(sound: PlanCommitted)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.TheLevelIsMinusEighteenOrThePeakIsAtTheCeiling(sound: RingClosed)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.TheLevelIsMinusEighteenOrThePeakIsAtTheCeiling(sound: StreakMilestone)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.TheShippedFileIsTheOneThisCodeRenders(sound: AgentLogged)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.TheShippedFileIsTheOneThisCodeRenders(sound: CaptureSaved)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.TheShippedFileIsTheOneThisCodeRenders(sound: DayStart)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.TheShippedFileIsTheOneThisCodeRenders(sound: PlanCommitted)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.TheShippedFileIsTheOneThisCodeRenders(sound: RingClosed)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.TheShippedFileIsTheOneThisCodeRenders(sound: StreakMilestone)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.TheSixAreAllDifferent	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.TwoRendersAreTheSameBytes(sound: AgentLogged)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.TwoRendersAreTheSameBytes(sound: CaptureSaved)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.TwoRendersAreTheSameBytes(sound: DayStart)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.TwoRendersAreTheSameBytes(sound: PlanCommitted)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.TwoRendersAreTheSameBytes(sound: RingClosed)	PASSED
+Cadence.DesignSystem.Tests.SoundRenderTests.TwoRendersAreTheSameBytes(sound: StreakMilestone)	PASSED
+Cadence.DesignSystem.Tests.SourcePaneTests.AConfigProblemIsAWarnStripUnderTheRule	PASSED
+Cadence.DesignSystem.Tests.SourcePaneTests.ASourceCarriesItsCommandItsStateAndOneAction	PASSED
+Cadence.DesignSystem.Tests.SourcePaneTests.ASourceCarriesTheKeysTheCoreNamed	PASSED
+Cadence.DesignSystem.Tests.SourcePaneTests.ASourceWithNoTitleIsNamedByItsName	PASSED
+Cadence.DesignSystem.Tests.SourcePaneTests.NoSourcesSaysSoRatherThanShowingNothing	PASSED
+Cadence.DesignSystem.Tests.SourcePaneTests.TheButtonIsTheCoresActionInTheMacsWords	PASSED
+Cadence.DesignSystem.Tests.SourcePaneTests.TheCommandIsTheExactOneThatWouldRun	PASSED
+Cadence.DesignSystem.Tests.SourcePaneTests.ThePaneLeadsWithTheRule	PASSED
+Cadence.DesignSystem.Tests.SourcePaneTests.TheSheetNamesTheVariablesTheCommandWillBeGiven	PASSED
+Cadence.DesignSystem.Tests.StatusMenuTests.AnOrdinaryDayOffersLogSomethingTheStepOpenPauseDaysOffSettingsAndQuit	PASSED
+Cadence.DesignSystem.Tests.StatusMenuTests.AStoreProblemLeavesOutWhatWouldNeedTheStore	PASSED
+Cadence.DesignSystem.Tests.StatusMenuTests.PausedOffersResumeAndNeverPause	PASSED
+Cadence.DesignSystem.Tests.StatusMenuTests.SickIsAPlannedLeaveLabelledSickBecauseThereIsNoSickKind	PASSED
+Cadence.DesignSystem.Tests.StatusMenuTests.StepsThatAreNotTheDaysNextStepDoNotBecomeMenuItems	PASSED
+Cadence.DesignSystem.Tests.StatusMenuTests.TheNextStepIsThePanelsOwnActionAndWrapUpIsNamedWithoutItsCount	PASSED
+Cadence.DesignSystem.Tests.StreakMilestonesTests.AMilestoneAlreadyPlayedIsNotReachedAgain	PASSED
+Cadence.DesignSystem.Tests.StreakMilestonesTests.AStreakBelowTheFirstReachesNothing	PASSED
+Cadence.DesignSystem.Tests.StreakMilestonesTests.AStreakReachesTheHighestMilestoneItPasses	PASSED
+Cadence.DesignSystem.Tests.StreakMilestonesTests.AStreakThatPassesSeveralAtOnceReachesTheHighest	PASSED
+Cadence.DesignSystem.Tests.StreakMilestonesTests.EveryMilestoneBehindTheStreakIsRecordedSoNoneCanReplay	PASSED
+Cadence.DesignSystem.Tests.StreakMilestonesTests.TheSixMilestonesAreTheSpecs	PASSED
+Cadence.DesignSystem.Tests.SvgPathTests.AbsoluteAndRelativeFormsAgree	PASSED
+Cadence.DesignSystem.Tests.SvgPathTests.AnArcKeepsItsRadiiFlagsAndEndPoint	PASSED
+Cadence.DesignSystem.Tests.SvgPathTests.ASmoothCurveMirrorsThePreviousControlPoint	PASSED
+Cadence.DesignSystem.Tests.SvgPathTests.EveryGlyphPathParses_WithNothingUnsupported	PASSED
+Cadence.DesignSystem.Tests.SvgPathTests.NegativeAndDecimalNumbersRead	PASSED
+Cadence.DesignSystem.Tests.SvgPathTests.SomethingOutsideTheSubsetIsRejected	PASSED
+Cadence.DesignSystem.Tests.TempoInkSubpathTests.A_fill_with_two_subpaths_fills_two_shapes	PASSED
+Cadence.DesignSystem.Tests.TempoInkSubpathTests.A_stroke_with_two_subpaths_leaves_the_gap_between_them_empty	PASSED
+Cadence.DesignSystem.Tests.TempoInkTransformTests.A_change_about_a_point_takes_its_shift_after_its_turn	PASSED
+Cadence.DesignSystem.Tests.TempoInkTransformTests.A_scale_leaves_the_point_it_scales_about_where_it_was	PASSED
+Cadence.DesignSystem.Tests.TempoInkTransformTests.A_turn_about_a_point_inside_a_change_keeps_that_point_still	PASSED
+Cadence.DesignSystem.Tests.TempoInkTransformTests.A_turn_composes_with_a_turn_already_carried	PASSED
+Cadence.DesignSystem.Tests.TempoInkTransformTests.A_turn_leaves_the_point_it_turns_about_where_it_was	PASSED
+Cadence.DesignSystem.Tests.TempoInkTransformTests.A_turn_takes_a_point_ten_units_right_of_its_origin_ten_units_down	PASSED
+Cadence.DesignSystem.Tests.TempoInkTransformTests.An_untouched_ink_maps_the_view_box_as_the_canvas_does	PASSED
+Cadence.DesignSystem.Tests.TempoMotionTests.ABubbleRisesSixTimesAndThenIsGone	PASSED
+Cadence.DesignSystem.Tests.TempoMotionTests.AKeyframeRunEasesEachSegmentOnItsOwnCurve	PASSED
+Cadence.DesignSystem.Tests.TempoMotionTests.EaseInIsTheNumberTheFormulaGives(t: 0, expected: 0)	PASSED
+Cadence.DesignSystem.Tests.TempoMotionTests.EaseInIsTheNumberTheFormulaGives(t: 0.25, expected: 0.093464668000000001)	PASSED
+Cadence.DesignSystem.Tests.TempoMotionTests.EaseInIsTheNumberTheFormulaGives(t: 0.5, expected: 0.315356794)	PASSED
+Cadence.DesignSystem.Tests.TempoMotionTests.EaseInIsTheNumberTheFormulaGives(t: 0.75, expected: 0.62186183500000003)	PASSED
+Cadence.DesignSystem.Tests.TempoMotionTests.EaseInIsTheNumberTheFormulaGives(t: 1, expected: 1)	PASSED
+Cadence.DesignSystem.Tests.TempoMotionTests.EaseInOutIsTheNumberTheFormulaGives(t: 0.25, expected: 0.12916191199999999)	PASSED
+Cadence.DesignSystem.Tests.TempoMotionTests.EaseInOutIsTheNumberTheFormulaGives(t: 0.5, expected: 0.499999955)	PASSED
+Cadence.DesignSystem.Tests.TempoMotionTests.EaseInOutIsTheNumberTheFormulaGives(t: 0.75, expected: 0.87083808799999995)	PASSED
+Cadence.DesignSystem.Tests.TempoMotionTests.EveryMoveIsAtItsKeyframeWhereTheKeyframeSays	PASSED
+Cadence.DesignSystem.Tests.TempoMotionTests.HeldMeansAtRestNotUndrawn	PASSED
+Cadence.DesignSystem.Tests.TempoMotionTests.TheCurvesAreThePrototypesOwn	PASSED
+Cadence.DesignSystem.Tests.TempoMotionTests.TheGestureRunsEightTwoBeatCyclesAndThenStops	PASSED
+Cadence.DesignSystem.Tests.TempoMotionTests.TheSecondFootStepsHalfACycleBehindTheFirst	PASSED
+Cadence.DesignSystem.Tests.TempoPathTests.AMoveThenALineIsAMoveAndALine	PASSED
+Cadence.DesignSystem.Tests.TempoPathTests.AnArcEndsOnItsEndpointAndIsDrawnAsCubics	PASSED
+Cadence.DesignSystem.Tests.TempoPathTests.AnUnknownCommandEndsThePathWhereItStands	PASSED
+Cadence.DesignSystem.Tests.TempoPathTests.ARelativeMoveIsRelativeToWhereThePathIs	PASSED
+Cadence.DesignSystem.Tests.TempoPathTests.FurtherPairsAfterAMoveAreLines	PASSED
+Cadence.DesignSystem.Tests.TempoPathTests.PackedNumbersAreTwoNumbers	PASSED
+Cadence.DesignSystem.Tests.TempoPoseTests.APoseCarriesTheNumbersThePrototypeGaveIt	PASSED
+Cadence.DesignSystem.Tests.TempoPoseTests.EveryDayStateHasAPose	PASSED
+Cadence.DesignSystem.Tests.TempoPoseTests.TheFirstRunStepsAreInOrder	PASSED
+Cadence.DesignSystem.Tests.TempoPoseTests.ThereAreFortyNinePosesAndEveryNameIsUsedOnce	PASSED
+Cadence.DesignSystem.Tests.TempoPoseTests.TheWireSpellingReadsBack	PASSED
+Cadence.DesignSystem.Tests.TempoSpecTests.AGestureLastsEightSwingsOfTwoBeats	PASSED
+Cadence.DesignSystem.Tests.TempoSpecTests.AResolvedPlanCelebratesUnlessTheDayKeepsItsPose	PASSED
+Cadence.DesignSystem.Tests.TempoSpecTests.AStatePicksItsPose	PASSED
+Cadence.DesignSystem.Tests.TempoSpecTests.NoRangeReadsAsInRhythm	PASSED
+Cadence.DesignSystem.Tests.TempoSpecTests.TheHourChangesWhatTempoDoes	PASSED
+Cadence.DesignSystem.Tests.TempoSpecTests.ThePaceNeverGoesPastItsFloorOrCeiling	PASSED
+Cadence.DesignSystem.Tests.TempoSpecTests.TheWaterIsPlanProgressAndASealedDayIsFull	PASSED
+Cadence.DesignSystem.Tests.TempoSpecTests.WalkingKeepsThePaceOfTheCount	PASSED
+Cadence.DesignSystem.Tests.TempoTokensTests.ADrawingIsAlwaysTheSameProportionTall	PASSED
+Cadence.DesignSystem.Tests.TempoTokensTests.ThePaceRulesAreTheOnesTheSpecNames	PASSED
+Cadence.DesignSystem.Tests.TempoTokensTests.ThePaletteIsThePrototypesOwn	PASSED
+Cadence.DesignSystem.Tests.TempoTokensTests.TheViewBoxIsThePrototypesOwn	PASSED
+Cadence.DesignSystem.Tests.TicketPaneTests.RulesTheCoreDidNotAnswerAreSaidRatherThanInvented	PASSED
+Cadence.DesignSystem.Tests.TicketPaneTests.ThePatternAndTheRuleAreShownInTheFigureFace	PASSED
+Cadence.DesignSystem.Tests.TicketPaneTests.TheRowsAreTheMacsThreeInItsOrder	PASSED
+Cadence.DesignSystem.Tests.TicketPaneTests.TheWindowSaysWhatItCounts	PASSED
+Cadence.DesignSystem.Tests.TitleEditTests.AnEditIsOnlyAVersionWhenItChangesTheWords(current: "Ship the retry budget", typed: "   ", changes: False)	PASSED
+Cadence.DesignSystem.Tests.TitleEditTests.AnEditIsOnlyAVersionWhenItChangesTheWords(current: "Ship the retry budget", typed: "  Ship the retry budget  ", changes: False)	PASSED
+Cadence.DesignSystem.Tests.TitleEditTests.AnEditIsOnlyAVersionWhenItChangesTheWords(current: "Ship the retry budget", typed: "Ship the retry budget for the capture path", changes: True)	PASSED
+Cadence.DesignSystem.Tests.TitleEditTests.AnEditIsOnlyAVersionWhenItChangesTheWords(current: "Ship the retry budget", typed: "Ship the retry budget", changes: False)	PASSED
+Cadence.DesignSystem.Tests.TitleEditTests.ARealTitleHasNoProblem	PASSED
+Cadence.DesignSystem.Tests.TitleEditTests.ATitleIsItsWordsTrimmed(typed: "  Ship the retry budget  ", expected: "Ship the retry budget")	PASSED
+Cadence.DesignSystem.Tests.TitleEditTests.ATitleIsItsWordsTrimmed(typed: "Merged ACME-481207", expected: "Merged ACME-481207")	PASSED
+Cadence.DesignSystem.Tests.TitleEditTests.ATitleIsItsWordsTrimmed(typed: "Ship the retry budget", expected: "Ship the retry budget")	PASSED
+Cadence.DesignSystem.Tests.TitleEditTests.SpacesAloneAreNotATitle(typed: "   ")	PASSED
+Cadence.DesignSystem.Tests.TitleEditTests.SpacesAloneAreNotATitle(typed: "")	PASSED
+Cadence.DesignSystem.Tests.TitleEditTests.SpacesAloneAreNotATitle(typed: "\n\t")	PASSED
+Cadence.DesignSystem.Tests.TitleEditTests.SpacesAloneAreNotATitle(typed: null)	PASSED
+Cadence.DesignSystem.Tests.TodayKickerTests.MidnightIsMidnightRatherThanAnEmptyTime	PASSED
+Cadence.DesignSystem.Tests.TodayKickerTests.TheDateIsTheWeekdaysFullNameAndTheShortMonth	PASSED
+Cadence.DesignSystem.Tests.TodayKickerTests.TheLineCarriesTheFirstActivityAndOnCallOnlyWhenTheyAreTrue	PASSED
+Cadence.DesignSystem.Tests.TodayLearningTests.TenDotsWhileLearningAndTwentyWhileTheFirstSyncRuns	PASSED
+Cadence.DesignSystem.Tests.TodayLearningTests.TheCaptionIsTheMacsLineWithTheNumbersInIt	PASSED
+Cadence.DesignSystem.Tests.TodayLearningTests.TheFilledDotsNeverPassTheNumberOfDots	PASSED
+Cadence.DesignSystem.Tests.TodayMetricsTests.ACardTheShellDidNotExpectIsKeptRatherThanDropped	PASSED
+Cadence.DesignSystem.Tests.TodayMetricsTests.ACardWithoutRowsHasNothingToToggleTo	PASSED
+Cadence.DesignSystem.Tests.TodayMetricsTests.ACardWithRowsHasATableTwin	PASSED
+Cadence.DesignSystem.Tests.TodayMetricsTests.ANumberAndItsUnitAreJoinedTheWayTheRoleSetsThem	PASSED
+Cadence.DesignSystem.Tests.TodayMetricsTests.ARowIsTheWordsThenTheFigure	PASSED
+Cadence.DesignSystem.Tests.TodayMetricsTests.NoCardsMeansNothingToDraw	PASSED
+Cadence.DesignSystem.Tests.TodayMetricsTests.NoValueIsADashRatherThanAZero	PASSED
+Cadence.DesignSystem.Tests.TodayMetricsTests.TheCardsComeInTheMacsOrder	PASSED
+Cadence.DesignSystem.Tests.TodayMetricsTests.TheToggleNamesWhatPressingItShows	PASSED
+Cadence.DesignSystem.Tests.TodaySentenceTests.TheReservationIsTheSentenceRolesOwnLineHeight	PASSED
+Cadence.DesignSystem.Tests.TodaySentenceTests.TheSentenceBoxReservesTwoLines	PASSED
+Cadence.DesignSystem.Tests.TodayWeekCardTests.ADayOffReadsTheSealedWorkdaysOutOfTheWorkdaysTheWeekHasHad	PASSED
+Cadence.DesignSystem.Tests.TodayWeekCardTests.ASenderFromBeforeTheCountsFallsBackToTheSealedDates	PASSED
+Cadence.DesignSystem.Tests.TodayWeekCardTests.AWeekOfOneWorkdaySaysWorkdayNotWorkdays	PASSED
+Cadence.DesignSystem.Tests.TodayWeekCardTests.AWeekTheCoreDidNotSendDrawsTheUnknownMark	PASSED
+Cadence.DesignSystem.Tests.TodayWeekCardTests.AWeekWithNoWorkdayYetDrawsTheUnknownMarkRatherThanAZero	PASSED
+Cadence.DesignSystem.Tests.TodayWeekCardTests.TheCountWinsOverTheDatesWhenBothAreSent	PASSED
+Cadence.DesignSystem.Tests.TodayWidthTests.TempoIs150WideNinetySixNarrowAndGoneWhenCompact	PASSED
+Cadence.DesignSystem.Tests.TodayWidthTests.TheHeroInsetTightensOnlyWhenCompact	PASSED
+Cadence.DesignSystem.Tests.TodayWidthTests.TheSentenceIsCappedAtTheMacs544OnlyWhenWide	PASSED
+Cadence.DesignSystem.Tests.TodayWidthTests.TheWidthsBreakWhereTheMacBreaksThem(windowWidth: 1400, expected: Wide)	PASSED
+Cadence.DesignSystem.Tests.TodayWidthTests.TheWidthsBreakWhereTheMacBreaksThem(windowWidth: 360, expected: Compact)	PASSED
+Cadence.DesignSystem.Tests.TodayWidthTests.TheWidthsBreakWhereTheMacBreaksThem(windowWidth: 479, expected: Compact)	PASSED
+Cadence.DesignSystem.Tests.TodayWidthTests.TheWidthsBreakWhereTheMacBreaksThem(windowWidth: 480, expected: Narrow)	PASSED
+Cadence.DesignSystem.Tests.TodayWidthTests.TheWidthsBreakWhereTheMacBreaksThem(windowWidth: 681, expected: Narrow)	PASSED
+Cadence.DesignSystem.Tests.TodayWidthTests.TheWidthsBreakWhereTheMacBreaksThem(windowWidth: 800, expected: Narrow)	PASSED
+Cadence.DesignSystem.Tests.TodayWidthTests.TheWidthsBreakWhereTheMacBreaksThem(windowWidth: 801, expected: Wide)	PASSED
+Cadence.DesignSystem.Tests.TrayTipTests.ACutNeverSplitsASurrogatePair	PASSED
+Cadence.DesignSystem.Tests.TrayTipTests.AHeadlineThatDoesNotFitIsCutAtTheLimit	PASSED
+Cadence.DesignSystem.Tests.TrayTipTests.AHeadlineThatFitsIsLeftExactlyAsItIs	PASSED
+Cadence.DesignSystem.Tests.TrayTipTests.NothingToSayIsAnEmptyTooltipRatherThanANull	PASSED
+Cadence.DesignSystem.Tests.TrayTipTests.TheFieldIsWhatTheLimitIsUnder	PASSED
+Cadence.DesignSystem.Tests.TypeTests.EveryRoleHasALineHeightThatCanHoldItsSize	PASSED
+Cadence.DesignSystem.Tests.TypeTests.EverySizeComesFromTheAllowedScale	PASSED
+Cadence.DesignSystem.Tests.TypeTests.TheBaseTokensAreTheElevenOfTheSpec	PASSED
+Cadence.DesignSystem.Tests.TypeTests.TheScreenRolesAreTheOnesTheMacDefines	PASSED
+Cadence.DesignSystem.Tests.WrapUpFlowTests.AFailedWriteStaysPutAndRecordsNothing	PASSED
+Cadence.DesignSystem.Tests.WrapUpFlowTests.AMergedTicketSaysSoOnItsTask	PASSED
+Cadence.DesignSystem.Tests.WrapUpFlowTests.AnAnswerIsWrittenThenTheFlowMovesOn	PASSED
+Cadence.DesignSystem.Tests.WrapUpFlowTests.ANoteMeansItHappenedAndClearingGoesBackToWhatWasWritten	PASSED
+Cadence.DesignSystem.Tests.WrapUpFlowTests.ATileCountsUpAndShowsADashUntilItDoes	PASSED
+Cadence.DesignSystem.Tests.WrapUpFlowTests.ContinuingLogsOnlyWhatIsNotWrittenYetAndTheNoteGoesOnTheFirst	PASSED
+Cadence.DesignSystem.Tests.WrapUpFlowTests.ItStartsAtTheFirstOpenTaskOrAtTheTiles	PASSED
+Cadence.DesignSystem.Tests.WrapUpFlowTests.MovingGoesThroughTheReasonChipsAndIsRecordedAsSlipped	PASSED
+Cadence.DesignSystem.Tests.WrapUpFlowTests.SealingAsksForAStandupTodayButNotForYesterday	PASSED
+Cadence.DesignSystem.Tests.WrapUpFlowTests.TheClosingLineSaysWhatWasDoneAndLogged	PASSED
+Cadence.DesignSystem.Tests.WrapUpFlowTests.TheKickersSayWhichDayItIsAndHowManyAreLeft	PASSED
+Cadence.DesignSystem.Tests.WrapUpFlowTests.TheStepCountCountsTasksThenTilesThenReady	PASSED
+Cadence.Tests.BridgeTests.ACallThatNeverAnswersTimesOutWithTheContractsWords	PASSED
+Cadence.Tests.BridgeTests.ADuplicateRequestIdIsRefusedRatherThanConfused	PASSED
+Cadence.Tests.BridgeTests.AReadComesBackAsTheContractType	PASSED
+Cadence.Tests.BridgeTests.AWritesResultThatIsNotAnObjectStillComesBack	PASSED
+Cadence.Tests.BridgeTests.CancellingByIdEndsTheCallAndTellsTheCore	PASSED
+Cadence.Tests.BridgeTests.EveryKindSurvivesTheWire(wire: "busy", expected: Busy)	PASSED
+Cadence.Tests.BridgeTests.EveryKindSurvivesTheWire(wire: "corrupt", expected: Corrupt)	PASSED
+Cadence.Tests.BridgeTests.EveryKindSurvivesTheWire(wire: "denied", expected: Denied)	PASSED
+Cadence.Tests.BridgeTests.EveryKindSurvivesTheWire(wire: "disk_full", expected: DiskFull)	PASSED
+Cadence.Tests.BridgeTests.EveryKindSurvivesTheWire(wire: "invalid", expected: Invalid)	PASSED
+Cadence.Tests.BridgeTests.EveryKindSurvivesTheWire(wire: "missing", expected: Missing)	PASSED
+Cadence.Tests.BridgeTests.EveryKindSurvivesTheWire(wire: "newer_schema", expected: NewerSchema)	PASSED
+Cadence.Tests.BridgeTests.EveryKindSurvivesTheWire(wire: "something_new", expected: Other)	PASSED
+Cadence.Tests.BridgeTests.NoCoreMeansAQuietFailureRatherThanAnException	PASSED
+Cadence.Tests.BridgeTests.TheChangeStreamDeliversTheLastStateAfterABurst	PASSED
+Cadence.Tests.BridgeTests.TheCoresFailureKeepsItsKindAndItsWords	PASSED
+Cadence.Tests.BridgeTests.TwoCallsInFlightAreMatchedToTheirOwnReplies	PASSED
+Cadence.Tests.CollectorTests.AChangedCommandIsNoLongerCoveredByTheOldApproval	PASSED
+Cadence.Tests.CollectorTests.ALineBreakInThePathIsRefused	PASSED
+Cadence.Tests.CollectorTests.ANameThatMerelyContainsAShellNameIsNotAShell	PASSED
+Cadence.Tests.CollectorTests.AnEmptyExecutableIsRefused	PASSED
+Cadence.Tests.CollectorTests.AnOrdinaryCommandIsAccepted	PASSED
+Cadence.Tests.CollectorTests.APathFromAnotherPlatformIsNotAcceptedHere	PASSED
+Cadence.Tests.CollectorTests.ARelativeExecutableIsRefused(executable: "./gh")	PASSED
+Cadence.Tests.CollectorTests.ARelativeExecutableIsRefused(executable: "gh")	PASSED
+Cadence.Tests.CollectorTests.AShellIsRefusedBecauseItCouldGrowPastWhatWasApproved(executable: "C:\\Program Files\\Git\\bin\\bash.exe")	PASSED
+Cadence.Tests.CollectorTests.AShellIsRefusedBecauseItCouldGrowPastWhatWasApproved(executable: "C:\\Program Files\\PowerShell\\7\\pwsh.exe")	PASSED
+Cadence.Tests.CollectorTests.AShellIsRefusedBecauseItCouldGrowPastWhatWasApproved(executable: "C:\\Windows\\System32\\cmd.exe")	PASSED
+Cadence.Tests.CollectorTests.AWindowsShellPathIsRefusedWhereverItIsSeen	PASSED
+Cadence.Tests.CollectorTests.TheDigestPinsTheNameTheArgvAndTheEnvironmentKeys	PASSED
+Cadence.Tests.ConfigTests.ABoundaryOutsideTheClockIsRefused	PASSED
+Cadence.Tests.ConfigTests.AConfigWrittenByAnotherFormatIsRefused	PASSED
+Cadence.Tests.ConfigTests.AFirstRunWritesTheConfigTheMacWouldAccept	PASSED
+Cadence.Tests.ConfigTests.AnAtomicWriteLeavesNoTemporaryFile	PASSED
+Cadence.Tests.ConfigTests.AnInvalidPatternIsRefusedAndNothingIsWritten	PASSED
+Cadence.Tests.ConfigTests.APatchLeavesKeysThisBuildDoesNotKnow	PASSED
+Cadence.Tests.ConfigTests.ReadingMapsTheFileOntoTheContract	PASSED
+Cadence.Tests.ConfigTests.WrapTimesReplaceOnlyTheWrapReminders	PASSED
+Cadence.Tests.CrashTests.ACrashWritesAReportBesideTheLogAndSaysWhatHappened	PASSED
+Cadence.Tests.CrashTests.AReportNeverCarriesASecret	PASSED
+Cadence.Tests.CredentialStoreTests.ACredentialIsSetReadAndForgotten	PASSED
+Cadence.Tests.CredentialStoreTests.AMissingCredentialIsAnAnswerRatherThanAnError	PASSED
+Cadence.Tests.CredentialStoreTests.AnEmptySecretIsRefusedRatherThanStored	PASSED
+Cadence.Tests.CredentialStoreTests.TheSecretIsInNoFileTheAppWrites	PASSED
+Cadence.Tests.CredentialStoreTests.TheTargetIsNamespacedSoTheWindowsStoreShowsWhatBelongsToTheApp	PASSED
+Cadence.Tests.FirstRunStoreTests.AFileThatNeverFinishedSetupWritesNoKeyAtAll	PASSED
+Cadence.Tests.FirstRunStoreTests.AFreshFileHasNotFinishedSetup	PASSED
+Cadence.Tests.FirstRunStoreTests.AQueryThatFailsIsUnknownRatherThanOff	PASSED
+Cadence.Tests.FirstRunStoreTests.BitLockersOwnWordsDecideTheState	PASSED
+Cadence.Tests.FirstRunStoreTests.FinishingSetupIsRememberedAcrossARestart	PASSED
+Cadence.Tests.FirstRunStoreTests.FinishingSetupKeepsTheSettingsThatWereAlreadyThere	PASSED
+Cadence.Tests.FirstRunStoreTests.TheDriveIsTakenFromTheFolderTheLogLivesIn	PASSED
+Cadence.Tests.FolderTests.CadenceHomeOverridesTheDefaultFolder	PASSED
+Cadence.Tests.FolderTests.EnsureCreatesTheStoreAndItsSixSubfolders	PASSED
+Cadence.Tests.FolderTests.EnsureReportsAnAccessOutcomeForEveryFolder	PASSED
+Cadence.Tests.FolderTests.TheDefaultFolderEndsWithTheProductName	PASSED
+Cadence.Tests.HotkeyCenterTests.AChordThatMovesToAnotherActionIsReleasedBeforeItIsTakenAgain	PASSED
+Cadence.Tests.HotkeyCenterTests.AChordTheParserRefusesIsNeverHandedToTheSystem	PASSED
+Cadence.Tests.HotkeyCenterTests.AllThreeRegisterAndEachPressFindsItsAction	PASSED
+Cadence.Tests.HotkeyCenterTests.AShortcutTheParserRefusesIsLeftOutRatherThanGuessedAt	PASSED
+Cadence.Tests.HotkeyCenterTests.OneChordAnotherAppHoldsLeavesTheOtherTwoWorking	PASSED
+Cadence.Tests.HotkeyCenterTests.ReleasingLetsEveryShortcutGo	PASSED
+Cadence.Tests.HotkeyCenterTests.TheSettingsFileTurnsIntoTheThreeShortcuts	PASSED
+Cadence.Tests.HotkeyTests.AChordParsesIntoModifiersAndAKey(text: "Ctrl+Alt+L", modifiers: 3, key: 'L')	PASSED
+Cadence.Tests.HotkeyTests.AChordParsesIntoModifiersAndAKey(text: "ctrl+alt+n", modifiers: 3, key: 'N')	PASSED
+Cadence.Tests.HotkeyTests.AChordParsesIntoModifiersAndAKey(text: "Ctrl+Shift+D", modifiers: 6, key: 'D')	PASSED
+Cadence.Tests.HotkeyTests.AChordParsesIntoModifiersAndAKey(text: "Win+Alt+7", modifiers: 9, key: '7')	PASSED
+Cadence.Tests.HotkeyTests.AFunctionKeyParses	PASSED
+Cadence.Tests.HotkeyTests.ARecordedChordAndTheConfigTextAreTheSameShortcut(virtualKey: 123, modifiers: 2, text: "Ctrl+F12")	PASSED
+Cadence.Tests.HotkeyTests.ARecordedChordAndTheConfigTextAreTheSameShortcut(virtualKey: 55, modifiers: 9, text: "Win+Alt+7")	PASSED
+Cadence.Tests.HotkeyTests.ARecordedChordAndTheConfigTextAreTheSameShortcut(virtualKey: 76, modifiers: 3, text: "Ctrl+Alt+L")	PASSED
+Cadence.Tests.HotkeyTests.ARecordedChordAndTheConfigTextAreTheSameShortcut(virtualKey: 78, modifiers: 7, text: "Ctrl+Alt+Shift+N")	PASSED
+Cadence.Tests.HotkeyTests.FormattingRoundTrips	PASSED
+Cadence.Tests.HotkeyTests.SomethingThatIsNotAChordIsRefused(text: "")	PASSED
+Cadence.Tests.HotkeyTests.SomethingThatIsNotAChordIsRefused(text: "Ctrl+")	PASSED
+Cadence.Tests.HotkeyTests.SomethingThatIsNotAChordIsRefused(text: "Ctrl+Alt+")	PASSED
+Cadence.Tests.HotkeyTests.SomethingThatIsNotAChordIsRefused(text: "Ctrl+Alt+Enter")	PASSED
+Cadence.Tests.HotkeyTests.SomethingThatIsNotAChordIsRefused(text: "Hyper+L")	PASSED
+Cadence.Tests.HotkeyTests.SomethingThatIsNotAChordIsRefused(text: "L")	PASSED
+Cadence.Tests.HotkeyTests.TheThreeDefaultsAreTheMacsThreeShortcuts	PASSED
+Cadence.Tests.InstanceAndTaskTests.ARelativePathIsRefusedBeforeAnythingIsRegistered	PASSED
+Cadence.Tests.InstanceAndTaskTests.ASecondLaunchAsksTheFirstToShowItself	PASSED
+Cadence.Tests.InstanceAndTaskTests.OnAPlatformWithoutTaskSchedulerTheAnswerSaysSo	PASSED
+Cadence.Tests.InstanceAndTaskTests.TheFirstLaunchHoldsTheSessionAndASecondDoesNot	PASSED
+Cadence.Tests.InstanceAndTaskTests.TheLockIsReleasedWhenTheFirstInstanceGoes	PASSED
+Cadence.Tests.InstanceAndTaskTests.TheStartupTaskIsATaskSchedulerLogonTaskWithAnAbsolutePath	PASSED
+Cadence.Tests.InstanceAndTaskTests.WithNothingRunningThereIsNobodyToSignal	PASSED
+Cadence.Tests.LoggingTests.ALineIsOneRecordWithTheLevelAndTheCategory	PASSED
+Cadence.Tests.LoggingTests.ALoggerProviderWritesThroughToTheFile	PASSED
+Cadence.Tests.LoggingTests.AnExceptionKeepsItsTypeAndMessageOnTheSameLine	PASSED
+Cadence.Tests.LoggingTests.AnythingShapedLikeACredentialIsRedacted(text: "Authorization: Bearer abcdef123456", secret: "abcdef123456")	PASSED
+Cadence.Tests.LoggingTests.AnythingShapedLikeACredentialIsRedacted(text: "commit 3f9ac21e77b01d4e3f9ac21e77b01d4e3f9ac21e", secret: "3f9ac21e77b01d4e3f9ac21e77b01d4e3f9ac21e")	PASSED
+Cadence.Tests.LoggingTests.AnythingShapedLikeACredentialIsRedacted(text: "token ghp_abcdefghijklmnopqrstuvwxyz012345", secret: "ghp_abcdefghijklmnopqrstuvwxyz012345")	PASSED
+Cadence.Tests.LoggingTests.TheLogCanBeReadWhileTheAppIsStillWritingIt	PASSED
+Cadence.Tests.LoggingTests.TheLogRotatesAtItsLimitAndKeepsTheNumberOfFilesAsked	PASSED
+Cadence.Tests.LoggingTests.TwoWritersOnTheSameFileBothLand	PASSED
+Cadence.Tests.LoggingTests.WritingAfterDisposeIsQuietRatherThanFatal	PASSED
+Cadence.Tests.MilestoneStoreTests.AFileThatNeverPlayedOneWritesNoKey	PASSED
+Cadence.Tests.MilestoneStoreTests.AFreshFileHasPlayedNone	PASSED
+Cadence.Tests.MilestoneStoreTests.AValueThatIsNotANumberIsDroppedRatherThanFailingTheFile	PASSED
+Cadence.Tests.MilestoneStoreTests.TheMilestonesComeBackExactlyAndInOrder	PASSED
+Cadence.Tests.NoTelemetryTests.NoShippedProjectReferencesAPackageThatCollectsAnything	PASSED
+Cadence.Tests.NoTelemetryTests.NoShippedSourceCanOpenAConnection	PASSED
+Cadence.Tests.NoTelemetryTests.TheProjectsScannedAreTheOnesThatShip	PASSED
+Cadence.Tests.NotificationPlanWireTests.ANoticeAboutASourceIsAboutNoDay	PASSED
+Cadence.Tests.NotificationPlanWireTests.ThePlanCarriesAnIdentifierAndADayForEachNotification	PASSED
+Cadence.Tests.PresenceTests.ActivityFollowsTheMacsFiveSecondRule(idle: 0, locked: False, expected: True)	PASSED
+Cadence.Tests.PresenceTests.ActivityFollowsTheMacsFiveSecondRule(idle: 0, locked: True, expected: False)	PASSED
+Cadence.Tests.PresenceTests.ActivityFollowsTheMacsFiveSecondRule(idle: 4, locked: False, expected: True)	PASSED
+Cadence.Tests.PresenceTests.ActivityFollowsTheMacsFiveSecondRule(idle: 5, locked: False, expected: False)	PASSED
+Cadence.Tests.PresenceTests.ActivityFollowsTheMacsFiveSecondRule(idle: 600, locked: False, expected: False)	PASSED
+Cadence.Tests.PresenceTests.ASpanStartsWhenTheInputStartedNotWhenItWasNoticed	PASSED
+Cadence.Tests.PresenceTests.TheThresholdsAreTheMacs	PASSED
+Cadence.Tests.RecapFrameWireTests.AFrameCarriesItsHeadlineParagraphGroundAndTiles	PASSED
+Cadence.Tests.RecapFrameWireTests.AFramesNewFieldsAreOptionalSoOlderFramesStillRead	PASSED
+Cadence.Tests.StartMenuShortcutTests.OffWindowsItIsUnsupportedRatherThanAFailure	PASSED
+Cadence.Tests.StartMenuShortcutTests.TheIdentityIsOneStringAndIsNotTheDisplayName	PASSED
+Cadence.Tests.StartMenuShortcutTests.WithNoIdentityItSaysSo	PASSED
+Cadence.Tests.StartMenuShortcutTests.WithNothingToPointAtItSaysSoRatherThanThrowing	PASSED
+Cadence.Tests.StartupTaskTests.ARelativePathIsRefusedBecauseALogonTaskWouldNotFindIt	PASSED
+Cadence.Tests.StartupTaskTests.OffWindowsItSaysSoRatherThanPretending	PASSED
+Cadence.Tests.StartupTaskTests.ReadingItSaysWhetherTheTaskIsThere	PASSED
+Cadence.Tests.StartupTaskTests.TurningItOffRemovesTheTask	PASSED
+Cadence.Tests.StartupTaskTests.TurningItOnCreatesTheTaskAndReadsItBack	PASSED
+Cadence.Tests.UpdateCheckTests.ADraftAPreReleaseOrSomebodyElsesPageIsNothing(from: "\"draft\":false", to: "\"draft\":true")	PASSED
+Cadence.Tests.UpdateCheckTests.ADraftAPreReleaseOrSomebodyElsesPageIsNothing(from: "\"prerelease\":false", to: "\"prerelease\":true")	PASSED
+Cadence.Tests.UpdateCheckTests.ADraftAPreReleaseOrSomebodyElsesPageIsNothing(from: "github.com/Lakinstinct/Cadence-winV2", to: "evil.example/x")	PASSED
+Cadence.Tests.UpdateCheckTests.AnythingElseIsNothing(body: "")	PASSED
+Cadence.Tests.UpdateCheckTests.AnythingElseIsNothing(body: "[]")	PASSED
+Cadence.Tests.UpdateCheckTests.AnythingElseIsNothing(body: "{\"message\":\"Not Found\"}")	PASSED
+Cadence.Tests.UpdateCheckTests.AnythingElseIsNothing(body: "not json")	PASSED
+Cadence.Tests.UpdateCheckTests.AnythingElseIsNothing(body: null)	PASSED
+Cadence.Tests.UpdateCheckTests.APreferenceFileThatIsMissingOrUnreadableMeansOff	PASSED
+Cadence.Tests.UpdateCheckTests.APublishedReleaseOfThisAppIsRead	PASSED
+Cadence.Tests.UpdateCheckTests.AReleaseWithNoVersionInItsTagIsNothing	PASSED
+Cadence.Tests.UpdateCheckTests.ATagIsAThreePartVersion(tag: "  v3 ", major: 3, minor: 0, patch: 0)	PASSED
+Cadence.Tests.UpdateCheckTests.ATagIsAThreePartVersion(tag: "0.1", major: 0, minor: 1, patch: 0)	PASSED
+Cadence.Tests.UpdateCheckTests.ATagIsAThreePartVersion(tag: "1.2.3", major: 1, minor: 2, patch: 3)	PASSED
+Cadence.Tests.UpdateCheckTests.ATagIsAThreePartVersion(tag: "2.0.0-rc1", major: 2, minor: 0, patch: 0)	PASSED
+Cadence.Tests.UpdateCheckTests.ATagIsAThreePartVersion(tag: "v1.2.3", major: 1, minor: 2, patch: 3)	PASSED
+Cadence.Tests.UpdateCheckTests.ATagWithNoVersionInItIsNotAVersion(tag: "")	PASSED
+Cadence.Tests.UpdateCheckTests.ATagWithNoVersionInItIsNotAVersion(tag: "1.2.3.4")	PASSED
+Cadence.Tests.UpdateCheckTests.ATagWithNoVersionInItIsNotAVersion(tag: "nightly")	PASSED
+Cadence.Tests.UpdateCheckTests.ATagWithNoVersionInItIsNotAVersion(tag: "v")	PASSED
+Cadence.Tests.UpdateCheckTests.ATagWithNoVersionInItIsNotAVersion(tag: null)	PASSED
+Cadence.Tests.UpdateCheckTests.OffNeverChecksAndOnChecksOnceADay	PASSED
+Cadence.Tests.UpdateCheckTests.OnlyAStrictlyNewerTagIsAnUpdate(current: "0.1.0", tag: "garbage", newer: False)	PASSED
+Cadence.Tests.UpdateCheckTests.OnlyAStrictlyNewerTagIsAnUpdate(current: "0.1.0", tag: "v0.1.0", newer: False)	PASSED
+Cadence.Tests.UpdateCheckTests.OnlyAStrictlyNewerTagIsAnUpdate(current: "0.1.0", tag: "v0.1.1", newer: True)	PASSED
+Cadence.Tests.UpdateCheckTests.OnlyAStrictlyNewerTagIsAnUpdate(current: "0.2.0", tag: "v0.1.9", newer: False)	PASSED
+Cadence.Tests.UpdateCheckTests.OnlyAStrictlyNewerTagIsAnUpdate(current: "0.9.0", tag: "v0.10.0", newer: True)	PASSED
+Cadence.Tests.UpdateCheckTests.OnlyAStrictlyNewerTagIsAnUpdate(current: "garbage", tag: "v9.9.9", newer: False)	PASSED
+Cadence.Tests.UpdateCheckTests.TheFeedIsThisAppsOwnRepository	PASSED
+Cadence.Tests.UpdateFeedTests.ACheckThatIsNotDueDoesNothingEvenWhenTheFetcherWouldAnswer	PASSED
+Cadence.Tests.UpdateFeedTests.AFailedRequestIsAFailureAndStillRecordsTheTime	PASSED
+Cadence.Tests.UpdateFeedTests.AnAnswerThatIsNotAReleaseOfThisAppIsAFailureNotAnUpdate	PASSED
+Cadence.Tests.UpdateFeedTests.ANewerPublishedReleaseIsReportedWithItsPage	PASSED
+Cadence.Tests.UpdateFeedTests.OffMakesNoRequestAtAll	PASSED
+Cadence.Tests.UpdateFeedTests.TheSameOrAnOlderReleaseIsUpToDate	PASSED
+Cadence.Tests.WindowFrameTests.AFrameBelowTheFloorIsLiftedToIt	PASSED
+Cadence.Tests.WindowFrameTests.AFrameWithNoSizeIsForgottenRatherThanHalfRead	PASSED
+Cadence.Tests.WindowFrameTests.TheFirstSizeAndTheFloorAreTheMacsOwnNumbers	PASSED
+Cadence.Tests.WindowFrameTests.TheFrameComesBackExactlyAsItWentIn	PASSED
+Cadence.Tests.WindowsPreferencesTests.ADamagedFileNeverStopsTheAppStarting	PASSED
+Cadence.Tests.WindowsPreferencesTests.AFileWithNoPreferencesBlockReadsAsTheDefaults	PASSED
+Cadence.Tests.WindowsPreferencesTests.OneDamagedPreferenceTakesItsDefaultAndLeavesTheOthers	PASSED
+Cadence.Tests.WindowsPreferencesTests.TheDefaultsAreWhatTheMacStartsWith	PASSED
+Cadence.Tests.WindowsPreferencesTests.ThePreferencesComeBackExactlyAsTheyWentIn	PASSED
+Cadence.Tests.WireTests.ABandWithNoMedianOnTheWireBindsNullRatherThanZero	PASSED
+Cadence.Tests.WireTests.ACardWithNoPictureBindsNullRatherThanAnEmptyOne	PASSED
+Cadence.Tests.WireTests.ACollectorWrittenByHandHasNoBuiltinRatherThanAnEmptyOne	PASSED
+Cadence.Tests.WireTests.ADaySurvivesARoundTripThroughTheWire	PASSED
+Cadence.Tests.WireTests.ADayWithNothingToWrapUpCarriesNoCard	PASSED
+Cadence.Tests.WireTests.AnEntryCarriesEveryFieldTheLogShows	PASSED
+Cadence.Tests.WireTests.AnEntryVersionsActorCrossesTheWire	PASSED
+Cadence.Tests.WireTests.AnErrorObjectBecomesTheContractsFailure	PASSED
+Cadence.Tests.WireTests.AnErrorWithNoKindIsOtherRatherThanAGuess	PASSED
+Cadence.Tests.WireTests.APageThatIsNotFormingCarriesNoNote	PASSED
+Cadence.Tests.WireTests.ARecapsCopyableTextCrossesTheWire	PASSED
+Cadence.Tests.WireTests.ARecapWithNoPercentageBindsNullRatherThanZero	PASSED
+Cadence.Tests.WireTests.ASpanPictureCarriesItsShareAsThousandths	PASSED
+Cadence.Tests.WireTests.AStoreWithNoSizeBindsNullRatherThanZeroBytes	PASSED
+Cadence.Tests.WireTests.EnumsTravelAsTheStoresOwnSpelling	PASSED
+Cadence.Tests.WireTests.TheBandsMedianCrossesTheWire	PASSED
+Cadence.Tests.WireTests.TheCardsPictureAndItsTableRowsCrossTheWire	PASSED
+Cadence.Tests.WireTests.TheDayBoundaryAndTheWrapTimesCrossTheWire	PASSED
+Cadence.Tests.WireTests.TheFormingNoteAndItsCountsCrossTheWire	PASSED
+Cadence.Tests.WireTests.TheKindNamesMatchTheStoresSpelling	PASSED
+Cadence.Tests.WireTests.TheLastWorkdaysCardTravelsWithItsOwnWords	PASSED
+Cadence.Tests.WireTests.ThePrivacyPanesThreeSentencesCrossTheWire	PASSED
+Cadence.Tests.WireTests.TheProofsCoverageCountsCrossTheWire	PASSED
+Cadence.Tests.WireTests.TheRecapsPlanPercentageCrossesTheWire	PASSED
+Cadence.Tests.WireTests.TheStoresFolderAndSizeCrossTheWire	PASSED
+Cadence.Tests.WireTests.TheThreeShortcutsCrossTheWireAsTheRowsPrintThem	PASSED
+Cadence.Tests.WireTests.TheTicketRulesAndACollectorsBuiltinCrossTheWire	PASSED
+Cadence.Tests.WireTests.TheUsualRangeAndTheUsualByNowCrossTheWire	PASSED
+Cadence.Tests.XamlResourceTests.EveryBrushHasADictionaryForEachTheme	PASSED
+Cadence.Tests.XamlResourceTests.EveryResourceTheShellAsksForIsOneItDefines	PASSED
+Cadence.Tests.XamlResourceTests.TheControlSetsOwnThemeResourcesAreMerged	PASSED
