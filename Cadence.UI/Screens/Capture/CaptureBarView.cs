@@ -81,6 +81,22 @@ public sealed class CaptureBarView : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             AcceptsReturn = false,
         };
+        // The line's type is the Mac's own capture field token: 18/24 at weight 500 (CadenceType.CaptureField, which is
+        // CaptureBarView.Layout.field). It was set to PanelField, the body token at 14/20, so the row's own words - "one line,
+        // 18/24 medium" - were not what the bar drew. The trimmed line that stands in for the field while it is unfocused is set
+        // in the same token: the bar has one line, and it must not change size when the keyboard leaves it.
+        var fieldType = CadenceTypeface.Current.Block(CadenceType.CaptureField);
+        _field.FontSize = fieldType.FontSize;
+        _field.FontWeight = fieldType.FontWeight;
+        _field.CharacterSpacing = fieldType.CharacterSpacing;
+        _trimmed.FontFamily = fieldType.FontFamily;
+        _trimmed.FontSize = fieldType.FontSize;
+        _trimmed.FontWeight = fieldType.FontWeight;
+        _trimmed.CharacterSpacing = fieldType.CharacterSpacing;
+        _trimmed.LineHeight = fieldType.LineHeight;
+        _trimmed.LineStackingStrategy = fieldType.LineStackingStrategy;
+        _trimmed.Foreground = CadenceTheme.Current.Brush(CadenceColor.Ink);
+
         _field.TextChanged += async (_, _) =>
         {
             _textChangedRan = true;

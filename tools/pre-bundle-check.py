@@ -1192,6 +1192,9 @@ def check_capture_line_row():
              "the bar no longer draws the app's face in its slot, so UI-CAP-03's icon half is gone again"),
             ('KeyCap("\\u21A9", "Return saves")',
              "the Return key cap is gone, or it lost the label a reader hears (CaptureKeyHint, CaptureBarView.swift:323)"),
+            ("CadenceTypeface.Current.Block(CadenceType.CaptureField)",
+             "the field is no longer set in the Mac's capture field token, so UI-CAP-03's 18/24 medium is untrue again - a comment "
+             "naming the token is not the field being set in it"),
             ("_column.Children.Add(lineRow);",
              "the line row is built and not added, which draws a bar with no icon and no key cap at all (UI-CAP-03)"),
         ):
