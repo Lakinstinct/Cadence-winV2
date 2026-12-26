@@ -34,13 +34,17 @@ If the reference snapshots are ever needed again, they have to come from a copy 
 
 ## What is built and waiting on a run
 
-`F-064` export and delete of all data, `F-097` doctor logon task and app-log line, `F-090` inbox accept and dismiss asserted through the bridge,
-`F-066` notification payload inspected for titles. All four are `BUILT_UNVERIFIED`; the first run that compiles the core is what moves them, and
-nothing should move them before that verdict exists.
+Eight feature rows sit at `BUILT_UNVERIFIED` because their change is Swift and this box cannot compile Swift: `F-011`, `F-012`, `F-006`, `F-055`,
+`F-009`, `F-010` (the ACL and folder readbacks, the newer-store refusal, the five exit codes, the app's actor and origin) and `F-054`, `F-058` (the
+command-by-command comparison and the other direction of the proof rule). Their text is written; the run is the proof. `F-053` is held rather than
+waiting: it needs Claude Code installed and signed in on a real machine, and a faked session would prove nothing.
 
-## The 47 unverified UI rows are held, not neglected
+`F-064`, `F-097`, `F-090`, `F-066` and `F-098` are `DONE` on named runs, each row citing the job that proved it.
 
-47 rows in `UI-PARITY.csv` sit at `BUILT_UNVERIFIED`, and none of them is waiting on a run, a sheet or a missing assertion. Each is held on a fact
+## The unverified UI rows are held, not neglected
+
+48 rows in `UI-PARITY.csv` sit at `BUILT_UNVERIFIED`. Most are held on a fact CI cannot produce, and are not waiting on a run, a sheet or a missing
+assertion. Each is held on a fact
 CI cannot produce: a toast actually appearing at the planned time, a pointer resting on the tray icon so its tooltip rises, a Windows file picker
 returning a path, a tooltip raised by a real shell. Gate check 16 pins the calls behind every one of them so they cannot quietly disappear, and the
 delivery tests name what a real machine would have to prove.
@@ -48,7 +52,16 @@ delivery tests name what a real machine would have to prove.
 That is the honest state, and it is deliberate. A sheet that drew a picture of a toast would prove the picture, not the toast, and a row moved on
 one would be worse than a row left open. They close when there is a real desktop to try them on, not before.
 
+## One row was marked DONE on evidence that did not cover it
+
+`UI-CAP-03` read "one line, 18/24 medium, with the app icon in a 26 pt slot and the Return key hint" and was `DONE` on a run whose line named the
+field and the clear control at its trailing edge. Neither the icon nor the key cap existed: `TempoAppIcon` was constructed by nothing in the tree, and
+no Return glyph appeared anywhere in the shell. The row is back at `BUILT_UNVERIFIED`, both parts are built (the Mac's three-part line row,
+`CaptureBarView.swift:55-62`), and gate check 25 holds the 26-point slot, the `TempoAppIcon` call, the cap's label and the fact that the row is added
+to the bar. It was watched failing three ways. The lesson is worth keeping: a DONE line that cites a run proves only the words it names, so read it
+against the row's own sentence rather than against the run's verdict.
+
 ## What is left
 
-`F-098` update check is the only row in the ordered list not started. `F-029`, `F-031`, `F-038` and `F-060` are held deliberately until something can
-prove them.
+`F-029`, `F-031`, `F-038` and `F-060` are the only feature rows not started, and they are held deliberately until something can prove them. The UI
+side has two rows at `NOT_STARTED` for the same reason. Every other open row is `BUILT_UNVERIFIED` with the reason written into it.
