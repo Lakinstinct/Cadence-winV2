@@ -1368,6 +1368,22 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Build the shell for x64
         run: dotnet build Cadence.App/Cadence.App.csproj -c Release -p:Platform=x64 -p:RuntimeIdentifier=win-x64 --nologo
+      - name: The press harness parses
+        # A PowerShell syntax error in the press script would otherwise be found thirty minutes in, at the step that uses it, and with the
+        # summary machinery inside that same step it would be found as an empty summary rather than as an error. The parser is one line and
+        # it runs in the first minute, so a broken harness reddens the job early and says which line.
+        shell: pwsh
+        run: |
+          $errors = $null
+          $tokens = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile("tools/press-uia.ps1", [ref]$tokens, [ref]$errors)
+          if ($errors -and $errors.Count -gt 0) {
+            $first = $errors[0]
+            Write-Host ("::error title=The press harness does not parse::line " + $first.Extent.StartLineNumber + ": " + $first.Message)
+            exit 1
+          }
+          Write-Host "tools/press-uia.ps1 parses cleanly"
+
       - name: The shell imports no networking symbols
         # Security model S-02 on the other half: the shell must not be able to reach the network either. Same check, same
         # list, on the binary the shell job just built.
@@ -1442,14 +1458,19 @@ jobs:
           Write-Host "::notice title=The shell built itself and showed its window::$window"
       - name: Press Ctrl+1 to Ctrl+5 on the running window and read each section back
         # UI-WIN-09's keys, pressed for real: a sheet cannot show a key press, and a source scan only proves the case exists in the code.
-        # For each key this starts the real app, sends the key to the focused window through UI Automation, and reads back which section
-        # came up - the section host carries its own automation name for exactly this - and keeps a picture of the window beside the log.
-        # Report-only: a hosted runner that cannot press must not redden a green tree, and the row stays unproven with the runner's own
-        # words in the warning rather than moving on a scan. Ctrl+F, Ctrl+E and Ctrl+comma are not pressed yet; they follow once these five
-        # are known to work, because each one that fails costs a run and the report says which.
-        continue-on-error: true
+        # For each key this starts the real app, sends the key through UI Automation, reads back which section came up, and keeps a picture
+        # beside the log. The script writes every line to the job summary as it goes and starts with HARNESS STARTED, so a summary without
+        # that line means the harness never ran - which is a different thing from a runner that could not press, and must not read the same.
+        #
+        # The step reddens the run only when the harness itself failed (exit 5) or the script does not parse. A runner that cannot press is
+        # an honest limitation, not a failure: it writes COULD NOT PRESS with its own words and the row stays unproven. There is no
+        # continue-on-error here, because that is what turned a parse error into a green step with nothing in it.
         shell: pwsh
         run: |
+          $script = Join-Path $env:GITHUB_WORKSPACE "tools/press-uia.ps1"
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "### A real key press: Ctrl+1 to Ctrl+5 on the running window"
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "the script parsed earlier in this job; each key writes its own lines below"
+
           $cases = @(
             @{ Key = '^1'; Expect = 'Today';    Name = 'ctrl-1' },
             @{ Key = '^2'; Expect = 'Log';      Name = 'ctrl-2' },
@@ -1457,36 +1478,39 @@ jobs:
             @{ Key = '^4'; Expect = 'Recap';    Name = 'ctrl-4' },
             @{ Key = '^5'; Expect = 'Proof';    Name = 'ctrl-5' }
           )
-          $combined = Join-Path $env:RUNNER_TEMP "press-keys.txt"
-          Remove-Item $combined -ErrorAction SilentlyContinue
-          $verdicts = @()
-          $statuses = @()
+
+          $pressed = 0
+          $noChange = 0
+          $couldNotPress = 0
+          $harnessFailed = @()
+
           foreach ($case in $cases) {
             $one = Join-Path $env:RUNNER_TEMP ("press-" + $case.Name + ".txt")
             $shot = Join-Path $env:RUNNER_TEMP ("press-" + $case.Name + ".png")
-            & pwsh -NoProfile -File tools/press-uia.ps1 -Exe $env:SHELL_EXE -Report $one -Screenshot $shot -Key $case.Key -Expect $case.Expect
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("**" + $case.Key + " expects Section " + $case.Expect + "**")
+            & pwsh -NoProfile -File $script -Exe $env:SHELL_EXE -Report $one -Summary $env:GITHUB_STEP_SUMMARY -Screenshot $shot -Key $case.Key -Expect $case.Expect
             $status = $LASTEXITCODE
-            $text = if (Test-Path $one) { Get-Content $one -Raw } else { "no report was written for $($case.Key)" }
-            Add-Content -Path $combined -Value ("=== " + $case.Key + " -> " + $case.Expect + " (exit " + $status + ")")
-            Add-Content -Path $combined -Value $text
-            $verdict = ($text -split "`n" | Where-Object { $_ -like 'VERDICT:*' } | Select-Object -First 1)
-            if (-not $verdict) { $verdict = "VERDICT: nothing was written for " + $case.Key }
-            $verdicts += ($case.Key + ": " + $verdict)
-            $statuses += $status
+            if ($status -eq 0) { $pressed = $pressed + 1 }
+            elseif ($status -eq 2) { $couldNotPress = $couldNotPress + 1 }
+            elseif ($status -eq 1 -or $status -eq 4) { $noChange = $noChange + 1 }
+            else {
+              $harnessFailed += ($case.Key + " exited " + $status)
+              if (Test-Path $one) { Get-Content $one | ForEach-Object { Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $_ } }
+            }
           }
-          "### A real key press: Ctrl+1 to Ctrl+5 on the running window" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
-          "```" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
-          (Get-Content $combined -Raw) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
-          "```" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
-          # Only a press whose verdict carries both names and whose picture was usable exits 0; a changed section with a black or flat
-          # picture exits 4 and is not counted, because a capture nobody can look at is not evidence.
-          $worked = @($statuses | Where-Object { $_ -eq 0 }).Count
-          Write-Host ("pressed " + $cases.Count + " keys; " + $worked + " produced the section they name")
-          foreach ($verdict in $verdicts) { Write-Host $verdict }
-          if ($worked -eq $cases.Count) {
-            Write-Host "::notice title=Every key produced its section::all five keys were pressed and read back"
+
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("pressed and proved: " + $pressed + " of " + $cases.Count + "; sent but no change: " + $noChange + "; could not press: " + $couldNotPress)
+          if ($harnessFailed.Count -gt 0) {
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("HARNESS FAILED: " + ($harnessFailed -join '; '))
+            Write-Host ("::error title=The press harness failed::" + ($harnessFailed -join '; '))
+            exit 1
+          }
+          if ($pressed -eq $cases.Count) {
+            Write-Host "::notice title=Every key produced its section::all five keys were pressed, read back, and pictured"
+          } elseif ($couldNotPress -eq $cases.Count) {
+            Write-Host "::warning title=This runner could not press::no window appeared, so no key was pressed. UI-WIN-09 stays unproven and the summary says so in the runner's own words"
           } else {
-            Write-Host "::warning title=Not every key produced its section::the report above names which, and UI-WIN-09 stays unproven for those keys rather than being guessed at"
+            Write-Host "::warning title=Not every key produced its section::the summary names each key's before and after, and UI-WIN-09 stays unproven for the rest"
           }
       - name: Keep the press evidence
         if: always()
