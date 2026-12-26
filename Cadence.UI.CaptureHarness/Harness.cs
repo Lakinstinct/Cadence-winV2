@@ -262,6 +262,43 @@ internal static class Harness
                     }
                 }
 
+                // Whether a page reaches an area at all, asked against the page's own ground. The figure check above counts
+                // pixels that are neither the area's dominant colour nor white, which is right for a drawing on a known ground
+                // and wrong for a page: the plan card at the bottom of Today is white on a white page, so a band there measured
+                // 957 per mille white and failed a picture that was right. This counts pixels that differ from the ground the
+                // sheet declares, which is the question actually being asked - is anything drawn here - and no percentage
+                // enters into it.
+                foreach (var (gx, gy, gw, gh, minDifferent) in sheet.Differs)
+                {
+                    var left = Math.Max(0, (int)Math.Round(gx * scale));
+                    var top = Math.Max(0, (int)Math.Round(gy * scale));
+                    var right = Math.Min(width - 1, (int)Math.Round((gx + gw) * scale));
+                    var bottom = Math.Min(height - 1, (int)Math.Round((gy + gh) * scale));
+                    var different = 0;
+                    for (var y = top; y <= bottom; y++)
+                    {
+                        for (var x = left; x <= right; x++)
+                        {
+                            var at = (y * width + x) * 4;
+                            // Three counts of tolerance: a ground is a ground, and a card's edge is antialiased against it.
+                            if (Math.Abs(pixels[at + 2] - sheet.Background.R) > 3 ||
+                                Math.Abs(pixels[at + 1] - sheet.Background.G) > 3 ||
+                                Math.Abs(pixels[at] - sheet.Background.B) > 3)
+                            {
+                                different++;
+                            }
+                        }
+                    }
+                    if (different < minDifferent)
+                    {
+                        verdict.Add($"{name}: FAILED - the area {gx},{gy} {gw}x{gh} holds {different} pixel(s) that are not the " +
+                            $"page's ground {sheet.Background.ToHexRgb()}, and at least {minDifferent} expected: the page stops " +
+                            "short of where its content runs");
+                        Console.Error.WriteLine($"{name}: nothing but ground at {gx},{gy}: {different} different");
+                        failures++;
+                    }
+                }
+
                 // A dimmed thing, measured against the thing it is dimmer than. The measure is the mean of the darkest tenth
                 // of each area - the ink - because a done row and an open row share their ground and differ only in the ink.
                 foreach (var (dx1, dy1, dw1, dh1, dx2, dy2, dw2, dh2, minDelta) in sheet.Dimmer)
@@ -969,6 +1006,10 @@ internal sealed record Sheet(
     IReadOnlyList<string>? Absent = null,
     bool BandLayers = false,
     IReadOnlyList<(int X, int Y, int W, int H, int MinDrawn, int MaxWhitePermille)>? FigureIn = null,
+    // An area that must hold at least MinDifferent pixels that are not the sheet's own declared ground. This is the check a
+    // page needs: whether the page reaches an edge, asked against the ground it is drawn on rather than against white. A page
+    // that legitimately ends on a white card is not a short page, and a check that cannot tell those apart gets turned off.
+    IReadOnlyList<(int X, int Y, int W, int H, int MinDifferent)>? DiffersFromGround = null,
     // Two areas of the same sheet, the first of which must be drawn dimmer than the second: the ink brightness of the first
     // has to be at least MinDelta lighter. Dimming is a comparison, and no single area can carry it.
     IReadOnlyList<(int X, int Y, int W, int H, int X2, int Y2, int W2, int H2, int MinDelta)>? DimmerThan = null,
@@ -1038,6 +1079,9 @@ internal sealed record Sheet(
     /// and a figure drawn correctly has thousands of pixels of its own colours in it.
     /// </summary>
     public IReadOnlyList<(int X, int Y, int W, int H, int MinDrawn, int MaxWhitePermille)> Figures => FigureIn ?? [];
+
+    /// <summary>Areas that must hold something that is not this sheet's own ground.</summary>
+    public IReadOnlyList<(int X, int Y, int W, int H, int MinDifferent)> Differs => DiffersFromGround ?? [];
 
     /// <summary>The pairs this sheet says are drawn dimmer than each other, the first against the second.</summary>
     public IReadOnlyList<(int X, int Y, int W, int H, int X2, int Y2, int W2, int H2, int MinDelta)> Dimmer => DimmerThan ?? [];
@@ -3894,17 +3938,17 @@ internal static class Sheets
                 Func<FrameworkElement> built = page == "Today"
                     ? () => Framed(page, today: () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 1100))
                     : () => Framed(page);
-                // A page whose content is always taller than the window must have ink near the bottom edge: that is the
-                // difference between a page and a page clipped by a scroller, and it is the defect three runs missed. The
-                // floor is not a measurement - it asks whether anything is drawn there at all - because a blank strip draws
-                // nothing and any card draws thousands of pixels. Pages whose content can honestly be short (Log with four
-                // entries, Inbox with two) carry no band: from the outside a short page and a clipped one look the same, so
-                // the band is declared where the content is known to overrun.
+                // A page whose content always overruns the window must reach the bottom edge, and that is the difference
+                // between a page and a page clipped by a scroller - the defect three runs missed. The band is declared only
+                // for Today and Insights because their content is known to overrun whatever the width class: Log with four
+                // entries and Inbox with two can honestly end halfway down, and from the outside a short page and a clipped
+                // one look the same. It asks against the page's own ground, not against white, because Today's last card is
+                // white on a white page and a white ceiling failed a picture that was right.
                 var bottom = page is "Today" or "Insights"
-                    ? new[] { (0, 700, 1100, 44, 500, 900) }
+                    ? new[] { (0, 700, 1100, 44, 200) }
                     : null;
-                yield return new Sheet($"screen-{name}-light-{suffix}", built, CadenceColor.Canvas.Value(false), scale, FigureIn: bottom);
-                yield return new Sheet($"screen-{name}-dark-{suffix}", built, CadenceColor.Canvas.Value(true), scale, Dark: true, FigureIn: bottom);
+                yield return new Sheet($"screen-{name}-light-{suffix}", built, CadenceColor.Canvas.Value(false), scale, DiffersFromGround: bottom);
+                yield return new Sheet($"screen-{name}-dark-{suffix}", built, CadenceColor.Canvas.Value(true), scale, Dark: true, DiffersFromGround: bottom);
             }
 
             // The Settings page opens on General, and the other seven panes are the screens the nav reaches.
