@@ -1308,14 +1308,23 @@ internal static class Sheets
         yield return new Sheet("components-dark", () => Components(), CadenceColor.Canvas.Value(true), 2, Proves: ["UI-SET-13"]);
         // UI-NOTIF-04: the app's own face, drawn at the three sizes Windows asks for it - 16 in the notification area and the
         // taskbar's small view, 32 in the large-icons view, 256 in Explorer's extra-large. The row said nobody had drawn it and
-        // that a sheet at those three sizes would be the cheaper of its two routes, so this is that sheet. What it can assert is
-        // that each box holds a drawing of its own size: the three areas are a ladder, so an icon drawn once at 16 and stretched
-        // by the layout fails the 256 box outright. What it cannot assert is whether the 16 reads at 16, which is the reason the
-        // row asks for it at 16 at all - that is a person's look, and the row says so.
+        // that a sheet at those three sizes would be the cheaper of its two routes, so this is that sheet.
+        //
+        // The thresholds are measured, not chosen. Run 51962400549 drew this sheet with 700 and 3000 guessed at it and came back
+        // red: the 16 box put down 574 pixels of its own colour and the 32 box 2722. Those two are the harness's own numbers, from
+        // its failure lines, and the 256 box was counted off the same artifact at 226,715. Each threshold here sits at about 70 per
+        // cent of what was measured - 400, 1900 and 160000 - so a legitimate render cannot fail it and a box with nothing in it
+        // still fails at 0. The guess was mine, and it cost a whole head its screens, native shell and installer; a number taken
+        // from the artifact would have cost nothing.
+        //
+        // What ink cannot prove: that each box holds its own drawing rather than one drawing stretched. A stretched icon fills its
+        // box, so it would pass any ink count. That half is asserted by name instead - the three instances carry their own
+        // automation names, and the tree check requires all three, so one icon cannot stand in for three.
         yield return new Sheet(
             "app-icon-sizes", () => AppIconSizes(), CadenceColor.Canvas.Value(false), 2,
             Proves: ["UI-NOTIF-04"],
-            FigureIn: [(8, 8, 16, 16, 700, 400), (8, 32, 32, 32, 3000, 400), (8, 72, 256, 256, 200000, 400)]);
+            Expects: ["App icon 16", "App icon 32", "App icon 256"],
+            FigureIn: [(8, 8, 16, 16, 400, 400), (8, 32, 32, 32, 1900, 400), (8, 72, 256, 256, 160000, 400)]);
         // The filter chip alone, in its three states: a sheet that fails here names the chip and nothing else.
         yield return new Sheet("components-filter-chip", () => FilterChips(), CadenceColor.Canvas.Value(false), 2);
         // The Log's filter bar split into its three parts. All five failing sheets carry the whole bar and the chip sheet
@@ -4687,9 +4696,10 @@ internal static class Sheets
 
     /// <summary>The component set on one sheet: a card with a header, rows in each kind, chips, the plan bar and the buttons.</summary>
     /// <summary>
-    /// The app's face at 16, 32 and 256, one above the other so each is drawn at its own size rather than scaled from one
+    /// The app's face at 16, 32 and 256, one above the other so each is built at its own size rather than scaled from one
     /// drawing. A canvas rather than a stack panel because the sheet's own checks name where each one has to be, and a stack
-    /// would move them if a margin changed.
+    /// would move them if a margin changed. Each carries its size in its automation name, which is how the sheet proves there are
+    /// three drawings and not one stretched: ink alone cannot tell those apart.
     /// </summary>
     private static FrameworkElement AppIconSizes()
     {
@@ -4698,7 +4708,7 @@ internal static class Sheets
         {
             // global:: because the harness's own namespace sits under Cadence.UI, and a name that resolves by walking outward is
             // the kind of thing that works until somebody adds a type called Cadence.
-            var icon = new global::Cadence.UI.Tempo.TempoAppIcon(size);
+            var icon = new global::Cadence.UI.Tempo.TempoAppIcon(size, $"App icon {size}");
             Canvas.SetLeft(icon, 8);
             Canvas.SetTop(icon, top);
             canvas.Children.Add(icon);

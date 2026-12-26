@@ -243,6 +243,34 @@ jobs:
         run: dotnet test Cadence.Contracts.Tests/Cadence.Contracts.Tests.csproj -c Release --logger "console;verbosity=normal" --logger "trx;LogFileName=contract-tests.trx" --results-directory TestResults
       - name: Run the design system's tests
         run: dotnet test Cadence.DesignSystem.Tests/Cadence.DesignSystem.Tests.csproj -c Release --logger "console;verbosity=normal" --logger "trx;LogFileName=design-system-tests.trx" --results-directory TestResults
+      - name: Write the names of the .NET tests that passed
+        # UI-NOTIF-05 rests on three tests in Cadence.DesignSystem.Tests, and a row that names a test can only move if something a
+        # person can open names it back. The trx files already hold every outcome, and this writes the passed ones beside the
+        # sheets, so the captures branch carries both halves of the evidence: the picture a row is drawn from and the test a row
+        # rests on. It runs before the publish step, so the file rides the same push rather than needing one of its own.
+        if: always()
+        shell: pwsh
+        run: |
+          $passed = @()
+          Get-ChildItem -Path TestResults -Filter *.trx -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
+            [xml]$doc = Get-Content $_.FullName
+            $ns = @{ t = 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010' }
+            $passed += Select-Xml -Xml $doc -XPath '//t:UnitTestResult[@outcome="Passed"]' -Namespace $ns |
+              ForEach-Object { $_.Node.testName }
+          }
+          if ($passed.Count -eq 0) {
+            Write-Host "::warning title=No passed .NET test names::the trx files held no passing test, so nothing was written and a row that rests on a test stays open"
+            exit 0
+          }
+          $sorted = $passed | Sort-Object -Unique
+          New-Item -ItemType Directory -Force -Path captures | Out-Null
+          $lines = @(
+            "# Every .NET test this run passed, written from the trx files rather than from a log.",
+            "# A row that names one of these can point here instead of at a sentence in a ledger."
+          ) + ($sorted | ForEach-Object { "$_`tPASSED" })
+          Set-Content -Path captures/dotnet-tests.txt -Value $lines -Encoding utf8
+          Write-Host "wrote $($sorted.Count) passed .NET test names to captures/dotnet-tests.txt"
+
       - name: Publish the captures where they can be looked at
         # An artifact needs a credential to download, so the pictures were only ever visible to whoever held one: a row waiting
         # on a picture stayed waiting. This publishes them to a `captures` branch instead, which is public like the repository,
