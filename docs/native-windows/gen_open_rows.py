@@ -59,11 +59,11 @@ a tray icon in a notification area, a pointer resting on it, a click, an Explore
 planned time, a sound, a keystroke, a screen reader, Reduce Motion, Windows' contrast theme, a UI-automation tree. No run of this repository can
 produce that evidence, and a step that pretends to has already been tried three times and is written up under UI-TRAY-04.
 
-**%d can be closed from this repository**, and are the next code work:
-- UI-NOTIF-03: a test in the core that asks notifications.plan for a body and asserts it carries counts and never an entry title.
-- UI-NOTIF-04: a sheet drawing TempoAppIcon at 16, 32 and 256, which the row names as the cheaper of its two routes.
-- UI-NOTIF-05: the three snooze tests exist and pass, but no artifact names them, so the row cannot move; the fix is to publish the Swift test names
-  the run proves, the way proven-rows.txt publishes the sheets.
+**%d were built on 26 December and now wait on a run** - each has its artifact written and none has been through a run yet:
+- UI-NOTIF-03: NotificationCopyTests in the core asks for the words and holds that they carry counts and never an entry title, with a Mirror over
+  NotificationFacts so a field that could carry one fails the suite.
+- UI-NOTIF-04: the sheet app-icon-sizes draws TempoAppIcon at 16, 32 and 256, with a ladder of minimum ink so an icon drawn once and stretched fails.
+- UI-NOTIF-05: the core job now publishes the names of the tests it passes to a core-tests branch, which is the artifact this row was missing.
 
 **%d are blocked on the core contract**: UI-CAP-13 and the inline half of UI-CAP-05 both need the parse answer to carry each chip's character range.
 Without it an inline edit or a Backspace would have to search the line for the chip's words and hope it found the right occurrence, and a guess that

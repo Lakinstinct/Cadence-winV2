@@ -346,3 +346,4 @@ UI-SET-13	components-dark
 CORE-UI-130	settings-data-delete
 UI-SET-10	settings-data-delete
 CORE-UI-132	settings-about-update
+UI-NOTIF-04	app-icon-sizes
