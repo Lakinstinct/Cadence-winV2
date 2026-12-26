@@ -495,7 +495,11 @@ public enum Contract {
         _ draft: CaptureDraft, context: CaptureContext, offers: [Entry] = []
     ) -> JSONValue {
         let chips: [JSONValue] = CaptureAdapter.chips(for: draft, context: context).map { chip in
-            [
+            // Where the chip's words are, in the unit the Windows field indexes in. A chip that is not words in the line - the
+            // kind, and a time that reads "now" - has none, and says so with null rather than with a zero that would slice the
+            // wrong end of the line. UI-CAP-13 and the inline half of UI-CAP-05 are what read these.
+            let span = CaptureAdapter.span(of: chip.range, in: draft.text)
+            return [
                 "type": .string(chip.role.rawValue),
                 "text": .string(chip.label),
                 "value": .string(chip.value),
@@ -503,6 +507,8 @@ public enum Contract {
                 "detail": chip.detail.map(JSONValue.string) ?? .null,
                 "family": chip.family.map { JSONValue.string($0.rawValue) } ?? .null,
                 "is_figure": .bool(chip.isFigure),
+                "start": span.map { JSONValue.int(Int64($0.start)) } ?? .null,
+                "length": span.map { JSONValue.int(Int64($0.length)) } ?? .null,
             ]
         }
         // An entry a collector already found that this line looks like, so the bar can offer to link it rather than log a

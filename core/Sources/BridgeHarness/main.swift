@@ -240,6 +240,26 @@ check(
         }) == true,
     String(describing: parsed))
 
+// UI-CAP-13 and the inline half of UI-CAP-05: the chip says where its words are, in UTF-16 offsets, so the Windows field can
+// rewrite those words rather than search for them. The span has to cut the line to the ticket's own text, and the kind chip has
+// to carry no span at all, because it is not words in the line. `chipLine` is the same line check 14 parsed, and has to stay the
+// same: the spans below are read off that answer, not off a second parse.
+let chipLine = "reviewed the PR for CORE-123, 30m"
+check(
+    "entry.parse says where each chip's words are, in offsets a Windows field can slice",
+    {
+        let units = Array(chipLine.utf16)
+        guard let chips = parsed?["result"]?["chips"]?.arrayValue,
+            let ticket = chips.first(where: { $0["type"]?.stringValue == "ticket" }),
+            let start = ticket["start"]?.intValue, let length = ticket["length"]?.intValue,
+            start >= 0, length > 0, start + length <= units.count
+        else { return false }
+        let slice = String(decoding: units[Int(start)..<Int(start + length)], as: UTF16.self)
+        let kind = chips.first { $0["type"]?.stringValue == "kind" }
+        return slice == "CORE-123" && kind?["start"]?.intValue == nil
+    }(),
+    String(describing: parsed))
+
 // MARK: Sealing, the streak and the history
 
 let sealed = await call("15", "day.seal", #"{"date":"\#(today)","copy_standup":true}"#)

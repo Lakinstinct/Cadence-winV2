@@ -50,7 +50,12 @@ public sealed record CaptureChipDto(
     bool Editable,
     string? Detail = null,
     Family? Family = null,
-    bool IsFigure = false);
+    bool IsFigure = false,
+    // Where the chip's own words sit in the line, as UTF-16 offsets - the unit a C# string is indexed in. Null for a chip that
+    // is not words in the line: the kind, and a time that reads "now". Without this a chip edit could only search the line for
+    // the chip's text and hope it found the right occurrence, which is what left UI-CAP-13 and the inline half of UI-CAP-05 open.
+    int? Start = null,
+    int? Length = null);
 
 /// <summary>What a capture looks like it duplicates, so the bar can offer Link them or Log separately.</summary>
 public sealed record DuplicateOfferDto(string EntryId, string Title, DateOnly Day, EntryKind Kind, string Message = "");
