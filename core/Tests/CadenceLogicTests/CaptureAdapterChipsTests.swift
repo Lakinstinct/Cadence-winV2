@@ -31,6 +31,21 @@ import Testing
         #expect(names(chips) == ["kind Shipped", "ticket ACME-482913 assigned", "duration 45m", "time now"])
     }
 
+    /// UI-CAP-13 and the inline half of UI-CAP-05: where a chip's words are, in the unit a Windows text field slices with. The
+    /// span has to cut the line to the chip's own text, and a chip that is not words in the line has to have none - a zero
+    /// standing in for "no span" would slice the wrong end of the line, which is worse than a key that does nothing.
+    @Test func aChipsSpanSlicesTheLineToItsOwnWords() throws {
+        let chips = CaptureAdapter.chips(for: CaptureDraft(text: Self.line), context: try context())
+        let ticket = try #require(chips.first { $0.role == .ticket })
+        let span = try #require(CaptureAdapter.span(of: ticket.range, in: Self.line))
+        let units = Array(Self.line.utf16)
+        let slice = String(decoding: units[span.start..<(span.start + span.length)], as: UTF16.self)
+        #expect(slice == "ACME-482913")
+        #expect(span.length == ticket.value.utf16.count)
+        let kind = try #require(chips.first { $0.role == .kind })
+        #expect(CaptureAdapter.span(of: kind.range, in: Self.line) == nil)
+    }
+
     /// The quick-note shortcut: the kind is the one the person picked, not the one the words would have given.
     @Test func theQuickNoteKeepsTheKindItStartedWith() throws {
         let chips = CaptureAdapter.chips(for: CaptureDraft(text: Self.line, kind: .note), context: try context())
