@@ -403,5 +403,12 @@ check(
         && (restore?["error"]?["message"]?.stringValue?.contains("Mac has no restore") ?? false),
     String(describing: restore))
 
+// The doctor is the process's own, not the bridge's: a process that was not given one must say so rather than invent a report.
+// The report itself is proven where it lives, by the CLI's own tests against a real home on Windows.
+let noDoctor = await call("45", "doctor")
+check(
+    "doctor without a doctor in the process answers invalid rather than inventing a report",
+    noDoctor?["error"]?["data"]?["kind"]?.stringValue == "invalid", String(describing: noDoctor))
+
 print(failures == 0 ? "ALL PASS" : "\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)
