@@ -61,6 +61,24 @@ no Return glyph appeared anywhere in the shell. The row is back at `BUILT_UNVERI
 to the bar. It was watched failing three ways. The lesson is worth keeping: a DONE line that cites a run proves only the words it names, so read it
 against the row's own sentence rather than against the run's verdict.
 
+## The screens mode, and the rule that makes a picture check worth having
+
+`Cadence.UI.CaptureHarness` has a second mode beside the parity sheets: `--screens <dir>` draws every screen the app has
+inside the real `WindowFrame` at the window's real first size, in both themes and at 1x and 2x, into its own folder with
+its own verdict. It is published under `screens/` on the captures branch and the workflow step that draws it is a warning
+rather than a gate, because these pictures prove nothing - which is exactly why they are looked at. Two defects survived a
+green screens verdict before anyone looked: a run that never handed the bridge its specimens, and Today drawn at the
+arrangement a zero-width window produces.
+
+The rule that came out of it, and the one worth keeping: **a page band compares against the page's own ground, not against
+white.** A ceiling on pure white failed a Today picture that was right, because its last card is white on a white page. The
+band now counts pixels that differ from the ground the sheet declares and asks whether there are any at all - so a white
+card on a white page passes and a page that stops halfway still fails. No percentage is judged; the drawn percentage in the
+verdict lines is a report, and a number that can fall while the page gets better is not a proxy for anything.
+
+The band is declared only on Today and Insights, whose content overruns the window whatever the width class. Log with four
+entries and Inbox with two can honestly end halfway down, and from the outside a short page and a clipped one look the same.
+
 ## What is left
 
 `F-029`, `F-031`, `F-038` and `F-060` are the only feature rows not started, and they are held deliberately until something can prove them. The UI
