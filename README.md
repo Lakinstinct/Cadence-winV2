@@ -14,6 +14,21 @@ disagree, the Mac is right and this is the bug. The reference is the public repo
 Nothing here is a web wrapper. It is a native Windows application, and it is built to match the Mac screen for screen
 rather than to approximate it.
 
+## Where this branch stands
+
+`tidy` is the version branch, and the open pull request from it targets `v1-one-tree`. That base is stale: it does not carry
+this branch's Mac reference fix (commit `4ec5642`, which makes a missing reference a warning and takes the verifier from
+this tree) or the data-portability DTOs (commit `bf8a8c6`). A run against that base therefore fails on jobs that have
+nothing to do with this branch's code, and it will keep failing for that reason until the base moves.
+
+The evidence for this branch itself is the run on its own head: run
+[`51903388005`](https://github.com/Lakinstinct/Cadence-winV2/actions/runs/51903388005) on `fef81c2`, all nine jobs green,
+the Swift core on Windows and the installer included. Run
+[`51908147762`](https://github.com/Lakinstinct/Cadence-winV2/actions/runs/51908147762) on `2f5f689` is the same: all nine
+jobs green, with 228 sheets drawn and 228 passed.
+
+Merging to `main` is the owner's decision. Nothing here retargets or merges the pull request.
+
 ## What it does
 
 A private, local record of a working day, and the evidence that the day happened.

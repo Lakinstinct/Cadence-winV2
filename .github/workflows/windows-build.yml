@@ -611,9 +611,11 @@ jobs:
     runs-on: windows-2022
     # Bounded, because a hang here used to surface as nothing at all: the installer job needs this one and takes its binary,
     # so a stuck core means no package and no failure - the installer simply never runs. On 51288199270 this job sat on one
-    # step for 36 minutes against 11 on the run before. 45 is generous against the 29 minutes a whole successful pass takes,
-    # and it turns a hang into a failed job that the installer's dependency reports as such.
-    timeout-minutes: 45
+    # step for 36 minutes against 11 on the run before. Measured on 26 Dec, twice on green runs: 28.4 minutes on
+    # 51903388005 and 28.3 on 51904745922. 40 covers a full pass with about twelve minutes to spare on a shared runner,
+    # which is the margin that keeps a busy day from failing a good build, and it still bounds what a stuck job can hold
+    # at five minutes less than 45 did.
+    timeout-minutes: 40
     steps:
       - name: Check out this branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
