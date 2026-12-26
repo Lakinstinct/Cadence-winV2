@@ -3886,8 +3886,25 @@ internal static class Sheets
             foreach (var page in new[] { "Today", "Log", "Insights", "Recap", "Proof", "Inbox" })
             {
                 var name = page.ToLowerInvariant();
-                yield return new Sheet($"screen-{name}-light-{suffix}", () => Framed(page), CadenceColor.Canvas.Value(false), scale);
-                yield return new Sheet($"screen-{name}-dark-{suffix}", () => Framed(page), CadenceColor.Canvas.Value(true), scale, Dark: true);
+                // Today is drawn through its own view rather than through the section, and the section is why: the page
+                // decides its arrangement from the window's width, and a section built before it is measured has no width to
+                // decide with - it drew the arrangement a zero-width window produces, inside a scroller, so the plan card was
+                // below the viewport and the picture stopped at 490 of 760. The view is given the window's width and told not
+                // to scroll, which is what a still of a page is.
+                Func<FrameworkElement> built = page == "Today"
+                    ? () => Framed(page, today: () => TodayFor(Specimen(DayState.InRhythm, [], 0, withPlan: true), width: 1100))
+                    : () => Framed(page);
+                // A page whose content is always taller than the window must have ink near the bottom edge: that is the
+                // difference between a page and a page clipped by a scroller, and it is the defect three runs missed. The
+                // floor is not a measurement - it asks whether anything is drawn there at all - because a blank strip draws
+                // nothing and any card draws thousands of pixels. Pages whose content can honestly be short (Log with four
+                // entries, Inbox with two) carry no band: from the outside a short page and a clipped one look the same, so
+                // the band is declared where the content is known to overrun.
+                var bottom = page is "Today" or "Insights"
+                    ? new[] { (0, 700, 1100, 44, 500, 900) }
+                    : null;
+                yield return new Sheet($"screen-{name}-light-{suffix}", built, CadenceColor.Canvas.Value(false), scale, FigureIn: bottom);
+                yield return new Sheet($"screen-{name}-dark-{suffix}", built, CadenceColor.Canvas.Value(true), scale, Dark: true, FigureIn: bottom);
             }
 
             // The Settings page opens on General, and the other seven panes are the screens the nav reaches.
@@ -3985,13 +4002,16 @@ internal static class Sheets
     /// app's own order (Cadence.App/MainWindow.xaml.cs). A section is built by <see cref="Section"/>, so it is the loaded
     /// view and not an empty one.
     /// </summary>
-    private static FrameworkElement Framed(string page, string? pane = null, Func<FrameworkElement>? overlay = null)
+    private static FrameworkElement Framed(
+        string page, string? pane = null, Func<FrameworkElement>? overlay = null, Func<FrameworkElement>? today = null)
     {
         var frame = new WindowFrame { Width = 1100, Height = 760 };
         // Each section is stretched to the page's own height, which is what the window does with it: a section left at its
         // desired height drew Today's hero and chart and stopped at 490 of 760, with the plan cards below the fold of a
         // content host that had sized itself to the content. The window he would open fills.
-        frame.Register("Today", () => Stretched(Section(new Cadence.UI.Screens.Today.TodaySection(new FakeBridge()))));
+        frame.Register("Today", today is null
+            ? () => Stretched(Section(new Cadence.UI.Screens.Today.TodaySection(new FakeBridge())))
+            : () => Stretched(today()));
         frame.Register("Log", () => Stretched(Section(new Cadence.UI.Screens.Log.LogSection(new FakeBridge()))));
         frame.Register("Insights", () => Stretched(Section(new Cadence.UI.Screens.Insights.InsightsSection(new FakeBridge()))));
         frame.Register("Recap", () => Stretched(Section(new Cadence.UI.Screens.Recap.RecapSection(new FakeBridge()))));
