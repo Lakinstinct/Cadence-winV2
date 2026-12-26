@@ -49,8 +49,11 @@ head = """# Open rows
 Every row that is not done, in its own words, with what would close it. This file is what the completion report reads from: a row that cannot be
 shown here is named rather than ticked, because a tick nobody can check is worse than an open row.
 
-At this writing: UI %d done / %d open of %d, features %d done / %d open of %d. The last green run is 51950603230 at 9cdca8f - nine jobs, all
-success, the installer exercised, 228 parity sheets drawn and 228 passed, 97 screens drawn and 97 passed.
+At this writing: UI %d done / %d open of %d, features %d done / %d open of %d. The last run that finished green on every job is 51950603230 at
+9cdca8f - nine jobs, all success, the installer exercised, 228 parity sheets drawn and 228 passed, 97 screens drawn and 97 passed. Run 52007478982 at
+e78e85d was green on every job it had concluded when it was read, the four launcher tests passing by name (203 of 203 in shell-tests.trx), with the
+Swift core job still running; its press artifact said all five keys COULD NOT PRESS and 'core: not running', because that job built the shell with no
+core beside it, which is what the next bundle changes.
 
 ## Where the %d open UI rows stand, by what would close them
 

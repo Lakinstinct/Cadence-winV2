@@ -925,6 +925,66 @@ jobs:
         run: |
           swift --version > core/.build/release/swift-version.txt 2>&1
           cat core/.build/release/swift-version.txt
+      - name: Collect the Swift runtime the core loads, and what the binary imports
+        # The core is a Swift binary, not a self-contained one: it loads swiftCore.dll, Foundation and the ICU libraries from the
+        # toolchain's runtime directory, and a machine with no Swift toolchain cannot start it at all. That is the whole reason the shell
+        # job has never had a core it could run, and why its window could only ever say the core was not running. This copies the runtime
+        # beside the core in the artifact, so the shell job - which has no toolchain - can put the pair next to the shell, and it writes
+        # down what it collected and what the binary imports, so what travels is a list rather than a claim.
+        #
+        # The directory is asked for rather than guessed: swiftc -print-target-info names the runtime library paths the compiler itself
+        # would load from, and a guess at Runtimes\<version>\usr\bin breaks on the next toolchain layout.
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = Join-Path $env:GITHUB_WORKSPACE 'core-runtime'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $lines = New-Object System.Collections.Generic.List[string]
+
+          $info = $null
+          try { $info = (swiftc -print-target-info | Out-String) | ConvertFrom-Json } catch { $info = $null }
+          $dirs = @()
+          if ($info -and $info.paths -and $info.paths.runtimeLibraryPaths) { $dirs = @($info.paths.runtimeLibraryPaths) }
+          if ($dirs.Count -eq 0) {
+            Write-Host "::error title=The Swift runtime directory is unknown::swiftc -print-target-info listed no runtimeLibraryPaths, so the core cannot be shipped with the libraries it loads"
+            exit 1
+          }
+          $lines.Add('swiftc -print-target-info runtimeLibraryPaths: ' + ($dirs -join '; '))
+
+          $copied = 0
+          foreach ($dir in $dirs) {
+            if (-not (Test-Path $dir)) { $lines.Add("missing runtime directory: $dir"); continue }
+            foreach ($dll in @(Get-ChildItem -Path $dir -Filter *.dll -File)) {
+              $target = Join-Path $out $dll.Name
+              if (Test-Path $target) { continue }
+              Copy-Item $dll.FullName $target
+              $lines.Add($dll.Name + ' | ' + $dll.Length + ' bytes | ' + $dir)
+              $copied = $copied + 1
+            }
+          }
+          if ($copied -eq 0) {
+            Write-Host "::error title=No Swift runtime was collected::the runtime directories held no .dll files, so a core shipped from here would not start"
+            exit 1
+          }
+
+          # What the binary actually imports, from the toolchain's own dumpbin. This is the evidence for the installer's half of the same
+          # question: the installer ships the core and has never shipped these libraries, so a clean machine's core cannot start.
+          $dependents = 'dumpbin was not found, so the imports of the core are unknown'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (Test-Path $vswhere) {
+            $vs = & $vswhere -latest -products * -property installationPath
+            $dumpbin = Get-ChildItem (Join-Path $vs 'VC\Tools\MSVC') -Recurse -Filter dumpbin.exe -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1 -ExpandProperty FullName
+            if ($dumpbin) { $dependents = (& $dumpbin /nologo /dependents 'core/.build/release/cadence.exe' | Out-String) }
+          }
+          Set-Content -Path (Join-Path $env:GITHUB_WORKSPACE 'core-dependents.txt') -Value $dependents -Encoding utf8
+          Set-Content -Path (Join-Path $out 'manifest.txt') -Value ($lines -join [Environment]::NewLine) -Encoding utf8
+
+          $bytes = (Get-ChildItem $out -File | Measure-Object -Property Length -Sum).Sum
+          Write-Host ("collected {0} runtime files, {1:N1} MB, into core-runtime" -f $copied, ($bytes / 1MB))
+          Get-ChildItem $out -File | Sort-Object Name | ForEach-Object { Write-Host ("  {0} {1:N0} bytes" -f $_.Name, $_.Length) }
+          Write-Host ("::notice title=The core ships with its Swift runtime::" + $copied + " files from " + ($dirs -join '; '))
+
       - name: Keep the core's binary for the installer
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -932,6 +992,8 @@ jobs:
           path: |
             core/.build/release/cadence.exe
             core/.build/release/swift-version.txt
+            core-runtime/**
+            core-dependents.txt
           if-no-files-found: error
       - name: The bridge harness on Windows
         # The same checks the Linux job runs, on the platform the shell actually calls. It is a package target, so SwiftPM
@@ -1210,10 +1272,10 @@ jobs:
             Write-Host ("::notice title=Notifications on this machine::" + $_.Line)
           }
           # And remove it, keeping the data by answering the way the silent default does.
-          # The shell does not start the core: Cadence.CoreBridge only connects to the pipe, and the bridge is created with
-          # no CoreExecutable. The one thing that runs cadence-core.exe in this flow is the uninstaller's own startup-task
-          # command, so whatever is running here was started by the shell's diagnostics or by that command. Start time and
-          # parent say which, and it is stopped before the uninstall so a locked file cannot hide the real result.
+          # Since F-099 the installed shell starts its own core when nothing is listening, and the installed folder holds a core beside
+          # the shell, so the diagnostics run above has very likely started one. What matters here is that nothing is left running when the
+          # uninstall begins: a core holding its own executable open is exactly what stopped an uninstall on 26 December. Start time and
+          # parent say which command started it, and it is stopped before the uninstall so a locked file cannot hide the real result.
           $running = @(Get-Process -Name 'Cadence', 'cadence-core' -ErrorAction SilentlyContinue)
           if ($running) {
             foreach ($process in $running) {
@@ -1354,8 +1416,16 @@ jobs:
 
   app:
     name: The native shell
+    # Write, for this job only, and for one reason: the press reports are published to the captures branch, where anyone with the
+    # repository's URL can read them without an artifact credential. A permission belongs to the job whose step uses it - it sat on this
+    # job once before and the push was refused.
+    permissions:
+      contents: write
     runs-on: windows-latest
-    needs: solution
+    # The core too, because the shell starts its own core when nothing is listening (F-099) and this is the job where that is pressed for
+    # real. A shell built alone has no core beside it, so its window could only ever say the core was not running, and every press report
+    # said exactly that.
+    needs: [solution, core-windows]
     env:
       SHELL_EXE: ${{ github.workspace }}\Cadence.App\bin\x64\Release\net10.0-windows10.0.19041.0\win-x64\Cadence.exe
       SHELL_LOG: ${{ github.workspace }}\shell-log.txt
@@ -1366,8 +1436,6 @@ jobs:
         uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: '10.0.x'
-      - name: Build the shell for x64
-        run: dotnet build Cadence.App/Cadence.App.csproj -c Release -p:Platform=x64 -p:RuntimeIdentifier=win-x64 --nologo
       - name: The press harness parses
         # A PowerShell syntax error in the press script would otherwise be found thirty minutes in, at the step that uses it, and with the
         # summary machinery inside that same step it would be found as an empty summary rather than as an error. The parser is one line and
@@ -1384,6 +1452,112 @@ jobs:
           }
           Write-Host "tools/press-uia.ps1 parses cleanly"
 
+      - name: Build the shell for x64
+        run: dotnet build Cadence.App/Cadence.App.csproj -c Release -p:Platform=x64 -p:RuntimeIdentifier=win-x64 --nologo
+      - name: Take the core and the runtime it loads
+        # The core is built by the job that has a Swift toolchain, and this one has none: the pair comes over as an artifact.
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: cadence-core-windows
+          path: core-bin
+      - name: Put the core and its runtime beside the shell
+        # F-099's other half. The shell looks for the core beside itself (AppIdentity.CoreExecutable) and starts it when nothing is
+        # listening on its pipe; without the file there, the shell only ever connects and the window says the core is not running. The
+        # runtime travels too, because this runner has no Swift toolchain and the core is not a self-contained binary.
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $folder = Split-Path -Parent $env:SHELL_EXE
+          $core = "core-bin/cadence.exe"
+          if (-not (Test-Path $core)) {
+            Write-Host "::error title=No core to put beside the shell::$core was not in the artifact"
+            exit 1
+          }
+          Copy-Item $core (Join-Path $folder 'cadence-core.exe') -Force
+          $runtime = @(Get-ChildItem "core-bin/core-runtime" -Filter *.dll -File -ErrorAction SilentlyContinue)
+          if ($runtime.Count -eq 0) {
+            Write-Host "::error title=The core arrived without its runtime::core-bin/core-runtime held no .dll, so the core would exit with STATUS_DLL_NOT_FOUND and the window would still say the core is not running"
+            exit 1
+          }
+          # A name the build already put in this folder is left alone: the shell is a .NET and Windows App SDK application, those files are
+          # its own, and a Swift runtime's copy of a shared library is not an improvement on the one the toolchain that built the shell
+          # chose. The core needs the name to resolve, not a particular copy of it.
+          $kept = 0
+          foreach ($dll in $runtime) {
+            $target = Join-Path $folder $dll.Name
+            if (Test-Path $target) { $kept = $kept + 1; continue }
+            Copy-Item $dll.FullName $target
+          }
+          $placed = (Get-Item (Join-Path $folder 'cadence-core.exe')).Length
+          Write-Host ("core: cadence-core.exe, {0:N0} bytes, beside the shell at {1}" -f $placed, $folder)
+          Write-Host ("runtime: {0} files copied, {1} left alone because the build had already put a file of that name in the folder" -f ($runtime.Count - $kept), $kept)
+          Write-Host "::notice title=The core is beside the shell::cadence-core.exe and $($runtime.Count) Swift runtime files, so the shell has a core it can start"
+
+      - name: The core beside the shell answers on the pipe the shell names
+        # The four launcher tests prove the decision with a fake core; this proves the binary. It runs cadence-core.exe with exactly the
+        # arguments the shell passes - bridge --pipe <name> - and makes one real call through a named pipe. The argument shape is the part
+        # a fake core cannot catch: the core's own parser declares --pipe, so a pipe name passed any other way makes it exit at the parser
+        # and the window would say only that the core is not running.
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $core = Join-Path (Split-Path -Parent $env:SHELL_EXE) 'cadence-core.exe'
+          $pipe = 'cadence-core-probe-' + [guid]::NewGuid().ToString('N')
+          $coreHome = Join-Path $env:RUNNER_TEMP ('cadence-core-probe-' + [guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Force -Path $coreHome | Out-Null
+          $stderr = Join-Path $env:RUNNER_TEMP 'core-probe-stderr.txt'
+          $previous = $env:CADENCE_HOME
+          $env:CADENCE_HOME = $coreHome
+          $process = Start-Process -FilePath $core -ArgumentList @('bridge', '--pipe', $pipe) -PassThru -RedirectStandardError $stderr
+          $deadline = (Get-Date).AddSeconds(60)
+          $serving = $false
+          while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 500
+            $process.Refresh()
+            if ($process.HasExited) { break }
+            $said = ''
+            try { if (Test-Path $stderr) { $said = [string](Get-Content $stderr -Raw) } } catch { $said = '' }
+            if ($said -match 'serving') { $serving = $true; break }
+          }
+          if (-not $serving) {
+            $said = 'nothing on stderr'
+            try { if (Test-Path $stderr) { $said = [string](Get-Content $stderr -Raw) } } catch { $said = 'stderr could not be read' }
+            $code = if ($process.HasExited) { $process.ExitCode } else { 'still running' }
+            try { & taskkill.exe /T /F /PID $process.Id 2>&1 | Out-Null } catch { }
+            $env:CADENCE_HOME = $previous
+            Write-Host ("::error title=The core did not serve the pipe::exit " + $code + "; stderr: " + (($said -split "`n" | Select-Object -First 6) -join ' | '))
+            exit 1
+          }
+          $reply = ''
+          try {
+            $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipe, [System.IO.Pipes.PipeDirection]::InOut)
+            $client.Connect(30000)
+            $writer = New-Object System.IO.StreamWriter($client)
+            $writer.AutoFlush = $true
+            $reader = New-Object System.IO.StreamReader($client)
+            $writer.WriteLine('{"jsonrpc":"2.0","id":"1","method":"day.get","params":{}}')
+            $reply = $reader.ReadLine()
+            $client.Dispose()
+          } catch {
+            Write-Host ("::error title=The pipe could not be used::" + $_.Exception.Message)
+            try { & taskkill.exe /T /F /PID $process.Id 2>&1 | Out-Null } catch { }
+            $env:CADENCE_HOME = $previous
+            exit 1
+          }
+          try { & taskkill.exe /T /F /PID $process.Id 2>&1 | Out-Null } catch { }
+          $LASTEXITCODE = 0
+          $env:CADENCE_HOME = $previous
+          Write-Host "answer: $reply"
+          if ($reply -notmatch '"result"') {
+            Write-Host "::error title=The core answered without a result::$reply"
+            exit 1
+          }
+          if ($reply -notmatch '"date"') {
+            Write-Host "::error title=The core answered without a day::$reply"
+            exit 1
+          }
+          Write-Host "::notice title=The core beside the shell answers on its pipe::bridge --pipe $pipe answered with a day"
       - name: The shell imports no networking symbols
         # Security model S-02 on the other half: the shell must not be able to reach the network either. Same check, same
         # list, on the binary the shell job just built.
@@ -1526,6 +1700,50 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      - name: Publish the press reports where they can be read
+        # The press reports are the evidence a row moves on, and an artifact needs a credential to download: the person who reads these
+        # lines has none. So they go to the same public captures branch as the sheets, in a folder of their own, added to what the solution
+        # job published rather than replacing it. That job has finished before this one starts - this job needs it - so the push below is a
+        # fast-forward, which is why it is not a force push.
+        if: always()
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          reports=$(ls "$RUNNER_TEMP"/press-*.txt 2>/dev/null | wc -l)
+          if [ "$reports" -eq 0 ]; then
+            echo "::warning title=No press reports to publish::the press step wrote no report, so there is nothing to publish"
+            exit 0
+          fi
+          work="$RUNNER_TEMP/captures-press"
+          rm -rf "$work" && mkdir -p "$work"
+          remote="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git clone -q --depth 1 --branch captures "$remote" "$work"; then
+            echo "cloned the captures branch"
+          else
+            echo "the captures branch is not there yet, so this push makes it"
+            rm -rf "$work" && mkdir -p "$work"
+          fi
+          cd "$work"
+          git config user.name "Cadence captures"
+          git config user.email "captures@users.noreply.github.com"
+          if [ ! -d .git ]; then git init -q -b captures; fi
+          mkdir -p press
+          cp "$RUNNER_TEMP"/press-*.txt press/
+          cp "$RUNNER_TEMP"/press-*.png press/ 2>/dev/null || true
+          printf '%s\n' "$GITHUB_SHA" > press/HEAD-SHA.txt
+          git add -A
+          if git diff --cached --quiet; then
+            echo "the press reports are already on the branch, so there is nothing to push"
+            exit 0
+          fi
+          git commit -q -m "Press reports for $GITHUB_SHA"
+          if ! git push "$remote" captures; then
+            echo "::error title=The press reports were not published::the push was refused. This job needs 'permissions: contents: write', and the token needs to be allowed to push to this repository."
+            exit 1
+          fi
+          echo "published $(ls press | wc -l) press files to the captures branch at $GITHUB_SHA"
+
       - name: The shell starts normally, stays up and leaves a log
         shell: pwsh
         run: |
@@ -1559,7 +1777,12 @@ jobs:
             Write-Host "::error title=The shell died after starting::it was alive, then exited with code $($process.ExitCode)"
             exit 1
           }
-          Stop-Process -Id $process.Id -Force
+          # The shell starts its own core now (F-099), so it is ended as a tree: a core left running holds the store and its own executable
+          # open, which is what stopped an uninstall on 26 December, and it would still be there when the next step looked for the log.
+          & taskkill.exe /T /F /PID $process.Id 2>&1 | Out-Null
+          # Cleared, because a step's exit code is the last native command's and a taskkill that found the process already gone would
+          # redden a step about the log for a reason that is not the log.
+          $LASTEXITCODE = 0
           Start-Sleep -Seconds 1
           $log = Join-Path $env:LOCALAPPDATA "Cadence\logs\cadence.log"
           if (-not (Test-Path $log)) {

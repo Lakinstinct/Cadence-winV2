@@ -94,6 +94,14 @@ function Find-Named($root, [string]$name) {
     return $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
 }
 
+function Stop-AppTree($process) {
+    # A core the shell started is a child of the shell, and Stop-Process ends only the shell: on a hosted runner that leaves one core per
+    # press holding the store and its own executable open, which is the shape that stopped an uninstall on 26 December. taskkill /T ends the
+    # pair together, and Stop-Process stays as the fallback for the shell itself.
+    try { & taskkill.exe /T /F /PID $process.Id 2>&1 | Out-Null } catch { }
+    try { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue } catch { }
+}
+
 try {
     Say ("HARNESS STARTED: press-uia.ps1 on PowerShell " + $PSVersionTable.PSVersion.ToString() + ", pressing " + $Key + " expecting Section " + $Expect)
 
@@ -116,7 +124,7 @@ try {
 
     if ($handle -eq [IntPtr]::Zero) {
         Say "COULD NOT PRESS: no window within $AppTimeoutSeconds seconds, so nothing could be pressed"
-        try { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue } catch { }
+        Stop-AppTree $process
         Save-Report
         exit 2
     }
@@ -144,7 +152,7 @@ try {
             Say ("  - " + $n)
             $shown = $shown + 1
         }
-        try { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue } catch { }
+        Stop-AppTree $process
         Save-Report
         exit 2
     }
@@ -220,7 +228,7 @@ try {
         Say "picture: none was asked for, so this press rests on the tree alone"
     }
 
-    try { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue } catch { }
+    Stop-AppTree $process
 
     if ($found) {
         # The verdict carries both names, so "changed" cannot be true by accident: if before and after were the same string there would be

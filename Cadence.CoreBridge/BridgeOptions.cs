@@ -31,7 +31,13 @@ public sealed record BridgeOptions
     public string? CoreExecutable { get; init; }
 
     /// <summary>The arguments the shell passes when it starts the core. The pipe name is appended by the shell.</summary>
-    public IReadOnlyList<string> CoreArguments { get; init; } = new[] { "bridge" };
+    /// <remarks>
+    /// The flag is not decoration. The core's own parser declares the pipe as an option - <c>--pipe &lt;name&gt;</c>, in
+    /// <c>core/Sources/cadence/BridgeCommand.swift</c> - so a bare pipe name after <c>bridge</c> is an unexpected argument and the core
+    /// exits at its parser before it opens anything. A fake core in a test takes whatever arguments it is given, which is why the shipped
+    /// pair is proved by running the real binary with these arguments rather than by a test of the list alone.
+    /// </remarks>
+    public IReadOnlyList<string> CoreArguments { get; init; } = new[] { "bridge", "--pipe" };
 
     /// <summary>
     /// How a core is started when nothing is listening and <see cref="CoreExecutable"/> names one. Null means the bridge only ever connects,

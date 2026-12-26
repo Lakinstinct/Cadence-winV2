@@ -3,8 +3,11 @@
 Every row that is not done, in its own words, with what would close it. This file is what the completion report reads from: a row that cannot be
 shown here is named rather than ticked, because a tick nobody can check is worse than an open row.
 
-At this writing: UI 299 done / 45 open of 344, features 86 done / 13 open of 99. The last green run is 51950603230 at 9cdca8f - nine jobs, all
-success, the installer exercised, 228 parity sheets drawn and 228 passed, 97 screens drawn and 97 passed.
+At this writing: UI 299 done / 45 open of 344, features 86 done / 14 open of 100. The last run that finished green on every job is 51950603230 at
+9cdca8f - nine jobs, all success, the installer exercised, 228 parity sheets drawn and 228 passed, 97 screens drawn and 97 passed. Run 52007478982 at
+e78e85d was green on every job it had concluded when it was read, the four launcher tests passing by name (203 of 203 in shell-tests.trx), with the
+Swift core job still running; its press artifact said all five keys COULD NOT PRESS and 'core: not running', because that job built the shell with no
+core beside it, which is what the next bundle changes.
 
 ## Where the 45 open UI rows stand, by what would close them
 
@@ -58,6 +61,7 @@ against the Windows binary. Each says which.
 | F-078 | Start at login | Register query and remove; task fires at a real sign-in |
 | F-095 | Tempo composed from the day with 40 plus poses | Pose per state asserted; uniqueness check |
 | F-099 | The shell starts its own core when none is running, so a machine without the logon task still works | Opened on 27 December, from the press harness's first real execution rather than from a plan |
+| F-100 | The installer ships the Swift runtime the core loads, so a clean machine can start it | What would close it: the installer carries the same runtime beside cadence-core.exe - the files are in the artifact already - and the installer job, which has no Swift toolchain, proves the installed core starts and answers there. |
 
 ## Every open UI row, in its own words
 
@@ -109,4 +113,4 @@ against the Windows binary. Each says which.
 | UI-A11Y-07 | Charts read as a sentence and every figure is in the table twin | Stated as a desktop item, with the half that a sheet does cover named. |
 | UI-A11Y-08 | Full keyboard operation with visible focus | What is left is a person tabbing through the window. |
 
-_58 open rows: 45 in the UI ledger, 13 in the feature ledger._
+_59 open rows: 45 in the UI ledger, 14 in the feature ledger._

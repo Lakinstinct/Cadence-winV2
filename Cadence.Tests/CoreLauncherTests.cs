@@ -71,7 +71,9 @@ public class CoreLauncherTests
         var launcher = new RecordingLauncher((_, _, _) =>
         {
             // The core the launcher "starts" answers on the pipe it was told about, which is the whole point of appending the pipe name: a core
-            // started without it would listen somewhere the shell never looks.
+            // started without it would listen somewhere the shell never looks. The flag in front of it is the core's own option - its parser
+            // declares --pipe, and a bare name would be refused there - which is the half a fake core cannot check and the shell job's probe of the
+            // real binary does.
             core = new FakeCore(pipe, request => Replies.Result(request["id"]!.GetValue<string>(), SampleDay()));
         });
 
@@ -89,7 +91,7 @@ public class CoreLauncherTests
         Assert.True(bridge.IsCoreRunning, "the bridge did not stay connected to the core it started");
         var start = Assert.Single(launcher.Starts);
         Assert.Equal(@"C:\Cadence\cadence-core.exe", start.Executable);
-        Assert.Equal(new[] { "bridge", pipe }, start.Arguments);
+        Assert.Equal(new[] { "bridge", "--pipe", pipe }, start.Arguments);
         if (core is not null) await core.DisposeAsync();
     }
 
