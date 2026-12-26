@@ -3,7 +3,7 @@
 Every row that is not done, in its own words, with what would close it. This file is what the completion report reads from: a row that cannot be
 shown here is named rather than ticked, because a tick nobody can check is worse than an open row.
 
-At this writing: UI 299 done / 45 open of 344, features 85 done / 13 open of 98. The last green run is 51950603230 at 9cdca8f - nine jobs, all
+At this writing: UI 299 done / 45 open of 344, features 86 done / 12 open of 98. The last green run is 51950603230 at 9cdca8f - nine jobs, all
 success, the installer exercised, 228 parity sheets drawn and 228 passed, 97 screens drawn and 97 passed.
 
 ## Where the 45 open UI rows stand, by what would close them
@@ -45,7 +45,6 @@ against the Windows binary. Each says which.
 
 | id | row | what would close it |
 |---|---|---|
-| F-005 | SQLite WAL store with busy_timeout 3000 and foreign keys on | Not asserted, and the reason the row stays open: the row asks for five processes writing at once, and no test starts five. |
 | F-013 | Store change detection and observation | StoreChangeDetectorTests.swift and StoreObserverTests.swift run in the Windows core job; the under-250 ms UI update has not been measured |
 | F-029 | Plan edit and move (added by the Windows port) | Command tests plus a ledger diff against a manual sequence |
 | F-031 | Suggestions from collectors (PRs waiting reviews tickets touched) | Seeded store produces the documented suggestion set |
@@ -109,4 +108,4 @@ against the Windows binary. Each says which.
 | UI-A11Y-07 | Charts read as a sentence and every figure is in the table twin | Stated as a desktop item, with the half that a sheet does cover named. |
 | UI-A11Y-08 | Full keyboard operation with visible focus | What is left is a person tabbing through the window. |
 
-_58 open rows: 45 in the UI ledger, 13 in the feature ledger._
+_57 open rows: 45 in the UI ledger, 12 in the feature ledger._
