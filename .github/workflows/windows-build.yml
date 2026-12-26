@@ -32,7 +32,10 @@ permissions:
 # head is the only one that finishes and the queue does not fill with runs whose result is already superseded.
 concurrency:
   group: cadence-${{ github.ref }}
-  cancel-in-progress: true
+  # A run that always closes is worth more than the newest commit starting at once. With this on, every push killed the run in flight: on 26 Dec
+  # two near-finished runs were thrown away mid-job, and a cancelled run reports no verdict for the jobs it had already finished, which is how a
+  # cancelled run gets misread as a green one. A push now queues behind the run in flight and the newest commit waits about half an hour.
+  cancel-in-progress: false
 
 jobs:
   solution:
