@@ -59,11 +59,74 @@ public static class CaptureBar
     /// <summary>The chips in the order the parser gave them, each with the role the core named. Never re-ordered here.</summary>
     public static IReadOnlyList<CaptureChipDto> Chips(IReadOnlyList<CaptureChipDto>? chips) => chips ?? [];
 
+    /// <summary>
+    /// The line with a chip's own words taken out, which is what Backspace on a focused chip does (the Mac's
+    /// <c>CaptureAdapter.removing</c>, CaptureAdapter.swift:170-189). The chip's span is cut and the gap closed, so a line that
+    /// read "merged ACME-12 retry" comes back as "merged retry" and not "merged  retry".
+    /// <para>
+    /// Null when the chip carries no span - the kind chip, and a time that reads "now" - because there are no words in the line
+    /// to take out, and searching for the chip's text and hoping it found the right occurrence is exactly the fault this method
+    /// exists to avoid: a guess that removes the wrong words is worse than a key that does nothing.
+    /// </para>
+    /// </summary>
+    public static string? WithoutChip(string? line, CaptureChipDto chip)
+    {
+        ArgumentNullException.ThrowIfNull(chip);
+        if (line is null || chip.Start is not { } start || chip.Length is not { } length) return null;
+        if (start < 0 || length <= 0 || start + length > line.Length) return null;
+        return Collapse(line.Remove(start, length));
+    }
+
+    /// <summary>The words of a line with the runs of whitespace closed up, which is what a capture reads back as.</summary>
+    private static string Collapse(string text) =>
+        string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
     /// <summary>Whether a chip takes an inline edit rather than a cycle. Only the kind chip cycles.</summary>
     public static bool Cycles(CaptureChipDto chip)
     {
         ArgumentNullException.ThrowIfNull(chip);
         return chip.Type == CaptureChipType.Kind;
+    }
+
+    /// <summary>
+    /// The kinds the kind chip steps through, in the lexicon's order and then note, which is the Mac's own list
+    /// (CaptureAdapter.swift:151-157). A kind the list does not carry - a presence span, a session - is not in the cycle, because a
+    /// person does not capture one by clicking.
+    /// </summary>
+    public static IReadOnlyList<EntryKind> KindCycle { get; } =
+    [
+        EntryKind.ReviewGiven,
+        EntryKind.PrMerged,
+        EntryKind.Shipped,
+        EntryKind.WorkDone,
+        EntryKind.DiscussionRaised,
+        EntryKind.DecisionChallenged,
+        EntryKind.MeetingLed,
+        EntryKind.MeetingAttended,
+        EntryKind.Mentoring,
+        EntryKind.IncidentHandled,
+        EntryKind.InitiativeStarted,
+        EntryKind.DocWritten,
+        EntryKind.Note,
+    ];
+
+    /// <summary>
+    /// The kind after this one in the cycle, wrapping at the end, and the first kind for one the cycle does not carry. The Mac's
+    /// nextKind(after:) is the same rule, so the two builds step the same way (CaptureAdapter.swift:159-162).
+    /// </summary>
+    public static EntryKind NextKind(EntryKind kind)
+    {
+        var index = -1;
+        for (var i = 0; i < KindCycle.Count; i++)
+        {
+            if (KindCycle[i] == kind)
+            {
+                index = i;
+                break;
+            }
+        }
+
+        return index < 0 ? KindCycle[0] : KindCycle[(index + 1) % KindCycle.Count];
     }
 
     /// <summary>

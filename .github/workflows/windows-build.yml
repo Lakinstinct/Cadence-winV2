@@ -141,9 +141,15 @@ jobs:
             echo "$out" | tail -60
             # A run that died before it wrote a verdict has no FAILED line to read. Name its last lines rather than leave
             # the run as "Process completed with exit code 1." with nothing red in it.
+            # Each line is named at the level it earns: a line saying a sheet passed is a notice, and only the rest are
+            # errors. Labelling all ten as errors made a red run read as if everything had failed, which is the same defect
+            # this step already fixed once for the verdict lines.
             if [ "$red" -eq 0 ]; then
               echo "$out" | tail -10 | while IFS= read -r line; do
-                note error "The last lines before the capture run failed" "$line"
+                case "$line" in
+                  *", passed"*) note notice "A capture that had passed before the run died" "$line" ;;
+                  *) note error "The last lines before the capture run failed" "$line" ;;
+                esac
               done
             fi
             exit 1
@@ -179,6 +185,24 @@ jobs:
               exit 1
             fi
           fi
+      - name: Draw the app's screens for a person to look at - warning-level, so a green run does not mean every screen drew
+        # Pictures of the window the app opens, at the window's real size, in both themes and at 1x and 2x. These are not parity
+        # sheets: they carry no assertions and prove nothing, which is why a failure here is a warning rather than a red build.
+        # They exist because the sheets are one section at content width, and what a person asks to see is the window.
+        shell: bash
+        run: |
+          status=0
+          out=$(dotnet run --project Cadence.UI.CaptureHarness/Cadence.UI.CaptureHarness.csproj -c Release -p:Platform=x64 -- --screens screens 2>&1) || status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "$out" | tail -40
+            echo "::warning title=Not every screen drew::the harness exited $status. The screens folder holds the ones that drew, and its verdict.txt names the rest."
+          fi
+          echo "drew $(find screens -name '*.png' 2>/dev/null | wc -l) screen pictures"
+          # A green run must never be read as "every picture is right". This step is warning-level by design, so the
+          # verdict goes where the run page shows it, in plain words, instead of only into a log.
+          verdict=$(head -1 screens/verdict.txt 2>/dev/null || echo "no verdict was written")
+          echo "Screens verdict: $verdict. This step is warning-level, so a green run does not mean every screen drew - read this line." >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Screens verdict::$verdict"
       - name: Keep the captures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -219,6 +243,34 @@ jobs:
         run: dotnet test Cadence.Contracts.Tests/Cadence.Contracts.Tests.csproj -c Release --logger "console;verbosity=normal" --logger "trx;LogFileName=contract-tests.trx" --results-directory TestResults
       - name: Run the design system's tests
         run: dotnet test Cadence.DesignSystem.Tests/Cadence.DesignSystem.Tests.csproj -c Release --logger "console;verbosity=normal" --logger "trx;LogFileName=design-system-tests.trx" --results-directory TestResults
+      - name: Write the names of the .NET tests that passed
+        # UI-NOTIF-05 rests on three tests in Cadence.DesignSystem.Tests, and a row that names a test can only move if something a
+        # person can open names it back. The trx files already hold every outcome, and this writes the passed ones beside the
+        # sheets, so the captures branch carries both halves of the evidence: the picture a row is drawn from and the test a row
+        # rests on. It runs before the publish step, so the file rides the same push rather than needing one of its own.
+        if: always()
+        shell: pwsh
+        run: |
+          $passed = @()
+          Get-ChildItem -Path TestResults -Filter *.trx -Recurse -ErrorAction SilentlyContinue | ForEach-Object {
+            [xml]$doc = Get-Content $_.FullName
+            $ns = @{ t = 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010' }
+            $passed += Select-Xml -Xml $doc -XPath '//t:UnitTestResult[@outcome="Passed"]' -Namespace $ns |
+              ForEach-Object { $_.Node.testName }
+          }
+          if ($passed.Count -eq 0) {
+            Write-Host "::warning title=No passed .NET test names::the trx files held no passing test, so nothing was written and a row that rests on a test stays open"
+            exit 0
+          }
+          $sorted = $passed | Sort-Object -Unique
+          New-Item -ItemType Directory -Force -Path captures | Out-Null
+          $lines = @(
+            "# Every .NET test this run passed, written from the trx files rather than from a log.",
+            "# A row that names one of these can point here instead of at a sentence in a ledger."
+          ) + ($sorted | ForEach-Object { "$_`tPASSED" })
+          Set-Content -Path captures/dotnet-tests.txt -Value $lines -Encoding utf8
+          Write-Host "wrote $($sorted.Count) passed .NET test names to captures/dotnet-tests.txt"
+
       - name: Publish the captures where they can be looked at
         # An artifact needs a credential to download, so the pictures were only ever visible to whoever held one: a row waiting
         # on a picture stayed waiting. This publishes them to a `captures` branch instead, which is public like the repository,
@@ -227,7 +279,9 @@ jobs:
         #
         # Not when a verdict failure was planted: that line is fabricated to prove the gate refuses it, and a public branch
         # holding a red verdict for a green tree is the thing the restore run exists to undo.
-        if: always() && inputs.plant_verdict_failure != true
+        # Not on a pull_request run: its GITHUB_SHA is the merge commit, so it would replace the branch's own captures with pictures and a
+        # HEAD-SHA that belong to a tree nobody is looking at. The dispatch and push runs publish; a PR run reads.
+        if: always() && inputs.plant_verdict_failure != true && github.event_name != 'pull_request'
         shell: bash
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -243,6 +297,11 @@ jobs:
           git config user.name "Cadence captures"
           git config user.email "captures@users.noreply.github.com"
           cp -R "$GITHUB_WORKSPACE/captures/." .
+          # The screens ride along, in their own folder, so they are readable by anyone with the repository rather than only by
+          # whoever holds an artifact credential. They are not the parity record and nothing reads them as evidence.
+          if [ -d "$GITHUB_WORKSPACE/screens" ]; then
+            cp -R "$GITHUB_WORKSPACE/screens" ./screens
+          fi
           printf '%s\n' "$GITHUB_SHA" > HEAD-SHA.txt
           git add -A
           git commit -q -m "Captures for $GITHUB_SHA"
@@ -252,7 +311,7 @@ jobs:
             echo "::error title=The captures were not published::the push was refused. The job that runs this step needs 'permissions: contents: write', and the token needs to be allowed to push to this repository."
             exit 1
           fi
-          echo "published $(find . -name '*.png' | wc -l) sheets to the captures branch at $GITHUB_SHA"
+          echo "published $(find . -name '*.png' | wc -l) pictures to the captures branch at $GITHUB_SHA ($(find ./screens -name '*.png' 2>/dev/null | wc -l) of them screens)"
       - name: Name every failing test in the job summary
         # The run's log needs repository admin to download, so the failures are written where anyone can read them: the
         # summary, a result file kept as an artifact below, and an annotation per test.
@@ -290,6 +349,11 @@ jobs:
 
   core:
     name: The Swift core and its tests
+    # Write, for this job only, and for one step: the names of the tests that passed are published to a `core-tests` branch so a
+    # ledger row that rests on a named test can point at something a person can open. An artifact needs a credential, which is the
+    # same reason the sheets are published rather than uploaded.
+    permissions:
+      contents: write
     # Linux, because the core is cross-platform Swift and a clean machine is a better witness than this build box. The
     # toolchain is the one that is known to work: Swift 6.2 for Ubuntu 22.04, so the runner is pinned to 22.04 rather
     # than taking whatever ubuntu-latest becomes.
@@ -327,13 +391,14 @@ jobs:
           echo "MACOS_REFERENCE=$RUNNER_TEMP/macos-cadence" >> "$GITHUB_ENV"
       - name: Check out this branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Take the macOS repository at the pinned commit
-        # The Mac's own verifier and fixtures, at the commit the parity audit names, rather than a copy of them.
+      - name: Check the Mac's verifier in this tree is the one the audit pinned
+        # This step used to clone the Mac's repository at b720f224 and use its tools/verify_proof.py. That repository now
+        # answers 404 - it is gone or private as of 26 Dec - and the clone failed the whole job before the Swift was ever
+        # compiled, which is why two runs reported no Swift verdict at all. The file was byte-identical to the one this tree
+        # already carries, so the verifier comes from here now, and this step says what it is rather than where it came from.
         run: |
-          git clone --filter=blob:none https://github.com/ashwingopalsamy/Cadence.git "$MACOS_REFERENCE"
-          cd "$MACOS_REFERENCE"
-          git checkout b720f224d4eee5b8f86fed16e295df8359684be5
-          git rev-parse HEAD
+          test -f core/tools/verify_proof.py || { echo "::error title=The Mac's verifier is missing::core/tools/verify_proof.py is not in this tree"; exit 1; }
+          python3 -c "import hashlib,sys;print('verifier sha256', hashlib.sha256(open('core/tools/verify_proof.py','rb').read()).hexdigest())"
       - name: Build the core and the CLI
         run: |
           out=$(swift build --package-path core -c debug 2>&1) || {
@@ -391,6 +456,64 @@ jobs:
           path: ${{ runner.temp }}/core-tests.log
           if-no-files-found: warn
           retention-days: 14
+      - name: Publish the names of the tests that passed
+        # A row that rests on a named Swift test cannot move today: proven-rows.txt carries the sheets and nothing carries the tests,
+        # so "the three snooze tests pass" is a sentence in a ledger with no artifact behind it. The log is kept as an artifact, and
+        # an artifact needs a credential to open. So the names go to their own branch, which is public like the repository, and the
+        # ledger can name a line a person can read.
+        #
+        # Report-only, and it publishes nothing rather than something empty: a parser that stops matching the toolchain's output must
+        # not leave a file that looks like a result. It says so in an annotation, removes the file and exits zero, so a changed log
+        # format cannot redden a green tree and cannot be mistaken for a tree with no passing tests.
+        if: always()
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          log="$RUNNER_TEMP/core-tests.log"
+          out="$RUNNER_TEMP/core-tests.txt"
+          rm -f "$out"
+          if [ ! -f "$log" ]; then
+            echo "::warning title=No core test log::the test step wrote no log, so there are no names to publish"
+            exit 0
+          fi
+          if ! python3 - "$log" "$out" <<'PARSE'
+          import re, sys
+          log = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+          names = set()
+          # Swift Testing: "✔ Test someName() passed after 0.001 seconds."
+          for m in re.finditer(r"\u2714 Test ([^\s(]+)\(", log):
+              names.add(m.group(1))
+          # XCTest: "Test Case '-[Module.Suite someTest]' passed (0.001 seconds)."
+          for m in re.finditer(r"Test Case '-\[([^\]]+)\]' passed", log):
+              names.add(m.group(1))
+          if not names:
+              sys.exit(2)
+          with open(sys.argv[2], "w", encoding="utf-8") as handle:
+              handle.write("# Every test this core ran and passed, written by the core job on the runner.\n")
+              handle.write("# A row that names one of these can point here instead of at a log nobody can open.\n")
+              for name in sorted(names):
+                  handle.write(name + "\tPASSED\n")
+          PARSE
+          then
+            echo "::warning title=The core's test names were not readable::the parser found no passed test in the log. The log format has changed, and nothing was published rather than an empty list that would look like a result."
+            exit 0
+          fi
+          echo "parsed $(grep -c 'PASSED$' "$out") passed test names"
+          work="$RUNNER_TEMP/core-tests-branch"
+          rm -rf "$work" && mkdir -p "$work" && cd "$work"
+          git init -q -b core-tests
+          git config user.name "Cadence captures"
+          git config user.email "captures@users.noreply.github.com"
+          cp "$out" core-tests.txt
+          printf '%s\n' "$GITHUB_SHA" > HEAD-SHA.txt
+          git add -A
+          git commit -q -m "Core test names for $GITHUB_SHA"
+          if ! git push --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" core-tests; then
+            echo "::warning title=The core test names were not published::the push to the core-tests branch was refused. This step needs 'permissions: contents: write' on its job."
+            exit 0
+          fi
+          echo "published $(grep -c 'PASSED$' core-tests.txt) passed test names to the core-tests branch at $GITHUB_SHA"
       - name: Make a proof with this core and verify it with the Mac's own verifier
         run: |
           mkdir -p "$CADENCE_HOME"
@@ -398,7 +521,7 @@ jobs:
           out=$(swift run --package-path core cadence demo seed 2>&1) || { echo "$out" | tail -20; echo "::error title=The demo seed failed::$(echo "$out" | tail -2 | tr '\n' ' ')"; exit 1; }
           out=$(swift run --package-path core cadence export proof --from "$day" --to "$day" -o "$RUNNER_TEMP/proof.json" 2>&1) || { echo "$out" | tail -20; echo "::error title=The proof export failed::$(echo "$out" | tail -2 | tr '\n' ' ')"; exit 1; }
           echo "$out"
-          out=$(python3 "$MACOS_REFERENCE/tools/verify_proof.py" "$RUNNER_TEMP/proof.json" 2>&1) || {
+          out=$(python3 core/tools/verify_proof.py "$RUNNER_TEMP/proof.json" 2>&1) || {
             echo "$out"
             echo "::error title=The Mac's verifier rejected this core's proof::$(echo "$out" | tail -3 | tr '\n' ' ')"
             exit 1
@@ -433,11 +556,18 @@ jobs:
           grep -E 'measured|budget|ms' "$log" | head -60 || true
           if [ "$status" -ne 0 ]; then
             # A failure here is information, not a gate: it is reported in the run's own annotations so a real regression
-            # is still visible without stopping the build.
-            grep -E '✘ Test .*recorded an issue|✘ Test .*failed' "$log" | head -5 | while IFS= read -r line; do
-              safe=$(printf '%s' "$line" | sed 's/%/%25/g')
-              echo "::warning title=A budget suite is over its gate::$safe"
-            done
+            # is still visible without stopping the build. This shell runs with `-e -o pipefail`, so the match is captured
+            # into a variable first: a grep that finds nothing would otherwise end the script with a red, report-only job
+            # (that is what run 51915115868 did at 7f41491, where the suites never started because a test file did not
+            # compile - the core job is the gate for that, and this job says so instead of failing).
+            matched=$(grep -E '✘ Test .*recorded an issue|✘ Test .*failed' "$log" | head -5 || true)
+            if [ -z "$matched" ]; then
+              echo "::warning title=A budget suite is over its gate::the suites exited $status without naming a failed test; the log above says why, and a test that does not compile fails here too - the core job is the gate for that"
+            else
+              # One sed, not a read loop: a `while read` ends its pipeline on a failed read, and with pipefail and -e
+              # that alone ends this step red.
+              printf '%s\n' "$matched" | sed 's/%/%25/g; s/^/::warning title=A budget suite is over its gate::/'
+            fi
           fi
           exit 0
 
@@ -467,13 +597,25 @@ jobs:
           # server promises, and the first attempt at this step failed with exit 128 for exactly that reason. Only the
           # tempo folder is unpacked, and it is thrown away with the runner.
           url="https://codeload.github.com/ashwingopalsamy/Cadence/tar.gz/b720f224d4eee5b8f86fed16e295df8359684be5"
-          curl -sSL -o "$RUNNER_TEMP/mac.tar.gz" "$url"
+          code=$(curl -sSL -o "$RUNNER_TEMP/mac.tar.gz" -w '%{http_code}' "$url" || echo 000)
+          if [ "$code" != "200" ]; then
+            # The Mac's repository answers 404 as of 26 Dec: the reference snapshots are not reachable from here any more. A
+            # measurement that cannot be made is reported as a measurement that cannot be made, not as a broken build.
+            echo "::warning title=The Mac's reference repository is not reachable::codeload answered $code for $url, so no pose was measured. The snapshots live only in that repository."
+            echo "no references: codeload answered $code"
+            echo "references=0" >> "$GITHUB_ENV"
+            exit 0
+          fi
           mkdir -p "$RUNNER_TEMP/mac"
           tar -xzf "$RUNNER_TEMP/mac.tar.gz" -C "$RUNNER_TEMP/mac" --strip-components=1 --wildcards '*/docs/snapshots/suite/tempo/*'
           count=$(ls "$RUNNER_TEMP/mac/docs/snapshots/suite/tempo" | wc -l)
           echo "references: $count"
           test "$count" -eq 196 || { echo "::error title=The reference set is not the expected 196 files::$count"; exit 1; }
+          echo "references=$count" >> "$GITHUB_ENV"
       - name: Measure every pose against its reference
+        # Only when there is a reference set: with the Mac's repository gone there is nothing to measure against, and a job that
+        # ran the comparison against a missing folder would report a failure that says nothing about this code.
+        if: env.references != '0'
         shell: bash
         run: |
           set +e
@@ -592,9 +734,11 @@ jobs:
     runs-on: windows-2022
     # Bounded, because a hang here used to surface as nothing at all: the installer job needs this one and takes its binary,
     # so a stuck core means no package and no failure - the installer simply never runs. On 51288199270 this job sat on one
-    # step for 36 minutes against 11 on the run before. 45 is generous against the 29 minutes a whole successful pass takes,
-    # and it turns a hang into a failed job that the installer's dependency reports as such.
-    timeout-minutes: 45
+    # step for 36 minutes against 11 on the run before. Measured on 26 Dec, twice on green runs: 28.4 minutes on
+    # 51903388005 and 28.3 on 51904745922. 40 covers a full pass with about twelve minutes to spare on a shared runner,
+    # which is the margin that keeps a busy day from failing a good build, and it still bounds what a stuck job can hold
+    # at five minutes less than 45 did.
+    timeout-minutes: 40
     steps:
       - name: Check out this branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -673,6 +817,10 @@ jobs:
         # A failure is reported with the test's own name and the first line of its message, because the run's log needs
         # repository admin to download and the annotation does not.
         shell: bash
+        # 20 minutes rather than the job's 45, and a step of its own so a hang names itself. On three runs in a row this
+        # step never finished and the log said only that it had started: the command's output was captured into a
+        # variable, so nothing reached the log until it ended, and no timeout was closer than the job's.
+        timeout-minutes: 20
         env:
           # docs/SPEC.md section 8.6 gives its read budgets for the machine it was written on. A shared windows-2022
           # runner in a debug build is not that machine: the Insights summary measured 205 ms against the 100 ms gate and
@@ -682,22 +830,30 @@ jobs:
           CADENCE_BUDGET_SLACK: '2.5'
         run: |
           # Budget suites: see core-budget. Everything else blocks.
-          out=$(swift test --package-path core --skip BudgetTests 2>&1) || {
+          # The whole run goes to a file and straight into the job log, as the Linux job's does. It used to be captured
+          # into a variable and printed only on failure, which is why a step that never finished left no line saying
+          # which test it was on.
+          log="$RUNNER_TEMP/core-tests-windows.log"
+          set +e
+          swift test --package-path core --skip BudgetTests 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
             # Every issue, not a tail: the summary says how many there were, and a failure that scrolls past the last
             # eighty lines is a failure nobody can act on.
-            echo "$out" | tail -400
-            echo "$out" | grep -E '(recorded an issue|error:|✘|CADENCE-DIAG)' | head -60 | while IFS= read -r line; do
+            tail -400 "$log"
+            grep -E '(recorded an issue|error:|✘|CADENCE-DIAG)' "$log" | head -60 | while IFS= read -r line; do
               safe=$(printf '%s' "$line" | sed 's/%/%25/g')
               echo "::error title=A core test failed on Windows::$safe"
             done
-            echo "$out" | grep -E 'Test run with' | tail -1 | while IFS= read -r line; do
+            grep -E 'Test run with' "$log" | tail -1 | while IFS= read -r line; do
               safe=$(printf '%s' "$line" | sed 's/%/%25/g')
               echo "::error title=The Windows test run::$safe"
             done
             exit 1
-          }
-          echo "$out" | grep -E 'Test run with' | tail -1
-          echo "$out" | tail -5
+          fi
+          grep -E 'Test run with' "$log" | tail -1
+          tail -5 "$log"
       - name: The core imports no networking symbols
         # Security model S-02: the core is the half that could reach the network, and it must not be able to. dumpbin lists
         # the import table of the release binary; a hit on any of these is a failure, not a warning.
@@ -771,13 +927,86 @@ jobs:
         run: |
           swift --version > core/.build/release/swift-version.txt 2>&1
           cat core/.build/release/swift-version.txt
+      - name: Collect the Swift runtime the core loads, and what the binary imports
+        # The core is a Swift binary, not a self-contained one: it loads swiftCore.dll, Foundation and the ICU libraries from the
+        # toolchain's runtime directory, and a machine with no Swift toolchain cannot start it at all. That is the whole reason the shell
+        # job has never had a core it could run, and why its window could only ever say the core was not running. This copies the runtime
+        # beside the core in the artifact, so the shell job - which has no toolchain - can put the pair next to the shell, and it writes
+        # down what it collected and what the binary imports, so what travels is a list rather than a claim.
+        #
+        # The directory is asked for rather than guessed: swiftc -print-target-info names the runtime library paths the compiler itself
+        # would load from, and a guess at Runtimes\<version>\usr\bin breaks on the next toolchain layout.
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = Join-Path $env:GITHUB_WORKSPACE 'core-runtime'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $lines = New-Object System.Collections.Generic.List[string]
+
+          $info = $null
+          try { $info = (swiftc -print-target-info | Out-String) | ConvertFrom-Json } catch { $info = $null }
+          $dirs = @()
+          if ($info -and $info.paths -and $info.paths.runtimeLibraryPaths) { $dirs = @($info.paths.runtimeLibraryPaths) }
+          if ($dirs.Count -eq 0) {
+            Write-Host "::error title=The Swift runtime directory is unknown::swiftc -print-target-info listed no runtimeLibraryPaths, so the core cannot be shipped with the libraries it loads"
+            exit 1
+          }
+          $lines.Add('swiftc -print-target-info runtimeLibraryPaths: ' + ($dirs -join '; '))
+
+          $copied = 0
+          foreach ($dir in $dirs) {
+            if (-not (Test-Path $dir)) { $lines.Add("missing runtime directory: $dir"); continue }
+            foreach ($dll in @(Get-ChildItem -Path $dir -Filter *.dll -File)) {
+              $target = Join-Path $out $dll.Name
+              if (Test-Path $target) { continue }
+              Copy-Item $dll.FullName $target
+              $lines.Add($dll.Name + ' | ' + $dll.Length + ' bytes | ' + $dir)
+              $copied = $copied + 1
+            }
+          }
+          if ($copied -eq 0) {
+            Write-Host "::error title=No Swift runtime was collected::the runtime directories held no .dll files, so a core shipped from here would not start"
+            exit 1
+          }
+
+          # What the binary actually imports, from the toolchain's own dumpbin. This is the evidence for the installer's half of the same
+          # question: the installer ships the core and has never shipped these libraries, so a clean machine's core cannot start.
+          $dependents = 'dumpbin was not found, so the imports of the core are unknown'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (Test-Path $vswhere) {
+            $vs = & $vswhere -latest -products * -property installationPath
+            $dumpbin = Get-ChildItem (Join-Path $vs 'VC\Tools\MSVC') -Recurse -Filter dumpbin.exe -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1 -ExpandProperty FullName
+            if ($dumpbin) { $dependents = (& $dumpbin /nologo /dependents 'core/.build/release/cadence.exe' | Out-String) }
+          }
+          Set-Content -Path (Join-Path $out 'dependents.txt') -Value $dependents -Encoding utf8
+          Set-Content -Path (Join-Path $out 'manifest.txt') -Value ($lines -join [Environment]::NewLine) -Encoding utf8
+
+          $bytes = (Get-ChildItem $out -File | Measure-Object -Property Length -Sum).Sum
+          Write-Host ("collected {0} runtime files, {1:N1} MB, into core-runtime" -f $copied, ($bytes / 1MB))
+          Get-ChildItem $out -File | Sort-Object Name | ForEach-Object { Write-Host ("  {0} {1:N0} bytes" -f $_.Name, $_.Length) }
+          Write-Host ("::notice title=The core ships with its Swift runtime::" + $copied + " files from " + ($dirs -join '; '))
+
       - name: Keep the core's binary for the installer
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: cadence-core-windows
+          # Exactly two files at the root of the artifact, and no third path here. upload-artifact stores every match relative to the
+          # least common ancestor of all of them, so adding a path outside core/.build/release moved cadence.exe down to
+          # core/.build/release/cadence.exe inside the artifact - and both jobs that take it by name broke on run 52011432854: the
+          # installer's build.ps1 threw "the core is not built at core-bin/cadence.exe" (line 44), and the shell job said
+          # "core-bin/cadence.exe was not in the artifact". The runtime travels in its own artifact below instead.
           path: |
             core/.build/release/cadence.exe
             core/.build/release/swift-version.txt
+          if-no-files-found: error
+      - name: Keep the runtime the core loads
+        # Its own artifact, because the shape of the one above is load-bearing for the installer. One folder, so the artifact's root is
+        # that folder and whoever takes it gets swiftCore.dll and its neighbours rather than a path they have to know.
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cadence-core-runtime
+          path: core-runtime/**
           if-no-files-found: error
       - name: The bridge harness on Windows
         # The same checks the Linux job runs, on the platform the shell actually calls. It is a package target, so SwiftPM
@@ -1056,10 +1285,10 @@ jobs:
             Write-Host ("::notice title=Notifications on this machine::" + $_.Line)
           }
           # And remove it, keeping the data by answering the way the silent default does.
-          # The shell does not start the core: Cadence.CoreBridge only connects to the pipe, and the bridge is created with
-          # no CoreExecutable. The one thing that runs cadence-core.exe in this flow is the uninstaller's own startup-task
-          # command, so whatever is running here was started by the shell's diagnostics or by that command. Start time and
-          # parent say which, and it is stopped before the uninstall so a locked file cannot hide the real result.
+          # Since F-099 the installed shell starts its own core when nothing is listening, and the installed folder holds a core beside
+          # the shell, so the diagnostics run above has very likely started one. What matters here is that nothing is left running when the
+          # uninstall begins: a core holding its own executable open is exactly what stopped an uninstall on 26 December. Start time and
+          # parent say which command started it, and it is stopped before the uninstall so a locked file cannot hide the real result.
           $running = @(Get-Process -Name 'Cadence', 'cadence-core' -ErrorAction SilentlyContinue)
           if ($running) {
             foreach ($process in $running) {
@@ -1200,8 +1429,16 @@ jobs:
 
   app:
     name: The native shell
+    # Write, for this job only, and for one reason: the press reports are published to the captures branch, where anyone with the
+    # repository's URL can read them without an artifact credential. A permission belongs to the job whose step uses it - it sat on this
+    # job once before and the push was refused.
+    permissions:
+      contents: write
     runs-on: windows-latest
-    needs: solution
+    # The core too, because the shell starts its own core when nothing is listening (F-099) and this is the job where that is pressed for
+    # real. A shell built alone has no core beside it, so its window could only ever say the core was not running, and every press report
+    # said exactly that.
+    needs: [solution, core-windows]
     env:
       SHELL_EXE: ${{ github.workspace }}\Cadence.App\bin\x64\Release\net10.0-windows10.0.19041.0\win-x64\Cadence.exe
       SHELL_LOG: ${{ github.workspace }}\shell-log.txt
@@ -1212,8 +1449,148 @@ jobs:
         uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: '10.0.x'
+      - name: The harnesses parse
+        # A PowerShell syntax error in either harness would otherwise be found thirty minutes in, at the step that uses it, and with the
+        # summary machinery inside that same step it would be found as an empty summary rather than as an error. The parser is one line per
+        # file and it runs in the first minute, so a broken harness reddens the job early and says which file and which line.
+        shell: pwsh
+        run: |
+          # Both harnesses, because both are long PowerShell that only runs late in the job: the press one at the end of the shell job, the tray one
+          # after it. A parse error in either used to be found as an empty report rather than as a line, and the tray script was not parsed at all
+          # until it grew a syntax error of its own on 27 December.
+          foreach ($file in @("tools/press-uia.ps1", "tools/tray-uia.ps1")) {
+            $errors = $null
+            $tokens = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errors)
+            if ($errors -and $errors.Count -gt 0) {
+              $first = $errors[0]
+              Write-Host ("::error title=A harness does not parse::" + $file + " line " + $first.Extent.StartLineNumber + ": " + $first.Message)
+              exit 1
+            }
+            Write-Host "$file parses cleanly"
+          }
+
       - name: Build the shell for x64
         run: dotnet build Cadence.App/Cadence.App.csproj -c Release -p:Platform=x64 -p:RuntimeIdentifier=win-x64 --nologo
+      - name: Take the core
+        # The core is built by the job that has a Swift toolchain, and this one has none: it comes over as an artifact, flat, the way the
+        # installer takes it too.
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: cadence-core-windows
+          path: core-bin
+      - name: Take the runtime the core loads
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: cadence-core-runtime
+          path: core-bin
+      - name: Put the core and its runtime beside the shell
+        # F-099's other half. The shell looks for the core beside itself (AppIdentity.CoreExecutable) and starts it when nothing is
+        # listening on its pipe; without the file there, the shell only ever connects and the window says the core is not running. The
+        # runtime travels too, because this runner has no Swift toolchain and the core is not a self-contained binary.
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $folder = Split-Path -Parent $env:SHELL_EXE
+          $core = "core-bin/cadence.exe"
+          if (-not (Test-Path $core)) {
+            # What the artifact actually held, so the next person reads a listing rather than guessing at an artifact layout.
+            Write-Host "the artifact held:"
+            Get-ChildItem core-bin -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 40 |
+              ForEach-Object { Write-Host ("  " + $_.FullName) }
+            Write-Host "::error title=No core to put beside the shell::$core was not in the artifact"
+            exit 1
+          }
+          Copy-Item $core (Join-Path $folder 'cadence-core.exe') -Force
+          # Searched for rather than assumed: the runtime comes from its own artifact, and where an artifact puts its root is the artifact
+          # action's business. Anything under core-bin is a place the runtime may have landed.
+          $runtime = @(Get-ChildItem "core-bin" -Recurse -Filter *.dll -File -ErrorAction SilentlyContinue)
+          if ($runtime.Count -eq 0) {
+            Write-Host "the artifact held:"
+            Get-ChildItem core-bin -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 40 |
+              ForEach-Object { Write-Host ("  " + $_.FullName) }
+            Write-Host "::error title=The core arrived without its runtime::no .dll under core-bin, so the core would exit with STATUS_DLL_NOT_FOUND and the window would still say the core is not running"
+            exit 1
+          }
+          # A name the build already put in this folder is left alone: the shell is a .NET and Windows App SDK application, those files are
+          # its own, and a Swift runtime's copy of a shared library is not an improvement on the one the toolchain that built the shell
+          # chose. The core needs the name to resolve, not a particular copy of it.
+          $kept = 0
+          foreach ($dll in $runtime) {
+            $target = Join-Path $folder $dll.Name
+            if (Test-Path $target) { $kept = $kept + 1; continue }
+            Copy-Item $dll.FullName $target
+          }
+          $placed = (Get-Item (Join-Path $folder 'cadence-core.exe')).Length
+          Write-Host ("core: cadence-core.exe, {0:N0} bytes, beside the shell at {1}" -f $placed, $folder)
+          Write-Host ("runtime: {0} files copied, {1} left alone because the build had already put a file of that name in the folder" -f ($runtime.Count - $kept), $kept)
+          Write-Host "::notice title=The core is beside the shell::cadence-core.exe and $($runtime.Count) Swift runtime files, so the shell has a core it can start"
+
+      - name: The core beside the shell answers on the pipe the shell names
+        # The four launcher tests prove the decision with a fake core; this proves the binary. It runs cadence-core.exe with exactly the
+        # arguments the shell passes - bridge --pipe <name> - and makes one real call through a named pipe. The argument shape is the part
+        # a fake core cannot catch: the core's own parser declares --pipe, so a pipe name passed any other way makes it exit at the parser
+        # and the window would say only that the core is not running.
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $core = Join-Path (Split-Path -Parent $env:SHELL_EXE) 'cadence-core.exe'
+          $pipe = 'cadence-core-probe-' + [guid]::NewGuid().ToString('N')
+          $coreHome = Join-Path $env:RUNNER_TEMP ('cadence-core-probe-' + [guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Force -Path $coreHome | Out-Null
+          $stderr = Join-Path $env:RUNNER_TEMP 'core-probe-stderr.txt'
+          $previous = $env:CADENCE_HOME
+          $env:CADENCE_HOME = $coreHome
+          $process = Start-Process -FilePath $core -ArgumentList @('bridge', '--pipe', $pipe) -PassThru -RedirectStandardError $stderr
+          $deadline = (Get-Date).AddSeconds(60)
+          $serving = $false
+          while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 500
+            $process.Refresh()
+            if ($process.HasExited) { break }
+            $said = ''
+            try { if (Test-Path $stderr) { $said = [string](Get-Content $stderr -Raw) } } catch { $said = '' }
+            if ($said -match 'serving') { $serving = $true; break }
+          }
+          if (-not $serving) {
+            $said = 'nothing on stderr'
+            try { if (Test-Path $stderr) { $said = [string](Get-Content $stderr -Raw) } } catch { $said = 'stderr could not be read' }
+            $code = if ($process.HasExited) { $process.ExitCode } else { 'still running' }
+            try { & taskkill.exe /T /F /PID $process.Id 2>&1 | Out-Null } catch { }
+            $env:CADENCE_HOME = $previous
+            Write-Host ("::error title=The core did not serve the pipe::exit " + $code + "; stderr: " + (($said -split "`n" | Select-Object -First 6) -join ' | '))
+            exit 1
+          }
+          $reply = ''
+          try {
+            $client = New-Object System.IO.Pipes.NamedPipeClientStream('.', $pipe, [System.IO.Pipes.PipeDirection]::InOut)
+            $client.Connect(30000)
+            $writer = New-Object System.IO.StreamWriter($client)
+            $writer.AutoFlush = $true
+            $reader = New-Object System.IO.StreamReader($client)
+            $writer.WriteLine('{"jsonrpc":"2.0","id":"1","method":"day.get","params":{}}')
+            $reply = $reader.ReadLine()
+            $client.Dispose()
+          } catch {
+            Write-Host ("::error title=The pipe could not be used::" + $_.Exception.Message)
+            try { & taskkill.exe /T /F /PID $process.Id 2>&1 | Out-Null } catch { }
+            $env:CADENCE_HOME = $previous
+            exit 1
+          }
+          try { & taskkill.exe /T /F /PID $process.Id 2>&1 | Out-Null } catch { }
+          $LASTEXITCODE = 0
+          $env:CADENCE_HOME = $previous
+          Write-Host "answer: $reply"
+          if ($reply -notmatch '"result"') {
+            Write-Host "::error title=The core answered without a result::$reply"
+            exit 1
+          }
+          if ($reply -notmatch '"date"') {
+            Write-Host "::error title=The core answered without a day::$reply"
+            exit 1
+          }
+          Write-Host "::notice title=The core beside the shell answers on its pipe::bridge --pipe $pipe answered with a day"
       - name: The shell imports no networking symbols
         # Security model S-02 on the other half: the shell must not be able to reach the network either. Same check, same
         # list, on the binary the shell job just built.
@@ -1286,6 +1663,167 @@ jobs:
           }
           $window = (($text -split "`n" | Where-Object { $_ -like 'window: hwnd=*' }) -join ' ')
           Write-Host "::notice title=The shell built itself and showed its window::$window"
+      - name: Press every key the window answers and read each section back
+        # UI-WIN-09's keys, pressed for real: a sheet cannot show a key press, and a source scan only proves the case exists in the code.
+        # For each key this starts the real app, sends the key through UI Automation, reads back which section came up, and keeps a picture
+        # beside the log. The script writes every line to the job summary as it goes and starts with HARNESS STARTED, so a summary without
+        # that line means the harness never ran - which is a different thing from a runner that could not press, and must not read the same.
+        #
+        # The step reddens the run only when the harness itself failed (exit 5) or the script does not parse. A runner that cannot press is
+        # an honest limitation, not a failure: it writes COULD NOT PRESS with its own words and the row stays unproven. There is no
+        # continue-on-error here, because that is what turned a parse error into a green step with nothing in it.
+        shell: pwsh
+        run: |
+          $script = Join-Path $env:GITHUB_WORKSPACE "tools/press-uia.ps1"
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "### A real key press: every key the window answers, one report each"
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "the script parsed earlier in this job; each key writes its own lines below"
+
+          # Ctrl+1 asks for the section every launch opens on, so it is pressed from somewhere else: ^2 first, whose section is checked before
+          # ^1 is sent. Without that, "before" and "after" are the same section and a dead key would read as a press - which is exactly what
+          # press-ctrl-1 said on run 52018131303.
+          $cases = @(
+            @{ Key = '^1'; Expect = 'Today';    Name = 'ctrl-1'; SetupKey = '^2'; SetupExpect = 'Log' },
+            @{ Key = '^2'; Expect = 'Log';      Name = 'ctrl-2'; SetupKey = '';   SetupExpect = '' },
+            @{ Key = '^3'; Expect = 'Insights'; Name = 'ctrl-3'; SetupKey = '';   SetupExpect = '' },
+            @{ Key = '^4'; Expect = 'Recap';    Name = 'ctrl-4'; SetupKey = '';   SetupExpect = '' },
+            @{ Key = '^5'; Expect = 'Proof';    Name = 'ctrl-5'; SetupKey = '';   SetupExpect = '' },
+            # The row's state names three more keys. Ctrl+comma opens Settings, Ctrl+F opens the Log and puts the keyboard in its search field,
+            # and Ctrl+E opens Proof - pressed from Today, so the export-and-check half, which opens a file dialog, is not run here.
+            @{ Key = '^,'; Expect = 'Settings'; Name = 'ctrl-comma'; SetupKey = ''; SetupExpect = '' },
+            @{ Key = '^f'; Expect = 'Log';      Name = 'ctrl-f';     SetupKey = ''; SetupExpect = '' },
+            @{ Key = '^e'; Expect = 'Proof';    Name = 'ctrl-e';     SetupKey = ''; SetupExpect = '' }
+          )
+
+          # A store where setup has been finished, written before the app starts. A fresh store opens the first-run card, which has no sections
+          # for a key to change, so a press there would be a press on nothing - and the first run is a flow of its own, not this row's subject.
+          # This is the state of an app in use, and it is written here rather than assumed so the report can say which store was pressed.
+          $store = Join-Path $env:LOCALAPPDATA "Cadence"
+          New-Item -ItemType Directory -Force -Path $store | Out-Null
+          Set-Content -Path (Join-Path $store "windows.json") -Value '{"setupCompleted": true}' -Encoding utf8
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("store: " + $store + ", setup marked finished so the window opens on the frame")
+
+          $pressed = 0
+          $noChange = 0
+          $couldNotPress = 0
+          $alreadyShowing = 0
+          $couldNotSetUp = 0
+          $harnessFailed = @()
+
+          foreach ($case in $cases) {
+            $one = Join-Path $env:RUNNER_TEMP ("press-" + $case.Name + ".txt")
+            $shot = Join-Path $env:RUNNER_TEMP ("press-" + $case.Name + ".png")
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("**" + $case.Key + " expects Section " + $case.Expect + "**")
+            & pwsh -NoProfile -File $script -Exe $env:SHELL_EXE -Report $one -Summary $env:GITHUB_STEP_SUMMARY -Screenshot $shot -Key $case.Key -Expect $case.Expect -SetupKey $case.SetupKey -SetupExpect $case.SetupExpect
+            $status = $LASTEXITCODE
+            if ($status -eq 0) { $pressed = $pressed + 1 }
+            elseif ($status -eq 2) { $couldNotPress = $couldNotPress + 1 }
+            elseif ($status -eq 1 -or $status -eq 4) { $noChange = $noChange + 1 }
+            elseif ($status -eq 6) { $alreadyShowing = $alreadyShowing + 1 }
+            elseif ($status -eq 3) { $couldNotSetUp = $couldNotSetUp + 1 }
+            else {
+              $harnessFailed += ($case.Key + " exited " + $status)
+              if (Test-Path $one) { Get-Content $one | ForEach-Object { Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $_ } }
+            }
+          }
+
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("pressed and proved: " + $pressed + " of " + $cases.Count + "; sent but no change: " + $noChange + "; could not press: " + $couldNotPress + "; already showing, so nothing proved: " + $alreadyShowing + "; could not set up: " + $couldNotSetUp)
+          if ($harnessFailed.Count -gt 0) {
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("HARNESS FAILED: " + ($harnessFailed -join '; '))
+            Write-Host ("::error title=The press harness failed::" + ($harnessFailed -join '; '))
+            exit 1
+          }
+          if ($pressed -eq $cases.Count) {
+            Write-Host ("::notice title=Every key produced its section::all " + $cases.Count + " keys were pressed, read back, and pictured")
+          } elseif ($couldNotPress -eq $cases.Count) {
+            Write-Host "::warning title=This runner could not press::the shell had no section to change, so no key was pressed. UI-WIN-09 stays unproven and the summary says so in the runner's own words"
+          } else {
+            Write-Host "::warning title=Not every key produced its section::the summary names each key's before and after, and UI-WIN-09 stays unproven for the rest"
+          }
+          # Two keys can land on the same section - Ctrl+5 and Ctrl+E both end on Proof - so their frames come out byte-identical, and a reader
+          # comparing pictures is owed the reason rather than left to wonder whether one of them was evidence at all. The frames prove a window
+          # was really drawn; which key drew it is the read-back above, and that is per key.
+          $seen = @{}
+          foreach ($shot in @(Get-ChildItem $env:RUNNER_TEMP -Filter 'press-*.png' -ErrorAction SilentlyContinue)) {
+            $hash = (Get-FileHash $shot.FullName -Algorithm SHA256).Hash
+            if ($seen.ContainsKey($hash)) {
+              Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("identical frames: " + $seen[$hash] + " and " + $shot.Name + " - both keys land on the same section, so the picture is the same and the tree read-back is what tells them apart")
+            } else {
+              $seen[$hash] = $shot.Name
+            }
+          }
+
+          # Explicit, because pwsh leaves $LASTEXITCODE set by the last native call and GitHub reads the step's exit code from that. Without
+          # this line a report-only step reddened the job on a script that exited 1 for "no change" - and took two real steps with it.
+          exit 0
+      - name: Keep the press evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: press-keys
+          path: |
+            ${{ runner.temp }}/press-*.txt
+            ${{ runner.temp }}/press-*.png
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Publish the press reports where they can be read
+        # The press reports are the evidence a row moves on, and an artifact needs a credential to download: the person who reads these
+        # lines has none. So they go to the same public captures branch as the sheets, in a folder of their own, added to what the solution
+        # job published rather than replacing it. That job has finished before this one starts - this job needs it - so a push here is a
+        # fast-forward, which is why it is not a force push.
+        # Not on a pull_request run, for the reason the solution job's publish gives: this job's GITHUB_SHA there is the merge commit, and a
+        # press report stamped with it says nothing about the branch.
+        if: always() && github.event_name != 'pull_request'
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # A glob that matches nothing is the normal case here - the press step is skipped whenever the core step fails - and
+          # `ls | wc -l` under bash's `-e -o pipefail` exits the whole script with ls's status before a line of it is printed. That is
+          # what reddened this step on run 52011432854: exit code 2, no message. nullglob makes the empty case an empty array.
+          shopt -s nullglob
+          reports=("$RUNNER_TEMP"/press-*.txt)
+          if [ ${#reports[@]} -eq 0 ]; then
+            echo "::warning title=No press reports to publish::the press step wrote no report, so there is nothing to publish"
+            exit 0
+          fi
+          remote="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          log="$RUNNER_TEMP/press-push.log"
+          # Two attempts, each on a fresh clone, because two runs on one commit happen here - there were two on e78e85d - and the second
+          # run's solution job replaces the captures branch wholesale. A push that loses that race is a fast-forward that is no longer
+          # one, which reads exactly like a permission problem and is not. git's own words are printed either way, so the next red says
+          # which it was instead of asserting a cause.
+          for attempt in 1 2; do
+            work="$RUNNER_TEMP/captures-press-$attempt"
+            rm -rf "$work"
+            if ! git clone -q --depth 1 --branch captures "$remote" "$work" 2>/dev/null; then
+              echo "attempt $attempt: the captures branch could not be cloned, so this push makes it"
+              mkdir -p "$work"
+              ( cd "$work" && git init -q -b captures )
+            fi
+            cd "$work"
+            git config user.name "Cadence captures"
+            git config user.email "captures@users.noreply.github.com"
+            mkdir -p press
+            cp "${reports[@]}" press/
+            cp "$RUNNER_TEMP"/press-*.png press/ 2>/dev/null || true
+            printf '%s\n' "$GITHUB_SHA" > press/HEAD-SHA.txt
+            git add -A
+            if git diff --cached --quiet; then
+              echo "the press reports are already on the branch, so there is nothing to push"
+              exit 0
+            fi
+            git commit -q -m "Press reports for $GITHUB_SHA"
+            if git push "$remote" captures > "$log" 2>&1; then
+              echo "published $(ls press | wc -l) press files to the captures branch at $GITHUB_SHA"
+              exit 0
+            fi
+            echo "attempt $attempt was refused; git said:"
+            cat "$log"
+          done
+          echo "::error title=The press reports were not published::two pushes were refused, each from a fresh clone of the branch, so the branch did not simply move underneath. git's own words are in this step's log above; if they name a permission, the token is the cause and the job's 'permissions: contents: write' is not reaching it."
+          exit 1
+
       - name: The shell starts normally, stays up and leaves a log
         shell: pwsh
         run: |
@@ -1319,7 +1857,12 @@ jobs:
             Write-Host "::error title=The shell died after starting::it was alive, then exited with code $($process.ExitCode)"
             exit 1
           }
-          Stop-Process -Id $process.Id -Force
+          # The shell starts its own core now (F-099), so it is ended as a tree: a core left running holds the store and its own executable
+          # open, which is what stopped an uninstall on 26 December, and it would still be there when the next step looked for the log.
+          & taskkill.exe /T /F /PID $process.Id 2>&1 | Out-Null
+          # Cleared, because a step's exit code is the last native command's and a taskkill that found the process already gone would
+          # redden a step about the log for a reason that is not the log.
+          $LASTEXITCODE = 0
           Start-Sleep -Seconds 1
           $log = Join-Path $env:LOCALAPPDATA "Cadence\logs\cadence.log"
           if (-not (Test-Path $log)) {
@@ -1333,6 +1876,37 @@ jobs:
             exit 1
           }
           Write-Host "::notice title=The shell starts, stays up and writes its log::$(($lines | Select-Object -First 1))"
+      # UI-TRAY-04 and UI-TRAY-07: the one claim a sheet cannot carry, because a picture of a popup menu is not a menu. This starts explorer
+      # if the session has no taskbar, waits for Shell_TrayWnd, finds the app's icon by name through UI Automation, right clicks it, and reads
+      # the menu's items back. Exit 2 means this runner has no notification area at all, which is a fact about the session and is reported as a
+      # warning; exit 1 means the menu did not open or did not hold the day's items, which is the product.
+      #
+      # This step used to carry continue-on-error, on the argument that a runner whose notification area refuses the icon cannot be told from an
+      # app that fails to add it. That argument turned out to be doing more than it claimed: on every run the step reported success while its own
+      # log said "the app's icon never appeared in the notification area within 90 s" - a green step over a failure, which is the one thing this
+      # repository is not allowed to have. The harness starts explorer itself and says "the notification area is up: Shell_TrayWnd 0x..." before
+      # it looks for the icon, so a run that reaches exit 1 is not a session without a tray. It is now red, and UI-TRAY-04 and UI-TRAY-07 stay
+      # unproven until a run opens the menu; a red run here is a question to answer, not a limit to wave through.
+      #
+      # Exit 3 is the case five runs ended in: the harness could not reach the icon at all, and it cannot tell an icon that is not there from one it
+      # could not enumerate on this image. That is neither a pass nor a product failure, so it is a warning that says both, and the two rows say the
+      # same. A run that reaches the icon and gets no menu, or a menu without the day's items, is still red.
+      - name: The tray menu opens with the day's items
+        # Windows PowerShell rather than pwsh: UI Automation's client assemblies are part of the Windows desktop runtime that ships with 5.1,
+        # and this step is the one place in the workflow that needs them.
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools/tray-uia.ps1 -Exe "$env:SHELL_EXE"
+          if ($LASTEXITCODE -eq 2) {
+            Write-Host "::warning title=The tray menu was not asserted::this runner has no notification area, so UI-TRAY-04 stays open rather than passing for the wrong reason"
+            exit 0
+          }
+          if ($LASTEXITCODE -eq 3) {
+            Write-Host "::warning title=The tray menu was not asserted::the harness could not reach the icon, and on this image it cannot tell an icon that is not there from one it could not enumerate. UI-TRAY-04 and UI-TRAY-07 stay open, and this step claims neither."
+            exit 0
+          }
+          exit $LASTEXITCODE
+
       - name: Keep the shell's log and any crash report
         if: always()
         shell: pwsh

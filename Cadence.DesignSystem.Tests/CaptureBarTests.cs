@@ -64,6 +64,31 @@ public sealed class CaptureBarTests
         Assert.False(CaptureBar.Cycles(new CaptureChipDto(CaptureChipType.Ticket, "ticket", "ACME-12", Editable: true)));
     }
 
+    /// <summary>
+    /// UI-CAP-13: Backspace on a focused chip takes that chip's words out of the line. The chip says where they are, so this cuts
+    /// the span; the ticket below sits at UTF-16 7 with length 9 in a line whose first word is eight units long.
+    /// </summary>
+    [Fact]
+    public void BackspaceOnAChipTakesItsOwnWordsOutAndClosesTheGap()
+    {
+        var ticket = new CaptureChipDto(CaptureChipType.Ticket, "ticket", "ACME-4821", Editable: true, Start: 7, Length: 9);
+        Assert.Equal("merged retry fix", CaptureBar.WithoutChip("merged ACME-4821 retry fix", ticket));
+
+        // The same line with an emoji before the ticket: a UTF-16 offset counts the surrogate pair as two, which is what a C#
+        // string indexes in and what the core sends.
+        var later = new CaptureChipDto(CaptureChipType.Ticket, "ticket", "ACME-4821", Editable: true, Start: 11, Length: 9);
+        Assert.Equal("shipped \U0001F389 fix", CaptureBar.WithoutChip("shipped \U0001F389 ACME-4821 fix", later));
+
+        // A chip that is not words in the line has nothing to cut, and nothing is the honest answer: a search for its text could
+        // remove words the person meant to keep.
+        var kind = new CaptureChipDto(CaptureChipType.Kind, "kind", "Shipped", Editable: true);
+        Assert.Null(CaptureBar.WithoutChip("merged ACME-4821 retry fix", kind));
+
+        // A span that does not fit the line is refused rather than thrown, because a stale parse can outlive an edit.
+        var stale = new CaptureChipDto(CaptureChipType.Ticket, "ticket", "ACME-4821", Editable: true, Start: 40, Length: 9);
+        Assert.Null(CaptureBar.WithoutChip("merged ACME-4821 retry fix", stale));
+    }
+
     [Fact]
     public void EnterSavesAndCtrlEnterKeepsTheBarOpen()
     {
@@ -135,5 +160,37 @@ public sealed class CaptureBarTests
         Assert.Null(CaptureBar.Message("shipped the parser", null));
         // A failure outranks the empty line: the person needs to know the save did not land.
         Assert.Equal("The store is busy.", CaptureBar.Message("shipped the parser", "The store is busy."));
+    }
+
+    [Fact]
+    public void TheKindCycleIsTheMacsThirteenKindsThenNote()
+    {
+        // The Mac's list, in the lexicon's order and then note (CaptureAdapter.swift:151-157). The order is the claim: a cycle that
+        // stepped alphabetically would be a different feature with the same name.
+        Assert.Equal(13, CaptureBar.KindCycle.Count);
+        Assert.Equal(EntryKind.ReviewGiven, CaptureBar.KindCycle[0]);
+        Assert.Equal(EntryKind.PrMerged, CaptureBar.KindCycle[1]);
+        Assert.Equal(EntryKind.Shipped, CaptureBar.KindCycle[2]);
+        Assert.Equal(EntryKind.Note, CaptureBar.KindCycle[^1]);
+        Assert.DoesNotContain(EntryKind.PresenceSpan, CaptureBar.KindCycle);
+        Assert.DoesNotContain(EntryKind.GenaiSession, CaptureBar.KindCycle);
+    }
+
+    [Fact]
+    public void TheNextKindStepsThroughTheListAndWrapsAtTheEnd()
+    {
+        Assert.Equal(EntryKind.PrMerged, CaptureBar.NextKind(EntryKind.ReviewGiven));
+        Assert.Equal(EntryKind.Shipped, CaptureBar.NextKind(EntryKind.PrMerged));
+        // The last one wraps to the first, which is what makes it a cycle rather than a list that stops.
+        Assert.Equal(EntryKind.ReviewGiven, CaptureBar.NextKind(EntryKind.Note));
+    }
+
+    [Fact]
+    public void AKindTheCycleDoesNotCarryStepsToTheFirstKind()
+    {
+        // A presence span is not something a person captures by clicking, so a bar showing one steps to the first kind rather than
+        // doing nothing, which would look like a dead control.
+        Assert.Equal(EntryKind.ReviewGiven, CaptureBar.NextKind(EntryKind.PresenceSpan));
+        Assert.Equal(EntryKind.ReviewGiven, CaptureBar.NextKind(EntryKind.GenaiSession));
     }
 }

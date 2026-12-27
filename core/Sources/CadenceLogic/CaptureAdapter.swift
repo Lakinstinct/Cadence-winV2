@@ -57,6 +57,24 @@ public enum CaptureAdapter {
     public static let logSeparately = String(localized: "Log separately")
     public static let linkReason = String(localized: "Link them and it counts once.")
 
+    // MARK: Where a chip's words are
+
+    /// Where a chip's token sits in the line, as UTF-16 offsets: what a Windows text field can slice with.
+    ///
+    /// The parser hands back `Range<String.Index>`, and an index is no use across the bridge - it means nothing in another
+    /// string, and C# has no such type. Without this the bar could only search the line for the chip's words and hope it found
+    /// the right occurrence, which is why UI-CAP-13 (Backspace removing a chip) and the inline half of UI-CAP-05 (editing a
+    /// chip) were both blocked on the core rather than on the app. UTF-16 offsets are the unit a C# string is indexed in, so
+    /// the number that crosses the bridge is the number the field uses.
+    public static func span(of range: Range<String.Index>?, in text: String) -> (start: Int, length: Int)? {
+        guard let range else { return nil }
+        let utf16 = text.utf16
+        return (
+            utf16.distance(from: utf16.startIndex, to: range.lowerBound),
+            utf16.distance(from: range.lowerBound, to: range.upperBound)
+        )
+    }
+
     // MARK: Parsing
 
     /// The parser's context from the store's config, read the way `Journal` reads it, so the bar and `cadence log`

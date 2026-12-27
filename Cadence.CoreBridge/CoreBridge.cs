@@ -26,6 +26,17 @@ public sealed class CoreBridge : ICadenceBridge, IAsyncDisposable
     /// <summary>True when the core is listening. Used by the shell's status line, not by the contract.</summary>
     public bool IsCoreRunning => _transport.IsConnected;
 
+    /// <summary>
+    /// Connects now, starting a core if nothing is listening and <see cref="BridgeOptions.CoreExecutable"/> names one.
+    /// </summary>
+    /// <remarks>
+    /// For the shell's startup rather than for the contract: the window decides what to draw from <see cref="IsCoreRunning"/>, and nothing
+    /// else asks the bridge for anything before the window is made - so without this the answer is always no, on a machine where the core is
+    /// sitting beside the shell (F-099). A read would do the same job and pay for a day nobody has asked to see yet; this says what it is.
+    /// </remarks>
+    public Task<bool> ConnectAsync(CancellationToken cancellationToken = default) =>
+        _transport.EnsureConnectedAsync(cancellationToken);
+
     public void Cancel(string requestId)
     {
         if (string.IsNullOrWhiteSpace(requestId)) return;
@@ -203,6 +214,17 @@ public sealed class CoreBridge : ICadenceBridge, IAsyncDisposable
 
     public Task<CadenceResult<PrivacyFactsDto>> GetPrivacyFactsAsync(PlainRequest request) =>
         CallAsync<PrivacyFactsDto>("privacy.facts", request.Id, null, CadenceTimeouts.Default, "privacy.facts");
+
+    // ---- All of a person's data (F-064) --------------------------------------------------------------------
+
+    public Task<CadenceResult<ExportDataDto>> ExportDataAsync(ExportDataRequest request) =>
+        CallAsync<ExportDataDto>(
+            "data.export", request.Id,
+            new { destination_path = request.DestinationPath, from = request.From, to = request.To },
+            CadenceTimeouts.Long, CadenceCalls.DataExport);
+
+    public Task<CadenceResult<DeleteAllDataDto>> DeleteAllDataAsync(DeleteAllDataRequest request) =>
+        CallAsync<DeleteAllDataDto>("data.delete", request.Id, null, CadenceTimeouts.Long, CadenceCalls.DataDelete);
 
     // ---- Change stream -------------------------------------------------------------------------------------
 
