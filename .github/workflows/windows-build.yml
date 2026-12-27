@@ -1455,15 +1455,20 @@ jobs:
         # it runs in the first minute, so a broken harness reddens the job early and says which line.
         shell: pwsh
         run: |
-          $errors = $null
-          $tokens = $null
-          [void][System.Management.Automation.Language.Parser]::ParseFile("tools/press-uia.ps1", [ref]$tokens, [ref]$errors)
-          if ($errors -and $errors.Count -gt 0) {
-            $first = $errors[0]
-            Write-Host ("::error title=The press harness does not parse::line " + $first.Extent.StartLineNumber + ": " + $first.Message)
-            exit 1
+          # Both harnesses, because both are long PowerShell that only runs late in the job: the press one at the end of the shell job, the tray one
+          # after it. A parse error in either used to be found as an empty report rather than as a line, and the tray script was not parsed at all
+          # until it grew a syntax error of its own on 27 December.
+          foreach ($file in @("tools/press-uia.ps1", "tools/tray-uia.ps1")) {
+            $errors = $null
+            $tokens = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errors)
+            if ($errors -and $errors.Count -gt 0) {
+              $first = $errors[0]
+              Write-Host ("::error title=A harness does not parse::" + $file + " line " + $first.Extent.StartLineNumber + ": " + $first.Message)
+              exit 1
+            }
+            Write-Host "$file parses cleanly"
           }
-          Write-Host "tools/press-uia.ps1 parses cleanly"
 
       - name: Build the shell for x64
         run: dotnet build Cadence.App/Cadence.App.csproj -c Release -p:Platform=x64 -p:RuntimeIdentifier=win-x64 --nologo

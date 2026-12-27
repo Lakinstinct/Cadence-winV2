@@ -47,6 +47,9 @@ public static class TrayWin32
     public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
 
     [DllImport("user32.dll")]
+    public static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
     public static extern bool SetCursorPos(int x, int y);
 
     [DllImport("user32.dll")]
@@ -213,14 +216,19 @@ function Get-TrayBands {
     # that is what tells it apart from the app's own caption buttons - Minimize, Maximize and Close are buttons owned by the same process, and
     # taking one of those would right-click the window and report "no menu" about a click that was never on the icon.
     $bands = @()
+    $script:sawOverflow = $false
     foreach ($class in @('Shell_TrayWnd', 'NotifyIconOverflowWindow', 'TopLevelWindowForOverflowXamlIsland')) {
         $handle = [TrayWin32]::FindWindow($class, $null)
         if ($handle -eq [IntPtr]::Zero) { continue }
+        if ($class -ne 'Shell_TrayWnd') { $script:sawOverflow = $true }
         $rect = New-Object TrayWin32+RECT
         if ([TrayWin32]::GetWindowRect($handle, [ref]$rect)) {
             Write-Host ("band: " + $class + " at " + $rect.Left + "," + $rect.Top + " " + ($rect.Right - $rect.Left) + "x" + ($rect.Bottom - $rect.Top))
             $bands += $rect
         }
+    }
+    if ($script:sawOverflow -ne $true) {
+        Write-Host 'no overflow window was found by class, so a candidate inside an open overflow cannot be measured; the taskbar band is what answers'
     }
     return $bands
 }
@@ -258,89 +266,132 @@ function Find-OverflowButton {
     return $null
 }
 
-function Find-AppTrayButtonAnywhere {
-    # The overflow is a window of its own, so the icon inside it is not a descendant of the notification-area toolbar and the search above cannot
-    # see it. Every button on the desktop owned by the app's process is listed here - so a wrong pick is visible rather than guessed - and the one
-    # that is not the taskbar's button for the app's own window is the icon: a tray icon is named after its tooltip, and the taskbar's button is
-    # named after the window.
-    param([int]$processId, [string]$windowTitle)
+function Inside([double]$x, [double]$y, $rect) {
+    if (-not $rect) { return $false }
+    return ($x -ge $rect.Left -and $x -le $rect.Right -and $y -ge $rect.Top -and $y -le $rect.Bottom)
+}
+
+function Describe($candidate) {
+    $rect = $candidate.Current.BoundingRectangle
+    $name = ''
+    try { $name = $candidate.Current.Name } catch { $name = '' }
+    $owner = 0
+    try { $owner = $candidate.Current.ProcessId } catch { $owner = 0 }
+    return ("'" + $name + "' pid " + $owner + " at " + [int]$rect.X + "," + [int]$rect.Y + " " + [int]$rect.Width + "x" + [int]$rect.Height)
+}
+
+function Get-AppWindowRect {
+    # The app's own window. A button inside it - Minimize, Maximize, Close - belongs to the app's process, and clicking one would bring the window
+    # forward instead of opening a menu. Geometry excludes them, because names do not: the tray icon's name is "Cadence", which is also the window's
+    # title, and on run 52031982679 that name test threw the icon away.
+    $app.Refresh()
+    if ($app.MainWindowHandle -eq [IntPtr]::Zero) { return $null }
+    $rect = New-Object TrayWin32+RECT
+    if (-not [TrayWin32]::GetWindowRect($app.MainWindowHandle, [ref]$rect)) { return $null }
+    return $rect
+}
+
+function Get-ReportedIconRect {
+    # The app says where its icon is: Shell_NotifyIconGetRect at startup, written to its own log. That is the only statement in this whole check
+    # that comes from the shell rather than from a reading of the tree, so it is used first when it is there.
+    $log = Join-Path $env:LOCALAPPDATA 'Cadence\logs\cadence.log'
+    if (-not (Test-Path $log)) { return $null }
+    $line = Select-String -Path $log -Pattern 'tray: icon added, the shell says it is at (-?\d+),(-?\d+) (\d+)x(\d+)' -ErrorAction SilentlyContinue |
+        Select-Object -Last 1
+    if (-not $line) { return $null }
+    $found = $line.Matches[0]
+    $left = [int]$found.Groups[1].Value
+    $top = [int]$found.Groups[2].Value
+    $width = [int]$found.Groups[3].Value
+    $height = [int]$found.Groups[4].Value
+    return @{ Left = $left; Top = $top; Right = ($left + $width); Bottom = ($top + $height) }
+}
+
+function Find-TrayIcon {
+    # One pass over every button on the desktop, and three answers in order of how much they rest on: the position the app itself reported, the
+    # process that owns the button, and finally the tooltip's name. Anything inside the app's own window is dropped first, so a caption button can
+    # never be the pick. Every candidate that survives the band test is printed, so a wrong pick is visible rather than inferred.
+    param($bands, $appRect, $reported)
     $root = [System.Windows.Automation.AutomationElement]::RootElement
     $buttons = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
         (New-Object System.Windows.Automation.PropertyCondition(
             [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
             [System.Windows.Automation.ControlType]::Button)))
-    $bands = @(Get-TrayBands)
-    $candidates = @()
+    $atReported = @()
+    $byProcess = @()
+    $byName = @()
     foreach ($candidate in $buttons) {
-        $owner = 0
-        try { $owner = $candidate.Current.ProcessId } catch { continue }
-        if ($owner -ne $processId) { continue }
-        $name = ''
-        try { $name = $candidate.Current.Name } catch { $name = '' }
         $rect = $candidate.Current.BoundingRectangle
+        if ($rect.Width -le 0 -or $rect.Height -le 0) { continue }
         $centreX = $rect.X + ($rect.Width / 2)
         $centreY = $rect.Y + ($rect.Height / 2)
-        $inside = $false
+        $inBand = $false
         foreach ($band in $bands) {
-            if ($centreX -ge $band.Left -and $centreX -le $band.Right -and $centreY -ge $band.Top -and $centreY -le $band.Bottom) {
-                $inside = $true
-                break
-            }
+            if (Inside $centreX $centreY $band) { $inBand = $true; break }
         }
-        Write-Host ("  a button owned by the app: '" + $name + "' at " + [int]$rect.X + "," + [int]$rect.Y + " " + [int]$rect.Width + "x" + [int]$rect.Height + ", inside the taskbar or the overflow: " + $inside)
-        if (-not $inside) { continue }
-        if ($name -eq $windowTitle) { continue }
-        $candidates += $candidate
+        $hit = Inside $centreX $centreY $reported
+        if (-not $inBand -and -not $hit) { continue }
+        if (Inside $centreX $centreY $appRect) { continue }
+        Write-Host ("  a candidate: " + (Describe $candidate) + "; in a taskbar or overflow band: " + $inBand + "; at the position the app reported: " + $hit)
+        if ($hit) { $atReported += $candidate; continue }
+        $owner = 0
+        try { $owner = $candidate.Current.ProcessId } catch { $owner = 0 }
+        if ($owner -eq $app.Id) { $byProcess += $candidate; continue }
+        $name = ''
+        try { $name = $candidate.Current.Name } catch { $name = '' }
+        if ($name -eq 'Cadence') { $byName += $candidate }
     }
-    if ($candidates.Count -gt 0) { return $candidates[0] }
+    if ($atReported.Count -gt 0) { return $atReported[0] }
+    if ($byProcess.Count -gt 0) { return $byProcess[0] }
+    if ($byName.Count -gt 0) { return $byName[0] }
     return $null
 }
 
-function Find-AppTrayButton {
-    param([int]$processId)
-    foreach ($area in (Find-NotificationArea)) {
-        $buttons = $area.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-            (New-Object System.Windows.Automation.PropertyCondition(
-                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-                [System.Windows.Automation.ControlType]::Button)))
-        foreach ($candidate in $buttons) {
-            if ($candidate.Current.ProcessId -eq $processId) { return $candidate }
-        }
-    }
-    return $null
+$bands = @(Get-TrayBands)
+if ($bands.Count -eq 0) {
+    Write-Host 'no taskbar and no overflow window were found, so there is nowhere for an icon to be'
 }
-
+$appRect = Get-AppWindowRect
+if ($appRect) {
+    Write-Host ("the app's own window: " + $appRect.Left + "," + $appRect.Top + " " + ($appRect.Right - $appRect.Left) + "x" + ($appRect.Bottom - $appRect.Top) + ", whose buttons are never the icon")
+}
 $button = $null
+$reported = $null
+$said = $false
 $deadline = (Get-Date).AddSeconds($AppTimeoutSeconds)
 while ((Get-Date) -lt $deadline) {
     if ($app.HasExited) { Fail "the app exited before its tray icon appeared, with code $($app.ExitCode)" }
-    $button = Find-AppTrayButton -processId $app.Id
+    # Asked every pass rather than once: the app writes that line as it starts, and reading it before it is written would leave the search with the
+    # tree alone for no reason.
+    $reported = Get-ReportedIconRect
+    if ($reported -and -not $said) {
+        $said = $true
+        Write-Host ("the app says its icon is at " + $reported.Left + "," + $reported.Top + " " + ($reported.Right - $reported.Left) + "x" + ($reported.Bottom - $reported.Top))
+    }
+    $button = Find-TrayIcon $bands $appRect $reported
     if ($button) { break }
-    Start-Sleep -Milliseconds 500
+    Start-Sleep -Seconds 1
 }
+if (-not $said) { Write-Host 'the app never said where its icon is, so the tree alone answered' }
 
 if (-not $button) {
     # Windows 11 keeps a new icon in the overflow until the person promotes it, so the overflow is opened and looked into before anything is
-    # concluded. The icon there is in a window of its own, which is why the second search exists.
+    # concluded. The flyout is a window of its own, so the bands are read again once it is open - and if the flyout cannot be found by class, that
+    # is said plainly rather than left to look like an icon that is not there.
     $chevron = Find-OverflowButton
     if ($chevron) {
-        Write-Host ("the icon is not in the visible area; opening the overflow with '" + $chevron.Current.Name + "'")
+        Write-Host ("no icon on the strip; opening the overflow with '" + $chevron.Current.Name + "'")
         try {
             $chevron.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
         } catch {
             Write-Host ("the overflow button would not open: " + $_.Exception.Message)
         }
         Start-Sleep -Seconds 3
-        $button = Find-AppTrayButton -processId $app.Id
-        if (-not $button) { $button = Find-AppTrayButtonAnywhere -processId $app.Id -windowTitle 'Cadence' }
-        if ($button) {
-            Write-Host ("the icon is in the overflow, not on the visible strip: its name is '" + $button.Current.Name + "'")
-        } else {
-            Write-Host 'the overflow opened and held no icon owned by the app'
-        }
+        $bands = @(Get-TrayBands)
+        $button = Find-TrayIcon $bands $appRect $reported
+        if (-not $button) { Write-Host "the overflow is open and holds no button the app owns" }
     } else {
-        Write-Host 'no overflow button was found; looking across the whole desktop for a button the app owns'
-        $button = Find-AppTrayButtonAnywhere -processId $app.Id -windowTitle 'Cadence'
+        Write-Host 'no overflow button was found on this desktop'
     }
 }
 
@@ -396,6 +447,12 @@ while ((Get-Date) -lt $menuDeadline) {
 }
 
 if ($menuWindow -eq [IntPtr]::Zero) {
+    # What a wrong pick looks like: the click lands on the app's own window and brings it forward instead of opening a menu. Said here so the two
+    # cases - clicked the wrong thing, and clicked the right thing that did not answer - cannot read the same.
+    $app.Refresh()
+    if ($app.MainWindowHandle -ne [IntPtr]::Zero -and [TrayWin32]::GetForegroundWindow() -eq $app.MainWindowHandle) {
+        Write-Host "the click brought the app's own window forward instead of opening a menu, so the button clicked was not the icon"
+    }
     # A synthetic click is delivered through the input desktop, and a hosted runner's session may not have one that the shell listens to.
     # The icon's presence in the notification area is already proved above; what is left is the app's own path from the shell's callback to
     # the menu, so that is exercised directly: the same message the shell sends, to the same window, with the same button.
