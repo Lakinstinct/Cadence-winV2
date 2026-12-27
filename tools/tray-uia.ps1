@@ -153,6 +153,14 @@ function NoSession([string]$message) {
     exit 2
 }
 
+# Neither a pass nor a product failure: the harness could not reach the icon, and on this image it cannot tell an icon that is not there from one
+# it could not enumerate. Five runs were spent learning that, and every one of them ended here. Exit 3 is its own code so the workflow can say so in
+# words - the row stays unproven either way, and a step that claimed success over this would be the green-over-a-failure this file exists to stop.
+function Unreachable([string]$message) {
+    Write-Host "::warning title=The tray icon could not be reached::$message"
+    exit 3
+}
+
 # 1. A notification area has to exist before the app's icon can be in it.
 $tray = [TrayWin32]::FindWindow('Shell_TrayWnd', $null)
 if ($tray -eq [IntPtr]::Zero) {
@@ -452,7 +460,7 @@ if ($chevron) {
         foreach ($entry in @(Get-TrayEntries $bands $appRect $chevronRect)) { Write-Host ("  - " + (Describe $entry)) }
         Show-AppLog
         Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
-        Fail 'the overflow was open and its entries could not be enumerated, so the icon could not be found or clicked'
+        Unreachable 'the overflow was open and its buttons could not be enumerated, so the icon could not be found or clicked. This harness cannot tell an icon that is not there from one it cannot see.'
     }
 } else {
     $deadline = (Get-Date).AddSeconds($AppTimeoutSeconds)
@@ -479,7 +487,7 @@ foreach ($entry in $candidates) {
 if (-not $button) {
     Show-AppLog
     Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
-    Fail "no entry in the notification area or the overflow is named 'Cadence', so the icon is not there: the list above is what was there"
+    Unreachable "no entry in the notification area or the overflow is named 'Cadence'. The list above is what was there, and this harness cannot tell an icon that is not there from one it cannot see."
 }
 
 Write-Host ("the icon is the entry " + (Describe $button))

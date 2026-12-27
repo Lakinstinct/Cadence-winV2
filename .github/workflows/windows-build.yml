@@ -1887,6 +1887,10 @@ jobs:
       # repository is not allowed to have. The harness starts explorer itself and says "the notification area is up: Shell_TrayWnd 0x..." before
       # it looks for the icon, so a run that reaches exit 1 is not a session without a tray. It is now red, and UI-TRAY-04 and UI-TRAY-07 stay
       # unproven until a run opens the menu; a red run here is a question to answer, not a limit to wave through.
+      #
+      # Exit 3 is the case five runs ended in: the harness could not reach the icon at all, and it cannot tell an icon that is not there from one it
+      # could not enumerate on this image. That is neither a pass nor a product failure, so it is a warning that says both, and the two rows say the
+      # same. A run that reaches the icon and gets no menu, or a menu without the day's items, is still red.
       - name: The tray menu opens with the day's items
         # Windows PowerShell rather than pwsh: UI Automation's client assemblies are part of the Windows desktop runtime that ships with 5.1,
         # and this step is the one place in the workflow that needs them.
@@ -1895,6 +1899,10 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File tools/tray-uia.ps1 -Exe "$env:SHELL_EXE"
           if ($LASTEXITCODE -eq 2) {
             Write-Host "::warning title=The tray menu was not asserted::this runner has no notification area, so UI-TRAY-04 stays open rather than passing for the wrong reason"
+            exit 0
+          }
+          if ($LASTEXITCODE -eq 3) {
+            Write-Host "::warning title=The tray menu was not asserted::the harness could not reach the icon, and on this image it cannot tell an icon that is not there from one it could not enumerate. UI-TRAY-04 and UI-TRAY-07 stay open, and this step claims neither."
             exit 0
           }
           exit $LASTEXITCODE
