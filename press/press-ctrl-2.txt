@@ -1,0 +1,11 @@
+HARNESS STARTED: press-uia.ps1 on PowerShell 7.6.11, pressing ^2 expecting Section Log
+app pid 9208, window handle 0x6009A
+window name: 'Cadence'
+before: sections in the tree: Section Today
+focus: the window is in front (foreground handle 0x6009A)
+focus: set on 'Log'; the focused element is now 'Log'
+sending ^2
+after: sections in the tree: Section Log
+screenshot: D:\a\_temp\press-ctrl-2.png (1044 x 760, 59 distinct colours on a sample of 4779 pixels, mean brightness 231.4 of 255)
+picture: usable, it carries 59 distinct colours
+PRESSED: before: Section Today, after: Section Log, the section moved to Section Log

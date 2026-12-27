@@ -1,0 +1,11 @@
+HARNESS STARTED: press-uia.ps1 on PowerShell 7.6.11, pressing ^, expecting Section Settings
+app pid 9356, window handle 0x190206
+window name: 'Cadence'
+before: sections in the tree: Section Today
+focus: the window is in front (foreground handle 0x190206)
+focus: set on 'Log'; the focused element is now 'Log'
+sending ^,
+after: sections in the tree: Section Settings
+screenshot: D:\a\_temp\press-ctrl-comma.png (1044 x 760, 58 distinct colours on a sample of 4779 pixels, mean brightness 231.5 of 255)
+picture: usable, it carries 58 distinct colours
+PRESSED: before: Section Today, after: Section Settings, the section moved to Section Settings

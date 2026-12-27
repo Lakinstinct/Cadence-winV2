@@ -1,0 +1,11 @@
+HARNESS STARTED: press-uia.ps1 on PowerShell 7.6.11, pressing ^e expecting Section Proof
+app pid 2756, window handle 0x13018A
+window name: 'Cadence'
+before: sections in the tree: Section Today
+focus: the window is in front (foreground handle 0x13018A)
+focus: set on 'Log'; the focused element is now 'Log'
+sending ^e
+after: sections in the tree: Section Proof
+screenshot: D:\a\_temp\press-ctrl-e.png (1044 x 760, 79 distinct colours on a sample of 4779 pixels, mean brightness 227.8 of 255)
+picture: usable, it carries 79 distinct colours
+PRESSED: before: Section Today, after: Section Proof, the section moved to Section Proof

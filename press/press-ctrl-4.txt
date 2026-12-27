@@ -1,0 +1,11 @@
+HARNESS STARTED: press-uia.ps1 on PowerShell 7.6.11, pressing ^4 expecting Section Recap
+app pid 612, window handle 0x60230
+window name: 'Cadence'
+before: sections in the tree: Section Today
+focus: the window is in front (foreground handle 0x60230)
+focus: set on 'Log'; the focused element is now 'Log'
+sending ^4
+after: sections in the tree: Section Recap
+screenshot: D:\a\_temp\press-ctrl-4.png (1044 x 760, 74 distinct colours on a sample of 4779 pixels, mean brightness 216.8 of 255)
+picture: usable, it carries 74 distinct colours
+PRESSED: before: Section Today, after: Section Recap, the section moved to Section Recap
