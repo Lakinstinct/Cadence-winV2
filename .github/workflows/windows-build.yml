@@ -1658,7 +1658,7 @@ jobs:
           }
           $window = (($text -split "`n" | Where-Object { $_ -like 'window: hwnd=*' }) -join ' ')
           Write-Host "::notice title=The shell built itself and showed its window::$window"
-      - name: Press Ctrl+1 to Ctrl+5 on the running window and read each section back
+      - name: Press every key the window answers and read each section back
         # UI-WIN-09's keys, pressed for real: a sheet cannot show a key press, and a source scan only proves the case exists in the code.
         # For each key this starts the real app, sends the key through UI Automation, reads back which section came up, and keeps a picture
         # beside the log. The script writes every line to the job summary as it goes and starts with HARNESS STARTED, so a summary without
@@ -1670,7 +1670,7 @@ jobs:
         shell: pwsh
         run: |
           $script = Join-Path $env:GITHUB_WORKSPACE "tools/press-uia.ps1"
-          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "### A real key press: Ctrl+1 to Ctrl+5 on the running window"
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "### A real key press: every key the window answers, one report each"
           Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "the script parsed earlier in this job; each key writes its own lines below"
 
           # Ctrl+1 asks for the section every launch opens on, so it is pressed from somewhere else: ^2 first, whose section is checked before
@@ -1728,12 +1728,25 @@ jobs:
             exit 1
           }
           if ($pressed -eq $cases.Count) {
-            Write-Host "::notice title=Every key produced its section::all five keys were pressed, read back, and pictured"
+            Write-Host ("::notice title=Every key produced its section::all " + $cases.Count + " keys were pressed, read back, and pictured")
           } elseif ($couldNotPress -eq $cases.Count) {
             Write-Host "::warning title=This runner could not press::the shell had no section to change, so no key was pressed. UI-WIN-09 stays unproven and the summary says so in the runner's own words"
           } else {
             Write-Host "::warning title=Not every key produced its section::the summary names each key's before and after, and UI-WIN-09 stays unproven for the rest"
           }
+          # Two keys can land on the same section - Ctrl+5 and Ctrl+E both end on Proof - so their frames come out byte-identical, and a reader
+          # comparing pictures is owed the reason rather than left to wonder whether one of them was evidence at all. The frames prove a window
+          # was really drawn; which key drew it is the read-back above, and that is per key.
+          $seen = @{}
+          foreach ($shot in @(Get-ChildItem $env:RUNNER_TEMP -Filter 'press-*.png' -ErrorAction SilentlyContinue)) {
+            $hash = (Get-FileHash $shot.FullName -Algorithm SHA256).Hash
+            if ($seen.ContainsKey($hash)) {
+              Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ("identical frames: " + $seen[$hash] + " and " + $shot.Name + " - both keys land on the same section, so the picture is the same and the tree read-back is what tells them apart")
+            } else {
+              $seen[$hash] = $shot.Name
+            }
+          }
+
           # Explicit, because pwsh leaves $LASTEXITCODE set by the last native call and GitHub reads the step's exit code from that. Without
           # this line a report-only step reddened the job on a script that exited 1 for "no change" - and took two real steps with it.
           exit 0

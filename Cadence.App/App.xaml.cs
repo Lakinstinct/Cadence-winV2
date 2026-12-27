@@ -143,6 +143,14 @@ public partial class App : Application
         };
 
         _tray = Cadence.UI.Shell.TrayIcon.Stock("Cadence");
+        // Said out loud, because whether the shell took the icon is the one fact a machine nobody is sitting in front of cannot show by looking.
+        // Shell_NotifyIcon(NIM_ADD) throws when it fails, so reaching this line means the shell accepted the icon; Shell_NotifyIconGetRect then
+        // says where it actually is - the overflow included, which is where Windows 11 puts an icon nobody has promoted yet. The tray harness reads
+        // the tree; this line reads the shell, and on a hosted runner it is what tells "in the overflow" from "not there at all".
+        var placed = _tray.Rect();
+        WriteLogLine(placed is { } spot
+            ? $"tray: icon added, the shell says it is at {spot.X:0},{spot.Y:0} {spot.Width:0}x{spot.Height:0}"
+            : "tray: icon added, and Shell_NotifyIconGetRect did not say where it is");
         _tray.Clicked += () => _ = ShowPanelAsync();
 
         // The hover lift is the mark's own ink, so the pointer entering the icon redraws it rather than asking the shell for

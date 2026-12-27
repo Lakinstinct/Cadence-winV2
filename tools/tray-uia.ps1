@@ -40,6 +40,12 @@ public static class TrayWin32
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern int GetMenuString(IntPtr hMenu, int item, StringBuilder text, int max, uint flags);
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT { public int Left, Top, Right, Bottom; }
+
+    [DllImport("user32.dll")]
+    public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+
     [DllImport("user32.dll")]
     public static extern bool SetCursorPos(int x, int y);
 
@@ -202,6 +208,94 @@ function Find-NotificationArea {
     return @()
 }
 
+function Get-TrayBands {
+    # The only two windows an icon can be in: the taskbar, and the overflow flyout above it. A tray icon's rectangle lies inside one of them, and
+    # that is what tells it apart from the app's own caption buttons - Minimize, Maximize and Close are buttons owned by the same process, and
+    # taking one of those would right-click the window and report "no menu" about a click that was never on the icon.
+    $bands = @()
+    foreach ($class in @('Shell_TrayWnd', 'NotifyIconOverflowWindow', 'TopLevelWindowForOverflowXamlIsland')) {
+        $handle = [TrayWin32]::FindWindow($class, $null)
+        if ($handle -eq [IntPtr]::Zero) { continue }
+        $rect = New-Object TrayWin32+RECT
+        if ([TrayWin32]::GetWindowRect($handle, [ref]$rect)) {
+            Write-Host ("band: " + $class + " at " + $rect.Left + "," + $rect.Top + " " + ($rect.Right - $rect.Left) + "x" + ($rect.Bottom - $rect.Top))
+            $bands += $rect
+        }
+    }
+    return $bands
+}
+
+function Show-AppLog {
+    # The app's own words about the tray, which is the only thing that can say whether the shell took the icon at all. The harness reads the tree;
+    # the log reads the shell.
+    $log = Join-Path $env:LOCALAPPDATA 'Cadence\logs\cadence.log'
+    if (Test-Path $log) {
+        Write-Host "--- the app's own log, last 15 lines ---"
+        Get-Content $log -Tail 15 | ForEach-Object { Write-Host $_ }
+    } else {
+        Write-Host "--- the app left no log at $log ---"
+    }
+}
+
+function Find-OverflowButton {
+    # The chevron that opens the hidden icons. Its automation name is "Show Hidden Icons" on the build this runs on and "Notification Chevron" on
+    # others, and UI Automation's NameProperty condition is an exact, case-sensitive match - so looking for "Show hidden icons" found nothing, the
+    # overflow was never opened, and an icon sitting in it was reported as never having appeared. The comparison is done in PowerShell instead,
+    # where -eq and Contains ignore case, and several names are tried.
+    $root = [System.Windows.Automation.AutomationElement]::RootElement
+    $buttons = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::Button)))
+    foreach ($candidate in $buttons) {
+        $name = ''
+        try { $name = $candidate.Current.Name } catch { $name = '' }
+        if (-not $name) { continue }
+        foreach ($wanted in @('show hidden icons', 'notification chevron', 'hidden icons', 'show hidden')) {
+            if ($name.ToLowerInvariant().Contains($wanted)) { return $candidate }
+        }
+    }
+    return $null
+}
+
+function Find-AppTrayButtonAnywhere {
+    # The overflow is a window of its own, so the icon inside it is not a descendant of the notification-area toolbar and the search above cannot
+    # see it. Every button on the desktop owned by the app's process is listed here - so a wrong pick is visible rather than guessed - and the one
+    # that is not the taskbar's button for the app's own window is the icon: a tray icon is named after its tooltip, and the taskbar's button is
+    # named after the window.
+    param([int]$processId, [string]$windowTitle)
+    $root = [System.Windows.Automation.AutomationElement]::RootElement
+    $buttons = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::Button)))
+    $bands = @(Get-TrayBands)
+    $candidates = @()
+    foreach ($candidate in $buttons) {
+        $owner = 0
+        try { $owner = $candidate.Current.ProcessId } catch { continue }
+        if ($owner -ne $processId) { continue }
+        $name = ''
+        try { $name = $candidate.Current.Name } catch { $name = '' }
+        $rect = $candidate.Current.BoundingRectangle
+        $centreX = $rect.X + ($rect.Width / 2)
+        $centreY = $rect.Y + ($rect.Height / 2)
+        $inside = $false
+        foreach ($band in $bands) {
+            if ($centreX -ge $band.Left -and $centreX -le $band.Right -and $centreY -ge $band.Top -and $centreY -le $band.Bottom) {
+                $inside = $true
+                break
+            }
+        }
+        Write-Host ("  a button owned by the app: '" + $name + "' at " + [int]$rect.X + "," + [int]$rect.Y + " " + [int]$rect.Width + "x" + [int]$rect.Height + ", inside the taskbar or the overflow: " + $inside)
+        if (-not $inside) { continue }
+        if ($name -eq $windowTitle) { continue }
+        $candidates += $candidate
+    }
+    if ($candidates.Count -gt 0) { return $candidates[0] }
+    return $null
+}
+
 function Find-AppTrayButton {
     param([int]$processId)
     foreach ($area in (Find-NotificationArea)) {
@@ -226,15 +320,27 @@ while ((Get-Date) -lt $deadline) {
 }
 
 if (-not $button) {
-    # Windows 11 keeps new icons in the overflow until they are promoted. Open it and look again before giving up, and say which happened.
-    $chevron = Find-ByName 'Notification Chevron'
-    if (-not $chevron) { $chevron = Find-ByName 'Show hidden icons' }
+    # Windows 11 keeps a new icon in the overflow until the person promotes it, so the overflow is opened and looked into before anything is
+    # concluded. The icon there is in a window of its own, which is why the second search exists.
+    $chevron = Find-OverflowButton
     if ($chevron) {
-        Write-Host 'the icon is not in the visible area; opening the overflow'
-        $invoke = $chevron.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
-        $invoke.Invoke()
-        Start-Sleep -Seconds 2
+        Write-Host ("the icon is not in the visible area; opening the overflow with '" + $chevron.Current.Name + "'")
+        try {
+            $chevron.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        } catch {
+            Write-Host ("the overflow button would not open: " + $_.Exception.Message)
+        }
+        Start-Sleep -Seconds 3
         $button = Find-AppTrayButton -processId $app.Id
+        if (-not $button) { $button = Find-AppTrayButtonAnywhere -processId $app.Id -windowTitle 'Cadence' }
+        if ($button) {
+            Write-Host ("the icon is in the overflow, not on the visible strip: its name is '" + $button.Current.Name + "'")
+        } else {
+            Write-Host 'the overflow opened and held no icon owned by the app'
+        }
+    } else {
+        Write-Host 'no overflow button was found; looking across the whole desktop for a button the app owns'
+        $button = Find-AppTrayButtonAnywhere -processId $app.Id -windowTitle 'Cadence'
     }
 }
 
@@ -264,8 +370,9 @@ if (-not $button) {
         } catch { }
     }
     Write-Host "the app's windows: $($windows -join ' | ')"
+    Show-AppLog
     Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
-    Fail "the app's icon never appeared in the notification area within $AppTimeoutSeconds s, so the menu could not be opened"
+    Fail "the app's icon never appeared in the notification area or the overflow within $AppTimeoutSeconds s, so the menu could not be opened"
 }
 
 $rect = $button.Current.BoundingRectangle
