@@ -3,19 +3,19 @@
 Every row that is not done, in its own words, with what would close it. This file is what the completion report reads from: a row that cannot be
 shown here is named rather than ticked, because a tick nobody can check is worse than an open row.
 
-At this writing: UI 299 done / 45 open of 344, features 86 done / 14 open of 100. The last run that finished green on every job is 51950603230 at
-9cdca8f - nine jobs, all success, the installer exercised, 228 parity sheets drawn and 228 passed, 97 screens drawn and 97 passed. Run 52007478982 at
-e78e85d was green on every job it had concluded when it was read, the four launcher tests passing by name (203 of 203 in shell-tests.trx), with the
-Swift core job still running; its press artifact said all five keys COULD NOT PRESS and 'core: not running', because that job built the shell with no
-core beside it, which is what the next bundle changes.
+At this writing: UI 300 done / 44 open of 344, features 86 done / 14 open of 100. The last run that finished green on every job is 52021914805 at
+4f81a82: nine jobs, five keys pressed and read back, the press reports published to the captures branch. Run 52027144386 at 7bb71e4 is red on one
+step - the native shell job's tray step, because the app's icon was not found in the visible notification area - and every other job on it is green,
+including the press step, whose eight reports are that row's evidence. The tray harness never opened the notification overflow; that is what the
+commit after it fixes.
 
-## Where the 45 open UI rows stand, by what would close them
+## Where the 44 open UI rows stand, by what would close them
 
-**37 need a real desktop session** - a person, or a machine with an interactive session, because the claim is about what Windows or a person does:
+**36 need a real desktop session** - a person, or a machine with an interactive session, because the claim is about what Windows or a person does:
 a tray icon in a notification area, a pointer resting on it, a click, an Explorer restart, a second monitor, a tooltip, a file picker, a toast at the
 planned time, a sound, a keystroke, a screen reader, Reduce Motion, Windows' contrast theme, a UI-automation tree. Most of it no run of this
-repository can produce. The two exceptions are the keystrokes UI-WIN-09 asks for, which the press harness now sends for real, and the tray menu,
-which has a harness of its own that is red rather than green when the icon does not appear.
+repository can produce. The exception in this list is the tray menu, which has a harness of its own that is red rather than green when the icon
+does not appear. The keystrokes are no longer here at all: UI-WIN-09's eight keys are pressed and read back on a runner, and that row is done.
 
 
 **6 are stated differences that no run can ever prove**: UI-PANEL-01 and UI-CAP-01 (the floating shadow is a composition drop shadow on a sprite, and
@@ -103,7 +103,6 @@ against the Windows binary. Each says which.
 | UI-CAP-14 | The bar grows downward only while open, so its top edge never moves | What is left is a real window: the bar with a line long enough to wrap its chips, watched growing rather than read about. |
 | UI-WIN-04 | Settings gear, 15 pt | What a still cannot show is the key working from anywhere in the window, and the gear is drawn as the word Settings rather than a glyph because the icon set has no member for it - a stated difference, not an oversight. |
 | UI-WIN-06 | The scrollbar gutter is reserved in every section, so switching never shifts content | What a still cannot show is a section switch not shifting: that is a person watching the window, or two pictures taken before and after. |
-| UI-WIN-09 | Ctrl+1 to Ctrl+5 sections, Ctrl+comma settings, Ctrl+F search, Ctrl+E export | Five of the eight keys are pressed and read back on run 52021914805; what is left is Ctrl+comma, Ctrl+F and Ctrl+E, which the harness now takes, and the export half of Ctrl+E, which opens a dialog it cannot dismiss. |
 | UI-WIN-10 | Left and right arrows step days on Today; Esc returns to today | What is left is a person pressing the arrows on the real window. |
 | UI-LOG-11 | Left and right arrows step the day on Today and page a recap; the Log answers no arrow, as the Mac's does not | What the row's claim really covers is two surfaces that do have the keys: Today's stepping, held by gate check 13 with DayBrowser's eight tests under it, and the recap's paging, which is UI-RECAP-02's row. |
 | UI-INSIGHT-15 | Nothing under 100 ms; skeleton lines after that | What a still cannot show is the timing: a frame is either before the placeholder or after it. |
@@ -114,4 +113,4 @@ against the Windows binary. Each says which.
 | UI-A11Y-07 | Charts read as a sentence and every figure is in the table twin | Stated as a desktop item, with the half that a sheet does cover named. |
 | UI-A11Y-08 | Full keyboard operation with visible focus | What is left is a person tabbing through the window. |
 
-_59 open rows: 45 in the UI ledger, 14 in the feature ledger._
+_58 open rows: 44 in the UI ledger, 14 in the feature ledger._

@@ -33,7 +33,7 @@ def row(r, req_key):
 desktop = ["CORE-UI-025","CORE-UI-028","CORE-UI-044","CORE-UI-120","CORE-UI-122","CORE-UI-140","CORE-UI-141","CORE-UI-142",
  "UI-TRAY-01","UI-TRAY-02","UI-TRAY-03","UI-TRAY-04","UI-TRAY-05","UI-TRAY-07","UI-TRAY-12","UI-TRAY-14","UI-TRAY-15",
  "UI-PANEL-02","UI-PANEL-03","UI-PANEL-04","UI-PANEL-05","UI-PANEL-20","UI-PANEL-24",
- "UI-CAP-02","UI-CAP-05","UI-CAP-13","UI-CAP-14","UI-WIN-04","UI-WIN-06","UI-WIN-09","UI-WIN-10","UI-INSIGHT-15","UI-RECAP-02","UI-SET-14",
+ "UI-CAP-02","UI-CAP-05","UI-CAP-13","UI-CAP-14","UI-WIN-04","UI-WIN-06","UI-WIN-10","UI-INSIGHT-15","UI-RECAP-02","UI-SET-14",
  "UI-A11Y-01","UI-A11Y-06","UI-A11Y-07"]
 buildable = []
 coreblocked = []
@@ -49,19 +49,19 @@ head = """# Open rows
 Every row that is not done, in its own words, with what would close it. This file is what the completion report reads from: a row that cannot be
 shown here is named rather than ticked, because a tick nobody can check is worse than an open row.
 
-At this writing: UI %d done / %d open of %d, features %d done / %d open of %d. The last run that finished green on every job is 51950603230 at
-9cdca8f - nine jobs, all success, the installer exercised, 228 parity sheets drawn and 228 passed, 97 screens drawn and 97 passed. Run 52007478982 at
-e78e85d was green on every job it had concluded when it was read, the four launcher tests passing by name (203 of 203 in shell-tests.trx), with the
-Swift core job still running; its press artifact said all five keys COULD NOT PRESS and 'core: not running', because that job built the shell with no
-core beside it, which is what the next bundle changes.
+At this writing: UI %d done / %d open of %d, features %d done / %d open of %d. The last run that finished green on every job is 52021914805 at
+4f81a82: nine jobs, five keys pressed and read back, the press reports published to the captures branch. Run 52027144386 at 7bb71e4 is red on one
+step - the native shell job's tray step, because the app's icon was not found in the visible notification area - and every other job on it is green,
+including the press step, whose eight reports are that row's evidence. The tray harness never opened the notification overflow; that is what the
+commit after it fixes.
 
 ## Where the %d open UI rows stand, by what would close them
 
 **%d need a real desktop session** - a person, or a machine with an interactive session, because the claim is about what Windows or a person does:
 a tray icon in a notification area, a pointer resting on it, a click, an Explorer restart, a second monitor, a tooltip, a file picker, a toast at the
 planned time, a sound, a keystroke, a screen reader, Reduce Motion, Windows' contrast theme, a UI-automation tree. Most of it no run of this
-repository can produce. The two exceptions are the keystrokes UI-WIN-09 asks for, which the press harness now sends for real, and the tray menu,
-which has a harness of its own that is red rather than green when the icon does not appear.
+repository can produce. The exception in this list is the tray menu, which has a harness of its own that is red rather than green when the icon
+does not appear. The keystrokes are no longer here at all: UI-WIN-09's eight keys are pressed and read back on a runner, and that row is done.
 
 
 **%d are stated differences that no run can ever prove**: UI-PANEL-01 and UI-CAP-01 (the floating shadow is a composition drop shadow on a sprite, and
