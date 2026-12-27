@@ -1449,10 +1449,10 @@ jobs:
         uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: '10.0.x'
-      - name: The press harness parses
-        # A PowerShell syntax error in the press script would otherwise be found thirty minutes in, at the step that uses it, and with the
-        # summary machinery inside that same step it would be found as an empty summary rather than as an error. The parser is one line and
-        # it runs in the first minute, so a broken harness reddens the job early and says which line.
+      - name: The harnesses parse
+        # A PowerShell syntax error in either harness would otherwise be found thirty minutes in, at the step that uses it, and with the
+        # summary machinery inside that same step it would be found as an empty summary rather than as an error. The parser is one line per
+        # file and it runs in the first minute, so a broken harness reddens the job early and says which file and which line.
         shell: pwsh
         run: |
           # Both harnesses, because both are long PowerShell that only runs late in the job: the press one at the end of the shell job, the tray one

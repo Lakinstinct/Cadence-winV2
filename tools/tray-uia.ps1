@@ -347,95 +347,111 @@ function Find-TrayIcon {
     return $null
 }
 
-$bands = @(Get-TrayBands)
-if ($bands.Count -eq 0) {
-    Write-Host 'no taskbar and no overflow window were found, so there is nowhere for an icon to be'
-}
-$appRect = Get-AppWindowRect
-if ($appRect) {
-    Write-Host ("the app's own window: " + $appRect.Left + "," + $appRect.Top + " " + ($appRect.Right - $appRect.Left) + "x" + ($appRect.Bottom - $appRect.Top) + ", whose buttons are never the icon")
-}
-$button = $null
-$reported = $null
-$said = $false
-$deadline = (Get-Date).AddSeconds($AppTimeoutSeconds)
-while ((Get-Date) -lt $deadline) {
-    if ($app.HasExited) { Fail "the app exited before its tray icon appeared, with code $($app.ExitCode)" }
-    # Asked every pass rather than once: the app writes that line as it starts, and reading it before it is written would leave the search with the
-    # tree alone for no reason.
-    $reported = Get-ReportedIconRect
-    if ($reported -and -not $said) {
-        $said = $true
-        Write-Host ("the app says its icon is at " + $reported.Left + "," + $reported.Top + " " + ($reported.Right - $reported.Left) + "x" + ($reported.Bottom - $reported.Top))
-    }
-    $button = Find-TrayIcon $bands $appRect $reported
-    if ($button) { break }
-    Start-Sleep -Seconds 1
-}
-if (-not $said) { Write-Host 'the app never said where its icon is, so the tree alone answered' }
-
-if (-not $button) {
-    # Windows 11 keeps a new icon in the overflow until the person promotes it, so the overflow is opened and looked into before anything is
-    # concluded. The flyout is a window of its own, so the bands are read again once it is open - and if the flyout cannot be found by class, that
-    # is said plainly rather than left to look like an icon that is not there.
-    $chevron = Find-OverflowButton
-    if ($chevron) {
-        Write-Host ("no icon on the strip; opening the overflow with '" + $chevron.Current.Name + "'")
-        try {
-            $chevron.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-        } catch {
-            Write-Host ("the overflow button would not open: " + $_.Exception.Message)
-        }
-        Start-Sleep -Seconds 3
-        $bands = @(Get-TrayBands)
-        $button = Find-TrayIcon $bands $appRect $reported
-        if (-not $button) { Write-Host "the overflow is open and holds no button the app owns" }
-    } else {
-        Write-Host 'no overflow button was found on this desktop'
-    }
+function SameRect($a, $b) {
+    # Four pixels of slack: the same button read twice can be reported a pixel apart, and a button that is merely near the chevron must not be
+    # mistaken for it.
+    if (-not $a -or -not $b) { return $false }
+    return ([Math]::Abs($a.Left - $b.Left) -le 4 -and [Math]::Abs($a.Top - $b.Top) -le 4 -and
+            [Math]::Abs($a.Right - $b.Right) -le 4 -and [Math]::Abs($a.Bottom - $b.Bottom) -le 4)
 }
 
-if (-not $button) {
-    # What could be seen, so the next run does not have to guess.
+function Get-TrayEntries {
+    # Everything the notification area and the overflow hold, as a list to print. The band test is what makes an entry a tray entry at all; the
+    # app's own window is excluded by geometry so a caption button can never be one; and the chevron is excluded by its rectangle, because it is a
+    # button in the taskbar that is not an icon - on run 52036927434 the chevron's own rectangle came back from Shell_NotifyIconGetRect as if it
+    # were the icon's, and clicking it opened nothing.
+    param($bands, $appRect, $chevronRect)
     $root = [System.Windows.Automation.AutomationElement]::RootElement
     $buttons = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
         (New-Object System.Windows.Automation.PropertyCondition(
             [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
             [System.Windows.Automation.ControlType]::Button)))
-    $names = @()
-    foreach ($b in $buttons) { if ($b.Current.Name) { $names += $b.Current.Name } }
-    Write-Host "buttons visible to UI Automation: $($names -join ' | ')"
-    foreach ($area in (Find-NotificationArea)) {
-        $inArea = $area.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-            (New-Object System.Windows.Automation.PropertyCondition(
-                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-                [System.Windows.Automation.ControlType]::Button)))
-        $described = @()
-        foreach ($one in $inArea) { $described += "'$($one.Current.Name)' pid $($one.Current.ProcessId)" }
-        Write-Host "the notification area holds: $($described -join ' | ')"
+    $entries = @()
+    foreach ($candidate in $buttons) {
+        $rect = $candidate.Current.BoundingRectangle
+        if ($rect.Width -le 0 -or $rect.Height -le 0) { continue }
+        $centreX = $rect.X + ($rect.Width / 2)
+        $centreY = $rect.Y + ($rect.Height / 2)
+        $inBand = $false
+        foreach ($band in $bands) {
+            if (Inside $centreX $centreY $band) { $inBand = $true; break }
+        }
+        if (-not $inBand) { continue }
+        if (Inside $centreX $centreY $appRect) { continue }
+        if ($chevronRect -and (SameRect $rect $chevronRect)) { continue }
+        $entries += $candidate
     }
-    $windows = @()
-    foreach ($thread in $app.Threads) {
-        try {
-            [void][TrayWin32]::DescribeThreadWindows($thread.Id, [ref]$windows)
-        } catch { }
-    }
-    Write-Host "the app's windows: $($windows -join ' | ')"
-    Show-AppLog
-    Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
-    Fail "the app's icon never appeared in the notification area or the overflow within $AppTimeoutSeconds s, so the menu could not be opened"
+    return $entries
 }
 
+$bands = @(Get-TrayBands)
+$appRect = Get-AppWindowRect
+if ($appRect) {
+    Write-Host ("the app's own window: " + $appRect.Left + "," + $appRect.Top + " " + ($appRect.Right - $appRect.Left) + "x" + ($appRect.Bottom - $appRect.Top) + ", whose buttons are never the icon")
+}
+
+# 1. The overflow is opened first, before any candidate is measured. Windows 11 puts a new icon there until the person promotes it, and a closed
+# overflow is a window that does not exist yet: measuring candidates against a band that is not there is how two runs came to say the icon was
+# never added when it was there all along.
+$chevron = Find-OverflowButton
+$chevronRect = $null
+if ($chevron) {
+    $chevronRect = $chevron.Current.BoundingRectangle
+    Write-Host ("the overflow chevron: " + (Describe $chevron))
+    try {
+        $chevron.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Write-Host 'the overflow is open'
+    } catch {
+        Write-Host ("the overflow button would not open: " + $_.Exception.Message)
+    }
+    Start-Sleep -Seconds 3
+    $bands = @(Get-TrayBands)
+} else {
+    Write-Host 'no overflow chevron was found on this desktop, so the visible strip is all there is'
+}
+
+# 2. What the notification area and the overflow hold, printed whether or not the app is in it: the next person reads a list rather than a verdict.
+$entries = @()
+$deadline = (Get-Date).AddSeconds($AppTimeoutSeconds)
+while ((Get-Date) -lt $deadline) {
+    if ($app.HasExited) { Fail "the app exited before its tray icon appeared, with code $($app.ExitCode)" }
+    $entries = @(Get-TrayEntries $bands $appRect $chevronRect)
+    $found = $null
+    foreach ($entry in $entries) {
+        $name = ''
+        try { $name = $entry.Current.Name } catch { $name = '' }
+        if ($name -like '*Cadence*') { $found = $entry; break }
+    }
+    if ($found) { break }
+    Start-Sleep -Seconds 2
+}
+Write-Host ("the notification area and the overflow hold " + $entries.Count + " entr" + $(if ($entries.Count -eq 1) { "y" } else { "ies" }) + ":")
+foreach ($entry in $entries) { Write-Host ("  - " + (Describe $entry)) }
+
+$button = $null
+foreach ($entry in $entries) {
+    $name = ''
+    try { $name = $entry.Current.Name } catch { $name = '' }
+    if ($name -like '*Cadence*') { $button = $entry; break }
+}
+
+if (-not $button) {
+    Show-AppLog
+    Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+    Fail "no entry in the notification area or the overflow is named after the app, so the icon is not there: the list above is what was there"
+}
+
+Write-Host ("the icon is the entry " + (Describe $button))
+
+# 3. The right click on that entry, then the menu.
 $rect = $button.Current.BoundingRectangle
 if ($rect.Width -le 0 -or $rect.Height -le 0) {
     Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
-    Fail 'the tray icon has no rectangle, so it cannot be clicked'
+    Fail "the entry that is the app's icon has no rectangle, so it cannot be clicked"
 }
 $centreX = [int]($rect.X + $rect.Width / 2)
 $centreY = [int]($rect.Y + $rect.Height / 2)
-Write-Host "the icon is at $centreX,$centreY ($($rect.Width)x$($rect.Height)); its name is '$($button.Current.Name)'"
-
-# 3. The right click, then the menu.
+Write-Host "right clicking it at $centreX,$centreY"
 [TrayWin32]::RightClick($centreX, $centreY)
 
 $menuWindow = [IntPtr]::Zero
@@ -447,41 +463,23 @@ while ((Get-Date) -lt $menuDeadline) {
 }
 
 if ($menuWindow -eq [IntPtr]::Zero) {
-    # What a wrong pick looks like: the click lands on the app's own window and brings it forward instead of opening a menu. Said here so the two
-    # cases - clicked the wrong thing, and clicked the right thing that did not answer - cannot read the same.
+    # Two different failures look the same from here, and they are not the same thing: a click that landed somewhere else - the app's own window
+    # coming forward is what that looks like - and a click on the right entry that the shell did not deliver. Both are printed, with the app's log.
     $app.Refresh()
     if ($app.MainWindowHandle -ne [IntPtr]::Zero -and [TrayWin32]::GetForegroundWindow() -eq $app.MainWindowHandle) {
-        Write-Host "the click brought the app's own window forward instead of opening a menu, so the button clicked was not the icon"
+        Write-Host "the click brought the app's own window forward instead of opening a menu, so what was clicked was not the icon"
+    } else {
+        Write-Host 'the click landed on the entry and no menu appeared, so the shell did not deliver it to the app'
     }
-    # A synthetic click is delivered through the input desktop, and a hosted runner's session may not have one that the shell listens to.
-    # The icon's presence in the notification area is already proved above; what is left is the app's own path from the shell's callback to
-    # the menu, so that is exercised directly: the same message the shell sends, to the same window, with the same button.
-    Write-Host "the click opened no menu in $MenuTimeoutSeconds s; asking the app the way the shell asks it"
-    $trayWindow = [TrayWin32]::FindTrayWindow($app.Id, 'Cadence.TrayIcon.')
-    if ($trayWindow -eq [IntPtr]::Zero) {
-        Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
-        Fail 'the app has no tray window of its own to ask, so nothing can open its menu'
-    }
-    Write-Host "the app's tray window is 0x$('{0:X}' -f $trayWindow.ToInt64()); posting the shell's callback with the right button"
-    # wParam is the icon's id, which the handler does not read; lParam is the button, which it does.
-    [void][TrayWin32]::PostMessage($trayWindow, [TrayWin32]::WM_APP + 1, [IntPtr]::Zero, [IntPtr]::WM_RBUTTONUP)
-    $menuDeadline = (Get-Date).AddSeconds($MenuTimeoutSeconds)
-    while ((Get-Date) -lt $menuDeadline) {
-        $menuWindow = [TrayWin32]::FindWindow('#32768', $null)
-        if ($menuWindow -ne [IntPtr]::Zero) { break }
-        Start-Sleep -Milliseconds 250
-    }
-    if ($menuWindow -eq [IntPtr]::Zero) {
-        Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
-        Fail "the app's own callback opened no menu within $MenuTimeoutSeconds s: the shell's message reached its window and no popup appeared"
-    }
-    Write-Host "the menu opened from the app own callback rather than from a synthetic click"
+    Show-AppLog
+    Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+    Fail "the right click on the app's icon opened no menu within $MenuTimeoutSeconds s"
 }
 
 $items = [TrayWin32]::MenuItems($menuWindow)
 Write-Host "the menu opened with $($items.Count) items: $($items -join ' | ')"
 
-# 4. The menu is the day's menu, not an empty popup: the three items every state has, and at least the four an ordinary day adds.
+# 4. The menu is the day's menu, not an empty popup: the three items every state has.
 $required = @('Log something', 'Settings', 'Quit')
 $missing = @()
 foreach ($want in $required) {
